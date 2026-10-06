@@ -1,2 +1,3 @@
 module qs.ui
 Surface 1.0 Surface.qml
+Pressable 1.0 Pressable.qml
