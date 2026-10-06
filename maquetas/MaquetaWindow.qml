@@ -36,12 +36,15 @@ PanelWindow {
     readonly property bool revealed: shown && (hover.hovered || pinned)
     // 0 = reposo, 1 = revelada. Puede pasarse un poco de 1 por el rebote.
     readonly property real progress: reveal.value
+    // El mismo progreso para opacidades y colores. Con reducedMotion lo que
+    // se mueve salta y esto hace un fade corto.
+    readonly property real fadeProgress: Math.max(0, Math.min(1, Motion.reducedMotion ? revealFade.value : progress))
     // Lo revelado que no es vidrio (controles) aparece cuando el vidrio ya
     // les hizo lugar: el cuadrado del progreso tarda en arrancar.
-    readonly property real contentFade: Math.pow(Math.max(0, Math.min(1, progress)), 2)
+    readonly property real contentFade: fadeProgress * fadeProgress
     // 0 = variante no elegida, 1 = a la vista.
     readonly property real presence: presenceSpring.value
-    readonly property bool animating: reveal.running || presenceSpring.running
+    readonly property bool animating: reveal.running || revealFade.running || presenceSpring.running
     // Veces que el mouse real entró en la zona: si queda en 0, el input no llega.
     property int hovers: 0
 
@@ -93,6 +96,12 @@ PanelWindow {
         to: root.revealed ? 1 : 0
     }
     Spring {
+        id: revealFade
+        token: reveal.token
+        to: reveal.to
+        fade: true
+    }
+    Spring {
         id: presenceSpring
         token: root.shown ? Motion.gentle : Motion.gentleExit
         to: root.shown ? 1 : 0
@@ -100,6 +109,8 @@ PanelWindow {
     }
 
     Item {
+        id: body
+
         anchors.fill: parent
 
         // La máscara deja entrar el mouse solo en la zona, así que esto es
