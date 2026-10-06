@@ -32,6 +32,9 @@ export SHELL_DEMO="${SHELL_DEMO:-0}"
 # 1 = arrancar con el laboratorio de movimiento abierto (debug/MotionLab.qml).
 export SHELL_LAB="${SHELL_LAB:-0}"
 
+# 1 = arrancar con el probador de fuentes abierto (debug/FontLab.qml).
+export SHELL_FONTS="${SHELL_FONTS:-0}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 

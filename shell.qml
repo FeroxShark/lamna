@@ -21,6 +21,11 @@ ShellRoot {
         overlay: debugOverlay
     }
 
+    FontLab {
+        screen: root.mainScreen
+        overlay: debugOverlay
+    }
+
     LazyLoader {
         active: Quickshell.env("SHELL_DEMO") === "1"
 
