@@ -1,3 +1,4 @@
 module qs.debug
 DebugOverlay 1.0 DebugOverlay.qml
 FrameStats 1.0 FrameStats.qml
+PrimitivesDemo 1.0 PrimitivesDemo.qml

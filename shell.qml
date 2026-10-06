@@ -13,4 +13,12 @@ ShellRoot {
     DebugOverlay {
         screen: root.mainScreen
     }
+
+    LazyLoader {
+        active: Quickshell.env("SHELL_DEMO") === "1"
+
+        PrimitivesDemo {
+            screen: root.mainScreen
+        }
+    }
 }
