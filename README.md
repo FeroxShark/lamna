@@ -92,6 +92,23 @@ candidata "Nombre" "OFL-1.1" "cómo es, en pocas palabras" "https://…/Nombre[w
 Después corré `./fonts/bajar.sh` otra vez: con el shell abierto, aparece en el
 probador sin reiniciar.
 
+## Maquetas del elemento siempre visible
+
+Tres variantes para elegir (A: píldora arriba que crece a barra; B: píldora
+abajo con dos cápsulas que salen de los costados; C: reloj suelto que se
+vuelve tarjeta). Las tres quedan cargadas y se cambia en vivo:
+
+```sh
+SHELL_MAQUETA=a ./run.sh                 # arranca con la A (a, b o c)
+./run.sh ipc call maqueta set b          # cambia a otra (u "off")
+./run.sh ipc call maqueta status         # "hovers" cuenta las entradas del mouse real
+```
+
+Al pasar el mouse por la hora se revela; la ruedita encima mueve el volumen
+(los datos son de mentira). Reservan su franja para que las ventanas no las
+tapen: `SHELL_MAQUETA_RESERVE=0` (o `maqueta reserve`) lo apaga. Sin mouse:
+`maqueta hover` la deja revelada y `maqueta spam 10 3` hace el spam test.
+
 ## Escena de prueba de las primitivas
 
 ```sh
@@ -116,3 +133,4 @@ sin reiniciar.
 | `fonts/` | `bajar.sh`, que baja las fuentes candidatas a `fonts/candidatas/` |
 | `ui/` | `Surface` (vidrio), `Pressable` (hover, press, foco), `Popup` y `Slider` |
 | `debug/` | Overlay de frame time, laboratorio de movimiento, probador de fuentes, comandos IPC y escena de prueba |
+| `maquetas/` | Las tres maquetas del elemento siempre visible (Fase 3) y sus piezas |
