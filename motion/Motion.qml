@@ -2,11 +2,19 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 // Único lugar donde viven los números de movimiento (SMOOTHNESS §3).
 // Fuera de este archivo no se escribe ninguna duración, curva ni resorte.
+//
+// Los cuatro resortes salen de motion/tokens.json, que se recarga solo al
+// guardarlo. Los ajusta Ferox desde el laboratorio de movimiento
+// (debug/MotionLab.qml), que los cambia en vivo y los guarda con saveTokens().
 Singleton {
     id: root
+
+    // tokens.json ya se leyó.
+    readonly property bool ready: file.loaded
 
     // --- Control global (§3.7) -------------------------------------------
 
@@ -14,6 +22,8 @@ Singleton {
     // duraciones y stagger.
     property real speedScale: 1.0
     readonly property real slowScale: 0.1
+    // Las velocidades que ofrece el laboratorio.
+    readonly property list<real> speedSteps: [1.0, 0.5, 0.25, slowScale]
     // Reemplaza el movimiento por fades cortos.
     property bool reducedMotion: false
 
@@ -24,14 +34,46 @@ Singleton {
 
     // --- Resortes (§3.1) --------------------------------------------------
 
+    // Los valores de fábrica son los de SMOOTHNESS §3.1; los que corren salen
+    // de `tuning` (más abajo), o sea de tokens.json.
+    readonly property var defaults: ({
+        snappy: { response: 0.25, dampingRatio: 0.90 },
+        smooth: { response: 0.35, dampingRatio: 0.88 },
+        gentle: { response: 0.50, dampingRatio: 0.85 },
+        bouncy: { response: 0.40, dampingRatio: 0.72 }
+    })
+    readonly property list<string> tokenNames: ["snappy", "smooth", "gentle", "bouncy"]
+
     // hover, press, toggles, chips
-    readonly property SpringToken snappy: SpringToken { response: 0.25; dampingRatio: 0.90 }
+    readonly property SpringToken snappy: SpringToken {
+        response: root.clampResponse(root.tuning.snappy.response)
+        dampingRatio: root.clampDamping(root.tuning.snappy.dampingRatio)
+    }
     // popups, paneles, menús
-    readonly property SpringToken smooth: SpringToken { response: 0.35; dampingRatio: 0.88 }
+    readonly property SpringToken smooth: SpringToken {
+        response: root.clampResponse(root.tuning.smooth.response)
+        dampingRatio: root.clampDamping(root.tuning.smooth.dampingRatio)
+    }
     // transiciones grandes, overlays
-    readonly property SpringToken gentle: SpringToken { response: 0.50; dampingRatio: 0.85 }
+    readonly property SpringToken gentle: SpringToken {
+        response: root.clampResponse(root.tuning.gentle.response)
+        dampingRatio: root.clampDamping(root.tuning.gentle.dampingRatio)
+    }
     // deleite puntual; máximo uno visible a la vez
-    readonly property SpringToken bouncy: SpringToken { response: 0.40; dampingRatio: 0.72 }
+    readonly property SpringToken bouncy: SpringToken {
+        response: root.clampResponse(root.tuning.bouncy.response)
+        dampingRatio: root.clampDamping(root.tuning.bouncy.dampingRatio)
+    }
+
+    // Lo que acepta un token. Por debajo de dampingRule está prohibido salvo
+    // pedido explícito (§3.1): el laboratorio lo deja probar, marcado como
+    // fuera de regla.
+    readonly property real responseMin: 0.10
+    readonly property real responseMax: 1.00
+    readonly property real dampingMin: 0.50
+    readonly property real dampingMax: 1.00
+    readonly property real dampingRule: 0.70
+    readonly property real tokenStep: 0.01
 
     // Salidas (§3.4): ~70 % del response de la entrada y sin rebote.
     readonly property real exitFactor: 0.7
@@ -97,5 +139,99 @@ Singleton {
     // De progreso de press (0 = suelto, 1 = presionado) a escala.
     function pressAt(progress: real): real {
         return reducedMotion ? 1 : 1 - (1 - pressScale) * progress;
+    }
+
+    // --- Tokens ajustables en vivo -----------------------------------------
+
+    function clampResponse(v: real): real {
+        return Math.max(responseMin, Math.min(responseMax, v));
+    }
+    function clampDamping(v: real): real {
+        return Math.max(dampingMin, Math.min(dampingMax, v));
+    }
+
+    // El resorte de nombre `name` (uno de tokenNames).
+    function token(name: string): SpringToken {
+        return root[name];
+    }
+
+    // Cambia un token en vivo. No toca el archivo: eso lo hace saveTokens().
+    function setToken(name: string, response: real, dampingRatio: real) {
+        const t = tuning[name];
+        t.response = _round(clampResponse(response));
+        t.dampingRatio = _round(clampDamping(dampingRatio));
+    }
+
+    // Vuelve los cuatro a los valores de fábrica, también sin guardar.
+    function resetTokens() {
+        for (const name of tokenNames)
+            setToken(name, defaults[name].response, defaults[name].dampingRatio);
+    }
+
+    // Escribe los valores actuales en tokens.json, sin bloquear el hilo de UI.
+    // Avisa con tokensSaved() o tokensSaveFailed().
+    function saveTokens() {
+        _writing = snapshot();
+        file.setText(JSON.stringify(_writing, null, 2) + "\n");
+    }
+
+    signal tokensSaved()
+    signal tokensSaveFailed(string reason)
+
+    // Los cuatro tokens como objeto plano, con la forma de tokens.json.
+    function snapshot(): var {
+        const out = {};
+        for (const name of tokenNames)
+            out[name] = { response: tuning[name].response, dampingRatio: tuning[name].dampingRatio };
+        return out;
+    }
+
+    // Lo que hay en el archivo, y si lo que corre es distinto.
+    property var saved: defaults
+    readonly property bool dirty: tokenNames.some(name => tuning[name].response !== saved[name].response || tuning[name].dampingRatio !== saved[name].dampingRatio)
+
+    property var _writing: null
+
+    function _round(v: real): real {
+        // Dividir por un entero no deja ruido de punto flotante en el archivo.
+        return Math.round(v / tokenStep) / Math.round(1 / tokenStep);
+    }
+
+    // Los de acá abajo son solo el respaldo si tokens.json falta o está roto.
+    readonly property JsonAdapter tuning: JsonAdapter {
+        property JsonObject snappy: JsonObject {
+            property real response: root.defaults.snappy.response
+            property real dampingRatio: root.defaults.snappy.dampingRatio
+        }
+        property JsonObject smooth: JsonObject {
+            property real response: root.defaults.smooth.response
+            property real dampingRatio: root.defaults.smooth.dampingRatio
+        }
+        property JsonObject gentle: JsonObject {
+            property real response: root.defaults.gentle.response
+            property real dampingRatio: root.defaults.gentle.dampingRatio
+        }
+        property JsonObject bouncy: JsonObject {
+            property real response: root.defaults.bouncy.response
+            property real dampingRatio: root.defaults.bouncy.dampingRatio
+        }
+    }
+
+    FileView {
+        id: file
+        path: Quickshell.shellPath("motion/tokens.json")
+        adapter: root.tuning
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: root.saved = root.snapshot()
+        onLoadFailed: error => console.warn("Motion: no se pudo leer tokens.json:", FileViewError.toString(error))
+        onSaved: {
+            root.saved = root._writing;
+            root.tokensSaved();
+        }
+        onSaveFailed: error => {
+            console.warn("Motion: no se pudo guardar tokens.json:", FileViewError.toString(error));
+            root.tokensSaveFailed(FileViewError.toString(error));
+        }
     }
 }

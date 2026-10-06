@@ -35,6 +35,13 @@ QtObject {
         _wake();
     }
 
+    // Corre el valor sin tocar la velocidad ni lo que falta para llegar. Para
+    // seguir 1:1 algo que se arrastra mientras el resorte todavía viene
+    // llegando: se mueve `to` y se corre el valor lo mismo.
+    function shift(delta: real) {
+        _value += delta;
+    }
+
     // Suelta con velocidad heredada de un gesto (§3.6).
     function fling(v: real) {
         _velocity = v;
