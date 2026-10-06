@@ -27,6 +27,15 @@ Con el shell corriendo, desde otra terminal:
 
 Para arrancar con el overlay a la vista: `SHELL_DEBUG_OVERLAY=1 ./run.sh`.
 
+## Escena de prueba de las primitivas
+
+```sh
+SHELL_DEMO=1 SHELL_DEBUG_OVERLAY=1 ./run.sh
+./run.sh ipc call demo toggle      # abre o cierra el popup
+./run.sh ipc call demo spam 20 3   # 20 cambios por segundo durante 3 s
+./run.sh ipc call demo status
+```
+
 ## Ajustar transparencias en vivo
 
 Editá `theme/tokens.json` y guardá: el shell toma los valores al instante,
@@ -39,4 +48,5 @@ sin reiniciar.
 | `shell.qml` | Raíz: instancia las ventanas del shell |
 | `motion/` | `Motion` (tokens de movimiento) y `Spring` (resorte) |
 | `theme/` | `Theme` (color, forma, tipografía, materiales) y `tokens.json` |
-| `debug/` | Overlay de frame time y comandos IPC |
+| `ui/` | `Surface` (vidrio), `Pressable` (hover, press, foco) y `Popup` |
+| `debug/` | Overlay de frame time, comandos IPC y escena de prueba |
