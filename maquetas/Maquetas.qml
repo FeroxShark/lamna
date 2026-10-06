@@ -12,6 +12,7 @@ import qs.services as Services
 //     ./run.sh ipc call maqueta set b        cambia en vivo (a, b, c u off)
 //     ./run.sh ipc call maqueta hover        la deja revelada sin mouse (o la suelta)
 //     ./run.sh ipc call maqueta spam 10 3    10 cambios de reveal por segundo, 3 s
+//     ./run.sh ipc call maqueta wsspam 10 3  10 cambios de workspace (de mentira) por segundo, 3 s
 //     ./run.sh ipc call maqueta reserve      reserva la franja sí / no
 //     ./run.sh ipc call maqueta status
 //
@@ -39,13 +40,17 @@ Scope {
     readonly property MaquetaWindow current: loader.item?.byName(variant) ?? null
 
     property int spamLeft: 0
+    property int wsSpamLeft: 0
+    // Workspaces de mentira para la A del monitor principal mientras corre
+    // `wsspam`; null = los reales.
+    property var wsOverride: null
     property real maxStep: 0
     property real lastProgress: 0
 
     function describe(): string {
         if (!current)
             return `maqueta=off reserva=${reserve}`;
-        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.reservation} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).ids)} activo=${Services.Workspaces.of(screen.name).active} recargas=${HyprlandGaps.reloads}`;
+        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.reservation} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).ids)} activo=${Services.Workspaces.of(screen.name).active} recargas=${HyprlandGaps.reloads}`;
     }
 
     onVariantChanged: {
@@ -80,6 +85,20 @@ Scope {
             spammer.restart();
             return root.describe();
         }
+        // Cambia los workspaces de la A del monitor principal N veces por
+        // segundo durante S segundos sin tocar Hyprland: la píldora activa
+        // viaja entre tres, y un punto aparece y desaparece. Para medir
+        // frames perdidos con `debug stats` sin cambiarle el workspace a
+        // nadie.
+        function wsspam(perSecond: real, seconds: real): string {
+            if (perSecond <= 0 || seconds <= 0)
+                return "uso: wsspam <cambios por segundo> <segundos>";
+            root.wsSpamLeft = Math.round(perSecond * seconds);
+            wsSpammer.interval = Math.round(1000 / perSecond);
+            wsSpammer.restart();
+            wsSpammer.triggered();
+            return root.describe();
+        }
         function reserve(): string {
             root.reserve = !root.reserve;
             return root.describe();
@@ -100,6 +119,28 @@ Scope {
                 return;
             stop();
             root.pinned = false;
+        }
+    }
+
+    Timer {
+        id: wsSpammer
+
+        property int step: 0
+
+        repeat: true
+        onTriggered: {
+            const base = Services.Workspaces.of(root.screen.name);
+            const first = base.ids.length > 0 ? base.ids[0] : 1;
+            const ids = [first, first + 1];
+            if (step % 2 === 1)
+                ids.push(first + 2);
+            root.wsOverride = { ids: ids, active: first + step % 3 };
+            step += 1;
+            root.wsSpamLeft -= 1;
+            if (root.wsSpamLeft > 0)
+                return;
+            stop();
+            root.wsOverride = null;
         }
     }
 
@@ -127,17 +168,20 @@ Scope {
                 return laterales.instances.map(w => `${w.screen.name}:${w.reservation}`).join(" ");
             }
 
+            // No se llama `fake`: adentro del delegate de Variants ese nombre
+            // sería la propiedad `fake` de la propia MaquetaA (binding loop).
             FakeData {
-                id: fake
+                id: fakeData
             }
 
             MaquetaA {
                 id: a
                 screen: root.screen
-                fake: fake
+                fake: fakeData
                 shown: root.variant === "a"
                 pinned: root.pinned
                 reserve: root.reserve
+                wsOverride: root.wsOverride
             }
             // La A tiene una píldora por monitor: en los laterales solo con
             // los workspaces, sin reveal, con la misma reserva.
@@ -151,7 +195,7 @@ Scope {
 
                     screen: modelData
                     main: false
-                    fake: fake
+                    fake: fakeData
                     shown: root.variant === "a"
                     reserve: root.reserve
                 }
@@ -159,7 +203,7 @@ Scope {
             MaquetaB {
                 id: b
                 screen: root.screen
-                fake: fake
+                fake: fakeData
                 shown: root.variant === "b"
                 pinned: root.pinned
                 reserve: root.reserve
@@ -167,7 +211,7 @@ Scope {
             MaquetaC {
                 id: c
                 screen: root.screen
-                fake: fake
+                fake: fakeData
                 shown: root.variant === "c"
                 pinned: root.pinned
                 reserve: root.reserve
