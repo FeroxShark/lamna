@@ -436,7 +436,8 @@ Scope {
             // cambiar de fuente cambian las letras, y nada se mueve de lugar.
             readonly property int rowHeight: Theme.space.xxl + Theme.space.lg
             readonly property int tableWidth: cardWidth - cardPad * 2
-            readonly property int tableHeight: Theme.space.xxl * 15 + Theme.space.sm
+            // La suma de los altos de las filas de Table.
+            readonly property int tableHeight: Theme.space.xxl * 12 + Theme.space.lg * 3 + Theme.space.xl
 
             x: Theme.shadowMargin
             y: Theme.shadowMargin + Motion.offsetAt(reveal.value)
@@ -492,7 +493,7 @@ Scope {
                             font: Theme.type.title
                         }
                         Label {
-                            text: "Girá la ruedita o tocá una fuente: todo el shell cambia en el momento."
+                            text: "Girá la ruedita o tocá una fuente. La de A es la que usa todo el shell."
                             color: Theme.textMuted
                         }
                     }
