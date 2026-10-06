@@ -1,18 +1,22 @@
 import QtQuick
 import qs.theme
+import qs.services as Services
 
-// Workspaces y el toggle de apps en segundo plano.
+// Workspaces (reales, los del monitor `output`) y el toggle de apps en
+// segundo plano.
 Row {
     id: root
 
     required property FakeData fake
+    // Nombre de la salida cuyos workspaces se muestran (screen.name).
+    required property string output
 
     spacing: Theme.space.xs
 
     Workspaces {
-        count: root.fake.workspaceCount
-        current: root.fake.workspace
-        onPicked: index => root.fake.workspace = index
+        ids: Services.Workspaces.of(root.output).ids
+        current: Services.Workspaces.of(root.output).active
+        onPicked: id => Services.Workspaces.goTo(id)
     }
     IconButton {
         icon: "apps"

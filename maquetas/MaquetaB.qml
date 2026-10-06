@@ -68,6 +68,7 @@ MaquetaWindow {
             id: left
 
             fake: root.fake
+            output: root.screen.name
             x: root.pad
             y: root.pad
         }
