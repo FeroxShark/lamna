@@ -62,11 +62,11 @@ QtObject {
         for (const t of targets) {
             const opened = t.shown === false;
             if (opened)
-                steps.push({ begin: () => t.shown = true, done: elapsed => elapsed >= openWaitMs });
+                steps.push(_showStep(t, true));
             steps.push(_spamStep(t, false, spamSeconds));
             steps.push(_spamStep(t, true, reducedSeconds));
             if (opened)
-                steps.push({ begin: () => t.shown = false, done: () => true });
+                steps.push(_showStep(t, false));
         }
         _steps = steps;
         _begin();
@@ -77,8 +77,33 @@ QtObject {
         return targets.length * (spamSeconds + reducedSeconds + 2) + 1;
     }
 
+    // Abre o cierra el objetivo y mide los frames mientras tanto.
+    function _showStep(t: var, open: bool): var {
+        const result = { kind: open ? "abrir" : "cerrar", name: t.spamName };
+        let slowBefore = 0;
+        return {
+            begin: () => {
+                stats.beginSession();
+                slowBefore = Debug.slowCount;
+                t.shown = open;
+            },
+            done: elapsed => {
+                if (elapsed < openWaitMs)
+                    return false;
+                Object.assign(result, {
+                    frames: stats.sessionFrames,
+                    dropped: stats.sessionDropped,
+                    worstMs: stats.sessionWorstMs,
+                    slow: Debug.slowCount - slowBefore
+                });
+                _results.push(result);
+                return true;
+            }
+        };
+    }
+
     function _spamStep(t: var, reduced: bool, seconds: real): var {
-        const result = { name: t.spamName, reduced: reduced, seconds: seconds };
+        const result = { kind: "spam", name: t.spamName, reduced: reduced, seconds: seconds };
         let slowBefore = 0;
         return {
             begin: () => {
@@ -132,15 +157,21 @@ QtObject {
         const lines = ["Checklist §11: lo automático"];
         let failed = 0;
         for (const r of _results) {
+            const frames = `${r.dropped} frames perdidos de ${r.frames} (peor ${r.worstMs.toFixed(2)} ms), ${r.slow} operaciones lentas`;
+            if (r.kind !== "spam") {
+                const shownOk = r.dropped === 0 && r.slow === 0;
+                if (!shownOk)
+                    failed += 1;
+                lines.push(`[${shownOk ? "ok" : "FALLA"}] ${r.kind} ${r.name}: ${frames}`);
+                continue;
+            }
             const ok = r.quiet && r.maxStep <= maxStepAllowed && r.dropped === 0 && r.slow === 0;
             if (!ok)
                 failed += 1;
             const mode = r.reduced ? " con reducedMotion" : "";
             lines.push(`[${ok ? "ok" : "FALLA"}] spam ${r.name}${mode} (${spamPerSecond}/s, ${r.seconds} s): `
                 + `saltoMax ${r.maxStep.toFixed(3)} (límite ${maxStepAllowed}), `
-                + `${r.quiet ? "termina cerrado y quieto" : "NO quedó quieto"}, `
-                + `${r.dropped} frames perdidos de ${r.frames} (peor ${r.worstMs.toFixed(2)} ms), `
-                + `${r.slow} operaciones lentas`);
+                + `${r.quiet ? "termina cerrado y quieto" : "NO quedó quieto"}, ${frames}`);
         }
         const exits = [["snappy", Motion.snappyExit], ["smooth", Motion.smoothExit], ["gentle", Motion.gentleExit]];
         const exitsOk = exits.every(([name, exit]) => exit.response < Motion.token(name).response);
