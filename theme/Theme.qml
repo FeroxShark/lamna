@@ -206,8 +206,22 @@ Singleton {
     // inmediato, y uno que el probador ya cargó no se lee de nuevo.
     FontLoader {
         id: fontFile
-        source: root.tuning.font.file !== "" ? root.fontUrl(root.tuning.font.file) : ""
     }
+    // Al volver a una fuente del sistema el FontLoader se queda con el último
+    // archivo: vaciarle `source` lo hace intentar cargar "", que da un warning
+    // y traba el hilo de UI unos 16 ms.
+    function _loadFontFile() {
+        if (tuning.font.file !== "")
+            fontFile.source = fontUrl(tuning.font.file);
+    }
+    Connections {
+        target: root.tuning.font
+
+        function onFileChanged() {
+            root._loadFontFile();
+        }
+    }
+    Component.onCompleted: _loadFontFile()
 
     // --- Valores ajustables en vivo ---------------------------------------
 
