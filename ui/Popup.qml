@@ -31,6 +31,9 @@ Item {
     property real padding: Theme.space.md
     property color material: Theme.material.thick
     property real radius: Theme.radius.lg
+    // Resortes de entrada y de salida.
+    property SpringToken token: Motion.smooth
+    property SpringToken exitToken: Motion.smoothExit
 
     // 0 = cerrado, 1 = abierto.
     readonly property real progress: reveal.value
@@ -123,7 +126,7 @@ Item {
 
     Spring {
         id: reveal
-        token: root.open ? Motion.smooth : Motion.smoothExit
+        token: root.open ? root.token : root.exitToken
         to: root.open ? 1 : 0
         fade: true
     }

@@ -18,6 +18,9 @@ Item {
 
     property real radius: Theme.radius.sm
     property real padding: Theme.space.sm
+    // Resorte del hover y del press, y el de soltar.
+    property SpringToken token: Motion.snappy
+    property SpringToken exitToken: Motion.snappyExit
 
     readonly property bool hovered: area.containsMouse
     // Con el mouse adentro y el botón apretado, o con Espacio/Enter apretado.
@@ -59,19 +62,19 @@ Item {
 
     Spring {
         id: hover
-        token: root.hovered ? Motion.snappy : Motion.hoverLeave
+        token: root.hovered ? root.token : Motion.hoverLeave
         to: root.hovered ? 1 : 0
         fade: true
     }
     Spring {
         id: press
-        token: root.pressed ? Motion.snappy : Motion.snappyExit
+        token: root.pressed ? root.token : root.exitToken
         to: root.pressed ? 1 : 0
         fade: true
     }
     Spring {
         id: focusRing
-        token: Motion.snappy
+        token: root.token
         to: root.activeFocus ? 1 : 0
         fade: true
     }

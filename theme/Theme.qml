@@ -38,6 +38,8 @@ Singleton {
     // Capas de feedback de Pressable (§4). Se suman: presionado = hover + press.
     readonly property color hoverTint: alpha("#ffffff", tuning.feedback.hover)
     readonly property color pressTint: alpha("#ffffff", tuning.feedback.press)
+    // Riel de un Slider (la parte sin llenar).
+    readonly property color track: alpha("#ffffff", tuning.feedback.track)
 
     // --- Materiales (§6.1) ------------------------------------------------
 
@@ -150,6 +152,7 @@ Singleton {
         property JsonObject feedback: JsonObject {
             property real hover: 0.08
             property real press: 0.08
+            property real track: 0.16
         }
         property JsonObject text: JsonObject {
             property real primary: 0.95
