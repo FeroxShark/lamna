@@ -5,6 +5,8 @@
 #
 #   ./run.sh                          lanza el shell
 #   ./run.sh ipc call debug overlay   le habla al shell que ya está corriendo
+#   ./run.sh checklist                corre el checklist de SMOOTHNESS §11
+#                                     contra el shell que ya está corriendo
 #
 # Cualquier variable de abajo se puede pisar al invocarlo:
 #   SHELL_DEBUG_OVERLAY=1 QSG_INFO=1 ./run.sh
@@ -32,5 +34,9 @@ export SHELL_LAB="${SHELL_LAB:-0}"
 
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
+
+if [[ "${1:-}" == checklist ]]; then
+    exec "$repo/debug/checklist.sh"
+fi
 
 exec qs -p "$repo" "$@"
