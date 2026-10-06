@@ -35,6 +35,15 @@ export SHELL_LAB="${SHELL_LAB:-0}"
 # 1 = arrancar con el probador de fuentes abierto (debug/FontLab.qml).
 export SHELL_FONTS="${SHELL_FONTS:-0}"
 
+# Maqueta del elemento siempre visible que se muestra (maquetas/, Fase 3):
+# a, b o c. Vacía = ninguna; se puede elegir después con
+# `./run.sh ipc call maqueta set a|b|c|off`.
+export SHELL_MAQUETA="${SHELL_MAQUETA:-}"
+
+# 0 = la maqueta no reserva su franja (las ventanas no se corren). Para
+# probarla sin mover las ventanas del escritorio.
+export SHELL_MAQUETA_RESERVE="${SHELL_MAQUETA_RESERVE:-1}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 

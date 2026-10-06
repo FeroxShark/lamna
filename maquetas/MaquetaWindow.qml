@@ -1,0 +1,144 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs.motion
+import qs.theme
+
+// Ventana de una maqueta del elemento siempre visible (CLAUDE.md §6, Fase 3).
+// Las tres variantes heredan de acá: la ventana, la zona que recibe el mouse,
+// la ruedita del volumen y los dos resortes (reveal y presencia).
+//
+// Las tres están instanciadas y mapeadas desde el arranque. La que no está
+// elegida es transparente, con máscara de input vacía y sin zona exclusiva:
+// cambiar de variante y revelar son solo resortes, nada se crea al hover.
+//
+// La variante pone su contenido como hijos y define `restZone` y `openZone`:
+// el rectángulo (en coordenadas de la ventana) que recibe el mouse en reposo
+// y revelada. La zona en reposo tiene que llegar hasta el borde de la
+// pantalla, así que tirar el mouse contra el borde también revela.
+PanelWindow {
+    id: root
+
+    required property FakeData fake
+    // Es la variante elegida.
+    property bool shown: false
+    // Revelada aunque el mouse no esté: para probar por IPC.
+    property bool pinned: false
+    // Reserva la franja del elemento en reposo para que las ventanas no lo tapen.
+    property bool reserve: true
+    // Borde de la pantalla donde vive: Qt.TopEdge o Qt.BottomEdge.
+    property int edge: Qt.TopEdge
+    // Lo que ocupa el elemento en reposo, medido desde su borde de la ventana.
+    property real restExtent: 0
+    property rect restZone
+    property rect openZone
+
+    readonly property bool revealed: shown && (hover.hovered || pinned)
+    // 0 = reposo, 1 = revelada. Puede pasarse un poco de 1 por el rebote.
+    readonly property real progress: reveal.value
+    // Lo revelado que no es vidrio (controles) aparece cuando el vidrio ya
+    // les hizo lugar: el cuadrado del progreso tarda en arrancar.
+    readonly property real contentFade: Math.pow(Math.max(0, Math.min(1, progress)), 2)
+    // 0 = variante no elegida, 1 = a la vista.
+    readonly property real presence: presenceSpring.value
+    readonly property bool animating: reveal.running || presenceSpring.running
+    // Veces que el mouse real entró en la zona: si queda en 0, el input no llega.
+    property int hovers: 0
+
+    readonly property bool top: edge === Qt.TopEdge
+    // Separación del elemento con el borde de la pantalla.
+    readonly property int edgeGap: Theme.space.md
+    // Lo que la zona revelada se estira alrededor del vidrio, para que salir
+    // por un pelo no la cierre.
+    readonly property int slack: Theme.space.lg
+
+    default property alias content: stage.data
+
+    // y de algo de alto `h` que está a `d` del borde.
+    function fromEdge(d: real, h: real): real {
+        return top ? d : height - d - h;
+    }
+    // Zona de ancho `w` centrada, que va desde el borde de la pantalla hasta
+    // `depth` hacia adentro.
+    function edgeRect(w: real, depth: real): rect {
+        return Qt.rect(Math.round((width - w) / 2), top ? 0 : height - depth, Math.round(w), Math.ceil(depth));
+    }
+    function lerp(a: real, b: real, t: real): real {
+        return a + (b - a) * t;
+    }
+    function mix(a: color, b: color, t: real): color {
+        const k = Math.max(0, Math.min(1, t));
+        return Qt.rgba(lerp(a.r, b.r, k), lerp(a.g, b.g, k), lerp(a.b, b.b, k), lerp(a.a, b.a, k));
+    }
+    // Alineado al píxel solo cuando está quieto (SMOOTHNESS §5).
+    function px(v: real): real {
+        return animating ? v : Math.round(v);
+    }
+
+    color: "transparent"
+    exclusionMode: ExclusionMode.Normal
+    exclusiveZone: shown && reserve ? Math.ceil(edgeGap + restExtent) : 0
+    mask: Region {
+        item: root.shown ? zone : null
+    }
+    WlrLayershell.namespace: "shell-maqueta"
+    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    anchors.top: top
+    anchors.bottom: !top
+
+    Spring {
+        id: reveal
+        token: root.revealed ? Motion.smooth : Motion.smoothExit
+        to: root.revealed ? 1 : 0
+    }
+    Spring {
+        id: presenceSpring
+        token: root.shown ? Motion.gentle : Motion.gentleExit
+        to: root.shown ? 1 : 0
+        fade: true
+    }
+
+    Item {
+        anchors.fill: parent
+
+        // La máscara deja entrar el mouse solo en la zona, así que esto es
+        // "el mouse está en la zona". La zona crece apenas se revela y se
+        // achica apenas se cierra: no depende de cómo va la animación.
+        HoverHandler {
+            id: hover
+            onHoveredChanged: {
+                if (hovered)
+                    root.hovers += 1;
+            }
+        }
+        // El gesto firma: la ruedita sobre el shell mueve el volumen.
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => root.fake.nudgeVolume(event.angleDelta.y / 120)
+        }
+
+        Item {
+            id: zone
+
+            readonly property rect r: root.revealed ? root.openZone : root.restZone
+
+            x: r.x
+            y: r.y
+            width: r.width
+            height: r.height
+        }
+
+        // Al elegirla entra desde su borde; al dejarla vuelve a él.
+        Item {
+            id: stage
+
+            anchors.fill: parent
+            opacity: Math.max(0, Math.min(1, root.presence))
+
+            transform: Translate {
+                y: (root.top ? -1 : 1) * Motion.offsetAt(root.presence)
+            }
+        }
+    }
+}

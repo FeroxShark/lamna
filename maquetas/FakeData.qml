@@ -8,7 +8,8 @@ QtObject {
     id: root
 
     readonly property int workspaceCount: 5
-    property int workspace: 1
+    // Índice del workspace activo, desde 0.
+    property int workspace: 0
     // El toggle de apps en segundo plano.
     property bool backgroundApps: false
     // De 0 a 1.

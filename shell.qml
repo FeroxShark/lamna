@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.debug
+import qs.maquetas
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
@@ -24,6 +25,11 @@ ShellRoot {
     FontLab {
         screen: root.mainScreen
         overlay: debugOverlay
+    }
+
+    // Fase 3: las maquetas del elemento siempre visible (SHELL_MAQUETA).
+    Maquetas {
+        screen: root.mainScreen
     }
 
     LazyLoader {
