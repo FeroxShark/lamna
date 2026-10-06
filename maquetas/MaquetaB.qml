@@ -7,7 +7,7 @@ import qs.ui
 //
 // En reposo, una píldora de vidrio fino con la hora y la fecha, flotando
 // abajo al centro. Al pasar el mouse se espesa y de atrás suyo salen dos
-// cápsulas, una para cada lado: workspaces y apps a la izquierda, volumen y
+// cápsulas, una de cada costado: workspaces y apps a la izquierda, volumen y
 // apagado a la derecha. No hay una barra: son tres piezas con aire entre
 // ellas. La hora no se mueve.
 MaquetaWindow {
@@ -53,13 +53,16 @@ MaquetaWindow {
     implicitWidth: Math.ceil(openW + (Theme.shadowMargin + slack) * 2)
     implicitHeight: Math.ceil(edgeGap + capH + Theme.shadowMargin + slack)
 
-    // Las cápsulas van antes que la píldora: salen de atrás suyo.
+    // Cada cápsula nace del costado de la píldora que le toca: arranca un
+    // poco más chica y corrida hacia ella. No pasan por detrás de la píldora
+    // porque dos vidrios encimados se oscurecen.
     Capsule {
         id: leftCap
 
         width: root.leftCapW
-        // Del centro de la píldora a su lugar, pegada a la izquierda.
-        x: root.px(root.lerp(root.center - width / 2, root.center - root.pillW / 2 - root.gap - width, root.progress))
+        x: root.px(root.center - root.pillW / 2 - root.gap - width + Motion.offsetAt(root.progress))
+        // El lado que da a la píldora.
+        innerX: width
 
         LeftControls {
             id: left
@@ -73,7 +76,8 @@ MaquetaWindow {
         id: rightCap
 
         width: root.rightCapW
-        x: root.px(root.lerp(root.center - width / 2, root.center + root.pillW / 2 + root.gap, root.progress))
+        x: root.px(root.center + root.pillW / 2 + root.gap - Motion.offsetAt(root.progress))
+        innerX: 0
 
         RightControls {
             id: right
@@ -92,7 +96,7 @@ MaquetaWindow {
         x: root.px(root.center - width / 2)
         y: root.fromEdge(root.edgeGap, height)
         radius: height / 2
-        material: root.mix(Theme.material.thin, Theme.material.regular, root.progress)
+        material: root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress)
 
         Clock {
             id: clock
@@ -106,12 +110,23 @@ MaquetaWindow {
     }
 
     component Capsule: Surface {
+        id: capsule
+
+        // x (en la cápsula) del extremo que da a la píldora: de ahí crece.
+        property real innerX: 0
+
         height: root.capH
         y: root.fromEdge(root.edgeGap, height)
         radius: height / 2
         material: Theme.material.regular
-        opacity: Math.max(0, Math.min(1, root.progress))
+        opacity: root.fadeProgress
         enabled: root.revealed
-        scale: Motion.scaleAt(root.progress)
+
+        transform: Scale {
+            origin.x: capsule.innerX
+            origin.y: capsule.height / 2
+            xScale: Motion.scaleAt(root.progress)
+            yScale: xScale
+        }
     }
 }
