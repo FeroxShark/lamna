@@ -1,0 +1,6 @@
+module qs.services
+singleton Workspaces 1.0 Workspaces.qml
+singleton Audio 1.0 Audio.qml
+singleton Apps 1.0 Apps.qml
+singleton Power 1.0 Power.qml
+singleton Time 1.0 Time.qml
