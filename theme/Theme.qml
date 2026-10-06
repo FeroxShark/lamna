@@ -52,6 +52,10 @@ Singleton {
         readonly property color opaque: root.alpha(root.surface, root.tuning.material.opaque)
     }
 
+    // Esmerilado del vidrio: amplitud del grano fino que Surface suma al
+    // tinte, como fracción del alfa del material (0 = vidrio liso).
+    readonly property real grain: tuning.grain
+
     // --- Forma (§6.2) -----------------------------------------------------
 
     readonly property QtObject radius: QtObject {
@@ -195,6 +199,7 @@ Singleton {
             material: { thin: t.material.thin, regular: t.material.regular, thick: t.material.thick, opaque: t.material.opaque },
             edge: { top: t.edge.top, bottom: t.edge.bottom },
             shadow: t.shadow,
+            grain: t.grain,
             feedback: { hover: t.feedback.hover, press: t.feedback.press, track: t.feedback.track },
             text: { primary: t.text.primary, secondary: t.text.secondary, disabled: t.text.disabled },
             density: t.density,
@@ -238,6 +243,7 @@ Singleton {
             property real bottom: 0.06
         }
         property real shadow: 0.4
+        property real grain: 0.045
         property JsonObject feedback: JsonObject {
             property real hover: 0.08
             property real press: 0.08
