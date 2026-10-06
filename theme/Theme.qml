@@ -7,14 +7,14 @@ import Quickshell.Io
 // Único lugar donde viven color, forma, espaciado, tipografía y materiales
 // (SMOOTHNESS §6). Los componentes usan estos tokens, nunca valores sueltos.
 //
-// Lo que ajusta Ferox (transparencias, opacidades, densidad) sale de
+// Lo que ajusta Ferox (transparencias, opacidades, densidad, fuente) sale de
 // tokens.json, que se recarga solo al guardarlo: no hace falta reiniciar.
 Singleton {
     id: root
 
-    // tokens.json ya se leyó. La entrada del shell espera a esto para no
-    // mostrar un frame con los valores de respaldo.
-    readonly property bool ready: file.loaded
+    // tokens.json ya se leyó y la fuente elegida está cargada. La entrada del
+    // shell espera a esto para no mostrar un frame con los valores de respaldo.
+    readonly property bool ready: file.loaded && fontFile.status !== FontLoader.Loading
 
     // --- Color (§6.4) -----------------------------------------------------
 
@@ -90,8 +90,12 @@ Singleton {
 
     // --- Tipografía (§6.3) ------------------------------------------------
 
-    // Provisoria: la definitiva se elige con el probador de fuentes (Fase 2).
-    property string fontFamily: "Inter"
+    // Sale de tokens.json. La elige Ferox con el probador de fuentes
+    // (debug/FontLab.qml), que la cambia en vivo con setFont() y la guarda con
+    // saveFont().
+    readonly property string fontFamily: tuning.font.family
+    // Carpeta de las fuentes que no están instaladas en el sistema.
+    readonly property string fontDir: Quickshell.shellPath("fonts/candidatas")
     // En 1080p de baja densidad el texto chico necesita el hinting nativo.
     readonly property int textRenderType: Text.NativeRendering
 
@@ -121,17 +125,88 @@ Singleton {
     }
 
     function font(px: int, weight: int): font {
+        return fontFor(fontFamily, px, weight);
+    }
+
+    // Lo mismo con otra familia: para mostrar una fuente que no es la del shell.
+    function fontFor(family: string, px: int, weight: int): font {
         return Qt.font({
-            family: fontFamily,
+            family: family,
             pixelSize: px,
             weight: weight,
+            // Una fuente variable cargada con FontLoader no toma el peso de
+            // `weight`: queda en el de fábrica del archivo. Hay que pedírselo
+            // al eje. A una fuente con un archivo por peso no le cambia nada.
+            variableAxes: { "wght": weight },
             features: { "tnum": 1 }
         });
+    }
+
+    // `font` con otra familia, mismo tamaño y peso.
+    function restyle(font: font, family: string): font {
+        return fontFor(family, font.pixelSize, font.weight);
+    }
+
+    // URL de un archivo de fontDir. Los nombres traen corchetes ("[wght]").
+    function fontUrl(file: string): url {
+        return "file://" + fontDir.split("/").map(encodeURIComponent).join("/") + "/" + encodeURIComponent(file);
     }
 
     // Radio concéntrico: interno = externo − padding.
     function innerRadius(outer: real, padding: real): real {
         return Math.max(0, outer - padding);
+    }
+
+    // --- Fuente en vivo ----------------------------------------------------
+
+    // Cambia la fuente de todo el shell. `file` es su archivo dentro de
+    // fontDir, o "" si está instalada en el sistema. No toca tokens.json: eso
+    // lo hace saveFont().
+    function setFont(family: string, file: string) {
+        tuning.font.file = file;
+        tuning.font.family = family;
+    }
+
+    // Vuelve a la que está guardada.
+    function resetFont() {
+        setFont(savedFont.family, savedFont.file);
+    }
+
+    // Escribe la fuente actual en tokens.json, sin bloquear el hilo de UI.
+    // Avisa con fontSaved() o fontSaveFailed().
+    function saveFont() {
+        _writing = snapshot();
+        file.setText(JSON.stringify(_writing, null, 2) + "\n");
+    }
+
+    signal fontSaved()
+    signal fontSaveFailed(string reason)
+
+    // La que hay en el archivo, y si la que corre es otra.
+    property var savedFont: ({ family: "Inter", file: "" })
+    readonly property bool fontDirty: tuning.font.family !== savedFont.family || tuning.font.file !== savedFont.file
+
+    property var _writing: null
+
+    // Todos los valores como objeto plano, con la forma de tokens.json.
+    function snapshot(): var {
+        const t = tuning;
+        return {
+            material: { thin: t.material.thin, regular: t.material.regular, thick: t.material.thick, opaque: t.material.opaque },
+            edge: { top: t.edge.top, bottom: t.edge.bottom },
+            shadow: t.shadow,
+            feedback: { hover: t.feedback.hover, press: t.feedback.press, track: t.feedback.track },
+            text: { primary: t.text.primary, secondary: t.text.secondary, disabled: t.text.disabled },
+            density: t.density,
+            font: { family: t.font.family, file: t.font.file }
+        };
+    }
+
+    // La fuente elegida, si no es del sistema. Cargar un archivo local es
+    // inmediato, y uno que el probador ya cargó no se lee de nuevo.
+    FontLoader {
+        id: fontFile
+        source: root.tuning.font.file !== "" ? root.fontUrl(root.tuning.font.file) : ""
     }
 
     // --- Valores ajustables en vivo ---------------------------------------
@@ -161,6 +236,11 @@ Singleton {
         }
         // 1.0 = espaciado de la grilla tal cual; menos = más apretado.
         property real density: 1.0
+        property JsonObject font: JsonObject {
+            property string family: "Inter"
+            // Archivo dentro de fontDir; "" = instalada en el sistema.
+            property string file: ""
+        }
     }
 
     FileView {
@@ -169,6 +249,15 @@ Singleton {
         adapter: root.tuning
         watchChanges: true
         onFileChanged: reload()
+        onLoaded: root.savedFont = root.snapshot().font
         onLoadFailed: error => console.warn("Theme: no se pudo leer tokens.json:", FileViewError.toString(error))
+        onSaved: {
+            root.savedFont = root._writing.font;
+            root.fontSaved();
+        }
+        onSaveFailed: error => {
+            console.warn("Theme: no se pudo guardar tokens.json:", FileViewError.toString(error));
+            root.fontSaveFailed(FileViewError.toString(error));
+        }
     }
 }
