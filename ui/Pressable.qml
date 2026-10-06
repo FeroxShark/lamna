@@ -93,6 +93,15 @@ Item {
         anchors.fill: parent
         scale: Motion.pressAt(press.value)
 
+        Item {
+            id: holder
+
+            anchors.fill: parent
+        }
+
+        // Las capas de feedback van encima del contenido: si el contenido
+        // tiene fondo propio (un chip, uno elegido con el acento), debajo
+        // quedarían tapadas.
         Rectangle {
             anchors.fill: parent
             radius: root.radius
@@ -104,12 +113,6 @@ Item {
             radius: root.radius
             color: Theme.pressTint
             opacity: press.value
-        }
-
-        Item {
-            id: holder
-
-            anchors.fill: parent
         }
 
         // Foco de teclado: el mismo anillo en todo el shell.
