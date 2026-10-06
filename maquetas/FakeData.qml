@@ -2,14 +2,11 @@ import QtQuick
 import Quickshell
 
 // Datos de mentira para las maquetas (CLAUDE.md §6, Fase 3): todavía no hay
-// servicios. Lo único real es la hora. Las tres variantes comparten una sola
+// servicios. Lo real es la hora y los workspaces (services/Workspaces). Las tres variantes comparten una sola
 // instancia, así que al cambiar de variante el estado no se pierde.
 QtObject {
     id: root
 
-    readonly property int workspaceCount: 5
-    // Índice del workspace activo, desde 0.
-    property int workspace: 0
     // El toggle de apps en segundo plano.
     property bool backgroundApps: false
     // De 0 a 1.
