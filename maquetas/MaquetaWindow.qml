@@ -78,9 +78,15 @@ PanelWindow {
         return animating ? v : Math.round(v);
     }
 
+    // El hueco entre el elemento y las ventanas es el mismo que con el borde
+    // de la pantalla (edgeGap). Hyprland suma sus gaps_out a lo reservado, así
+    // que se descuentan; si ya son más grandes que ese hueco, no se reserva
+    // de más.
+    readonly property int reservation: Math.max(0, Math.ceil(edgeGap + restExtent + edgeGap - HyprlandGaps.at(edge)))
+
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
-    exclusiveZone: shown && reserve ? Math.ceil(edgeGap + restExtent) : 0
+    exclusiveZone: shown && reserve && HyprlandGaps.ready ? reservation : 0
     mask: Region {
         item: root.shown ? zone : null
     }
