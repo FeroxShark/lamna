@@ -1,4 +1,5 @@
 import QtQuick
+import qs.debug
 import qs.motion
 import qs.theme
 
@@ -33,6 +34,32 @@ Item {
 
     property bool _keyDown: false
 
+    // Mide lo que hace el dueño en onClicked (Debug.active).
+    function _emitClicked() {
+        if (!Debug.active) {
+            clicked();
+            return;
+        }
+        const t0 = Debug.desde();
+        clicked();
+        Debug.hasta("Pressable.clicked", t0, _label);
+    }
+
+    // Para el log: el objectName, o el texto del primer hijo que tenga.
+    function _label(): string {
+        if (objectName)
+            return objectName;
+        const pending = [holder];
+        while (pending.length > 0) {
+            const item = pending.shift();
+            if (item !== holder && typeof item.text === "string" && item.text !== "")
+                return `"${item.text}"`;
+            for (const child of item.children)
+                pending.push(child);
+        }
+        return "sin nombre";
+    }
+
     function _isActionKey(key: int): bool {
         return key === Qt.Key_Space || key === Qt.Key_Return || key === Qt.Key_Enter;
     }
@@ -53,7 +80,7 @@ Item {
             return;
         _keyDown = false;
         event.accepted = true;
-        clicked();
+        _emitClicked();
     }
     onActiveFocusChanged: {
         if (!activeFocus)
@@ -62,12 +89,14 @@ Item {
 
     Spring {
         id: hover
+        objectName: "Pressable.hover"
         token: root.hovered ? root.token : Motion.hoverLeave
         to: root.hovered ? 1 : 0
         fade: true
     }
     Spring {
         id: press
+        objectName: "Pressable.press"
         token: root.pressed ? root.token : root.exitToken
         to: root.pressed ? 1 : 0
         fade: true
@@ -86,7 +115,7 @@ Item {
         width: Math.max(parent.width, Theme.hitTarget)
         height: Math.max(parent.height, Theme.hitTarget)
         hoverEnabled: true
-        onClicked: root.clicked()
+        onClicked: root._emitClicked()
     }
 
     Item {

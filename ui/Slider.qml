@@ -1,4 +1,5 @@
 import QtQuick
+import qs.debug
 import qs.motion
 import qs.theme
 
@@ -57,12 +58,18 @@ Item {
         _dragFraction = Math.max(0, Math.min(1, (mouseX - _grab - _thumbSize / 2) / _travel));
         const v = _snap(from + _dragFraction * (to - from));
         if (v !== value)
-            moved(v);
+            _emitMoved(v);
     }
     function _nudge(steps: int) {
         const v = _snap(value + steps * step);
         if (v !== value)
-            moved(v);
+            _emitMoved(v);
+    }
+    // Mide lo que hace el dueño en onMoved (Debug.active).
+    function _emitMoved(v: real) {
+        const t0 = Debug.desde();
+        moved(v);
+        Debug.hasta("Slider.moved", t0, objectName);
     }
 
     implicitWidth: Theme.space.xxl * 6
@@ -83,6 +90,7 @@ Item {
     // puntero; al soltar, el valor redondeado.
     Spring {
         id: pos
+        objectName: "Slider.thumb"
         token: Motion.snappy
         to: root._dragging ? root._dragFraction : root._fraction
     }

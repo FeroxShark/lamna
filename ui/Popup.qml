@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.debug
 import qs.motion
 import qs.theme
 
@@ -54,9 +55,11 @@ Item {
     function place() {
         if (!origin || !parent)
             return;
+        const t0 = Debug.desde();
         const p = origin.mapToItem(parent, 0, 0);
         _left = p.x;
         _top = p.y;
+        Debug.hasta("Popup.place", t0, objectName);
     }
 
     // Esquina del origen, en coordenadas del padre.
@@ -126,6 +129,7 @@ Item {
 
     Spring {
         id: reveal
+        objectName: root.objectName ? `Popup ${root.objectName}` : "Popup"
         token: root.open ? root.token : root.exitToken
         to: root.open ? 1 : 0
         fade: true
