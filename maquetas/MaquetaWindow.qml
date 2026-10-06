@@ -54,9 +54,9 @@ PanelWindow {
     // Separación del elemento con el borde de la pantalla. Chica: cada píxel
     // que el elemento no usa lo ganan las ventanas en alto.
     readonly property int edgeGap: Theme.space.xs
-    // Separación del elemento con las ventanas: la misma que hay entre dos
-    // ventanas vecinas de Hyprland.
-    readonly property int windowGap: HyprlandGaps.windowGap
+    // Separación del elemento con las ventanas: la misma que con el borde,
+    // así el elemento queda centrado en su franja (Ferox, 2026-10-06).
+    readonly property int windowGap: edgeGap
     // Lo que la zona revelada se estira alrededor del vidrio, para que salir
     // por un pelo no la cierre.
     readonly property int slack: Theme.space.lg
@@ -84,8 +84,10 @@ PanelWindow {
         return animating ? v : Math.round(v);
     }
 
-    // Hyprland suma sus gaps_out a lo reservado, así que se descuentan; si ya
-    // son más grandes que windowGap, no se reserva de más.
+    // Hyprland suma sus gaps_out a lo reservado, así que se descuentan. Si
+    // gaps_out ya es más grande que edgeGap + alto + windowGap, la zona
+    // exclusiva no puede ser negativa: queda en 0 y el hueco de abajo lo
+    // decide Hyprland (sale más grande que windowGap).
     readonly property int reservation: Math.max(0, Math.ceil(edgeGap + restExtent + windowGap - HyprlandGaps.at(edge)))
 
     color: "transparent"
