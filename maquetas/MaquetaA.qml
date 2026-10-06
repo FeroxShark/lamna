@@ -2,6 +2,7 @@ import QtQuick
 import qs.motion
 import qs.theme
 import qs.ui
+import qs.launcher
 import qs.services as Services
 
 // Maqueta A: píldora arriba que crece a barra, una por monitor.
@@ -14,6 +15,13 @@ import qs.services as Services
 // están en su lugar y el vidrio los va descubriendo. En los laterales no se
 // revela: solo los workspaces. El alto es el mismo en todas, así la reserva
 // es igual y las ventanas quedan alineadas entre pantallas.
+//
+// En el principal, además, la pastilla es el launcher: al abrirlo
+// (Launcher.open) el mismo vidrio crece hacia abajo y a los costados hasta
+// ser el panel del buscador, y el reloj y los workspaces se apagan mientras
+// aparecen el campo y la lista; al cerrar vuelve a la pastilla. La ventana
+// ya tiene el alto del launcher abierto, así que abrir es solo mover
+// resortes.
 MaquetaWindow {
     id: root
 
@@ -37,6 +45,49 @@ MaquetaWindow {
     // wsspam de Maquetas); null = los de Hyprland.
     property var wsOverride: null
     readonly property var ws: wsOverride ?? Services.Workspaces.of(root.screen.name)
+
+    // --- Launcher (solo en el principal) ----------------------------------
+
+    readonly property bool launcherOn: main && shown && Launcher.open
+    readonly property int launcherW: Theme.space.xxl * 18
+    // 0 = pastilla, 1 = panel del launcher. Puede pasarse de 1 por el rebote.
+    readonly property real lProgress: launcherSpring.value
+    readonly property real lFade: Math.max(0, Math.min(1, Motion.reducedMotion ? launcherFade.value : lProgress))
+    readonly property bool launcherAnimating: launcherSpring.running || launcherFade.running || launcherPanel.animating
+
+    Spring {
+        id: launcherSpring
+        objectName: "launcher"
+        token: root.launcherOn ? Motion.smooth : Motion.smoothExit
+        to: root.launcherOn ? 1 : 0
+    }
+    Spring {
+        id: launcherFade
+        token: launcherSpring.token
+        to: launcherSpring.to
+        fade: true
+    }
+    held: launcherOn
+    heldZone: edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight)
+    extraAnimating: launcherAnimating
+
+    // Le avisa al estado si hay algo moviéndose y mide el salto más grande
+    // de progreso entre dos frames (para `launcher status` y el checklist).
+    Binding {
+        target: Launcher
+        property: "animating"
+        value: root.launcherAnimating
+        when: root.main
+    }
+    FrameAnimation {
+        property real last: 0
+
+        running: root.main && root.launcherAnimating
+        onTriggered: {
+            Launcher.maxStep = Math.max(Launcher.maxStep, Math.abs(root.lProgress - last));
+            last = root.lProgress;
+        }
+    }
 
     // Lo que se mide pasa por un resorte: si cambia la fuente o la fecha, la
     // píldora se acomoda en vez de saltar. El ancho de los workspaces ya
@@ -79,17 +130,43 @@ MaquetaWindow {
     // por frame). Lo que recibe input lo decide la máscara.
     anchors.left: true
     anchors.right: true
-    implicitHeight: Math.ceil(edgeGap + barH + Theme.shadowMargin + slack)
+    // El principal deja lugar al launcher abierto desde el arranque: cambiar
+    // el tamaño de la ventana al abrir sería un reconfigure del compositor.
+    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, main ? launcherPanel.maxHeight : 0) + Theme.shadowMargin)
 
     Surface {
         id: bar
 
-        width: root.lerp(root.restW, root.openW, root.progress)
-        height: root.px(root.barH)
+        width: root.lerp(root.lerp(root.restW, root.openW, root.progress), root.launcherW, root.lProgress)
+        height: root.px(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress))
         x: root.px((root.width - width) / 2)
         y: root.px(root.fromEdge(root.edgeGap, height))
-        radius: height / 2
-        material: root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress)
+        // Pastilla: redonda. Launcher: el radio grande de los paneles.
+        radius: root.lerp(height / 2, Theme.radius.xl, root.lFade)
+        material: root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.lFade)
+    }
+
+    // El launcher, centrado en el vidrio y recortado a él: el vidrio lo
+    // descubre al crecer.
+    Item {
+        x: bar.x
+        y: bar.y
+        width: bar.width
+        height: bar.height
+        clip: true
+        visible: root.main
+
+        LauncherPanel {
+            id: launcherPanel
+
+            x: Math.round((parent.width - width) / 2)
+            y: 0
+            width: root.launcherW
+            fieldHeight: root.barH
+            radius: Theme.radius.xl
+            opacity: root.lFade * root.lFade
+            enabled: root.launcherOn
+        }
     }
 
     // Los controles quedan quietos en su lugar final: el vidrio, al crecer,
@@ -132,6 +209,8 @@ MaquetaWindow {
         ids: root.ws.ids
         current: root.ws.active
         onPicked: id => Services.Workspaces.goTo(id)
+        opacity: 1 - root.lFade
+        enabled: !root.launcherOn
         x: root.px(root.restX + root.restPad)
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
@@ -143,6 +222,7 @@ MaquetaWindow {
 
         fake: root.fake
         visible: root.main
+        opacity: 1 - root.lFade
         width: implicitWidth
         height: implicitHeight
         x: root.px(workspaces.x + workspaces.width + root.wsGap)

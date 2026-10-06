@@ -3,6 +3,7 @@ import Quickshell
 import qs.debug
 import qs.maquetas
 import qs.captura
+import qs.launcher
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
@@ -35,6 +36,10 @@ ShellRoot {
 
     // Fase 4: selector de capturas (ipc call captura iniciar).
     Captura {}
+
+    // Launcher (ipc call launcher toggle): la vista vive en la pastilla de
+    // la maqueta A del principal; acá solo el IPC.
+    LauncherIpc {}
 
     LazyLoader {
         active: Quickshell.env("SHELL_DEMO") === "1"
