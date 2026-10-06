@@ -73,6 +73,8 @@ MaquetaWindow {
 
     // Le avisa al estado si hay algo moviéndose y mide el salto más grande
     // de progreso entre dos frames (para `launcher status` y el checklist).
+    // Con reducedMotion el resorte que mueve salta al destino a propósito:
+    // ahí lo que se ve es el fade, y es eso lo que se mide.
     Binding {
         target: Launcher
         property: "animating"
@@ -84,8 +86,8 @@ MaquetaWindow {
 
         running: root.main && root.launcherAnimating
         onTriggered: {
-            Launcher.maxStep = Math.max(Launcher.maxStep, Math.abs(root.lProgress - last));
-            last = root.lProgress;
+            Launcher.maxStep = Math.max(Launcher.maxStep, Math.abs(root.lFade - last));
+            last = root.lFade;
         }
     }
 
