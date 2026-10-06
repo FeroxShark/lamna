@@ -9,7 +9,7 @@ import qs.ui
 // En reposo no hay vidrio ni barra: solo la hora grande y la fecha, arriba al
 // centro, apoyadas sobre el fondo con una sombra suave para leerse. Al
 // acercar el mouse el vidrio se condensa alrededor de la hora y se estira
-// hacia abajo en una tarjeta, y los controles bajan desde abajo de la hora.
+// hacia abajo en una tarjeta; los controles bajan con su borde de abajo.
 // La hora no se mueve.
 MaquetaWindow {
     id: root
@@ -63,7 +63,7 @@ MaquetaWindow {
         y: root.edgeGap
         radius: Theme.radius.xl
         material: Theme.material.regular
-        opacity: Math.max(0, Math.min(1, root.progress))
+        opacity: root.fadeProgress
     }
 
     Clock {
@@ -71,6 +71,8 @@ MaquetaWindow {
 
         fake: root.fake
         stacked: true
+        // Sin vidrio atrás, la fecha atenuada no se lee sobre un fondo claro.
+        dateColor: Theme.text
         width: implicitWidth
         height: implicitHeight
         x: Math.round((root.width - width) / 2)
@@ -83,31 +85,38 @@ MaquetaWindow {
             shadowEnabled: true
             shadowColor: Theme.shadow
             shadowBlur: 1
-            blurMax: Theme.shadowBlur
+            // Más cerrada que la del vidrio: tiene que recortar la letra.
+            blurMax: Theme.shadowMargin
             shadowVerticalOffset: 0
             shadowHorizontalOffset: 0
-            shadowOpacity: 1 - Math.max(0, Math.min(1, root.progress))
+            shadowOpacity: 1 - root.fadeProgress
         }
     }
 
-    Row {
-        id: controls
-
-        x: Math.round((root.width - width) / 2)
-        y: Math.round(root.edgeGap + root.pad + clockH.value + root.gap)
-        spacing: Theme.space.md
+    // Los controles van pegados al borde de abajo de la tarjeta: bajan con
+    // él desde abajo de la hora. Lo que todavía no entra en la tarjeta no se ve.
+    Item {
+        x: card.x
+        y: card.y
+        width: card.width
+        height: card.height
+        clip: true
         opacity: root.contentFade
         enabled: root.revealed
 
-        transform: Translate {
-            y: -Motion.offsetAt(root.progress)
-        }
+        Row {
+            id: controls
 
-        LeftControls {
-            fake: root.fake
-        }
-        RightControls {
-            fake: root.fake
+            x: Math.round((root.width - width) / 2) - parent.x
+            y: root.px(parent.height - root.pad - height)
+            spacing: Theme.space.md
+
+            LeftControls {
+                fake: root.fake
+            }
+            RightControls {
+                fake: root.fake
+            }
         }
     }
 }
