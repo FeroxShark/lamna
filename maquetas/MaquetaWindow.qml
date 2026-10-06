@@ -26,6 +26,9 @@ PanelWindow {
     property bool pinned: false
     // Reserva la franja del elemento en reposo para que las ventanas no lo tapen.
     property bool reserve: true
+    // false = no se revela con el mouse: queda en reposo (los monitores
+    // laterales de la A).
+    property bool expands: true
     // Borde de la pantalla donde vive: Qt.TopEdge o Qt.BottomEdge.
     property int edge: Qt.TopEdge
     // Lo que ocupa el elemento en reposo y revelado, medido desde su borde
@@ -35,7 +38,7 @@ PanelWindow {
     property rect restZone
     property rect openZone
 
-    readonly property bool revealed: shown && (hover.hovered || pinned)
+    readonly property bool revealed: shown && expands && (hover.hovered || pinned)
     // 0 = reposo, 1 = revelada. Puede pasarse un poco de 1 por el rebote.
     readonly property real progress: reveal.value
     // El mismo progreso para opacidades y colores. Con reducedMotion lo que
