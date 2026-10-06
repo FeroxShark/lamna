@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.debug
 import qs.maquetas
+import qs.captura
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
@@ -31,6 +32,9 @@ ShellRoot {
     Maquetas {
         screen: root.mainScreen
     }
+
+    // Fase 4: selector de capturas (ipc call captura iniciar).
+    Captura {}
 
     LazyLoader {
         active: Quickshell.env("SHELL_DEMO") === "1"
