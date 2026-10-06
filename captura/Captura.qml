@@ -74,59 +74,113 @@ Scope {
 
     // --- Realce ------------------------------------------------------------
 
-    // Cuatro resortes para el rect del realce. `snappy` para pasar de una
-    // ventana a otra. Durante el arrastre siguen al cursor 1:1 (shift).
-    readonly property rect hole: Qt.rect(hx.value, hy.value, hw.value, hh.value)
-    Spring { id: hx; objectName: "captura.x"; token: Motion.snappy; precision: 0.05 }
-    Spring { id: hy; objectName: "captura.y"; token: Motion.snappy; precision: 0.05 }
-    Spring { id: hw; objectName: "captura.w"; token: Motion.snappy; precision: 0.05 }
-    Spring { id: hh; objectName: "captura.h"; token: Motion.snappy; precision: 0.05 }
+    // El realce que viaja: un solo objeto, resorte `snappy` sobre su centro y
+    // su tamaño (los cuatro con el mismo token). Durante el arrastre sigue
+    // al cursor 1:1 (shift).
+    readonly property rect hole: Qt.rect(cx.value - sw.value / 2, cy.value - sh.value / 2, sw.value, sh.value)
+    Spring { id: cx; objectName: "captura.cx"; token: Motion.snappy; precision: 0.05 }
+    Spring { id: cy; objectName: "captura.cy"; token: Motion.snappy; precision: 0.05 }
+    Spring { id: sw; objectName: "captura.w"; token: Motion.snappy; precision: 0.05 }
+    Spring { id: sh; objectName: "captura.h"; token: Motion.snappy; precision: 0.05 }
 
-    // Oscurecido y marco: entran con gentle, salen más rápido (gentleExit).
+    // Crossfade del recorte: la ventana que se deja sigue iluminada y se
+    // apaga mientras la nueva se prende, cada una en su lugar. Así ningún
+    // borde del realce barre el contenido de una ventana; el realce que
+    // viaja solo une las dos. Tres lugares: con hover rápido por varias
+    // ventanas las que se van apagando conviven; si hacen falta más se
+    // recicla la más apagada.
+    readonly property list<rect> slots: [slot0.rect, slot1.rect, slot2.rect]
+    readonly property vector4d lights: Qt.vector4d(_clamp(slot0.value), _clamp(slot1.value), _clamp(slot2.value), 0)
+    function _clamp(v: real): real { return Math.max(0, Math.min(1, v)); }
+    Spring { id: slot0; objectName: "captura.luz0"; property rect rect; token: Motion.snappy; fade: true }
+    Spring { id: slot1; objectName: "captura.luz1"; property rect rect; token: Motion.snappy; fade: true }
+    Spring { id: slot2; objectName: "captura.luz2"; property rect rect; token: Motion.snappy; fade: true }
+    readonly property list<Spring> _slots: [slot0, slot1, slot2]
+
+    // Esquinas del realce y de los huecos: el decoration:rounding de
+    // Hyprland, leído al iniciar. Igual para ventanas, áreas y monitores.
+    property real rounding: 0
+
+    // Oscurecido: entra con gentle al activarse. Al cerrar no se apaga
+    // solo: se va todo junto (congelado y oscurecido) con `exitFade`.
     readonly property real dim: Math.max(0, Math.min(1, dimSpring.value))
     Spring {
         id: dimSpring
         objectName: "captura.dim"
-        token: root.active ? Motion.gentle : Motion.gentleExit
-        to: root.active ? 1 : 0
+        token: Motion.gentle
+        to: root.active || root.state === "closing" ? 1 : 0
         fade: true
-        onSettled: {
-            if (root.state === "closing" && value === 0)
+    }
+    // La luz vuelve despacio (Ferox): más lento que la entrada, con la curva
+    // de entrada (arranca rápido, termina suave) y la duración grande.
+    property real exitFade: 1
+    NumberAnimation {
+        id: exitAnim
+        target: root
+        property: "exitFade"
+        to: 0
+        duration: Motion.large
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Motion.curveEnter
+        onFinished: {
+            if (root.state === "closing")
                 root.state = "idle";
         }
     }
-    // Radio de las esquinas del realce: el de las ventanas (decoration:rounding
-    // de Hyprland, leído al iniciar) sobre una ventana, 0 sobre un área o un
-    // monitor. Viaja con resorte igual que el rect.
-    property real rounding: 0
-    readonly property real holeRadius: Math.max(0, hr.value)
-    Spring { id: hr; objectName: "captura.r"; token: Motion.snappy; precision: 0.05 }
-    readonly property bool animating: hx.running || hy.running || hw.running || hh.running || hr.running || dimSpring.running
+    readonly property bool animating: cx.running || cy.running || sw.running || sh.running || slot0.running || slot1.running || slot2.running || dimSpring.running || exitAnim.running
 
+    onStateChanged: {
+        if (state === "idle") {
+            dimSpring.jump(0);
+            for (const sl of _slots)
+                sl.jump(0);
+        }
+    }
+
+    function _same(a: rect, b: rect): bool {
+        return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+    }
+    // Prende el lugar de `r` (o le da uno) y apaga los demás. "" = ninguno.
+    function _light(r: rect, kind: string, jump: bool) {
+        let chosen = null;
+        if (kind !== "area") {
+            chosen = _slots.find(sl => sl.to === 1 && _same(sl.rect, r)) ?? null;
+            if (!chosen) {
+                chosen = _slots.find(sl => sl.to === 0 && sl.value === 0) ?? _slots.reduce((a, b) => b.value < a.value ? b : a);
+                chosen.rect = r;
+                chosen.jump(0);
+            }
+        }
+        for (const sl of _slots) {
+            sl.to = sl === chosen ? 1 : 0;
+            if (jump)
+                sl.jump(sl.to);
+        }
+    }
     function _setTarget(r: rect, kind: string) {
         target = r;
         targetKind = kind;
-        hx.to = r.x;
-        hy.to = r.y;
-        hw.to = r.width;
-        hh.to = r.height;
-        hr.to = kind === "ventana" ? rounding : 0;
+        cx.to = r.x + r.width / 2;
+        cy.to = r.y + r.height / 2;
+        sw.to = r.width;
+        sh.to = r.height;
+        _light(r, kind, false);
     }
     function _jumpTarget(r: rect, kind: string) {
         _setTarget(r, kind);
-        hx.jump(r.x);
-        hy.jump(r.y);
-        hw.jump(r.width);
-        hh.jump(r.height);
-        hr.jump(hr.to);
+        cx.jump(cx.to);
+        cy.jump(cy.to);
+        sw.jump(sw.to);
+        sh.jump(sh.to);
+        _light(r, kind, true);
     }
     // Durante el arrastre: el destino cambia y el valor se corre lo mismo,
     // así el resorte que todavía viene llegando no agrega lag (§3.6).
     function _dragTarget(r: rect) {
-        hx.shift(r.x - target.x);
-        hy.shift(r.y - target.y);
-        hw.shift(r.width - target.width);
-        hh.shift(r.height - target.height);
+        cx.shift((r.x + r.width / 2) - (target.x + target.width / 2));
+        cy.shift((r.y + r.height / 2) - (target.y + target.height / 2));
+        sw.shift(r.width - target.width);
+        sh.shift(r.height - target.height);
         _setTarget(r, "area");
     }
 
@@ -238,6 +292,7 @@ Scope {
         pressed = false;
         dragging = false;
         state = "closing";
+        exitAnim.restart();
     }
 
     property int pending: 0
@@ -281,8 +336,10 @@ Scope {
             if (root.warmLeft > 0)
                 return;
             running = false;
-            if (root.state === "loading")
+            if (root.state === "loading") {
+                root.exitFade = 1;
                 root.state = "active";
+            }
         }
     }
 
@@ -312,7 +369,7 @@ Scope {
     }
 
     function describe(): string {
-        return `estado=${state} ventanas=${windows.length} monitores=${monitors.length} puntero=${Math.round(px)},${Math.round(py)} target=${targetKind}:${target.x},${target.y},${target.width}x${target.height} realce=${hole.x.toFixed(1)},${hole.y.toFixed(1)},${hole.width.toFixed(1)}x${hole.height.toFixed(1)} radio=${holeRadius.toFixed(1)}/${rounding} oscurecido=${dim.toFixed(3)} animando=${animating} apretado=${pressed} arrastre=${dragging} hovers=${hovers} archivo=${lastFile || "-"} error=${lastError || "-"}`;
+        return `estado=${state} ventanas=${windows.length} monitores=${monitors.length} puntero=${Math.round(px)},${Math.round(py)} target=${targetKind}:${target.x},${target.y},${target.width}x${target.height} realce=${hole.x.toFixed(1)},${hole.y.toFixed(1)},${hole.width.toFixed(1)}x${hole.height.toFixed(1)} radio=${rounding} luces=${lights.x.toFixed(2)},${lights.y.toFixed(2)},${lights.z.toFixed(2)} salida=${exitFade.toFixed(3)} oscurecido=${dim.toFixed(3)} animando=${animating} apretado=${pressed} arrastre=${dragging} hovers=${hovers} archivo=${lastFile || "-"} error=${lastError || "-"}`;
     }
 
     // --- Procesos ---------------------------------------------------------------
