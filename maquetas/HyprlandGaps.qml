@@ -28,6 +28,8 @@ Singleton {
     readonly property int bottom: outer.bottom
     readonly property int left: outer.left
     readonly property int windowGap: inner.top + inner.bottom
+    // Veces que Hyprland recargó la config desde que arrancó el shell.
+    property int reloads: 0
 
     // Hueco del borde donde vive un elemento: Qt.TopEdge o Qt.BottomEdge.
     function at(edge: int): int {
@@ -90,6 +92,7 @@ Singleton {
         function onRawEvent(event: HyprlandEvent) {
             if (event.name !== "configreloaded")
                 return;
+            root.reloads += 1;
             outer.reload();
             inner.reload();
         }
