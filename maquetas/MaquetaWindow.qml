@@ -28,8 +28,10 @@ PanelWindow {
     property bool reserve: true
     // Borde de la pantalla donde vive: Qt.TopEdge o Qt.BottomEdge.
     property int edge: Qt.TopEdge
-    // Lo que ocupa el elemento en reposo, medido desde su borde de la ventana.
+    // Lo que ocupa el elemento en reposo y revelado, medido desde su borde
+    // de la ventana (de edgeGap hacia adentro).
     property real restExtent: 0
+    property real openExtent: restExtent
     property rect restZone
     property rect openZone
 
@@ -49,8 +51,12 @@ PanelWindow {
     property int hovers: 0
 
     readonly property bool top: edge === Qt.TopEdge
-    // Separación del elemento con el borde de la pantalla.
-    readonly property int edgeGap: Theme.space.md
+    // Separación del elemento con el borde de la pantalla. Chica: cada píxel
+    // que el elemento no usa lo ganan las ventanas en alto.
+    readonly property int edgeGap: Theme.space.xs
+    // Separación del elemento con las ventanas: la misma que hay entre dos
+    // ventanas vecinas de Hyprland.
+    readonly property int windowGap: HyprlandGaps.windowGap
     // Lo que la zona revelada se estira alrededor del vidrio, para que salir
     // por un pelo no la cierre.
     readonly property int slack: Theme.space.lg
@@ -78,11 +84,9 @@ PanelWindow {
         return animating ? v : Math.round(v);
     }
 
-    // El hueco entre el elemento y las ventanas es el mismo que con el borde
-    // de la pantalla (edgeGap). Hyprland suma sus gaps_out a lo reservado, así
-    // que se descuentan; si ya son más grandes que ese hueco, no se reserva
-    // de más.
-    readonly property int reservation: Math.max(0, Math.ceil(edgeGap + restExtent + edgeGap - HyprlandGaps.at(edge)))
+    // Hyprland suma sus gaps_out a lo reservado, así que se descuentan; si ya
+    // son más grandes que windowGap, no se reserva de más.
+    readonly property int reservation: Math.max(0, Math.ceil(edgeGap + restExtent + windowGap - HyprlandGaps.at(edge)))
 
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
