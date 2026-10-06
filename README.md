@@ -59,6 +59,39 @@ Escape lo cierra.
 Sin mouse, para probar: `./run.sh ipc call lab status`, `lab token bouncy`,
 `lab set a 0.30 0.80`, `lab spam 20 3`, `lab save`, `lab reset`.
 
+## Probador de fuentes
+
+Para elegir la tipografía del shell. Las candidatas no se instalan en el
+sistema: se bajan a `fonts/candidatas/` (no se commitea) y el shell las carga
+de ahí.
+
+```sh
+./fonts/bajar.sh                 # una vez: baja las candidatas
+SHELL_FONTS=1 ./run.sh           # arranca con el probador abierto
+./run.sh ipc call fonts toggle   # lo abre o lo cierra con el shell corriendo
+```
+
+Con la ruedita (o las flechas) se pasa de una fuente a otra: el lado **A** es
+la que usa todo el shell, el **B** es otra para comparar (Inter, de entrada).
+Al lado de cada nombre dice si sus dígitos son tabulares, medido ahí mismo.
+**Elegir esta fuente** la escribe en `theme/tokens.json`; **Restablecer**
+vuelve a la guardada. Escape lo cierra.
+
+Sin mouse: `fonts next`, `fonts pick Geist`, `fonts compare Inter`,
+`fonts spam 10 3`, `fonts choose`, `fonts reset`, `fonts status`, `fonts list`.
+
+### Sumar una candidata
+
+Una línea más en `fonts/bajar.sh`, con el nombre, la licencia, una nota corta
+y la URL del archivo variable (de Google Fonts o del autor):
+
+```sh
+candidata "Nombre" "OFL-1.1" "cómo es, en pocas palabras" "https://…/Nombre[wght].ttf"
+```
+
+Después corré `./fonts/bajar.sh` otra vez: con el shell abierto, aparece en el
+probador sin reiniciar.
+
 ## Escena de prueba de las primitivas
 
 ```sh
@@ -80,5 +113,6 @@ sin reiniciar.
 | `shell.qml` | Raíz: instancia las ventanas del shell |
 | `motion/` | `Motion` (tokens de movimiento), `Spring` (resorte) y `tokens.json` (los valores de los resortes) |
 | `theme/` | `Theme` (color, forma, tipografía, materiales) y `tokens.json` |
+| `fonts/` | `bajar.sh`, que baja las fuentes candidatas a `fonts/candidatas/` |
 | `ui/` | `Surface` (vidrio), `Pressable` (hover, press, foco), `Popup` y `Slider` |
-| `debug/` | Overlay de frame time, laboratorio de movimiento, comandos IPC y escena de prueba |
+| `debug/` | Overlay de frame time, laboratorio de movimiento, probador de fuentes, comandos IPC y escena de prueba |
