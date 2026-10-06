@@ -35,6 +35,8 @@ Singleton {
     readonly property color edgeTop: alpha("#ffffff", tuning.edge.top)
     readonly property color edgeBottom: alpha("#ffffff", tuning.edge.bottom)
     readonly property color shadow: alpha("#000000", tuning.shadow)
+    // Oscurecido de lo que no está elegido (el selector de capturas).
+    readonly property color scrim: alpha("#000000", tuning.scrim)
     // Capas de feedback de Pressable (§4). Se suman: presionado = hover + press.
     readonly property color hoverTint: alpha("#ffffff", tuning.feedback.hover)
     readonly property color pressTint: alpha("#ffffff", tuning.feedback.press)
@@ -199,6 +201,7 @@ Singleton {
             material: { thin: t.material.thin, regular: t.material.regular, thick: t.material.thick, opaque: t.material.opaque },
             edge: { top: t.edge.top, bottom: t.edge.bottom },
             shadow: t.shadow,
+            scrim: t.scrim,
             grain: t.grain,
             feedback: { hover: t.feedback.hover, press: t.feedback.press, track: t.feedback.track },
             text: { primary: t.text.primary, secondary: t.text.secondary, disabled: t.text.disabled },
@@ -243,6 +246,7 @@ Singleton {
             property real bottom: 0.06
         }
         property real shadow: 0.4
+        property real scrim: 0.55
         property real grain: 0.045
         property JsonObject feedback: JsonObject {
             property real hover: 0.08
