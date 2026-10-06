@@ -22,10 +22,9 @@ import qs.ui
 // shell. B es un juego de valores aparte, solo para comparar. Los demos de los
 // dos lados se disparan juntos. Guardar escribe A en motion/tokens.json.
 //
-// Está siempre instanciado. La ventana se mapea la primera vez que se abre y
-// queda mapeada (transparente y sin input) para el resto de la sesión: mapear
-// una ventana cuesta unos 40 ms, así que desde la segunda vez abrirlo es solo
-// mover un resorte.
+// Está siempre instanciado y su ventana siempre mapeada (cerrado es
+// transparente y sin input): mapear una ventana cuesta unos 40 ms, y así
+// abrirlo es solo mover un resorte.
 Scope {
     id: root
 
@@ -33,14 +32,6 @@ Scope {
     // Para prender y apagar el overlay de frames desde acá.
     required property DebugOverlay overlay
     property bool shown: Quickshell.env("SHELL_LAB") === "1"
-    // Ya se abrió alguna vez: la ventana no se vuelve a desmapear.
-    property bool mapped: shown
-
-    onShownChanged: {
-        if (shown)
-            mapped = true;
-    }
-
     // Token que se está ajustando.
     property string selected: "smooth"
     // Juego B: un par de valores por token. Arranca igual a lo guardado.
@@ -209,7 +200,6 @@ Scope {
         id: win
 
         screen: root.screen
-        visible: root.mapped
         color: "transparent"
         // El margen de la sombra deja pasar los clicks, y cerrado no recibe nada.
         mask: Region {

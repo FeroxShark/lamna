@@ -25,15 +25,6 @@ Scope {
     // Se ve algo: está abierto o todavía está saliendo. `reveal.value` cubre
     // el instante en que `shown` ya cambió y el resorte todavía no arrancó.
     readonly property bool showing: shown || reveal.running || reveal.value !== 0
-    // La ventana se mapea la primera vez que se muestra y queda mapeada,
-    // transparente: mapear y desmapear cuesta decenas de ms, y eso le hacía
-    // perder frames a lo que se estuviera animando en ese momento.
-    property bool mapped: shown
-
-    onShownChanged: {
-        if (shown)
-            mapped = true;
-    }
 
     // Solo si Hyprland no informa el refresco del monitor.
     readonly property real fallbackHz: 200
@@ -93,7 +84,9 @@ Scope {
         id: win
 
         screen: root.screen
-        visible: root.mapped
+        // Siempre mapeada (oculto es transparente): mapear y desmapear
+        // cuesta decenas de ms, y eso le hacía perder frames a lo que se
+        // estuviera animando en ese momento.
         color: "transparent"
         // No recibe clicks ni teclado: es solo lectura.
         mask: Region {}
