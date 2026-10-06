@@ -58,7 +58,7 @@ MaquetaWindow {
         x: root.px((root.width - width) / 2)
         y: root.px(root.fromEdge(root.edgeGap, height))
         radius: height / 2
-        material: root.mix(Theme.material.thin, Theme.material.regular, root.progress)
+        material: root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress)
     }
 
     // Los controles quedan quietos en su lugar final: el vidrio, al crecer,
