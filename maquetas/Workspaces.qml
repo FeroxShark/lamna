@@ -135,9 +135,11 @@ Item {
                 token: dot.alive ? Motion.snappy : Motion.snappyExit
                 to: dot.alive ? 1 : 0
                 fade: true
+                // Diferido: sacar la fila destruye este item, y mejor no
+                // desde adentro de su propia señal.
                 onSettled: {
                     if (!dot.alive)
-                        root.drop(dot.wsId);
+                        Qt.callLater(root.drop, dot.wsId);
                 }
             }
 
