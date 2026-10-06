@@ -29,8 +29,11 @@ Shape {
         return `M ${x + r} ${y} h ${l} a ${r} ${r} 0 0 1 ${r} ${r} v ${l} a ${r} ${r} 0 0 1 ${-r} ${r} h ${-l} a ${r} ${r} 0 0 1 ${-r} ${-r} v ${-l} a ${r} ${r} 0 0 1 ${r} ${-r} Z `;
     }
 
-    implicitWidth: box
-    implicitHeight: box
+    // Shape toma como tamaño implícito el rectángulo que ocupan los trazos, no
+    // la caja: centrado así, el dibujo (que sale de la caja) queda corrido. El
+    // tamaño es la caja, explícito.
+    width: box
+    height: box
     preferredRendererType: Shape.CurveRenderer
 
     ShapePath {
