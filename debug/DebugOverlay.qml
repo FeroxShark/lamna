@@ -16,12 +16,24 @@ import qs.theme
 //     ./run.sh ipc call debug stats      los números del overlay, como texto
 //
 // Entra y sale desde el borde de arriba con Motion.smooth; si se lo togglea
-// a mitad de camino el resorte se redirige. Solo mide mientras está visible.
+// a mitad de camino el resorte se redirige. Solo mide mientras se ve.
 Scope {
     id: root
 
     required property ShellScreen screen
     property bool shown: Quickshell.env("SHELL_DEBUG_OVERLAY") === "1"
+    // Se ve algo: está abierto o todavía está saliendo. `reveal.value` cubre
+    // el instante en que `shown` ya cambió y el resorte todavía no arrancó.
+    readonly property bool showing: shown || reveal.running || reveal.value !== 0
+    // La ventana se mapea la primera vez que se muestra y queda mapeada,
+    // transparente: mapear y desmapear cuesta decenas de ms, y eso le hacía
+    // perder frames a lo que se estuviera animando en ese momento.
+    property bool mapped: shown
+
+    onShownChanged: {
+        if (shown)
+            mapped = true;
+    }
 
     // Solo si Hyprland no informa el refresco del monitor.
     readonly property real fallbackHz: 200
@@ -73,7 +85,7 @@ Scope {
 
     FrameStats {
         id: stats
-        active: win.visible
+        active: root.showing
         targetHz: root.targetHz
     }
 
@@ -81,7 +93,7 @@ Scope {
         id: win
 
         screen: root.screen
-        visible: root.shown || reveal.running
+        visible: root.mapped
         color: "transparent"
         // No recibe clicks ni teclado: es solo lectura.
         mask: Region {}
