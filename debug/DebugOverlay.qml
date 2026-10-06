@@ -14,6 +14,14 @@ import qs.theme
 //     ./run.sh ipc call debug reduced    alterna reducedMotion
 //     ./run.sh ipc call debug status
 //     ./run.sh ipc call debug stats      los números del overlay, como texto
+//     ./run.sh ipc call debug medir      log de operaciones lentas sin overlay
+//     ./run.sh ipc call debug lento 5    fuerza una operación de 5 ms (prueba)
+//     ./run.sh ipc call debug fondo claro|oscuro|saturado|off
+//     ./run.sh ipc call debug checklist  arranca el checklist de §11
+//     ./run.sh ipc call debug informe    su resultado
+//
+// Mientras el overlay se ve (o con `medir`, o durante el checklist) queda
+// prendido el log de operaciones lentas del hilo de UI (ver Debug.qml).
 //
 // Entra y sale desde el borde de arriba con Motion.smooth; si se lo togglea
 // a mitad de camino el resorte se redirige. Solo mide mientras se ve.
@@ -25,6 +33,8 @@ Scope {
     // Se ve algo: está abierto o todavía está saliendo. `reveal.value` cubre
     // el instante en que `shown` ya cambió y el resorte todavía no arrancó.
     readonly property bool showing: shown || reveal.running || reveal.value !== 0
+    // Log de operaciones lentas sin el overlay a la vista.
+    property bool measuring: false
 
     // Solo si Hyprland no informa el refresco del monitor.
     readonly property real fallbackHz: 200
@@ -34,7 +44,7 @@ Scope {
     Component.onCompleted: Hyprland.refreshMonitors()
 
     function describe(): string {
-        return `overlay=${shown ? "on" : "off"} speedScale=${Motion.speedScale} reducedMotion=${Motion.reducedMotion}`;
+        return `overlay=${shown ? "on" : "off"} speedScale=${Motion.speedScale} reducedMotion=${Motion.reducedMotion} medir=${Debug.active} lentas=${Debug.slowCount}`;
     }
 
     IpcHandler {
@@ -60,6 +70,30 @@ Scope {
         function status(): string {
             return root.describe();
         }
+        function medir(): string {
+            root.measuring = !root.measuring;
+            return root.describe();
+        }
+        // Ocupa el hilo de UI `ms` milisegundos adentro de Debug.mide: para
+        // ver que el log de operaciones lentas anda.
+        function lento(ms: real): string {
+            Debug.mide("debug.lento", () => {
+                const end = Date.now() + ms;
+                while (Date.now() < end) {}
+            });
+            return `lentas=${Debug.slowCount} última=${Debug.lastSlow || "-"}${Debug.active ? "" : " (medición apagada: prendé el overlay o `debug medir`)"}`;
+        }
+        function fondo(name: string): string {
+            return backdrop.set(name);
+        }
+        function checklist(): string {
+            return checks.start();
+        }
+        function informe(): string {
+            if (checks.running)
+                return "en curso";
+            return checks.report || "todavía no se corrió: `debug checklist`";
+        }
         function stats(): string {
             if (!stats.active)
                 return "overlay oculto: no se está midiendo";
@@ -69,6 +103,7 @@ Scope {
 
     Spring {
         id: reveal
+        objectName: "overlay"
         token: root.shown ? Motion.smooth : Motion.smoothExit
         to: root.shown ? 1 : 0
         fade: true
@@ -76,8 +111,24 @@ Scope {
 
     FrameStats {
         id: stats
-        active: root.showing
+        active: root.showing || checks.running
         targetHz: root.targetHz
+    }
+
+    Binding {
+        target: Debug
+        property: "active"
+        value: root.showing || root.measuring || checks.running
+    }
+
+    Checklist {
+        id: checks
+        stats: stats
+    }
+
+    Backdrop {
+        id: backdrop
+        screen: root.screen
     }
 
     PanelWindow {
