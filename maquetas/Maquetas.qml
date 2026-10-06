@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services as Services
 
 // Las tres maquetas del elemento siempre visible (CLAUDE.md §6, Fase 3), para
 // que Ferox elija. Solo existen si el shell arranca con SHELL_MAQUETA o si se
@@ -18,8 +19,10 @@ import Quickshell.Io
 // último hover o spam (una interrupción con salto se vería ahí), `hovers`:
 // cuántas veces el mouse real entró en la zona de la variante, y las
 // medidas: alto en reposo y revelada, hueco con el borde, hueco con las
-// ventanas y lo que reserva (sin los gaps_out de Hyprland). Los frames
-// perdidos se leen con `debug stats`.
+// ventanas y lo que reserva (sin los gaps_out de Hyprland), `laterales`
+// (con la A: lo que reserva cada pastilla de los otros monitores) y los
+// workspaces reales del monitor principal. Los frames perdidos se leen con
+// `debug stats`.
 Scope {
     id: root
 
@@ -42,7 +45,7 @@ Scope {
     function describe(): string {
         if (!current)
             return `maqueta=off reserva=${reserve}`;
-        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.reservation} recargas=${HyprlandGaps.reloads}`;
+        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.reservation} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).ids)} activo=${Services.Workspaces.of(screen.name).active} recargas=${HyprlandGaps.reloads}`;
     }
 
     onVariantChanged: {
@@ -118,6 +121,11 @@ Scope {
             function byName(name: string): MaquetaWindow {
                 return name === "a" ? a : name === "b" ? b : name === "c" ? c : null;
             }
+            // Las pastillas de los otros monitores de la A: "DP-2:44 DP-1:44"
+            // (nombre: lo reservado).
+            function describeLaterales(): string {
+                return laterales.instances.map(w => `${w.screen.name}:${w.reservation}`).join(" ");
+            }
 
             FakeData {
                 id: fake
@@ -130,6 +138,23 @@ Scope {
                 shown: root.variant === "a"
                 pinned: root.pinned
                 reserve: root.reserve
+            }
+            // La A tiene una píldora por monitor: en los laterales solo con
+            // los workspaces, sin reveal, con la misma reserva.
+            Variants {
+                id: laterales
+
+                model: Quickshell.screens.filter(s => s !== root.screen)
+
+                MaquetaA {
+                    required property ShellScreen modelData
+
+                    screen: modelData
+                    main: false
+                    fake: fake
+                    shown: root.variant === "a"
+                    reserve: root.reserve
+                }
             }
             MaquetaB {
                 id: b
