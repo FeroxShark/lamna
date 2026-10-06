@@ -13,3 +13,4 @@ Workspaces 1.0 Workspaces.qml
 VolumeControl 1.0 VolumeControl.qml
 LeftControls 1.0 LeftControls.qml
 RightControls 1.0 RightControls.qml
+singleton HyprlandGaps 1.0 HyprlandGaps.qml
