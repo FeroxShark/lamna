@@ -35,21 +35,22 @@ Item {
         _ready = true;
     }
 
+    // Progreso del crossfade: 0 = se ve `a`, 1 = se ve `b`.
+    Spring {
+        id: swap
+
+        token: Motion.smooth
+        fade: true
+        to: root._onB ? 1 : 0
+    }
+
     Text {
         id: a
 
         font: root.font
         color: root.color
         renderType: Theme.textRenderType
-        opacity: root._onB ? 0 : 1
-
-        Behavior on opacity {
-            OpacityAnimator {
-                duration: Motion.standard
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.curveEnter
-            }
-        }
+        opacity: 1 - swap.value
     }
     Text {
         id: b
@@ -57,14 +58,6 @@ Item {
         font: root.font
         color: root.color
         renderType: Theme.textRenderType
-        opacity: root._onB ? 1 : 0
-
-        Behavior on opacity {
-            OpacityAnimator {
-                duration: Motion.standard
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.curveEnter
-            }
-        }
+        opacity: swap.value
     }
 }
