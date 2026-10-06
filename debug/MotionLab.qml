@@ -50,6 +50,22 @@ Scope {
     property real lastA: 0
     property real lastB: 0
 
+    // Para el checklist de §11 (ver Debug.spamTargets).
+    readonly property string spamName: "lab"
+    readonly property bool spamQuiet: !popupOpen && !sideA.animating && !sideB.animating
+
+    function spamTest(perSecond: real, seconds: real) {
+        maxStep = 0;
+        spamLeft = Math.round(perSecond * seconds);
+        spammer.interval = Math.round(1000 / perSecond);
+        spammer.restart();
+    }
+
+    // Cambia el token real: todo el shell reevalúa sus resortes.
+    function setA(response: real, dampingRatio: real) {
+        Debug.mide("lab.setToken", () => Motion.setToken(selected, response, dampingRatio));
+    }
+
     function setB(name: string, response: real, dampingRatio: real) {
         const next = Object.assign({}, b);
         next[name] = {
@@ -72,7 +88,11 @@ Scope {
         return `lab=${shown ? "on" : "off"} token=${selected} A=${a.response}/${a.dampingRatio} B=${other.response}/${other.dampingRatio} sinGuardar=${Motion.dirty} popup=${popupOpen} progreso=${sideA.progress.toFixed(3)} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} hoverDemo=${sideA.hovers + sideB.hovers} pressDemo=${sideA.presses + sideB.presses}`;
     }
 
-    Component.onCompleted: loadB()
+    Component.onCompleted: {
+        loadB();
+        Debug.registrar(root);
+    }
+    Component.onDestruction: Debug.quitar(root)
 
     Connections {
         target: Motion
@@ -108,7 +128,7 @@ Scope {
         }
         function set(side: string, response: real, dampingRatio: real): string {
             if (side === "a")
-                Motion.setToken(root.selected, response, dampingRatio);
+                root.setA(response, dampingRatio);
             else if (side === "b")
                 root.setB(root.selected, response, dampingRatio);
             else
@@ -127,18 +147,15 @@ Scope {
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
                 return "uso: spam <cambios por segundo> <segundos>";
-            root.maxStep = 0;
-            root.spamLeft = Math.round(perSecond * seconds);
-            spammer.interval = Math.round(1000 / perSecond);
-            spammer.restart();
+            root.spamTest(perSecond, seconds);
             return root.describe();
         }
         function save(): string {
-            Motion.saveTokens();
+            Debug.mide("lab.guardar", () => Motion.saveTokens());
             return root.describe();
         }
         function reset(): string {
-            Motion.resetTokens();
+            Debug.mide("lab.restablecer", () => Motion.resetTokens());
             return root.describe();
         }
         function status(): string {
@@ -150,14 +167,14 @@ Scope {
         id: spammer
 
         repeat: true
-        onTriggered: {
+        onTriggered: Debug.mide("lab.spam", () => {
             root.popupOpen = !root.popupOpen;
             root.spamLeft -= 1;
             if (root.spamLeft > 0)
                 return;
             stop();
             root.popupOpen = false;
-        }
+        })
     }
 
     // Salto más grande de progreso entre dos frames, en cualquiera de los dos
@@ -173,6 +190,7 @@ Scope {
 
     Spring {
         id: reveal
+        objectName: "lab"
         token: root.shown ? Motion.gentle : Motion.gentleExit
         to: root.shown ? 1 : 0
         fade: true
@@ -312,7 +330,7 @@ Scope {
                         dampingRatio: Motion.token(root.selected).dampingRatio
                         moved: root.moved
                         popupOpen: root.popupOpen
-                        onEdited: (response, dampingRatio) => Motion.setToken(root.selected, response, dampingRatio)
+                        onEdited: (response, dampingRatio) => root.setA(response, dampingRatio)
                         onCopyRequested: root.setB(root.selected, response, dampingRatio)
                         onMoveRequested: root.moved = !root.moved
                         onPopupRequested: root.popupOpen = !root.popupOpen
@@ -330,7 +348,7 @@ Scope {
                         moved: root.moved
                         popupOpen: root.popupOpen
                         onEdited: (response, dampingRatio) => root.setB(root.selected, response, dampingRatio)
-                        onCopyRequested: Motion.setToken(root.selected, response, dampingRatio)
+                        onCopyRequested: root.setA(response, dampingRatio)
                         onMoveRequested: root.moved = !root.moved
                         onPopupRequested: root.popupOpen = !root.popupOpen
                     }
@@ -411,12 +429,12 @@ Scope {
 
                         Chip {
                             label: "Restablecer"
-                            onClicked: Motion.resetTokens()
+                            onClicked: Debug.mide("lab.restablecer", () => Motion.resetTokens())
                         }
                         Chip {
                             label: "Guardar"
                             selected: Motion.dirty
-                            onClicked: Motion.saveTokens()
+                            onClicked: Debug.mide("lab.guardar", () => Motion.saveTokens())
                         }
                     }
                 }
