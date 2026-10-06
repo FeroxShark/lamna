@@ -69,7 +69,7 @@ Scope {
     function describe(): string {
         const a = Motion.token(selected);
         const other = b[selected];
-        return `lab=${shown ? "on" : "off"} token=${selected} A=${a.response}/${a.dampingRatio} B=${other.response}/${other.dampingRatio} sinGuardar=${Motion.dirty} popup=${popupOpen} progreso=${sideA.progress.toFixed(3)} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft}`;
+        return `lab=${shown ? "on" : "off"} token=${selected} A=${a.response}/${a.dampingRatio} B=${other.response}/${other.dampingRatio} sinGuardar=${Motion.dirty} popup=${popupOpen} progreso=${sideA.progress.toFixed(3)} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} hoverDemo=${sideA.hovers + sideB.hovers} pressDemo=${sideA.presses + sideB.presses}`;
     }
 
     Component.onCompleted: loadB()
@@ -609,6 +609,10 @@ Scope {
 
         readonly property real progress: popup.progress
         readonly property bool animating: popup.animating
+        // Veces que el botón de demo recibió hover y press del mouse real.
+        // Salen en `status`: distinguen "no llega el input" de "no se nota".
+        property int hovers: 0
+        property int presses: 0
 
         signal edited(real response, real dampingRatio)
         signal copyRequested()
@@ -750,6 +754,14 @@ Scope {
                     label: "Pasá y apretá"
                     token: side.token
                     exitToken: side.exitToken
+                    onHoveredChanged: {
+                        if (hovered)
+                            side.hovers += 1;
+                    }
+                    onPressedChanged: {
+                        if (pressed)
+                            side.presses += 1;
+                    }
                 }
             }
         }
