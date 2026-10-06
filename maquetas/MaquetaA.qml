@@ -33,7 +33,10 @@ MaquetaWindow {
     // Separación mínima entre lo de reposo y cada grupo de controles.
     readonly property int gap: Theme.space.xl
 
-    readonly property var ws: Services.Workspaces.of(root.screen.name)
+    // Workspaces a mostrar. `wsOverride` reemplaza los reales (para el
+    // wsspam de Maquetas); null = los de Hyprland.
+    property var wsOverride: null
+    readonly property var ws: wsOverride ?? Services.Workspaces.of(root.screen.name)
 
     // Lo que se mide pasa por un resorte: si cambia la fuente o la fecha, la
     // píldora se acomoda en vez de saltar. El ancho de los workspaces ya
