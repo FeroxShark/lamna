@@ -1,0 +1,5 @@
+module qs.launcher
+singleton Launcher 1.0 Launcher.qml
+LauncherIpc 1.0 LauncherIpc.qml
+LauncherPanel 1.0 LauncherPanel.qml
+LauncherRow 1.0 LauncherRow.qml

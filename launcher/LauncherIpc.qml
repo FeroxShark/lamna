@@ -1,0 +1,60 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// IPC del launcher. Lo llama el bind de F19 (tap de Super, vía keyd):
+//
+//     qs -p ~/Proyectos/shell ipc call launcher toggle
+//     ./run.sh ipc call launcher open | close
+//     ./run.sh ipc call launcher status
+//
+// Para probar sin teclado (el input inyectado no pasa por el foco del
+// compositor: las teclas reales las prueba Ferox):
+//
+//     ./run.sh ipc call launcher query firefox    escribe la consulta
+//     ./run.sh ipc call launcher down | up        mueve la selección
+//     ./run.sh ipc call launcher enter            lanza la seleccionada
+//     ./run.sh ipc call launcher spam 10 3        10 toggles por segundo, 3 s
+Scope {
+    IpcHandler {
+        target: "launcher"
+
+        function toggle(): string {
+            Launcher.toggle();
+            return Launcher.describe();
+        }
+        function open(): string {
+            Launcher.show();
+            return Launcher.describe();
+        }
+        function close(): string {
+            Launcher.hide();
+            return Launcher.describe();
+        }
+        function query(text: string): string {
+            Launcher.query = text;
+            return Launcher.describe();
+        }
+        function up(): string {
+            Launcher.up();
+            return Launcher.describe();
+        }
+        function down(): string {
+            Launcher.down();
+            return Launcher.describe();
+        }
+        function enter(): string {
+            Launcher.activate(-1);
+            return Launcher.describe();
+        }
+        function spam(perSecond: real, seconds: real): string {
+            if (perSecond <= 0 || seconds <= 0)
+                return "uso: spam <cambios por segundo> <segundos>";
+            Launcher.spamTest(perSecond, seconds);
+            return Launcher.describe();
+        }
+        function status(): string {
+            return Launcher.describe();
+        }
+    }
+}
