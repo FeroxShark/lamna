@@ -71,8 +71,8 @@ Singleton {
         return active ? Date.now() : -1;
     }
 
-    // `detalle` se agrega al nombre solo si la operación fue lenta, así que
-    // armar el texto no cuesta nada en el caso normal.
+    // `detalle` se agrega al nombre solo si la operación fue lenta. Puede ser
+    // una función: así armar el texto no cuesta nada en el caso normal.
     function hasta(name: string, t0: real, detalle: var) {
         if (t0 >= 0)
             _check(name, detalle, Date.now() - t0);
@@ -81,7 +81,8 @@ Singleton {
     function _check(name: string, detalle: var, ms: real) {
         if (ms <= slowMs)
             return;
-        const full = detalle ? `${name} ${detalle}` : name;
+        const extra = typeof detalle === "function" ? detalle() : detalle;
+        const full = extra ? `${name} ${extra}` : name;
         slowCount += 1;
         lastSlow = `${full} ${ms} ms`;
         console.warn(`lento: ${full} tardó ${ms} ms en el hilo de UI (límite ${slowMs} ms)`);
