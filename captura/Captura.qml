@@ -33,7 +33,7 @@ import qs.theme
 //     ./run.sh ipc call captura apretar        click izquierdo abajo donde está
 //     ./run.sh ipc call captura soltar         ... y arriba (sin arrastre = ventana)
 //     ./run.sh ipc call captura click X Y      mover + apretar + soltar
-//     ./run.sh ipc call captura escape
+//     ./run.sh ipc call captura esc   
 //     ./run.sh ipc call captura ventanas       las ventanas que ve el selector
 Scope {
     id: root
@@ -265,7 +265,25 @@ Scope {
         // Todo listo: el realce arranca ya donde está el cursor, sin viajar.
         const t = _hoverTarget(px, py);
         _jumpTarget(t.rect, t.kind);
-        state = "active";
+        // Los congelados ya se ven (idénticos a la pantalla), pero sus
+        // texturas suben al render en el primer frame. Activar recién
+        // después: el oscurecido no arranca en ese frame y no pierde frames.
+        warmLeft = warmFrames;
+        warmer.running = true;
+    }
+    readonly property int warmFrames: 2
+    property int warmLeft: 0
+    FrameAnimation {
+        id: warmer
+        running: false
+        onTriggered: {
+            root.warmLeft -= 1;
+            if (root.warmLeft > 0)
+                return;
+            running = false;
+            if (root.state === "loading")
+                root.state = "active";
+        }
     }
 
     // Recorta del congelado del monitor donde cae el centro del área.
@@ -284,7 +302,7 @@ Scope {
         }
         const geometry = `${x1 - x0}x${y1 - y0}+${x0 - m.x}+${y0 - m.y}`;
         lastFile = `${outDir}/screenshot_${Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH-mm-ss")}.png`;
-        saver.command = ["bash", "-c", `set -e; mkdir -p "$3"; magick "$1" -crop "$2" +repage "$4"; wl-copy --type image/png < "$4"; timeout 3 notify-send -a captura -i "$4" "Captura guardada" "$(basename "$4") · copiada al portapapeles" || true`, "captura", frozenPath(m.name), geometry, outDir, lastFile];
+        saver.command = ["bash", "-c", `set -e; mkdir -p "$3"; magick "$1" -crop "$2" +repage "$4"; wl-copy --type image/png < "$4"; timeout 3 notify-send -a captura -i "$4" "Captura guardada" "$(basename "$4") · copiada al portapapeles" 2>/dev/null || true`, "captura", frozenPath(m.name), geometry, outDir, lastFile];
         saver.running = true;
         _close();
     }
@@ -472,7 +490,7 @@ Scope {
             root.pointerReleased(x, y, Qt.LeftButton);
             return root.describe();
         }
-        function escape(): string {
+        function esc(): string {
             return root.cancel();
         }
         function ventanas(): string {
