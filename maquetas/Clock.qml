@@ -11,6 +11,7 @@ Item {
 
     required property FakeData fake
     property bool stacked: false
+    property color dateColor: Theme.textMuted
 
     implicitWidth: stacked ? Math.max(time.implicitWidth, date.implicitWidth) : time.implicitWidth + Theme.space.sm + date.implicitWidth
     implicitHeight: stacked ? time.implicitHeight + date.implicitHeight : time.implicitHeight
@@ -34,6 +35,6 @@ Item {
         height: implicitHeight
         text: root.fake.date
         font: Theme.type.body
-        color: Theme.textMuted
+        color: root.dateColor
     }
 }
