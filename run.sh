@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Arranca el shell. Este es el ÚNICO lugar donde se definen y documentan sus
+# variables de entorno (SMOOTHNESS §7). Las de NVIDIA de toda la sesión viven
+# en ~/.config/uwsm/env y no se tocan desde acá.
+#
+#   ./run.sh                          lanza el shell
+#   ./run.sh ipc call debug overlay   le habla al shell que ya está corriendo
+#
+# Cualquier variable de abajo se puede pisar al invocarlo:
+#   SHELL_DEBUG_OVERLAY=1 QSG_INFO=1 ./run.sh
+set -euo pipefail
+
+repo="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+
+# Render loop de Qt Quick. Con el driver propietario de NVIDIA Qt elige solo
+# `basic`, que renderiza en el hilo de UI; `threaded` lo saca a un hilo aparte
+# y deja que los Animator sigan fluidos aunque la UI tarde (SMOOTHNESS §3.3).
+# Se verifica con QSG_INFO=1: tiene que decir "threaded render loop".
+export QSG_RENDER_LOOP="${QSG_RENDER_LOOP:-threaded}"
+
+# Salida donde vive el shell (CLAUDE.md §3).
+export SHELL_MAIN_OUTPUT="${SHELL_MAIN_OUTPUT:-HDMI-A-1}"
+
+# 1 = arrancar con el overlay de debug a la vista.
+export SHELL_DEBUG_OVERLAY="${SHELL_DEBUG_OVERLAY:-0}"
+
+# Solo para diagnóstico, sin valor por defecto:
+#   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
+
+exec qs -p "$repo" "$@"

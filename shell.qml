@@ -1,0 +1,16 @@
+import QtQuick
+import Quickshell
+import qs.debug
+
+// Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
+ShellRoot {
+    id: root
+
+    // Monitor principal: acá vive el shell (CLAUDE.md §3).
+    readonly property string mainOutput: Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1"
+    readonly property ShellScreen mainScreen: Quickshell.screens.find(s => s.name === mainOutput) ?? Quickshell.screens[0]
+
+    DebugOverlay {
+        screen: root.mainScreen
+    }
+}
