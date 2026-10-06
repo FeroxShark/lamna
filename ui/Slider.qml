@@ -23,7 +23,8 @@ Item {
     property real value: 0
     // Decimales con los que se redondea el valor.
     property int decimals: 2
-    // Por debajo de este valor se pinta como advertencia. NaN = sin marca.
+    // Por debajo de este valor se pinta como advertencia, y el límite queda
+    // marcado en el riel. NaN = sin marca.
     property real warnBelow: NaN
 
     readonly property bool hovered: area.containsMouse
@@ -137,12 +138,11 @@ Item {
         onCanceled: root._dragging = false
     }
 
-    // Riel.
+    // Riel. Va de punta a punta; el centro del thumb recorre `_travel`.
     Item {
         id: rail
 
-        x: root._thumbSize / 2
-        width: root._travel
+        width: parent.width
         height: Theme.space.xs
         anchors.verticalCenter: parent.verticalCenter
 
@@ -151,17 +151,9 @@ Item {
             radius: height / 2
             color: Theme.track
         }
-        // Zona de advertencia.
-        Rectangle {
-            visible: root.warnBelow > root.from
-            width: Math.round(root._toFraction(root.warnBelow) * parent.width)
-            height: parent.height
-            radius: height / 2
-            color: Theme.alpha(Theme.warning, Theme.tuning.text.disabled)
-        }
         // Lo llenado, hasta el thumb.
         Rectangle {
-            width: pos.value * parent.width
+            width: root._thumbCenter
             height: parent.height
             radius: height / 2
             color: Theme.accent
@@ -172,6 +164,16 @@ Item {
                 color: Theme.warning
                 opacity: warn.value
             }
+        }
+        // Marca desde dónde empieza la advertencia.
+        Rectangle {
+            visible: root.warnBelow > root.from
+            x: Math.round(root._thumbSize / 2 + root._toFraction(root.warnBelow) * root._travel - width / 2)
+            width: Theme.focusWidth
+            height: Theme.space.md
+            anchors.verticalCenter: parent.verticalCenter
+            radius: width / 2
+            color: Theme.warning
         }
     }
 
