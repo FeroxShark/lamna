@@ -17,8 +17,10 @@ PanelWindow {
     required property Captura captura
 
     readonly property bool on: captura.active
-    // El realce en coordenadas de esta ventana.
-    readonly property rect hole: Qt.rect(captura.hole.x - screen.x, captura.hole.y - screen.y, captura.hole.width, captura.hole.height)
+    // Un rect global en coordenadas de esta ventana, como vector4d del shader.
+    function local(r: rect): vector4d {
+        return Qt.vector4d(r.x - screen.x, r.y - screen.y, r.width, r.height);
+    }
 
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -41,8 +43,8 @@ PanelWindow {
 
         anchors.fill: parent
         // El congelado es idéntico a lo que hay debajo: entra sin fade, lo que
-        // se ve entrar es el oscurecido. Al salir se va todo junto, más rápido.
-        opacity: root.captura.state === "closing" ? root.captura.dim : 1
+        // se ve entrar es el oscurecido. Al salir se va todo junto, despacio.
+        opacity: root.captura.exitFade
         visible: root.captura.frozen
 
         Image {
@@ -63,13 +65,20 @@ PanelWindow {
             }
         }
 
-        // Oscurecido con el hueco redondeado del realce, en un solo shader
+        // Oscurecido con los huecos redondeados (el realce que viaja y las
+        // ventanas en crossfade) y su borde de luz, en un solo shader
         // (captura/shaders/scrim.frag): afuera Theme.scrim, adentro limpio.
         ShaderEffect {
             readonly property size itemSize: Qt.size(width, height)
-            readonly property vector4d hole: Qt.vector4d(root.hole.x, root.hole.y, root.hole.width, root.hole.height)
-            readonly property real radius: root.captura.holeRadius
+            readonly property vector4d mover: root.local(root.captura.hole)
+            readonly property vector4d hole0: root.local(root.captura.slots[0])
+            readonly property vector4d hole1: root.local(root.captura.slots[1])
+            readonly property vector4d hole2: root.local(root.captura.slots[2])
+            readonly property vector4d lights: root.captura.lights
+            readonly property real radius: root.captura.rounding
+            readonly property real edgeSoft: Theme.focusWidth
             readonly property color scrim: Theme.scrim
+            readonly property color edge: Theme.edgeTop
 
             anchors.fill: parent
             opacity: root.captura.dim
