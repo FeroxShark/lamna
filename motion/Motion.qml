@@ -39,6 +39,9 @@ Singleton {
     readonly property SpringToken smoothExit: SpringToken { response: root.smooth.response * root.exitFactor }
     readonly property SpringToken gentleExit: SpringToken { response: root.gentle.response * root.exitFactor }
 
+    // Hover (§4): el leave es un poco más lento que el enter y sin rebote.
+    readonly property SpringToken hoverLeave: SpringToken { response: root.smooth.response }
+
     // Lo que usan los resortes de opacidad cuando reducedMotion está activo.
     readonly property SpringToken reduced: SpringToken { response: root.microMs / 1000 }
 
@@ -90,5 +93,9 @@ Singleton {
     }
     function offsetAt(progress: real): real {
         return reducedMotion ? 0 : enterOffset * (1 - progress);
+    }
+    // De progreso de press (0 = suelto, 1 = presionado) a escala.
+    function pressAt(progress: real): real {
+        return reducedMotion ? 1 : 1 - (1 - pressScale) * progress;
     }
 }

@@ -35,6 +35,9 @@ Singleton {
     readonly property color edgeTop: alpha("#ffffff", tuning.edge.top)
     readonly property color edgeBottom: alpha("#ffffff", tuning.edge.bottom)
     readonly property color shadow: alpha("#000000", tuning.shadow)
+    // Capas de feedback de Pressable (§4). Se suman: presionado = hover + press.
+    readonly property color hoverTint: alpha("#ffffff", tuning.feedback.hover)
+    readonly property color pressTint: alpha("#ffffff", tuning.feedback.press)
 
     // --- Materiales (§6.1) ------------------------------------------------
 
@@ -69,6 +72,19 @@ Singleton {
 
     // Zona de click mínima en la barra (§4).
     readonly property int hitTarget: 32
+
+    // Borde interno de luz del vidrio y anillo de foco de teclado.
+    readonly property int edgeWidth: 1
+    readonly property int focusWidth: 2
+
+    // Sombra del vidrio (§6.1): grande, suave y hacia abajo. Su alfa máximo
+    // fuera del vidrio es la mitad de `tuning.shadow`, justo en el borde de
+    // abajo; de ahí sale el ignore_alpha de Hyprland (CLAUDE.md §8).
+    readonly property int shadowBlur: 32
+    readonly property int shadowOffset: 8
+    // Lo que la sombra sobresale del vidrio: la ventana tiene que dejar este
+    // margen libre alrededor de cada Surface elevada.
+    readonly property int shadowMargin: shadowBlur / 2
 
     // --- Tipografía (§6.3) ------------------------------------------------
 
@@ -131,6 +147,10 @@ Singleton {
             property real bottom: 0.06
         }
         property real shadow: 0.4
+        property JsonObject feedback: JsonObject {
+            property real hover: 0.08
+            property real press: 0.08
+        }
         property JsonObject text: JsonObject {
             property real primary: 0.95
             property real secondary: 0.64
