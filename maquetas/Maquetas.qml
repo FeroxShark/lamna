@@ -15,8 +15,10 @@ import Quickshell.Io
 //     ./run.sh ipc call maqueta status
 //
 // `status` trae el salto más grande de progreso entre dos frames desde el
-// último hover o spam (una interrupción con salto se vería ahí) y `hovers`:
-// cuántas veces el mouse real entró en la zona de la variante. Los frames
+// último hover o spam (una interrupción con salto se vería ahí), `hovers`:
+// cuántas veces el mouse real entró en la zona de la variante, y las
+// medidas: alto en reposo y revelada, hueco con el borde, hueco con las
+// ventanas y lo que reserva (sin los gaps_out de Hyprland). Los frames
 // perdidos se leen con `debug stats`.
 Scope {
     id: root
@@ -40,7 +42,7 @@ Scope {
     function describe(): string {
         if (!current)
             return `maqueta=off reserva=${reserve}`;
-        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} hovers=${current.hovers} reserva=${reserve}`;
+        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.reservation}`;
     }
 
     onVariantChanged: {
