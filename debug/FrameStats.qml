@@ -32,6 +32,18 @@ QtObject {
     property int animDropped: 0
     property real animWorstMs: 0
 
+    // Una sesión: desde beginSession(). La usa el checklist para contar lo
+    // perdido durante cada prueba.
+    property int sessionFrames: 0
+    property int sessionDropped: 0
+    property real sessionWorstMs: 0
+
+    function beginSession() {
+        sessionFrames = 0;
+        sessionDropped = 0;
+        sessionWorstMs = 0;
+    }
+
     // Cambian en cada frame: mantienen la ventana redibujando, que es lo que
     // hace que la medición sea de frames reales.
     property int frame: 0
@@ -98,6 +110,11 @@ QtObject {
         _curDropped += missed;
         if (ms > _curWorst)
             _curWorst = ms;
+
+        sessionFrames += 1;
+        sessionDropped += missed;
+        if (ms > sessionWorstMs)
+            sessionWorstMs = ms;
 
         if (_busy) {
             _animFrames += 1;

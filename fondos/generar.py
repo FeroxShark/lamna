@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Genera los tres fondos de prueba de legibilidad (SMOOTHNESS §6.1).
 
-    python3 fondos/generar.py
+    python3 fondos/generar.py              los genera todos
+    python3 fondos/generar.py --si-faltan  solo los que no están
 
 Escribe claro.png, oscuro.png y saturado.png (1920x1080) en esta carpeta. Todo
 sale de semillas fijas: correrlo de nuevo da los mismos archivos. No hay fotos
@@ -93,6 +94,10 @@ def saturado():
 
 
 if __name__ == "__main__":
-    claro()
-    oscuro()
-    saturado()
+    import sys
+
+    solo_faltantes = "--si-faltan" in sys.argv[1:]
+    for generar in (claro, oscuro, saturado):
+        if solo_faltantes and (HERE / f"{generar.__name__}.png").exists():
+            continue
+        generar()

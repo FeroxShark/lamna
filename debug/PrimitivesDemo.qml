@@ -25,6 +25,20 @@ Scope {
     property real maxStep: 0
     property real lastProgress: 0
 
+    // Para el checklist de §11 (ver Debug.spamTargets).
+    readonly property string spamName: "demo"
+    readonly property bool spamQuiet: !popup.open && !popup.animating
+
+    Component.onCompleted: Debug.registrar(root)
+    Component.onDestruction: Debug.quitar(root)
+
+    function spamTest(perSecond: real, seconds: real) {
+        maxStep = 0;
+        spamLeft = Math.round(perSecond * seconds);
+        spammer.interval = Math.round(1000 / perSecond);
+        spammer.restart();
+    }
+
     function describe(): string {
         return `open=${popup.open} progress=${popup.progress.toFixed(3)} animando=${popup.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft}`;
     }
@@ -34,16 +48,13 @@ Scope {
 
         function toggle(): string {
             root.maxStep = 0;
-            popup.toggle();
+            Debug.mide("demo.toggle", () => popup.toggle());
             return root.describe();
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
                 return "uso: spam <cambios por segundo> <segundos>";
-            root.maxStep = 0;
-            root.spamLeft = Math.round(perSecond * seconds);
-            spammer.interval = Math.round(1000 / perSecond);
-            spammer.restart();
+            root.spamTest(perSecond, seconds);
             return root.describe();
         }
         function status(): string {
@@ -55,14 +66,14 @@ Scope {
         id: spammer
 
         repeat: true
-        onTriggered: {
+        onTriggered: Debug.mide("demo.spam", () => {
             popup.toggle();
             root.spamLeft -= 1;
             if (root.spamLeft > 0)
                 return;
             stop();
             popup.open = false;
-        }
+        })
     }
 
     FrameAnimation {

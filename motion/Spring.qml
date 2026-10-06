@@ -1,4 +1,5 @@
 import QtQuick
+import qs.debug
 
 // Resorte que sigue a `to` y publica `value`. Reemplaza a SpringAnimation,
 // que integra a 62,5 Hz fijos (ver CLAUDE.md §8).
@@ -87,7 +88,19 @@ QtObject {
             settled();
     }
 
+    // Con Debug.active mide cada paso, que incluye los bindings que
+    // dependen de `value`. Se loguea con el objectName del resorte.
     function _step(frameTime: real) {
+        if (!Debug.active) {
+            _advance(frameTime);
+            return;
+        }
+        const t0 = Debug.desde();
+        _advance(frameTime);
+        Debug.hasta("Spring", t0, objectName || "sin objectName");
+    }
+
+    function _advance(frameTime: real) {
         if (Motion.reducedMotion && !fade) {
             _rest();
             return;
