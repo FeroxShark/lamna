@@ -510,7 +510,7 @@ Scope {
                     // Las candidatas, cada una escrita con su propia fuente.
                     Item {
                         width: panel.listWidth
-                        height: Math.max(list.height + hint.height, cardA.height)
+                        height: Math.max(list.height + (root.missing ? Theme.space.md + hint.height : 0), cardA.height)
 
                         Column {
                             id: list
@@ -537,12 +537,15 @@ Scope {
                             id: hint
 
                             y: list.height + Theme.space.md
+                            // Sin height propio: atarlo a implicitHeight con
+                            // wrapMode hace un binding loop.
                             width: parent.width
-                            height: root.missing ? implicitHeight + Theme.space.md : 0
                             visible: root.missing
-                            text: "Faltan las candidatas. Corré ./fonts/bajar.sh y aparecen acá."
+                            // Ruta absoluta y con bash: se puede pegar desde
+                            // cualquier carpeta y en cualquier shell (fish incluido).
+                            text: `Faltan las candidatas. Corré bash ${Quickshell.shellPath("fonts/bajar.sh")} y aparecen acá.`
                             color: Theme.warning
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.Wrap
                         }
                     }
 
