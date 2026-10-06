@@ -11,7 +11,14 @@ ShellRoot {
     readonly property ShellScreen mainScreen: Quickshell.screens.find(s => s.name === mainOutput) ?? Quickshell.screens[0]
 
     DebugOverlay {
+        id: debugOverlay
+
         screen: root.mainScreen
+    }
+
+    MotionLab {
+        screen: root.mainScreen
+        overlay: debugOverlay
     }
 
     LazyLoader {
