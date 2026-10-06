@@ -1,0 +1,4 @@
+module qs.motion
+singleton Motion 1.0 Motion.qml
+SpringToken 1.0 SpringToken.qml
+Spring 1.0 Spring.qml
