@@ -5,18 +5,20 @@ import qs.ui
 
 // Maqueta A: píldora arriba que crece a barra.
 //
-// En reposo, una píldora de vidrio fino con la hora y la fecha, flotando
-// arriba al centro. Al pasar el mouse el mismo vidrio se estira hacia los dos
-// lados (y un poco en alto) hasta ser una barra flotante, y se espesa; los
-// controles ya están en su lugar y el vidrio los va descubriendo. La hora no
-// se mueve.
+// En reposo, una píldora de vidrio fino con la hora y la fecha, pegada al
+// borde de arriba, al centro. Al pasar el mouse el mismo vidrio se estira
+// hacia los dos lados hasta ser una barra flotante, y se espesa; los
+// controles ya están en su lugar y el vidrio los va descubriendo. El alto no
+// cambia: los controles entran en el de la píldora. La hora no se mueve.
 MaquetaWindow {
     id: root
 
     edge: Qt.TopEdge
 
-    // Relleno de la barra alrededor de los controles.
+    // Relleno de la barra a los costados de los controles.
     readonly property int pad: Theme.space.sm
+    // Relleno de la píldora arriba y abajo del reloj.
+    readonly property int padV: Theme.space.sm
     // Separación mínima entre la hora y cada grupo de controles.
     readonly property int gap: Theme.space.xl
 
@@ -39,22 +41,24 @@ MaquetaWindow {
     }
 
     readonly property real restW: clockW.value + Theme.space.lg * 2
-    readonly property real restH: clockH.value + Theme.space.sm * 2
     readonly property real openW: clockW.value + (sideW.value + gap + pad) * 2
-    readonly property real openH: Theme.hitTarget + pad * 2
+    // Un solo alto, en reposo y revelada: el del reloj con su aire, y nunca
+    // menos que un control.
+    readonly property real barH: Math.max(clockH.value + padV * 2, Theme.hitTarget)
 
-    restExtent: restH
-    restZone: edgeRect(restW, edgeGap + restH)
-    openZone: edgeRect(openW + slack * 2, edgeGap + openH + slack)
+    restExtent: barH
+    openExtent: barH
+    restZone: edgeRect(restW, edgeGap + barH)
+    openZone: edgeRect(openW + slack * 2, edgeGap + barH + slack)
 
     implicitWidth: Math.ceil(openW + (Theme.shadowMargin + slack) * 2)
-    implicitHeight: Math.ceil(edgeGap + openH + Theme.shadowMargin + slack)
+    implicitHeight: Math.ceil(edgeGap + barH + Theme.shadowMargin + slack)
 
     Surface {
         id: bar
 
         width: root.lerp(root.restW, root.openW, root.progress)
-        height: root.lerp(root.restH, root.openH, root.progress)
+        height: root.px(root.barH)
         x: root.px((root.width - width) / 2)
         y: root.px(root.fromEdge(root.edgeGap, height))
         radius: height / 2
