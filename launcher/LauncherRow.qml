@@ -1,0 +1,96 @@
+import QtQuick
+import Quickshell
+import Quickshell.Widgets
+import qs.motion
+import qs.theme
+import qs.ui
+
+// Una fila del launcher: ícono, nombre y nombre genérico. Las filas están
+// instanciadas de antemano (maxResults, fijas); cada una muestra el
+// resultado de su índice o se apaga con un fade si no hay. El último texto
+// se conserva mientras se apaga, así no cambia a vacío a mitad del fade.
+Item {
+    id: root
+
+    required property int index
+    // Fila del índice de Applications, o null si no hay resultado acá.
+    property var app: null
+    property bool selected: false
+    property real radius: Theme.radius.md
+    property int pad: Theme.space.sm
+
+    signal picked(int index)
+
+    // Lo que se muestra: el último app que hubo.
+    property var shown: null
+    onAppChanged: {
+        if (app)
+            shown = app;
+    }
+
+    readonly property bool animating: presence.running || iconFade.running
+
+    opacity: Math.max(0, Math.min(1, presence.value))
+    visible: opacity > 0
+    enabled: app !== null
+
+    Spring {
+        id: presence
+        objectName: "launcher.fila"
+        token: root.app ? Motion.snappy : Motion.snappyExit
+        to: root.app ? 1 : 0
+        fade: true
+    }
+    // El ícono entra con un fade cuando termina de cargar: nada de pop-in.
+    Spring {
+        id: iconFade
+        token: Motion.snappy
+        to: icon.status === Image.Ready ? 1 : 0
+        fade: true
+    }
+
+    Pressable {
+        anchors.fill: parent
+        radius: root.radius
+        padding: 0
+        onClicked: root.picked(root.index)
+
+        Item {
+            anchors.fill: parent
+
+            IconImage {
+                id: icon
+
+                x: root.pad
+                y: Math.round((parent.height - height) / 2)
+                implicitSize: Theme.space.xl
+                asynchronous: true
+                source: root.shown ? Quickshell.iconPath(root.shown.icon, true) : ""
+                opacity: iconFade.value
+            }
+            Text {
+                id: name
+
+                x: icon.x + icon.width + root.pad
+                y: Math.round((parent.height - height) / 2)
+                text: root.shown ? root.shown.name : ""
+                font: Theme.type.body
+                color: Theme.text
+                renderType: Theme.textRenderType
+                elide: Text.ElideRight
+                width: Math.min(implicitWidth, parent.width - x - root.pad)
+            }
+            Text {
+                x: name.x + name.width + root.pad
+                y: name.y + name.baselineOffset - baselineOffset
+                text: root.shown ? root.shown.generic : ""
+                font: Theme.type.caption
+                color: Theme.textMuted
+                renderType: Theme.textRenderType
+                elide: Text.ElideRight
+                width: Math.max(0, parent.width - x - root.pad)
+                visible: width > 0
+            }
+        }
+    }
+}
