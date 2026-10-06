@@ -27,6 +27,21 @@ Con el shell corriendo, desde otra terminal:
 
 Para arrancar con el overlay a la vista: `SHELL_DEBUG_OVERLAY=1 ./run.sh`.
 
+## Checklist de "terminado" (SMOOTHNESS §11)
+
+Con el shell corriendo:
+
+```sh
+./run.sh checklist                       # spam tests, frames perdidos, números sueltos y log
+./run.sh ipc call debug fondo claro      # fondos de prueba: claro, oscuro, saturado, off
+./run.sh ipc call debug medir            # log de operaciones lentas (> 2 ms) sin el overlay
+./run.sh ipc call debug lento 5          # fuerza una operación de 5 ms, para ver el log
+```
+
+El checklist abre el laboratorio unos segundos y al final lista lo que hay
+que mirar a mano. Los fondos salen de `fondos/generar.py` (se generan solos
+la primera vez) y van en una capa propia, sin tocar el fondo de pantalla.
+
 ## Laboratorio de movimiento
 
 Para sentir cada resorte y fijar sus valores:
