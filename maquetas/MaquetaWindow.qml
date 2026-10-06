@@ -37,8 +37,17 @@ PanelWindow {
     property real openExtent: restExtent
     property rect restZone
     property rect openZone
+    // Otra cosa tomó el elemento (el launcher creció desde la pastilla): no
+    // se revela con el mouse, la zona de input es `heldZone` y la ventana
+    // pide el teclado en exclusiva. Vuelve a None al soltar, así cerrado no
+    // roba el foco.
+    property bool held: false
+    property rect heldZone
+    // Resortes propios de la variante que también cuentan como animación
+    // (para alinear al píxel solo cuando todo está quieto).
+    property bool extraAnimating: false
 
-    readonly property bool revealed: shown && expands && (hover.hovered || pinned)
+    readonly property bool revealed: shown && expands && !held && (hover.hovered || pinned)
     // 0 = reposo, 1 = revelada. Puede pasarse un poco de 1 por el rebote.
     readonly property real progress: reveal.value
     // El mismo progreso para opacidades y colores. Con reducedMotion lo que
@@ -49,7 +58,7 @@ PanelWindow {
     readonly property real contentFade: fadeProgress * fadeProgress
     // 0 = variante no elegida, 1 = a la vista.
     readonly property real presence: presenceSpring.value
-    readonly property bool animating: reveal.running || revealFade.running || presenceSpring.running
+    readonly property bool animating: reveal.running || revealFade.running || presenceSpring.running || extraAnimating
     // Veces que el mouse real entró en la zona: si queda en 0, el input no llega.
     property int hovers: 0
 
@@ -101,7 +110,7 @@ PanelWindow {
     }
     WlrLayershell.namespace: "shell-maqueta"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: held ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     anchors.top: top
     anchors.bottom: !top
 
@@ -140,6 +149,7 @@ PanelWindow {
         }
         // El gesto firma: la ruedita sobre el shell mueve el volumen.
         WheelHandler {
+            enabled: !root.held
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: event => root.fake.nudgeVolume(event.angleDelta.y / 120)
         }
@@ -147,7 +157,7 @@ PanelWindow {
         Item {
             id: zone
 
-            readonly property rect r: root.revealed ? root.openZone : root.restZone
+            readonly property rect r: root.held ? root.heldZone : root.revealed ? root.openZone : root.restZone
 
             x: r.x
             y: r.y
