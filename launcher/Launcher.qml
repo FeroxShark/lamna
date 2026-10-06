@@ -41,7 +41,17 @@ Singleton {
     // Lo pone la vista: hay algún resorte del launcher moviéndose.
     property bool animating: false
     readonly property bool spamQuiet: !open && !animating
-    readonly property bool shown: open
+    // El checklist abre y cierra por acá; es lo mismo que `open`.
+    property bool shown: false
+    onShownChanged: {
+        if (shown !== open) {
+            if (shown)
+                show();
+            else
+                hide();
+        }
+    }
+    onOpenChanged: shown = open
 
     function show() {
         if (open)
