@@ -86,6 +86,17 @@ export SHELL_FONDO_CONFIG="${SHELL_FONDO_CONFIG:-}"
 # cambia adónde va el audio ni lo que hace `audio elegir`.
 export SHELL_AUDIO_SINK="${SHELL_AUDIO_SINK:-}"
 
+# Pantalla de bloqueo (bloqueo/), solo para una instancia de prueba. Nunca en
+# el shell de Ferox:
+#   SHELL_BLOQUEO_PRUEBA=N   se desbloquea sola N segundos después de
+#                bloquear, y habilita `ipc call bloqueo probar|escribir|esc|
+#                enter` con el lock tomado. 0 = nunca (lo de siempre).
+#   SHELL_BLOQUEO_PAM=DIR    carpeta con otro archivo `bloqueo` de PAM (por
+#                ejemplo uno con pam_permit, para probar el desbloqueo sin la
+#                contraseña). Vacía = bloqueo/pam del repo.
+export SHELL_BLOQUEO_PRUEBA="${SHELL_BLOQUEO_PRUEBA:-0}"
+export SHELL_BLOQUEO_PAM="${SHELL_BLOQUEO_PAM:-}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 #   CLIPHIST_DB_PATH=/tmp/cliphist-prueba/db   la base de cliphist que usa el
