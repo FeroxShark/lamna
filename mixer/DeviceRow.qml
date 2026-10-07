@@ -7,7 +7,7 @@ import qs.ui
 import qs.services as Services
 
 // Una fila de placa en la cabecera del mixer: [ícono + nombre] (click cicla
-// a la siguiente placa) [slider 0..100] [%] [mute]. El volumen viene de
+// a la siguiente placa) [slider 0..max] [%] [mute]. El volumen viene de
 // `node` (el micrófono) o de `value`/`muted` (la salida por defecto, que
 // services/Audio ya sigue). No guarda nada: avisa y el dueño escribe.
 Item {
@@ -20,6 +20,9 @@ Item {
     property PwNode node: null
     property real value: 0
     property bool muted: false
+    // Tope del slider: una placa, 100 %; la salida por defecto,
+    // Audio.volumeMax (150 %, el tramo de más de 100 % de advertencia).
+    property real max: Services.Audio.deviceMax
 
     signal moved(real value)
     signal wheel(int steps)
@@ -42,7 +45,7 @@ Item {
     function pull() {
         if (!node?.audio)
             return;
-        nodeVolume = Math.max(0, Math.min(Services.Audio.deviceMax, node.audio.volume));
+        nodeVolume = Math.max(0, Math.min(root.max, node.audio.volume));
         nodeMuted = node.audio.muted;
     }
     function emit(v: real) {
@@ -100,7 +103,8 @@ Item {
         width: percent.x - x - Theme.space.sm
         anchors.verticalCenter: parent.verticalCenter
         from: 0
-        to: Services.Audio.deviceMax
+        to: root.max
+        warnAbove: root.max > 1 ? 1 : NaN
         step: 0.01
         value: root.shownVolume
         opacity: 1 - muteFade.value * (1 - Theme.tuning.text.disabled)
