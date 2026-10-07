@@ -55,12 +55,15 @@ Singleton {
     readonly property color levelLow: "#7fa9dc"
     readonly property color levelHigh: "#e9b47f"
     readonly property color levelMuted: "#8a8f99"
+    // Desde dónde el nivel es del todo advertencia: el tramo de más de 100 %
+    // de la barra del aviso arranca de este color (maquetas/VolumeOsd).
+    readonly property real levelWarnAt: 1.1
     // Dónde cae cada color, en nivel (1 = 100 %).
     readonly property var levelStops: [
         { at: 0, color: levelLow },
         { at: 0.5, color: accent },
         { at: 1, color: levelHigh },
-        { at: 1.1, color: warning },
+        { at: levelWarnAt, color: warning },
         { at: 1.5, color: critical }
     ]
     // El aviso de volumen, mientras se ve, es esta vez la pastilla (Ferox
