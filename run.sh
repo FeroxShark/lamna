@@ -51,9 +51,9 @@ export SHELL_MAQUETA_RESERVE="${SHELL_MAQUETA_RESERVE:-1}"
 export SHELL_BARRA="${SHELL_BARRA:-flotante}"
 
 # En flotante, lo que queda de la pastilla del principal cuando una ventana
-# la cruza: rayita (la rayita de color sólido, StripTone) o compacta (una
-# pastilla chica con los workspaces, la hora y la fecha corta, como la de
-# los laterales). Las dos se expanden al pasar el mouse. Se cambia en vivo
+# la cruza: rayita (el vidrio de la pastilla hecho una línea) o compacta
+# (una pastilla chica con los workspaces, la hora y la fecha corta). Los
+# laterales no se repliegan: siempre la pastilla, reservando su franja. Las dos se expanden al pasar el mouse. Se cambia en vivo
 # con `./run.sh ipc call barra repliegue rayita|compacta`.
 export SHELL_BARRA_REPLIEGUE="${SHELL_BARRA_REPLIEGUE:-rayita}"
 
