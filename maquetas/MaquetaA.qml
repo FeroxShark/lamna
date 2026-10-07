@@ -434,6 +434,22 @@ MaquetaWindow {
     readonly property real rightAnim: main ? clockW.value / 2 + trayExt + lerp(0, gap + sideW.value, progress) + lerp(restPad, pad, progress) : leftAnim
     readonly property real pillHalf: Math.max(leftAnim, rightAnim)
     readonly property real pillW: pillHalf * 2
+    // Lo de cada lado va contra su borde de la pastilla (Ferox, 2026-10-07:
+    // "si hay vacío, que las cosas vayan a los bordes"): el aire que deja el
+    // lado más chico queda junto al reloj, no en la punta. A la izquierda los
+    // workspaces arrancan en el borde; a la derecha el grupo bandeja +
+    // controles termina en el borde (la flechita, en reposo, pegada a él).
+    readonly property real sidePad: lerp(restPad, pad, progress)
+    readonly property real controlsExt: main ? lerp(0, gap + sideW.value, progress) : 0
+    readonly property real trayLeft: cx + pillHalf - sidePad - controlsExt - tray.implicitWidth
+    // Aire de cada lado (lo que le falta para igualar al más ancho) y lo que
+    // queda entre la flechita (o el último control) y el borde derecho: 0.
+    readonly property real airLeft: pillHalf - leftAnim
+    readonly property real airRight: pillHalf - rightAnim
+    // Lo dibujado: del borde derecho del vidrio al de la bandeja (en reposo,
+    // el padding y nada más) y del izquierdo a los workspaces.
+    readonly property real trayToEdge: bar.x + bar.width - (tray.x + tray.width)
+    readonly property real wsToEdge: workspaces.x - bar.x
     // Centro del reloj en coordenadas del monitor, lo que se dibuja: para
     // medir que no se mueve.
     readonly property real clockCenter: clock.x + clock.width / 2
@@ -552,11 +568,13 @@ MaquetaWindow {
         visible: root.main
 
         // Los controles van a la derecha de la bandeja, a `gap`: el vidrio
-        // los descubre al crecer hacia ese lado.
+        // los descubre al crecer hacia ese lado. Si en reposo el lado
+        // izquierdo es el ancho, la bandeja está contra el borde y los
+        // controles entran desde ahí corriéndola hacia el reloj.
         RightControls {
             id: right
 
-            x: Math.round(root.cx + clockW.value / 2 + root.trayExt + root.gap) - uncover.x
+            x: Math.round(root.trayLeft + tray.implicitWidth + root.gap) - uncover.x
             y: Math.round((uncover.height - height) / 2)
             // El menú de apagado se abre en esta misma pastilla.
             onPower: Power.show(root.screen.name)
@@ -593,7 +611,7 @@ MaquetaWindow {
         opacity: root.restFade * (1 - root.cFade)
         enabled: root.main && !root.holding && !root.collapsed
         blocked: !root.main || root.holding || root.collapsed
-        x: root.px(root.cx + clockW.value / 2 + root.trayExt - implicitWidth)
+        x: root.px(root.trayLeft)
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
         height: implicitHeight
@@ -605,8 +623,9 @@ MaquetaWindow {
             tray.open = false;
     }
 
-    // Los workspaces, pegados al reloj por la izquierda (en los laterales,
-    // centrados).
+    // Los workspaces, contra el borde izquierdo de la pastilla (en los
+    // laterales, centrados). Si este lado es el ancho, eso es pegados al
+    // reloj a `wsGap`; si no, el aire queda entre ellos y el reloj.
     Workspaces {
         id: workspaces
 
@@ -615,7 +634,7 @@ MaquetaWindow {
         onPicked: id => Services.Workspaces.goTo(id)
         opacity: root.restFade * (1 - root.cFade)
         enabled: !root.holding && !root.collapsed
-        x: root.px(root.main ? root.cx - clockW.value / 2 - root.wsGap - width : root.cx - width / 2)
+        x: root.px(root.main ? root.cx - root.pillHalf + root.restPad : root.cx - width / 2)
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
         height: implicitHeight
