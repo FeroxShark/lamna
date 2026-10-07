@@ -118,9 +118,11 @@ Singleton {
     // Super apretada = las barras se asoman (decidido 2026-10-07): en los
     // tres monitores la pastilla queda exactamente como con el mouse encima
     // (el mismo `revealed` del hover, MaquetaWindow.peeked; Ferox,
-    // 2026-10-07), saliendo de la rayita si hacía falta; al soltar vuelve. Después de Motion.peekDelayMs, así el toque de Super
-    // (F19, el launcher) no la hace parpadear. Llega por el atajo global
-    // `shell:asomar` (abajo) o por IPC (`barra asomar`).
+    // 2026-10-07), saliendo de la rayita si hacía falta; al soltar vuelve. Sin
+    // espera (Ferox, 2026-10-07): asoma apenas se aprieta; el toque de Super
+    // (F19, el launcher) puede hacer un destello de la pastilla, y está bien.
+    // Llega por el atajo global `shell:asomar` (abajo) o por IPC (`barra
+    // asomar`).
     //
     // El atajo global y no dos `exec_cmd` (press y release): cada uno sería
     // un proceso `qs ipc` aparte y en un toque rápido el del release puede
@@ -134,20 +136,9 @@ Singleton {
 
     function peek(on: bool) {
         peekHeld = on;
-        if (!on) {
-            peekDelay.stop();
-            peeking = false;
-        } else if (!peeking && !peekDelay.running) {
-            peekDelay.start();
-        }
-    }
-    Timer {
-        id: peekDelay
-        interval: Motion.peekDelayMs
-        onTriggered: {
-            root.peeking = true;
-            root.peeks += 1;
-        }
+        if (on && !peeking)
+            peeks += 1;
+        peeking = on;
     }
     // Un appid:nombre solo lo puede registrar un cliente (el segundo es un
     // error de protocolo): la instancia de prueba va con SHELL_ATAJOS=0.
