@@ -31,6 +31,9 @@ Item {
 
     // Se dispara al soltar adentro, o al soltar Espacio/Enter con el foco.
     signal clicked()
+    // Click derecho (solo si `acceptedButtons` lo incluye): el menú de algo.
+    signal secondaryClicked()
+    property int acceptedButtons: Qt.LeftButton
 
     property bool _keyDown: false
 
@@ -115,7 +118,13 @@ Item {
         width: Math.max(parent.width, Theme.hitTarget)
         height: Math.max(parent.height, Theme.hitTarget)
         hoverEnabled: true
-        onClicked: root._emitClicked()
+        acceptedButtons: root.acceptedButtons
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton)
+                root.secondaryClicked();
+            else
+                root._emitClicked();
+        }
     }
 
     Item {
