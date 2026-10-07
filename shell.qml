@@ -12,6 +12,7 @@ import qs.mixer
 import qs.fondo
 import qs.portapapeles
 import qs.bloqueo
+import qs.colorpicker
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
@@ -88,6 +89,10 @@ ShellRoot {
         }
     }
     PortapapelesIpc {}
+
+    // Selector de color (ipc call colorpicker pick): hyprpicker en un proceso
+    // aparte, copia el hex y avisa con una muestra.
+    ColorPickerIpc {}
 
     // Pantalla de bloqueo (ipc call bloqueo bloquear): un WlSessionLock, que
     // crea una superficie por monitor solo mientras está bloqueado. La demo
