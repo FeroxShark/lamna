@@ -92,6 +92,10 @@ export SHELL_FONDO_CONFIG="${SHELL_FONDO_CONFIG:-}"
 # sink nulo: SHELL_AUDIO_SINK=prueba_shell (ver docs/aviso-volumen.md). No
 # cambia adónde va el audio ni lo que hace `audio elegir`.
 export SHELL_AUDIO_SINK="${SHELL_AUDIO_SINK:-}"
+# Lo mismo para el micrófono (el aviso de mute del micrófono): una fuente
+# nula, SHELL_AUDIO_SOURCE=prueba_mic (ver docs/aviso-volumen.md). No cambia
+# el micrófono de defecto.
+export SHELL_AUDIO_SOURCE="${SHELL_AUDIO_SOURCE:-}"
 
 # Pantalla de bloqueo (bloqueo/), solo para una instancia de prueba. Nunca en
 # el shell de Ferox:
