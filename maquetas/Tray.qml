@@ -6,14 +6,18 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// La bandeja del sistema: un ícono por app en segundo plano (Discord, Steam...),
-// en fila. Click izquierdo la activa; derecho abre su menú (el nativo de
-// Quickshell, anclado debajo del ícono). Las apps hablan por D-Bus
-// (StatusNotifierItem) con Quickshell, que hace de watcher mientras el shell
-// corre.
+// La bandeja del sistema, replegada (pedido de Ferox 2026-10-07): un botón
+// con una flechita (como el "^" de Windows) y, al clickearlo, los íconos de
+// las apps en segundo plano (Discord, Steam...) se despliegan a su derecha
+// por resorte; otro click (o un click afuera, que lo decide la ventana con
+// `open`) los repliega. En cada ícono, click izquierdo activa la app;
+// derecho abre su menú (el nativo de Quickshell, anclado debajo del ícono).
+// Las apps hablan por D-Bus (StatusNotifierItem) con Quickshell, que hace de
+// watcher mientras el shell corre.
 //
-// Cuando un ícono llega o se va, entra o sale con un fade y los vecinos se
-// corren por resorte; el ancho total también va por resorte, así la píldora
+// Sin ítems no hay botón: entra con el primero y se va con el último, por
+// resorte. Cuando un ícono llega o se va, entra o sale con un fade y los
+// vecinos se corren; el ancho total también va por resorte, así la píldora
 // que lo contiene se acomoda al mismo ritmo. La fila de un ítem que se fue
 // se queda hasta que su fade termina (con la última ruta del ícono copiada,
 // porque el objeto ya no existe).
@@ -24,19 +28,70 @@ Item {
 
     // La ventana (QsWindow) donde vive, para anclar los menús.
     required property var window
+    // Desplegada: los íconos a la vista.
+    property bool open: false
 
     readonly property int slot: Theme.hitTarget
     readonly property int iconSize: Theme.space.lg
     // Ítems a la vista (los que se están yendo no cuentan).
     property int alive: 0
     property real totalW: 0
-    // Clicks recibidos (izquierdo y derecho), para verificar sin mirar.
+    // Hay botón: algún ítem vivo.
+    readonly property bool present: alive > 0
+    // Clicks recibidos (izquierdo y derecho) y veces que se desplegó, para
+    // verificar sin mirar.
     property int activations: 0
     property int menus: 0
+    property int opens: 0
+    readonly property bool animating: buttonW.running || iconsW.running || widthSpring.running
 
-    implicitWidth: widthSpring.value
+    // El ancho destino, sin resortes: el botón y, desplegada, los íconos.
+    readonly property real targetWidth: (present ? slot : 0) + (open && present ? totalW : 0)
+    implicitWidth: buttonW.value + iconsW.value
     implicitHeight: slot
 
+    onOpenChanged: {
+        if (open)
+            opens += 1;
+    }
+    // Sin ítems no hay nada que desplegar.
+    onPresentChanged: {
+        if (!present)
+            open = false;
+    }
+
+    // El botón entra con el primer ítem y se va con el último.
+    Spring {
+        id: buttonW
+        objectName: "tray.button"
+        token: root.present ? Motion.snappy : Motion.snappyExit
+        to: root.present ? root.slot : 0
+    }
+    Spring {
+        id: buttonFade
+        token: buttonW.token
+        to: root.present ? 1 : 0
+        fade: true
+    }
+    // Los íconos se descubren al desplegar: replegarse es una salida.
+    Spring {
+        id: iconsW
+        objectName: "tray.icons"
+        token: root.open ? Motion.smooth : Motion.smoothExit
+        to: root.open && root.present ? widthSpring.value : 0
+    }
+    Spring {
+        id: iconsFade
+        token: iconsW.token
+        to: root.open && root.present ? 1 : 0
+        fade: true
+    }
+    // La flechita gira al desplegar.
+    Spring {
+        id: flip
+        token: root.open ? Motion.snappy : Motion.snappyExit
+        to: root.open ? 1 : 0
+    }
     Spring {
         id: widthSpring
         objectName: "tray.width"
@@ -116,101 +171,139 @@ Item {
         }
     }
 
-    Repeater {
-        model: rows
+    // El botón de desplegar.
+    Pressable {
+        id: button
 
-        Pressable {
-            id: cell
+        objectName: "bandeja"
+        x: 0
+        width: root.slot
+        height: root.slot
+        radius: root.slot / 2
+        padding: 0
+        opacity: buttonFade.value
+        scale: Motion.scaleAt(buttonFade.value)
+        enabled: root.present
+        visible: opacity > 0
+        onClicked: root.open = !root.open
 
-            required property int index
-            required property string trayId
-            required property string icon
-            required property real targetX
-            required property bool alive
+        Icon {
+            anchors.centerIn: parent
+            name: "chevron"
+            // Hacia arriba replegada; hacia abajo desplegada.
+            rotation: 180 * flip.value
+        }
+    }
 
-            // El objeto vivo, o null si ya se fue.
-            readonly property SystemTrayItem item: alive ? root.find(trayId) : null
+    // Los íconos, a la derecha del botón, recortados a lo que el resorte ya
+    // descubrió.
+    Item {
+        id: icons
 
-            x: px.running ? px.value : Math.round(px.value)
-            width: root.slot
-            height: root.slot
-            radius: root.slot / 2
-            padding: 0
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            opacity: presence.value
-            scale: Motion.scaleAt(presence.value)
-            enabled: alive
-            onClicked: {
-                if (!item)
-                    return;
-                root.activations += 1;
-                if (item.onlyMenu && item.hasMenu)
-                    menu.open();
-                else
-                    item.activate();
-            }
-            onSecondaryClicked: {
-                if (!item)
-                    return;
-                root.menus += 1;
-                if (item.hasMenu)
-                    menu.open();
-                else
-                    item.secondaryActivate();
-            }
+        x: buttonW.value
+        width: iconsW.value
+        height: root.slot
+        clip: true
+        opacity: iconsFade.value
+        enabled: root.open
+        visible: opacity > 0
 
-            Component.onCompleted: presence.jump(0)
+        Repeater {
+            model: rows
 
-            // El ícono cambia en vivo (estado de la app): la fila lo sigue.
-            Connections {
-                target: cell.item
-                function onIconChanged() {
-                    rows.setProperty(cell.index, "icon", cell.item.icon);
+            Pressable {
+                id: cell
+
+                required property int index
+                required property string trayId
+                required property string icon
+                required property real targetX
+                required property bool alive
+
+                // El objeto vivo, o null si ya se fue.
+                readonly property SystemTrayItem item: alive ? root.find(trayId) : null
+
+                x: px.running ? px.value : Math.round(px.value)
+                width: root.slot
+                height: root.slot
+                radius: root.slot / 2
+                padding: 0
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                opacity: presence.value
+                scale: Motion.scaleAt(presence.value)
+                enabled: alive
+                onClicked: {
+                    if (!item)
+                        return;
+                    root.activations += 1;
+                    if (item.onlyMenu && item.hasMenu)
+                        menu.open();
+                    else
+                        item.activate();
                 }
-            }
-
-            Spring {
-                id: px
-                token: Motion.snappy
-                to: cell.targetX
-            }
-            Spring {
-                id: presence
-                token: cell.alive ? Motion.snappy : Motion.snappyExit
-                to: cell.alive ? 1 : 0
-                fade: true
-                onSettled: {
-                    if (!cell.alive)
-                        Qt.callLater(root.drop, cell.trayId);
+                onSecondaryClicked: {
+                    if (!item)
+                        return;
+                    root.menus += 1;
+                    if (item.hasMenu)
+                        menu.open();
+                    else
+                        item.secondaryActivate();
                 }
-            }
-            Spring {
-                id: loaded
-                token: Motion.snappy
-                to: image.status === Image.Ready ? 1 : 0
-                fade: true
-            }
 
-            // El menú nativo, debajo del ícono.
-            QsMenuAnchor {
-                id: menu
+                Component.onCompleted: presence.jump(0)
 
-                menu: cell.item?.menu ?? null
-                anchor.window: root.window
-                anchor.item: cell
-                anchor.edges: Edges.Bottom
-                anchor.gravity: Edges.Bottom
-                anchor.margins.top: Theme.space.xs
-            }
+                // El ícono cambia en vivo (estado de la app): la fila lo sigue.
+                Connections {
+                    target: cell.item
+                    function onIconChanged() {
+                        rows.setProperty(cell.index, "icon", cell.item.icon);
+                    }
+                }
 
-            IconImage {
-                id: image
+                Spring {
+                    id: px
+                    token: Motion.snappy
+                    to: cell.targetX
+                }
+                Spring {
+                    id: presence
+                    token: cell.alive ? Motion.snappy : Motion.snappyExit
+                    to: cell.alive ? 1 : 0
+                    fade: true
+                    onSettled: {
+                        if (!cell.alive)
+                            Qt.callLater(root.drop, cell.trayId);
+                    }
+                }
+                Spring {
+                    id: loaded
+                    token: Motion.snappy
+                    to: image.status === Image.Ready ? 1 : 0
+                    fade: true
+                }
 
-                anchors.centerIn: parent
-                implicitSize: root.iconSize
-                asynchronous: true
-                source: cell.icon
-                opacity: loaded.value
+                // El menú nativo, debajo del ícono.
+                QsMenuAnchor {
+                    id: menu
+
+                    menu: cell.item?.menu ?? null
+                    anchor.window: root.window
+                    anchor.item: cell
+                    anchor.edges: Edges.Bottom
+                    anchor.gravity: Edges.Bottom
+                    anchor.margins.top: Theme.space.xs
+                }
+
+                IconImage {
+                    id: image
+
+                    anchors.centerIn: parent
+                    implicitSize: root.iconSize
+                    asynchronous: true
+                    source: cell.icon
+                    opacity: loaded.value
+                }
             }
         }
     }
