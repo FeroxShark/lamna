@@ -11,6 +11,7 @@ import qs.power
 import qs.mixer
 import qs.fondo
 import qs.portapapeles
+import qs.bloqueo
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
@@ -87,6 +88,17 @@ ShellRoot {
         }
     }
     PortapapelesIpc {}
+
+    // Pantalla de bloqueo (ipc call bloqueo bloquear): un WlSessionLock, que
+    // crea una superficie por monitor solo mientras está bloqueado. La demo
+    // (ipc call bloqueo demo) es la misma UI en una ventana, sin lock.
+    BloqueoLock {}
+    BloqueoIpc {}
+    LazyLoader {
+        active: Bloqueo.demo
+
+        BloqueoDemo {}
+    }
 
     LazyLoader {
         active: Quickshell.env("SHELL_DEMO") === "1"
