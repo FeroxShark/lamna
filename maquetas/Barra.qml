@@ -89,6 +89,13 @@ Singleton {
     // Veces que apareció (una racha de cambios cuenta una).
     property int volumeShows: 0
 
+    // El vistazo de la pastilla del principal (MaquetaA.glancing, lo
+    // escribe ella): con la rayita, cambiar de workspace, recibir el foco
+    // del monitor o el aviso de volumen la sacan del repliegue un rato.
+    property bool glancing: false
+    // Veces que salió por workspace o foco (el aviso de volumen no cuenta).
+    property int glances: 0
+
     function showVolume() {
         if (!volumeShown)
             volumeShows += 1;
@@ -179,6 +186,6 @@ Singleton {
     }
 
     function describe(): string {
-        return `modo=${mode} repliegue=${collapseMode} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} avisos=${volumeShows} asomada=${peeking} super=${peekHeld} asomos=${peeks} ${strip}`;
+        return `modo=${mode} repliegue=${collapseMode} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} avisos=${volumeShows} vistazo=${glancing} vistazos=${glances} asomada=${peeking} super=${peekHeld} asomos=${peeks} ${strip}`;
     }
 }
