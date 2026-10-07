@@ -97,10 +97,13 @@ Singleton {
     property int microMs: 120
     property int standardMs: 250
     property int largeMs: 400
+    // Salida corta y lineal de un overlay que se va de una (la captura).
+    property int quickFadeMs: 150
     // Los que se usan en `duration:` (ya traen el speedScale).
     readonly property int micro: scaled(microMs)
     readonly property int standard: scaled(standardMs)
     readonly property int large: scaled(largeMs)
+    readonly property int quickFade: scaled(quickFadeMs)
 
     // --- Geometría de entradas, salidas y feedback (§3.4, §3.5, §4) --------
 

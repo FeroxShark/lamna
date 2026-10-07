@@ -24,7 +24,9 @@ PanelWindow {
 
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: "shell-captura"
+    // Fuera de ^shell-.*$ a propósito: la layerrule de vidrio le ponía blur, y
+    // al desvanecerse se veía el escritorio desenfocado detrás del congelado.
+    WlrLayershell.namespace: "captura-shell"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: on ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
@@ -43,7 +45,7 @@ PanelWindow {
 
         anchors.fill: parent
         // El congelado es idéntico a lo que hay debajo: entra sin fade, lo que
-        // se ve entrar es el oscurecido. Al salir se va todo junto, despacio.
+        // se ve entrar es el oscurecido. Al salir se va todo junto, rápido.
         opacity: root.captura.exitFade
         visible: root.captura.frozen
 

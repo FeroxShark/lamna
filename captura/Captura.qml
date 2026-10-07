@@ -111,17 +111,16 @@ Scope {
         to: root.active || root.state === "closing" ? 1 : 0
         fade: true
     }
-    // La luz vuelve despacio (Ferox): más lento que la entrada, con la curva
-    // de entrada (arranca rápido, termina suave) y la duración grande.
+    // Salida corta (Ferox, 2026-10-07): un fundido lineal a 0, sin escala,
+    // sin retardo y sin curva.
     property real exitFade: 1
     NumberAnimation {
         id: exitAnim
         target: root
         property: "exitFade"
         to: 0
-        duration: Motion.large
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Motion.curveEnter
+        duration: Motion.quickFade
+        easing.type: Easing.Linear
         onFinished: {
             if (root.state === "closing")
                 root.state = "idle";
