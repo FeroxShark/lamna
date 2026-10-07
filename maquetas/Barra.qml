@@ -13,15 +13,27 @@ import Quickshell
 //                                             una la cruza
 //     ./run.sh ipc call barra modo muesca     pegada arriba a 1 px, con menos
 //                                             aire, y reserva su alto + 1 px
+//     ./run.sh ipc call barra repliegue compacta   flotante: cubierta, queda una
+//                                             pastilla chica con la hora y la
+//                                             fecha corta (por defecto)
+//     ./run.sh ipc call barra repliegue rayita     flotante: cubierta, queda la
+//                                             rayita (StripTone)
 //     ./run.sh ipc call barra cubierta si     fuerza "una ventana la cruza" (o
 //                                             no, o auto): para probar el
 //                                             repliegue y la rayita sin mover
 //                                             ventanas
 //     ./run.sh ipc call barra status          el modo actual y el estado
 //
-// Los monitores laterales no cambian con el modo. El estado (`covered`,
-// `collapsed`...) lo escribe la pastilla del principal (MaquetaA con
-// main: true) para `status`.
+// La barra es la misma en los tres monitores (pedido de Ferox 2026-10-07),
+// así que el modo vale para los tres. El estado (`covered`, `collapsed`...)
+// lo escribe la pastilla del principal (MaquetaA con main: true) para
+// `status`.
+//
+// En flotante, lo que queda cuando una ventana la cruza es el `collapseMode`:
+// `compacta` (por defecto, pedido 2026-10-07): una pastilla chica, del mismo
+// vidrio, con la hora y la fecha corta ("05:08  mié 7"), centrada arriba;
+// `rayita`: la rayita de color sólido de StripTone. SHELL_BARRA_REPLIEGUE
+// fija el inicial.
 Singleton {
     id: root
 
@@ -30,11 +42,16 @@ Singleton {
     readonly property bool flotante: mode === "flotante"
     readonly property bool muesca: mode === "muesca"
 
+    readonly property list<string> collapseModes: ["compacta", "rayita"]
+    property string collapseMode: collapseModes.indexOf(Quickshell.env("SHELL_BARRA_REPLIEGUE") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA_REPLIEGUE") : "compacta"
+    readonly property bool compacta: collapseMode === "compacta"
+    readonly property bool rayita: collapseMode === "rayita"
+
     // Flotante: alguna ventana del workspace activo cruza la pastilla.
     property bool covered: false
-    // Flotante: la pastilla está (o va) replegada a la rayita.
+    // Flotante: la pastilla está (o va) replegada (compacta o rayita).
     property bool collapsed: false
-    // 0 = pastilla, 1 = rayita.
+    // 0 = pastilla, 1 = replegada.
     property real collapse: 0
     // El mouse está sobre la pastilla o se fue hace menos de Motion.lingerMs.
     property bool linger: false
@@ -42,6 +59,9 @@ Singleton {
     property int exclusive: 0
     // La pastilla en reposo, en coordenadas del monitor.
     property rect pill
+    // La pastilla compacta (el destino del repliegue `compacta`), en
+    // coordenadas del monitor.
+    property rect compact
     // Veces que se replegó.
     property int collapses: 0
     // Forzar `covered` por IPC: -1 = lo real (Services.Clients), 0 = no,
@@ -66,7 +86,14 @@ Singleton {
         return true;
     }
 
+    function setCollapse(name: string): bool {
+        if (collapseModes.indexOf(name) < 0)
+            return false;
+        collapseMode = name;
+        return true;
+    }
+
     function describe(): string {
-        return `modo=${mode} cubierta=${covered} replegada=${collapsed} repliegue=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} ${strip}`;
+        return `modo=${mode} repliegue=${collapseMode} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} ${strip}`;
     }
 }
