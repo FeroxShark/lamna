@@ -49,8 +49,10 @@ Item {
     property bool light: true
     // Última luminancia medida, 0..1 (-1 = todavía ninguna).
     property real luma: -1
-    // Gris destino de la rayita, 0 = stripDark, 1 = stripLight.
-    readonly property real gray: luma < 0 ? 1 : grayFor(luma, light)
+    // Gris destino de la rayita, 0 = stripDark, 1 = stripLight. Se mueve
+    // solo si la muestra nueva lo corre más de Theme.stripGrayStep: el ruido
+    // de una muestra a otra no pone el resorte a andar.
+    property real gray: 1
     // Muestras tomadas, y lo que tardó la última de punta a punta (ms, de
     // captureFrame a la lectura).
     property int samples: 0
@@ -95,7 +97,7 @@ Item {
     }
 
     function describe(): string {
-        return `rayita=${light ? "clara" : "oscura"} gris=${gray.toFixed(3)} tono=${tone.value.toFixed(3)} borde=${Theme.stripBorder} luminancia=${luma < 0 ? "-" : luma.toFixed(3)} muestras=${samples} muestreoMs=${lastMs} paso=${_step} captura=${shot.hasContent ? shot.sourceSize.width + "x" + shot.sourceSize.height : "no"}`;
+        return `rayita=${light ? "clara" : "oscura"} gris=${gray.toFixed(3)} borde=${Theme.stripBorder} luminancia=${luma < 0 ? "-" : luma.toFixed(3)} muestras=${samples} muestreoMs=${lastMs} paso=${_step} captura=${shot.hasContent ? shot.sourceSize.width + "x" + shot.sourceSize.height : "no"}`;
     }
 
     width: 0
@@ -189,10 +191,13 @@ Item {
             light = true;
         else if (l > Theme.stripLumaHigh)
             light = false;
+        const g = grayFor(l, light);
+        if (samples === 0 || Math.abs(g - gray) > Theme.stripGrayStep)
+            gray = g;
         // La primera vez no hay nada que transicionar: arranca en el color
         // que corresponde.
         if (samples === 0)
-            tone.jump(grayFor(l, light));
+            tone.jump(gray);
         samples += 1;
         lastMs = Date.now() - _t0;
         Debug.hasta("rayita.leer", t0, "");

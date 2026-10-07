@@ -102,6 +102,9 @@ Singleton {
     // inverso (1 - luminancia) se empuja hacia el extremo de su lado hasta
     // cumplirla, así sobre un gris medio nunca queda invisible.
     readonly property real stripContrast: 0.5
+    // Lo mínimo que tiene que cambiar el gris de una muestra a otra para que
+    // la rayita cambie de color (unos 5 de 255): menos es ruido.
+    readonly property real stripGrayStep: 0.02
     // Borde de 1 px (edgeWidth) del tono contrario al de la rayita, por
     // adentro: cuánto del contrario se mezcla sobre el color de la rayita
     // (0..1). 0 = sin borde.
