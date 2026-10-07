@@ -6,11 +6,14 @@ import qs.theme
 //
 //     Clock { fake: datos }                 en línea: "14:32  martes 6"
 //     Clock { fake: datos; stacked: true }  la hora grande y la fecha abajo
+//     Clock { fake: datos; compact: true }  chico y con la fecha corta: "14:32  mar 6"
+//                                           (la pastilla compacta, ver MaquetaA)
 Item {
     id: root
 
     required property FakeData fake
     property bool stacked: false
+    property bool compact: false
     property color dateColor: Theme.textMuted
 
     implicitWidth: stacked ? Math.max(time.implicitWidth, date.implicitWidth) : time.implicitWidth + Theme.space.sm + date.implicitWidth
@@ -23,7 +26,7 @@ Item {
         width: implicitWidth
         height: implicitHeight
         text: root.fake.time
-        font: root.stacked ? Theme.type.display : Theme.type.title
+        font: root.stacked ? Theme.type.display : root.compact ? Theme.type.label : Theme.type.title
     }
     SwapText {
         id: date
@@ -33,8 +36,8 @@ Item {
         y: root.stacked ? time.height : time.baselineOffset - baselineOffset
         width: implicitWidth
         height: implicitHeight
-        text: root.fake.date
-        font: Theme.type.body
+        text: root.compact ? root.fake.dateShort : root.fake.date
+        font: root.compact ? Theme.type.label : Theme.type.body
         color: root.dateColor
     }
 }

@@ -14,6 +14,9 @@ QtObject {
     readonly property string time: Qt.formatDateTime(clock.date, "HH:mm")
     // Día en nombre y número: "martes 6".
     readonly property string date: locale.toString(clock.date, "dddd d")
+    // La fecha corta de la pastilla compacta: "mié 7" (Ferox, 2026-10-07).
+    // Qt abrevia con punto ("mié."): se saca.
+    readonly property string dateShort: locale.toString(clock.date, "ddd d").replace(/\./g, "")
 
     readonly property var locale: Qt.locale("es_AR")
     readonly property SystemClock clock: SystemClock {
