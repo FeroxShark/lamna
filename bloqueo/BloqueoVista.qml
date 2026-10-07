@@ -30,8 +30,10 @@ Item {
     id: root
 
     required property ShellScreen screen
-    readonly property bool withField: screen.name === Bloqueo.fieldScreen
-    readonly property string wallpaper: Fondo.pathOf(screen.name)
+    // `screen` vuelve null cuando el compositor suelta la superficie del
+    // lock: los ?. evitan los TypeError del desarmado.
+    readonly property bool withField: screen?.name === Bloqueo.fieldScreen
+    readonly property string wallpaper: screen ? Fondo.pathOf(screen.name) : ""
     // Fondo listo para entrar (o no hay: entra el tinte solo).
     readonly property bool loaded: wallpaper === "" || wall.status === Image.Ready || wall.status === Image.Error
 
@@ -152,7 +154,7 @@ Item {
             fillMode: Image.PreserveAspectCrop
             // El mismo tamaño que FondoWindow: con el fondo del shell la
             // imagen ya está decodificada en el caché.
-            sourceSize: Qt.size(root.screen.width, root.screen.height)
+            sourceSize: Qt.size(root.screen?.width ?? 0, root.screen?.height ?? 0)
             asynchronous: true
             cache: true
         }
