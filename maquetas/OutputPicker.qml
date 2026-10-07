@@ -6,6 +6,7 @@ import qs.motion
 import qs.theme
 import qs.ui
 import qs.services as Services
+import qs.mixer
 
 // Selector de salida de audio (audio-diseno.md §2 A): un popup que nace del
 // slider de volumen de la pastilla revelada (click derecho) y crece hacia
@@ -55,7 +56,7 @@ Popup {
     property real contentHeight: rowH
     // El alto más grande que puede tener, para que la ventana le deje lugar
     // desde el arranque (header, todas las filas y el pie).
-    readonly property real maxHeight: padding * 2 + rowH * (Services.Audio.entries.length + 2)
+    readonly property real maxHeight: padding * 2 + rowH * (Services.Audio.entries.length + 3)
     readonly property bool busy: animating || heightSpring.running || rowsMoving > 0
     property int rowsMoving: 0
 
@@ -184,7 +185,7 @@ Popup {
         }
         shownCount = n;
         othersCount = others;
-        contentHeight = y + (!editing && others > 0 ? rowH : 0);
+        contentHeight = y + (!editing && others > 0 ? rowH : 0) + rowH; // + la fila del mezclador
     }
 
     // Terminó el fade de salida: la fila se va de verdad.
@@ -467,6 +468,39 @@ Popup {
                 x: root.pad + root.iconSize + root.pad
                 y: Math.round((parent.height - height) / 2)
                 text: root.showOthers ? "− menos" : `+ otras (${root.othersCount})`
+                font: Theme.type.body
+                color: Theme.textMuted
+                renderType: Theme.textRenderType
+            }
+        }
+
+        // Última fila: abre el mezclador (`mixer/`) en el monitor que le toca y cierra el selector.
+        Pressable {
+            id: mixerRow
+
+            objectName: "salidas.mezclador"
+            x: 0
+            y: my.running ? my.value : Math.round(my.value)
+            width: content.width
+            height: root.rowH
+            radius: root.rowRadius
+            padding: 0
+            enabled: root.open
+            onClicked: {
+                Mixer.show();
+                root.open = false;
+            }
+
+            Spring {
+                id: my
+                token: Motion.smooth
+                to: root.rowH * (root.shownCount + 1) + (root.footer ? root.rowH : 0)
+            }
+
+            Text {
+                x: root.pad + root.iconSize + root.pad
+                y: Math.round((parent.height - height) / 2)
+                text: "Mezclador…"
                 font: Theme.type.body
                 color: Theme.textMuted
                 renderType: Theme.textRenderType
