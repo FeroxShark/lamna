@@ -21,6 +21,10 @@ import qs.services as Services
 //     ./run.sh ipc call barra modo flotante  cómo convive la pastilla del principal
 //                                            con las ventanas (ver Barra.qml)
 //     ./run.sh ipc call barra status
+//     ./run.sh ipc call audio toggle         el selector de salida de audio (OutputPicker)
+//                                            en la pastilla de la A del principal
+//     ./run.sh ipc call audio elegir NOMBRE  hace a esa salida la de defecto (services/Audio)
+//     ./run.sh ipc call audio status
 //
 // `status` trae el salto más grande de progreso entre dos frames desde el
 // último hover o spam (una interrupción con salto se vería ahí), `hovers`:
@@ -64,6 +68,10 @@ Scope {
     }
 
     // El modo de la pastilla del principal y las ventanas que la cruzan.
+    function describeAudio(): string {
+        const picker = root.loaded ? loader.item.picker().describe() : "selector=sin cargar";
+        return `${picker} ${Services.Audio.describe()}`;
+    }
     function describeBarra(): string {
         return `${Barra.describe()} ventanas=${Services.Clients.describe(screen.name)}`;
     }
@@ -145,6 +153,91 @@ Scope {
         }
         function status(): string {
             return root.describe();
+        }
+    }
+
+    // El selector de salida de audio y el audio real (services/Audio).
+    //
+    //     audio toggle | open | close   el popup, en la pastilla de la A del principal
+    //     audio editar                  entra o sale del modo edición
+    //     audio otras                   muestra o esconde las no fijadas
+    //     audio elegir NOMBRE           salida por defecto (node.name de pactl)
+    //     audio fijar NOMBRE            fija o suelta esa salida (persiste)
+    //     audio ocultar NOMBRE          oculta o muestra esa salida (persiste)
+    //     audio volumen 0.5 | subir | bajar   el volumen real de la salida por defecto
+    //     audio spam 10 3               10 aperturas/cierres por segundo, 3 s
+    //     audio status
+    IpcHandler {
+        target: "audio"
+
+        function toggle(): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            loader.item.picker().open = !loader.item.picker().open;
+            return root.describeAudio();
+        }
+        function open(): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            loader.item.picker().open = true;
+            return root.describeAudio();
+        }
+        function close(): string {
+            if (root.loaded)
+                loader.item.picker().open = false;
+            return root.describeAudio();
+        }
+        function editar(): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            loader.item.picker().editing = !loader.item.picker().editing;
+            return root.describeAudio();
+        }
+        function otras(): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            loader.item.picker().showOthers = !loader.item.picker().showOthers;
+            return root.describeAudio();
+        }
+        function elegir(name: string): string {
+            if (!Services.Audio.setDefault(name))
+                return `no se cambió: ${name || "sin nombre"} (ya es la de defecto o vacío)`;
+            return root.describeAudio();
+        }
+        function fijar(name: string): string {
+            if (!name)
+                return "uso: fijar <node.name>";
+            Services.Audio.togglePinned(name);
+            return root.describeAudio();
+        }
+        function ocultar(name: string): string {
+            if (!name)
+                return "uso: ocultar <node.name>";
+            Services.Audio.toggleHidden(name);
+            return root.describeAudio();
+        }
+        function volumen(value: real): string {
+            Services.Audio.setVolume(value);
+            return root.describeAudio();
+        }
+        function subir(): string {
+            Services.Audio.nudgeVolume(1);
+            return root.describeAudio();
+        }
+        function bajar(): string {
+            Services.Audio.nudgeVolume(-1);
+            return root.describeAudio();
+        }
+        function spam(perSecond: real, seconds: real): string {
+            if (perSecond <= 0 || seconds <= 0)
+                return "uso: spam <cambios por segundo> <segundos>";
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            loader.item.picker().spamTest(perSecond, seconds);
+            return root.describeAudio();
+        }
+        function status(): string {
+            return root.describeAudio();
         }
     }
 
@@ -253,6 +346,9 @@ Scope {
             }
             function toggleTray() {
                 a.trayOpen = !a.trayOpen;
+            }
+            function picker(): OutputPicker {
+                return a.picker;
             }
             function setTray(open: bool) {
                 a.trayOpen = open;

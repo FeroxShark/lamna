@@ -111,7 +111,7 @@ MaquetaWindow {
     readonly property bool covered: flotante && (Barra.coveredOverride >= 0 ? Barra.coveredOverride > 0 : Services.Clients.covers(screen.name, Qt.rect(restRect.x - windowGap, restRect.y - windowGap, restRect.width + windowGap * 2, restRect.height + windowGap * 2)))
     // El mouse está encima o se fue hace menos de Motion.lingerMs.
     property bool linger: false
-    collapsed: shown && covered && !linger && !holding && !pinned
+    collapsed: shown && covered && !linger && !holding && !pinned && !pickerOn
     property int collapses: 0
 
     onHoveredChanged: {
@@ -277,7 +277,29 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripTone.animating || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripTone.animating || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy
+
+    // --- Selector de salida (solo en el principal) ---------------------------
+
+    // El selector de salida (OutputPicker) nace del slider de volumen de la
+    // pastilla revelada y cuelga debajo. Mientras está abierto la pastilla
+    // sigue revelada, la zona de input es la pastilla más el popup, y el
+    // mismo grab del launcher lo cierra con un click afuera. Abrir el
+    // launcher o el apagado lo cierra.
+    readonly property alias picker: picker
+    readonly property bool pickerOn: shown && main && picker.open
+    picking: pickerOn
+    pickZone: union(openZone, Qt.rect(picker.x - slack, picker.y, picker.width + slack * 2, picker.height + slack))
+    onHoldingChanged: {
+        if (holding)
+            picker.open = false;
+    }
+
+    function union(a: rect, b: rect): rect {
+        const x = Math.min(a.x, b.x);
+        const y = Math.min(a.y, b.y);
+        return Qt.rect(x, y, Math.max(a.x + a.width, b.x + b.width) - x, Math.max(a.y + a.height, b.y + b.height) - y);
+    }
 
     // Click afuera del launcher o del menú abierto: lo cierra (además de
     // Esc). Mientras está abierto esta ventana tiene el foco tomado (el grab
@@ -291,16 +313,19 @@ MaquetaWindow {
     HyprlandFocusGrab {
         id: grab
         windows: [root]
-        active: root.holding
-        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open})`)
+        active: root.holding || root.pickerOn
+        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open} salidas=${picker.open})`)
         onCleared: {
-            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open})`);
+            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open} salidas=${picker.open})`);
             if (Launcher.open)
                 Launcher.outsideClicks += 1;
             if (Power.open)
                 Power.outsideClicks += 1;
+            if (picker.open)
+                picker.outsideClicks += 1;
             Launcher.hide();
             Power.hide();
+            picker.open = false;
         }
     }
 
@@ -448,7 +473,8 @@ MaquetaWindow {
     // Deja lugar al panel más alto (launcher o apagado) desde el arranque:
     // cambiar el tamaño de la ventana al abrir sería un reconfigure del
     // compositor.
-    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, launcherPanel.maxHeight, powerPanel.maxHeight) + Theme.shadowMargin)
+    // El selector de salida cuelga debajo de la pastilla: también entra.
+    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, launcherPanel.maxHeight, powerPanel.maxHeight, barH + picker.gap + picker.maxHeight) + Theme.shadowMargin)
 
     Surface {
         id: bar
@@ -536,12 +562,26 @@ MaquetaWindow {
         RightControls {
             id: right
 
-            fake: root.fake
             x: Math.round(root.cx + clockW.value / 2 + root.trayExt + root.gap) - uncover.x
             y: Math.round((uncover.height - height) / 2)
             // El menú de apagado se abre en esta misma pastilla.
             onPower: Power.show(root.screen.name)
+            // Click derecho en el slider: el selector de salida.
+            onOutputs: picker.toggle()
+            // El slider se mueve con la pastilla: el popup lo sigue.
+            onXChanged: picker.place()
         }
+        onXChanged: picker.place()
+    }
+
+    // El selector de salida, debajo del slider de volumen. Está siempre en
+    // la escena (cerrado es opacidad 0): abrir es mover un resorte.
+    OutputPicker {
+        id: picker
+
+        origin: right.slider
+        visible: root.main
+        register: root.main
     }
 
     // La bandeja del sistema, solo en el principal, a la derecha del reloj.
