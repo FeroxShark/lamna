@@ -826,6 +826,6 @@ Singleton {
 
     function describe(): string {
         const list = sinks.map(s => `${s.name === defaultName ? "*" : ""}${s.name}(${labelOf(s)})`).join(" ");
-        return `salidas=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forzado=${forced || "-"} volumen=${volume.toFixed(2)} nivel=${level.toFixed(2)} mute=${muted} mutes=${mutes} ajustes=${adjustments}${testSink ? " prueba=" + testSink : ""} micMute=${micMuted} ajustesMic=${micAdjustments}${testSource ? " pruebaMic=" + testSource : ""} fijadas=${pinned.length} ocultas=${hidden.length} config=${configured} guardadas=${saves} cambios=${sets} ultimo=${lastCommand || "-"} lista=[${list}]`;
+        return `salidas=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forzado=${forced || "-"} volumen=${volume.toFixed(2)} nivel=${level.toFixed(2)} mute=${muted} mutes=${mutes} ajustes=${adjustments}${testSink ? " prueba=" + testSink : ""} micMute=${micMuted} ajustesMic=${micAdjustments}${testSource ? " pruebaMic=" + testSource + (micAudio ? "" : "(sin nodo)") : ""} fijadas=${pinned.length} ocultas=${hidden.length} config=${configured} guardadas=${saves} cambios=${sets} ultimo=${lastCommand || "-"} lista=[${list}]`;
     }
 }
