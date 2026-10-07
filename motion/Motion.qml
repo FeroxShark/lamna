@@ -126,6 +126,14 @@ Singleton {
     // vista después del último cambio: cada cambio lo vuelve a contar desde
     // cero. Espera, no movimiento: no sigue a speedScale.
     readonly property int osdHoldMs: 1500
+    // Sacudida del campo de contraseña al rechazarla (bloqueo/): un resorte
+    // `snappy` que pasa por estos destinos, en múltiplos de shakeOffset (px),
+    // uno cada shakeStepMs. Cada cambio de destino conserva la velocidad:
+    // sale un vaivén que se apaga, con el amortiguamiento de los tokens.
+    readonly property real shakeOffset: 12
+    readonly property list<real> shakeSteps: [1, -0.8, 0.5, -0.25, 0]
+    property int shakeStepMs: 45
+    readonly property int shakeStep: scaled(shakeStepMs)
 
     // --- Helpers ----------------------------------------------------------
 
