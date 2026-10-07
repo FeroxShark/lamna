@@ -49,6 +49,8 @@ Singleton {
 
     // Veces que se abrió, y la última app lanzada (para `status`).
     property int opens: 0
+    // Veces que un click afuera (el grab de foco de la pastilla) lo cerró.
+    property int outsideClicks: 0
     property string lastLaunched: ""
 
     // Para el checklist de §11 (ver Debug.spamTargets).
@@ -144,7 +146,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `launcher=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} apps=${Services.Applications.count} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${current ? current.id : "-"} comando=${current ? Services.Applications.launchCommand(current).join(" ") : "-"} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} ultima=${lastLaunched || "-"}`;
+        return `launcher=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} apps=${Services.Applications.count} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${current ? current.id : "-"} comando=${current ? Services.Applications.launchCommand(current).join(" ") : "-"} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} ultima=${lastLaunched || "-"}`;
     }
 
     function _search() {

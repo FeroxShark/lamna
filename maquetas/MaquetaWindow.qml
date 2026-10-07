@@ -45,8 +45,17 @@ PanelWindow {
     property rect openZone
     // Otra cosa tomó el elemento (el launcher creció desde la pastilla): no
     // se revela con el mouse, la zona de input es `heldZone` y la ventana
-    // pide el teclado en exclusiva. Vuelve a None al soltar, así cerrado no
-    // roba el foco.
+    // pide el teclado a demanda (OnDemand; el foco se lo da el
+    // HyprlandFocusGrab de la variante). Vuelve a None al soltar, así
+    // cerrado no roba el foco.
+    //
+    // No es Exclusive a propósito: Hyprland 0.56 trata a una capa exclusiva
+    // como si estuviera debajo del puntero en toda la pantalla (InputManager
+    // mouseMoveUnified, "forced above all": si el cursor no está sobre su
+    // región de input, foundSurface pasa a ser la capa igual), así que un
+    // grab de foco nunca ve un click "afuera" y no se limpia. Además, pasar
+    // a Exclusive limpia el grab que hubiera (LayerSurface, "if now
+    // exclusive and not previously": setGrab(nullptr)).
     property bool held: false
     property rect heldZone
     // El elemento está replegado (la pastilla flotante, cuando una ventana la
@@ -129,7 +138,7 @@ PanelWindow {
     }
     WlrLayershell.namespace: "shell-maqueta"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: held ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: held ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     anchors.top: top
     anchors.bottom: !top
 

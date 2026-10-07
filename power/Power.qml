@@ -38,6 +38,8 @@ Singleton {
 
     // Veces que se abrió, y la última acción pedida (para `status`).
     property int opens: 0
+    // Veces que un click afuera (el grab de foco de la pastilla) lo cerró.
+    property int outsideClicks: 0
     property string lastAction: ""
 
     // Para el checklist de §11 (ver Debug.spamTargets).
@@ -107,7 +109,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `power=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} seleccion=${selected} actual=${current ? current.action : "-"} comando=${current ? Services.Power.commandFor(current.action).join(" ") : "-"} seco=${Services.Power.dry} ultimo=${lastAction || "-"} ultimoComando=${Services.Power.lastCommand || "-"} corridas=${Services.Power.runs} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens}`;
+        return `power=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} seleccion=${selected} actual=${current ? current.action : "-"} comando=${current ? Services.Power.commandFor(current.action).join(" ") : "-"} seco=${Services.Power.dry} ultimo=${lastAction || "-"} ultimoComando=${Services.Power.lastCommand || "-"} corridas=${Services.Power.runs} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks}`;
     }
 
     Component.onCompleted: Debug.registrar(root)

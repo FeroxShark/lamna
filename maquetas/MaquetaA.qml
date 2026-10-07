@@ -254,22 +254,25 @@ MaquetaWindow {
     extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating
 
     // Click afuera del launcher o del menú abierto: lo cierra (además de
-    // Esc). Mientras está abierto la ventana tiene el foco tomado; apretar
-    // fuera de ella lo suelta y eso es `cleared`. El grab se activa un
-    // `micro` después de abrir: pedido en el mismo frame que el teclado
-    // exclusivo, Hyprland lo limpiaba al instante (medido: con 0 ms se
-    // cierra solo, con `micro` no).
-    Timer {
-        id: grabDelay
-        property bool armed: false
-        interval: Motion.micro
-        onTriggered: armed = root.holding
-    }
-    onHoldingChanged: { if (holding) grabDelay.restart(); else { grabDelay.stop(); grabDelay.armed = false; } }
+    // Esc). Mientras está abierto esta ventana tiene el foco tomado (el grab
+    // le da el teclado y retiene el puntero); apretar sobre cualquier otra
+    // superficie, o sobre nada, lo suelta y eso es `cleared`. El grab se
+    // activa en el mismo frame que se abre: la ventana pide el teclado
+    // OnDemand, no Exclusive (ver MaquetaWindow), y así Hyprland ni limpia
+    // el grab al abrir ni se traga los clicks de afuera. Lo que pasa con el
+    // grab queda en el log (`grab <monitor>: ...`) y en `status`
+    // (`clicksAfuera`), para verlo con el mouse real.
     HyprlandFocusGrab {
+        id: grab
         windows: [root]
-        active: grabDelay.armed
+        active: root.holding
+        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open})`)
         onCleared: {
+            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open})`);
+            if (Launcher.open)
+                Launcher.outsideClicks += 1;
+            if (Power.open)
+                Power.outsideClicks += 1;
             Launcher.hide();
             Power.hide();
         }
