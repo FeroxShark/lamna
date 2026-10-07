@@ -21,6 +21,8 @@ import qs.services as Services
 //     ./run.sh ipc call mixer micmute          alterna el mute del micrófono
 //     ./run.sh ipc call mixer spam 10 3        10 toggles por segundo, 3 s
 Scope {
+    id: root
+
     function appNamed(label: string): PwNode {
         const l = label.toLowerCase();
         for (const n of Services.Audio.apps) {
@@ -46,14 +48,14 @@ Scope {
             return Mixer.describe();
         }
         function app(label: string, volume: real): string {
-            const n = appNamed(label);
+            const n = root.appNamed(label);
             if (!n)
                 return `no hay app "${label}": ${Services.Audio.describeMixer()}`;
             Services.Audio.setNodeVolume(n, volume, Services.Audio.appMax);
             return Services.Audio.describeMixer();
         }
         function mute(label: string): string {
-            const n = appNamed(label);
+            const n = root.appNamed(label);
             if (!n)
                 return `no hay app "${label}": ${Services.Audio.describeMixer()}`;
             Services.Audio.toggleNodeMuted(n);
