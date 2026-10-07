@@ -8,6 +8,7 @@ import Quickshell.Io
 //     ./run.sh ipc call bloqueo en DP-2                      bloquea con el campo en ese monitor
 //     ./run.sh ipc call bloqueo demo                         abre o cierra la UI en una ventana, sin lock
 //     ./run.sh ipc call bloqueo status
+//     ./run.sh ipc call bloqueo foto /tmp/bloqueo.png        guarda lo que dibuja la demo
 //
 // No hay `desbloquear`: solo desbloquea la contraseña. Para probar sin
 // teclado (el input inyectado no pasa por el foco del compositor), solo en
@@ -59,6 +60,13 @@ Scope {
                 return refused();
             Bloqueo.enviar();
             return Bloqueo.describe();
+        }
+        function foto(path: string): string {
+            const view = Bloqueo.demoView;
+            if (!view)
+                return "sin demo abierta";
+            view.grabToImage(r => console.log(`bloqueo: foto ${r.saveToFile(path) ? "guardada en" : "no se pudo guardar en"} ${path}`));
+            return `foto pedida: ${path}`;
         }
         function status(): string {
             return Bloqueo.describe();
