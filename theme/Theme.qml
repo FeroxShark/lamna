@@ -63,10 +63,24 @@ Singleton {
         { at: 1.1, color: warning },
         { at: 1.5, color: critical }
     ]
-    // El aviso de volumen, mientras se ve, es el doble de la pastilla: crece
-    // hacia abajo y a los costados, sin mover lo que tapa (MaquetaA). Lo de
-    // adentro se dibuja a este tamaño y se achica, así llega nítido.
-    readonly property int osdScale: 2
+    // El aviso de volumen, mientras se ve, es esta vez la pastilla (Ferox
+    // 2026-10-07: el doble era "un abuso"): crece hacia abajo y a los
+    // costados, sin mover lo que tapa (MaquetaA). Lo de adentro se dibuja a
+    // este tamaño y se achica, así llega nítido.
+    readonly property real osdScale: 1.3
+
+    // La barra y su aviso de volumen se distinguen del fondo (Ferox
+    // 2026-10-07: "es plana, a veces parece que no es nada"):
+    // El tinte del vidrio es oscuro: el contorno y el brillo van del lado claro.
+    readonly property bool surfaceDark: luma(surface) < 0.5
+    // El tono contrario al tinte del vidrio: claro si es oscuro, oscuro si es claro.
+    readonly property color surfaceContrary: surfaceDark ? stripLight : stripDark
+    // Contorno fino de la barra, del tono contrario, en el borde de afuera.
+    readonly property color outline: alpha(surfaceContrary, 0.3)
+    // Ancho del contorno de la barra (px).
+    readonly property int outlineWidth: 1
+    // Brillo arriba del vidrio de la barra, que se apaga hacia abajo: le da cuerpo.
+    readonly property color sheen: alpha(surfaceContrary, 0.07)
 
     // --- Materiales (§6.1) ------------------------------------------------
 
@@ -200,6 +214,11 @@ Singleton {
     }
 
     // --- Helpers ----------------------------------------------------------
+
+    // Luminancia relativa (0..1), sin la transparencia.
+    function luma(c: color): real {
+        return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    }
 
     function alpha(c: color, a: real): color {
         return Qt.rgba(c.r, c.g, c.b, a);
