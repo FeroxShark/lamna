@@ -94,7 +94,7 @@ Singleton {
         const monitors = Hyprland.monitors.values;
         for (let i = 0; i < monitors.length; i++) {
             const mon = monitors[i];
-            const active = mon.activeWorkspace?.id ?? -1;
+            const active = mon.activeWorkspace?.id ?? monitorsActive[mon.name] ?? -1;
             if (!out[mon.name])
                 out[mon.name] = { ids: [], active: -1, shown: [], spare: [], app: "" };
             out[mon.name].active = active;
@@ -117,6 +117,32 @@ Singleton {
         if (active > 0)
             want.add(active);
         return Array.from(want).sort((a, b) => a - b).map(id => ({ id: id, windows: windows[id] ?? [] }));
+    }
+
+    // { salida: id }: el workspace activo de cada monitor según `hyprctl
+    // monitors`, al arrancar y con cada recarga. Quickshell 0.3.1 deja en
+    // null el `activeWorkspace` de los monitores que no tienen el foco hasta
+    // que reciben un evento (medido 2026-10-07: los laterales quedaban sin
+    // activo); mientras tanto vale esto.
+    property var monitorsActive: ({})
+
+    Process {
+        id: monitorsQuery
+
+        command: ["hyprctl", "-j", "monitors"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const out = {};
+                try {
+                    for (const m of JSON.parse(text))
+                        out[m.name] = m.activeWorkspace?.id ?? -1;
+                } catch (e) {
+                    console.warn("Workspaces: monitors ilegible:", e);
+                }
+                root.monitorsActive = out;
+            }
+        }
     }
 
     // La app activa de un monitor: la última enfocada ahí si sigue en su
@@ -208,6 +234,8 @@ Singleton {
         function onRawEvent(event: HyprlandEvent) {
             if (event.name === "configreloaded")
                 rules.reload();
+            if (event.name === "configreloaded" || event.name === "monitoradded")
+                monitorsQuery.running = true;
         }
     }
 }
