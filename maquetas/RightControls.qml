@@ -24,6 +24,7 @@ Row {
         id: volume
 
         value: Services.Audio.volume
+        max: Services.Audio.volumeMax
         muted: Services.Audio.muted
         highlight: root.volumeHighlight
         onMoved: value => Services.Audio.setVolume(value)
