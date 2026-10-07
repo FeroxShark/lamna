@@ -83,6 +83,8 @@ Singleton {
         }
         out.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
         sinks = out;
+        if (testSource)
+            testSourceNode = all.find(n => n.name === testSource && !n.isStream && !n.isSink && !!n.audio) ?? null;
         rebuildMixer(all);
         if (configured)
             rememberLabels();
@@ -742,6 +744,64 @@ Singleton {
         onTriggered: root.readDefaultSource()
     }
 
+    // --- Mute del micrófono por defecto ----------------------------------------
+
+    // Solo para probar en una instancia aparte, como SHELL_AUDIO_SINK: la
+    // fuente que esta instancia toma como el micrófono (run.sh,
+    // SHELL_AUDIO_SOURCE). Vacía = el de verdad.
+    readonly property string testSource: Quickshell.env("SHELL_AUDIO_SOURCE") ?? ""
+    property PwNode testSourceNode: null
+    readonly property PwNode micNode: testSource ? testSourceNode : defaultSource
+    readonly property PwNodeAudio micAudio: micNode?.audio ?? null
+    // Copias del nodo (sin optimismo: acá nadie lo cambia).
+    property bool micMuted: false
+    property real micLevel: 0
+
+    // Cambió el mute del micrófono por defecto, venga de donde venga: la
+    // barra muestra el aviso de micrófono (maquetas/VolumeOsd, pedido de
+    // Ferox 2026-10-07). Misma regla que `adjusted`: no sale al cambiar de
+    // micrófono ni al arrancar, ni durante `settleMs` después. El volumen
+    // del micrófono no avisa.
+    signal micAdjusted()
+    property int micAdjustments: 0
+    property PwNodeAudio _seenMicAudio: null
+    property bool _seenMicMuted: false
+
+    PwObjectTracker {
+        objects: root.micNode ? [root.micNode] : []
+    }
+    onMicAudioChanged: {
+        pullMic();
+        _seenMicAudio = micAudio;
+        _seenMicMuted = micAudio?.muted ?? false;
+        micSettling.restart();
+    }
+    Timer {
+        id: micSettling
+        interval: root.settleMs
+    }
+    Connections {
+        target: root.micAudio
+        function onVolumeChanged() { root.pullMic(); }
+        function onMutedChanged() { root.pullMic(); root.noticeMic(); }
+    }
+    function pullMic() {
+        if (!micAudio)
+            return;
+        micLevel = Math.max(0, micAudio.volume);
+        micMuted = micAudio.muted;
+    }
+    function noticeMic() {
+        if (!micAudio || micAudio !== _seenMicAudio)
+            return;
+        const changed = micAudio.muted !== _seenMicMuted;
+        _seenMicMuted = micAudio.muted;
+        if (!changed || micSettling.running)
+            return;
+        micAdjustments += 1;
+        micAdjusted();
+    }
+
     // El siguiente de la lista (para los cicladores del mixer): entre las
     // salidas fijadas y enchufadas, o entre los micrófonos.
     function nextSink(): string {
@@ -766,6 +826,6 @@ Singleton {
 
     function describe(): string {
         const list = sinks.map(s => `${s.name === defaultName ? "*" : ""}${s.name}(${labelOf(s)})`).join(" ");
-        return `salidas=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forzado=${forced || "-"} volumen=${volume.toFixed(2)} nivel=${level.toFixed(2)} mute=${muted} mutes=${mutes} ajustes=${adjustments}${testSink ? " prueba=" + testSink : ""} fijadas=${pinned.length} ocultas=${hidden.length} config=${configured} guardadas=${saves} cambios=${sets} ultimo=${lastCommand || "-"} lista=[${list}]`;
+        return `salidas=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forzado=${forced || "-"} volumen=${volume.toFixed(2)} nivel=${level.toFixed(2)} mute=${muted} mutes=${mutes} ajustes=${adjustments}${testSink ? " prueba=" + testSink : ""} micMute=${micMuted} ajustesMic=${micAdjustments}${testSource ? " pruebaMic=" + testSource : ""} fijadas=${pinned.length} ocultas=${hidden.length} config=${configured} guardadas=${saves} cambios=${sets} ultimo=${lastCommand || "-"} lista=[${list}]`;
     }
 }
