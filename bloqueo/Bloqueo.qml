@@ -44,6 +44,8 @@ Singleton {
     // sin tomar el lock. Verifica con PAM igual; si está bien, se cierra.
     property bool demo: false
     readonly property bool active: locked || demo
+    // La vista de la demo, para `ipc call bloqueo foto` (la escribe ella).
+    property Item demoView: null
 
     // Lo escrito. Vive acá (no en un TextInput) porque el foco de teclado
     // puede estar en la superficie de cualquier monitor: todas escriben acá.
@@ -220,6 +222,20 @@ Singleton {
     property Timer exitFallback: Timer {
         interval: Motion.large * 2
         onTriggered: root._finish()
+    }
+
+    // Si el compositor no confirma el lock en este tiempo (no soporta el
+    // protocolo, ya hay otro bloqueador), no hay nada bloqueado: se suelta
+    // el pedido, así `bloquear` vuelve a andar. Espera, no movimiento.
+    readonly property int secureTimeoutMs: 3000
+    property Timer secureTimer: Timer {
+        interval: root.secureTimeoutMs
+        running: root.locked && !root.secure && !root.unlocking
+        onTriggered: {
+            console.warn("bloqueo: el compositor no confirmó el lock; se suelta el pedido");
+            root._reset();
+            root.locked = false;
+        }
     }
 
     // SHELL_BLOQUEO_PRUEBA: el autodesbloqueo de la instancia de prueba.
