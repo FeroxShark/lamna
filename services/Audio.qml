@@ -346,6 +346,8 @@ Singleton {
         id: file
         path: root.configPath
         watchChanges: true
+        // Sin archivo todavía no es un error: se avisa acá abajo.
+        printErrors: false
         onFileChanged: reload()
         onLoaded: root.parseConfig(text())
         onLoadFailed: error => {
