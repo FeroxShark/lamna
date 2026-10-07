@@ -2,17 +2,22 @@ import QtQuick
 import qs.theme
 
 // El aviso de volumen dentro de una pastilla sin revelar (pedido de Ferox
-// 2026-10-07): el parlante, una barra chica con el nivel y el número, en el
-// lugar que la pastilla ya tiene. No anima nada propio: el dueño (MaquetaA)
-// le pasa el nivel y el mute ya por resorte, y el fade de entrada y salida
-// en `opacity`.
+// 2026-10-07): el parlante, una barra chica con el nivel y el número. No anima
+// nada propio: el dueño (MaquetaA) le pasa el nivel y el mute ya por resorte,
+// el fade de entrada y salida en `opacity`, y lo achica con un Scale mientras
+// el vidrio crece (Theme.osdScale).
 //
-// Con mute el parlante se cruza con el tachado y la barra y el número bajan a
-// Theme.mutedOpacity, como en VolumeControl. Si el nodo pasa de 1 (wpctl lo
-// permite), la escala va hasta el nivel y el tramo de más de 100 % se pinta
-// de advertencia.
+// Todo se dibuja `zoom` veces más grande (el ícono, la barra, el aire y el
+// texto, que va con el pixelSize multiplicado y no escalado): con el aviso
+// del todo crecido el dueño lo deja a escala 1 y llega nítido.
 //
-//     VolumeOsd { level: nivel.value; muted: mute.value; width: pastilla.width }
+// Lo lleno de la barra va del color del nivel (Theme.levelColor): frío abajo,
+// el acento a la mitad, cálido cerca de 100 %, advertencia y crítico pasando
+// 100 % (wpctl lo permite: la escala va entonces hasta el nivel), y gris en
+// mute. Con mute el parlante se cruza con el tachado y la barra y el número
+// bajan además a Theme.mutedOpacity, como en VolumeControl.
+//
+//     VolumeOsd { level: nivel.value; muted: mute.value; zoom: Theme.osdScale; width: ...; height: ... }
 Item {
     id: root
 
@@ -20,23 +25,28 @@ Item {
     property real level: 0
     // 0 = sonando, 1 = en mute (por resorte, con fade).
     property real muted: 0
+    // Cuántas veces más grande se dibuja todo.
+    property int zoom: 1
     // Lo más larga que puede ser la barra: en una pastilla ancha no se
     // estira de punta a punta.
-    property real maxBarWidth: Theme.space.xxl * 3
+    readonly property real maxBarWidth: Theme.space.xxl * 3 * zoom
 
     readonly property real range: Math.max(1, level)
     readonly property real dim: 1 - muted * (1 - Theme.mutedOpacity)
-    readonly property int spacing: Theme.space.sm
+    readonly property color fill: Theme.levelColor(level, muted)
+    readonly property int spacing: Theme.space.sm * zoom
+    readonly property font numberFont: Theme.font(Theme.type.label.pixelSize * zoom, Theme.type.label.weight)
     // Ancho reservado para el número más largo: no corre la barra.
     readonly property real numberW: Math.ceil(widest.advanceWidth)
-    readonly property real barW: Math.max(0, Math.min(maxBarWidth, width - icon.width - numberW - spacing * 2))
-    readonly property real groupW: icon.width + spacing * 2 + barW + numberW
+    readonly property real iconW: on.box * zoom
+    readonly property real barW: Math.max(0, Math.min(maxBarWidth, width - iconW - numberW - spacing * 2))
+    readonly property real groupW: iconW + spacing * 2 + barW + numberW
 
-    implicitHeight: Theme.hitTarget
+    implicitHeight: Theme.hitTarget * zoom
 
     TextMetrics {
         id: widest
-        font: Theme.type.label
+        font: root.numberFont
         text: "100"
     }
 
@@ -49,25 +59,30 @@ Item {
         Item {
             id: icon
 
-            width: on.width
-            height: on.height
+            width: root.iconW
+            height: root.iconW
             anchors.verticalCenter: parent.verticalCenter
 
-            // Los dos íconos se cruzan: nunca cambia de golpe.
+            // Los dos íconos se cruzan: nunca cambia de golpe. Son trazos:
+            // agrandados siguen nítidos.
             Icon {
                 id: on
                 name: "volume"
                 opacity: 1 - root.muted
+                scale: root.zoom
+                transformOrigin: Item.TopLeft
             }
             Icon {
                 name: "volumeOff"
                 opacity: root.muted
+                scale: root.zoom
+                transformOrigin: Item.TopLeft
             }
         }
         Item {
-            x: icon.width + root.spacing
+            x: root.iconW + root.spacing
             width: root.barW
-            height: Theme.space.xs
+            height: Theme.space.xs * root.zoom
             anchors.verticalCenter: parent.verticalCenter
             opacity: root.dim
 
@@ -77,29 +92,20 @@ Item {
                 color: Theme.track
             }
             Rectangle {
-                width: parent.width * Math.min(root.level, 1) / root.range
+                width: parent.width * root.level / root.range
                 height: parent.height
                 radius: height / 2
-                color: Theme.accent
-            }
-            // De 100 % para arriba.
-            Rectangle {
-                visible: root.level > 1
-                x: parent.width / root.range
-                width: parent.width * (root.level - 1) / root.range
-                height: parent.height
-                radius: height / 2
-                color: Theme.warning
+                color: root.fill
             }
         }
         Text {
-            x: icon.width + root.spacing * 2 + root.barW
+            x: root.iconW + root.spacing * 2 + root.barW
             width: root.numberW
             height: root.height
             horizontalAlignment: Text.AlignRight
             verticalAlignment: Text.AlignVCenter
             text: Math.round(root.level * 100)
-            font: Theme.type.label
+            font: root.numberFont
             color: Theme.text
             opacity: root.dim
             renderType: Theme.textRenderType
