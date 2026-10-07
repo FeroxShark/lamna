@@ -31,7 +31,7 @@ import qs.services as Services
 //     ./run.sh ipc call barra status          el modo actual y el estado
 //
 // El modo vale solo para el principal (Ferox, 2026-10-07): los laterales
-// muestran siempre la pastilla y reservan su franja, con gaps_out arriba y
+// muestran siempre la pastilla y reservan su franja, con la mitad de gaps_out arriba y
 // abajo. El estado (`covered`, `collapsed`...) lo escribe la pastilla del
 // principal (MaquetaA con main: true) para `status`.
 //
