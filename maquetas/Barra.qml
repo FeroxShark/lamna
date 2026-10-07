@@ -13,11 +13,12 @@ import Quickshell
 //                                             una la cruza
 //     ./run.sh ipc call barra modo muesca     pegada arriba a 1 px, con menos
 //                                             aire, y reserva su alto + 1 px
-//     ./run.sh ipc call barra repliegue compacta   flotante: cubierta, queda una
-//                                             pastilla chica con la hora y la
-//                                             fecha corta (por defecto)
-//     ./run.sh ipc call barra repliegue rayita     flotante: cubierta, queda la
-//                                             rayita (StripTone)
+//     ./run.sh ipc call barra repliegue rayita     flotante: la del principal,
+//                                             cubierta, queda la rayita
+//                                             (StripTone; por defecto)
+//     ./run.sh ipc call barra repliegue compacta   flotante: la del principal,
+//                                             cubierta, queda la pastilla
+//                                             compacta (como las laterales)
 //     ./run.sh ipc call barra cubierta si     fuerza "una ventana la cruza" (o
 //                                             no, o auto): para probar el
 //                                             repliegue y la rayita sin mover
@@ -29,11 +30,13 @@ import Quickshell
 // lo escribe la pastilla del principal (MaquetaA con main: true) para
 // `status`.
 //
-// En flotante, lo que queda cuando una ventana la cruza es el `collapseMode`:
-// `compacta` (por defecto, pedido 2026-10-07): una pastilla chica, del mismo
-// vidrio, con la hora y la fecha corta ("05:08  mié 7"), centrada arriba;
-// `rayita`: la rayita de color sólido de StripTone. SHELL_BARRA_REPLIEGUE
-// fija el inicial.
+// En flotante, lo que queda cuando una ventana cruza la pastilla del
+// principal es el `collapseMode` (decidido 2026-10-07): `rayita` (por
+// defecto), la rayita de color sólido de StripTone, a Theme.stripGap del
+// borde; o `compacta`, una pastilla chica del mismo vidrio con los
+// workspaces, la hora y la fecha corta ("05:08  mié 7"). Las laterales se
+// repliegan siempre a la compacta (ahí no hay rayita): tienen que seguir
+// leyéndose sin pasar el mouse. SHELL_BARRA_REPLIEGUE fija el inicial.
 Singleton {
     id: root
 
@@ -43,7 +46,7 @@ Singleton {
     readonly property bool muesca: mode === "muesca"
 
     readonly property list<string> collapseModes: ["compacta", "rayita"]
-    property string collapseMode: collapseModes.indexOf(Quickshell.env("SHELL_BARRA_REPLIEGUE") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA_REPLIEGUE") : "compacta"
+    property string collapseMode: collapseModes.indexOf(Quickshell.env("SHELL_BARRA_REPLIEGUE") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA_REPLIEGUE") : "rayita"
     readonly property bool compacta: collapseMode === "compacta"
     readonly property bool rayita: collapseMode === "rayita"
 

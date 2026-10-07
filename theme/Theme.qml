@@ -89,6 +89,9 @@ Singleton {
     // Modo "flotante": alto de la rayita a la que se repliega la pastilla
     // cuando una ventana la cruza.
     readonly property int strip: space.xs
+    // Lo que separa a la rayita del borde de arriba: un píxel, como la del
+    // iPhone (Ferox, 2026-10-07).
+    readonly property int stripGap: 1
     // La rayita es color sólido: un gris entre stripDark y stripLight, el
     // inverso continuo de la luminancia de lo que tiene detrás (lo muestrea
     // maquetas/StripTone): blanca sobre negro, oscura sobre blanco, y sobre

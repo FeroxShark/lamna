@@ -50,11 +50,12 @@ export SHELL_MAQUETA_RESERVE="${SHELL_MAQUETA_RESERVE:-1}"
 # con `./run.sh ipc call barra modo flotante|muesca`.
 export SHELL_BARRA="${SHELL_BARRA:-flotante}"
 
-# En flotante, lo que queda de la pastilla cuando una ventana la cruza:
-# compacta (una pastilla chica con la hora y la fecha corta, que se expande
-# al pasar el mouse) o rayita (la rayita de color sólido, StripTone). Se
-# cambia en vivo con `./run.sh ipc call barra repliegue compacta|rayita`.
-export SHELL_BARRA_REPLIEGUE="${SHELL_BARRA_REPLIEGUE:-compacta}"
+# En flotante, lo que queda de la pastilla del principal cuando una ventana
+# la cruza: rayita (la rayita de color sólido, StripTone) o compacta (una
+# pastilla chica con los workspaces, la hora y la fecha corta, como la de
+# los laterales). Las dos se expanden al pasar el mouse. Se cambia en vivo
+# con `./run.sh ipc call barra repliegue rayita|compacta`.
+export SHELL_BARRA_REPLIEGUE="${SHELL_BARRA_REPLIEGUE:-rayita}"
 
 # 1 = el menú de apagado (power/) no ejecuta nada: loguea el comando
 # (systemctl poweroff, systemctl reboot, uwsm stop) y sigue. Para probar en

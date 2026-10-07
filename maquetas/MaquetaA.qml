@@ -42,10 +42,13 @@ import qs.services as Services
 //
 // - flotante: no reserva nada, las ventanas suben hasta arriba. Si alguna
 //   del workspace activo cruza la pastilla (Services.Clients, por eventos),
-//   la pastilla se repliega, según Barra.collapseMode, a una pastilla
-//   compacta (el mismo vidrio, chico, con la hora y la fecha corta:
-//   "05:08  mié 7", centrada arriba; por defecto) o a una rayita de color
-//   sólido pegada al borde de arriba (StripTone). Vuelve con el mouse
+//   la pastilla se repliega. En el principal, según Barra.collapseMode: a
+//   la rayita de color sólido de StripTone, a Theme.stripGap del borde de
+//   arriba (por defecto), o a la pastilla compacta. En los laterales,
+//   siempre a la compacta (decidido 2026-10-07): el mismo vidrio, chico,
+//   con los workspaces del monitor y la hora con la fecha corta ("05:08
+//   mié 7"); la hora sigue en el centro del monitor y los workspaces a su
+//   izquierda, así que la compacta no es simétrica. Vuelve con el mouse
 //   encima (la zona de input es solo eso), al abrir el launcher o cuando
 //   nada la cruza: expandirse es el reveal y la vuelta del repliegue a la
 //   vez, un solo movimiento. Al irse el mouse sigue revelada
@@ -144,17 +147,20 @@ MaquetaWindow {
     }
     readonly property real cProgress: collapseSpring.value
     readonly property real cFade: Math.max(0, Math.min(1, Motion.reducedMotion ? collapseFade.value : cProgress))
-    // A qué se repliega: 0 = la pastilla compacta, 1 = la rayita
-    // (Barra.collapseMode). Cambiarlo en vivo es una transición, no un salto.
+    // A qué se repliega: 0 = la pastilla compacta, 1 = la rayita (solo el
+    // principal, según Barra.collapseMode). Cambiarlo en vivo es una
+    // transición, no un salto.
+    readonly property bool rayitaHere: main && Barra.rayita
     Spring {
         id: stripMix
+        objectName: "rayitaMix"
         token: Motion.smooth
-        to: Barra.rayita ? 1 : 0
+        to: root.rayitaHere ? 1 : 0
         fade: true
     }
     readonly property real stripOn: stripMix.value
-    // La pastilla compacta: el reloj chico con su aire. El alto es el mínimo
-    // que deja el texto.
+    // La pastilla compacta: los workspaces y el reloj chico con su aire. El
+    // alto es el mínimo que dejan el texto y el relleno de los workspaces.
     readonly property int compactPadV: Theme.space.xs
     readonly property int compactPadH: Theme.space.md
     Spring {
@@ -167,15 +173,23 @@ MaquetaWindow {
         token: Motion.smooth
         to: compactClock.implicitHeight
     }
-    readonly property real compactW: compactClockW.value + compactPadH * 2
-    readonly property real compactH: compactClockH.value + compactPadV * 2
-    readonly property real compactTargetW: compactClock.implicitWidth + compactPadH * 2
-    readonly property real compactTargetH: compactClock.implicitHeight + compactPadV * 2
+    // El reloj queda en el centro del monitor y los workspaces a su
+    // izquierda: la compacta termina a la derecha del reloj y crece hacia
+    // la izquierda. Animada (lo que se ve) y destino (zonas y `Barra`).
+    readonly property real compactW: compactPadH * 2 + workspaces.implicitWidth + wsGap + compactClockW.value
+    readonly property real compactH: Math.max(compactClockH.value, workspaces.fillH) + compactPadV * 2
+    readonly property real compactX: cx + compactClockW.value / 2 + compactPadH - compactW
+    readonly property real compactTargetW: compactPadH * 2 + wsBaseW + wsGap + compactClock.implicitWidth
+    readonly property real compactTargetH: Math.max(compactClock.implicitHeight, workspaces.fillH) + compactPadV * 2
+    readonly property real compactTargetX: cx + compactClock.implicitWidth / 2 + compactPadH - compactTargetW
     // Lo replegado que se ve: entre la compacta y la rayita.
     readonly property real collapsedW: lerp(compactW, restW, stripOn)
     readonly property real collapsedH: lerp(compactH, stripH, stripOn)
-    readonly property real collapsedY: lerp(fromEdge(edgeGapSpring.value, compactH), 0, stripOn)
-    collapsedZone: Barra.rayita ? edgeRect(restW, Theme.strip + edgeGap) : edgeRect(compactTargetW, edgeGap + compactTargetH)
+    readonly property real collapsedX: lerp(compactX, cx - restW / 2, stripOn)
+    readonly property real collapsedY: lerp(fromEdge(edgeGapSpring.value, compactH), Theme.stripGap, stripOn)
+    // Cuánto de la compacta se ve (0 con la rayita).
+    readonly property real compactFade: cFade * (1 - stripOn)
+    collapsedZone: rayitaHere ? edgeRect(restW, Theme.strip + edgeGap) : edgeRectAt(compactTargetX, compactTargetW, edgeGap + compactTargetH)
 
     // El color de la rayita: sólido, el inverso continuo de lo que tiene
     // detrás. Muestrea lo que rodea a la rayita (pegada arriba, del ancho
@@ -186,8 +200,8 @@ MaquetaWindow {
     StripTone {
         id: stripTone
         screen: root.screen
-        strip: Qt.rect(root.restRect.x, 0, root.restRect.width, root.stripH)
-        active: root.flotante && Barra.rayita && root.collapsed && !collapseSpring.running && !stripMix.running
+        strip: Qt.rect(root.restRect.x, Theme.stripGap, root.restRect.width, root.stripH)
+        active: root.flotante && root.rayitaHere && root.collapsed && !collapseSpring.running && !stripMix.running
     }
     Connections {
         target: Services.Clients
@@ -242,7 +256,7 @@ MaquetaWindow {
     Binding {
         target: Barra
         property: "compact"
-        value: Qt.rect(root.cx - root.compactTargetW / 2, root.edgeGap, root.compactTargetW, root.compactTargetH)
+        value: Qt.rect(root.compactTargetX, root.edgeGap, root.compactTargetW, root.compactTargetH)
         when: root.main
     }
     Binding {
@@ -456,7 +470,9 @@ MaquetaWindow {
     }
     readonly property int restFill: fillFor(rightRest)
     readonly property int openFill: fillFor(rightOpen)
-    readonly property int fill: revealed ? openFill : restFill
+    // En la compacta no hay nada que equilibrar: solo los que hay que
+    // mostrar.
+    readonly property int fill: collapsed && !rayitaHere ? 0 : revealed ? openFill : restFill
     // Lo que ve la vista de workspaces: los que hay que mostrar más los
     // vacíos del equilibrador, en orden numérico.
     readonly property var wsItems: {
@@ -529,11 +545,13 @@ MaquetaWindow {
     Surface {
         id: bar
 
-        width: root.lerp(root.lerp(root.lerp(root.pillW, root.launcherW, root.lProgress), root.powerW, root.pProgress), root.collapsedW, root.cProgress)
-        height: root.px(root.lerp(root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress), root.collapsedH, root.cProgress))
-        // Todo centrado: la pastilla, los paneles, la compacta y la rayita.
-        x: root.px(root.cx - width / 2)
-        y: root.px(root.lerp(root.fromEdge(edgeGapSpring.value, height), root.collapsedY, root.cProgress))
+        // La pastilla o el panel (centrados), y de ahí a lo replegado.
+        readonly property real openW: root.lerp(root.lerp(root.pillW, root.launcherW, root.lProgress), root.powerW, root.pProgress)
+        readonly property real openH: root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress)
+        width: root.lerp(openW, root.collapsedW, root.cProgress)
+        height: root.px(root.lerp(openH, root.collapsedH, root.cProgress))
+        x: root.px(root.lerp(root.cx - openW / 2, root.collapsedX, root.cProgress))
+        y: root.px(root.lerp(root.fromEdge(edgeGapSpring.value, openH), root.collapsedY, root.cProgress))
         // Pastilla: redonda. Paneles: el radio grande.
         radius: root.lerp(height / 2, Theme.radius.xl, root.panelFade)
         // La compacta es el mismo vidrio fino. La rayita va más densa: tiene
@@ -673,9 +691,10 @@ MaquetaWindow {
         items: root.wsItems
         current: root.ws.active
         onPicked: id => Services.Workspaces.goTo(id)
-        opacity: root.restFade * (1 - root.cFade)
-        enabled: !root.holding && !root.collapsed
-        x: root.px(root.cx - root.pillHalf + root.restPad)
+        // Siguen a la vista en la compacta, no en la rayita.
+        opacity: root.restFade * (1 - root.cFade * root.stripOn)
+        enabled: !root.holding && !(root.collapsed && root.rayitaHere)
+        x: root.px(root.lerp(root.cx - root.pillHalf + root.restPad, root.compactX + root.compactPadH, root.cFade * (1 - root.stripOn)))
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
         height: implicitHeight
@@ -699,7 +718,7 @@ MaquetaWindow {
 
         fake: root.fake
         compact: true
-        opacity: root.cFade * (1 - root.stripOn)
+        opacity: root.compactFade
         visible: opacity > 0
         width: implicitWidth
         height: implicitHeight
