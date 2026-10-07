@@ -92,8 +92,12 @@ Item {
     readonly property int borderWidth: Theme.stripBorder > 0 ? Theme.edgeWidth : 0
     readonly property bool animating: tone.running
 
-    // Píxeles de la lectura: los de `band`, uno a uno.
-    readonly property int probeW: band.width
+    // Píxeles de la lectura: las filas de `band` una a una (la rayita mide
+    // 4), y de las columnas una de cada `probeStep` (sin mezclar: la franja
+    // va sin suavizado). getImageData crea un objeto por valor: con la
+    // franja entera (unos 1500 píxeles) la lectura llegaba a 5 ms.
+    readonly property int probeStep: 8
+    readonly property int probeW: Math.ceil(band.width / probeStep)
     readonly property int probeH: band.height
     // Entre un paso y el siguiente: un par de frames a 60 Hz. No sigue a
     // speedScale (microMs, no micro): es espera, no movimiento.
@@ -166,6 +170,8 @@ Item {
     property int _step: 0
     property real _t0: 0
     property var _grab: null
+    // El histograma de luminancia (0..255), reusado de muestra en muestra.
+    readonly property var _hist: new Uint32Array(256)
 
     function _start() {
         if (_step !== 0)
@@ -191,13 +197,13 @@ Item {
                 return;
             }
             _step = 2;
-            band.scheduleUpdate();
+            bandSource.scheduleUpdate();
             stepTimer.restart();
         } else if (_step === 2) {
             // Sin ventana (una instancia vieja, al recargar) grabToImage
             // solo deja un warning.
             _step = 3;
-            if (!band.Window.window || !band.grabToImage(result => root._read(result), Qt.size(probeW, probeH)))
+            if (!bandSource.Window.window || !bandSource.grabToImage(result => root._read(result), Qt.size(probeW, probeH)))
                 _step = 0;
         }
     }
@@ -222,23 +228,24 @@ Item {
         ctx.drawImage(_grab.url, 0, 0, probe.width, probe.height);
         const w = probe.width;
         const h = probe.height;
-        const d = ctx.getImageData(0, 0, w, h).data;
-        // La rayita, relativa a la franja: esos píxeles son ella misma.
-        const sx0 = Math.floor(strip.x) - band.x;
-        const sy0 = Math.floor(strip.y) - band.y;
-        const sx1 = Math.ceil(strip.x + strip.width) - band.x;
-        const sy1 = Math.ceil(strip.y + strip.height) - band.y;
-        const hist = new Uint32Array(256);
+        // La rayita, en píxeles de la lectura: esos son ella misma. Se leen
+        // solo los rects de alrededor.
+        const k = w / band.width;
+        const sx0 = Math.max(0, Math.min(w, Math.floor((strip.x - band.x) * k)));
+        const sy0 = Math.max(0, Math.min(h, Math.floor(strip.y) - band.y));
+        const sx1 = Math.max(sx0, Math.min(w, Math.ceil((strip.x + strip.width - band.x) * k)));
+        const sy1 = Math.max(sy0, Math.min(h, Math.ceil(strip.y + strip.height) - band.y));
+        const parts = [[0, 0, w, sy0], [0, sy1, w, h - sy1], [0, sy0, sx0, sy1 - sy0], [sx1, sy0, w - sx1, sy1 - sy0]];
+        const hist = _hist;
+        hist.fill(0);
         let n = 0;
-        for (let y = 0; y < h; y++) {
-            const inRow = y >= sy0 && y < sy1;
-            for (let x = 0; x < w; x++) {
-                if (inRow && x >= sx0 && x < sx1)
-                    continue;
-                const i = (y * w + x) * 4;
+        for (const [px, py, pw, ph] of parts) {
+            if (pw <= 0 || ph <= 0)
+                continue;
+            const d = ctx.getImageData(px, py, pw, ph).data;
+            for (let i = 0; i < d.length; i += 4)
                 hist[Math.round(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2])] += 1;
-                n += 1;
-            }
+            n += pw * ph;
         }
         pixels = n;
         if (n === 0) {
@@ -298,7 +305,7 @@ Item {
     // La franja, píxel a píxel. Afuera de la ventana (y = alto): grabToImage
     // necesita un item visible, y acá no se ve.
     ShaderEffectSource {
-        id: band
+        id: bandSource
         y: root.parent ? root.parent.height : 0
         width: root.band.width
         height: root.band.height
