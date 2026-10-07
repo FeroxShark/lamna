@@ -14,7 +14,7 @@ Row {
     spacing: Theme.space.xs
 
     Workspaces {
-        ids: Services.Workspaces.of(root.output).ids
+        items: Services.Workspaces.of(root.output).shown
         current: Services.Workspaces.of(root.output).active
         onPicked: id => Services.Workspaces.goTo(id)
     }
