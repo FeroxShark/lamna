@@ -122,7 +122,11 @@ Singleton {
     property real forcedAt: 0
     readonly property int forcedTtlMs: 1000
 
-    readonly property string defaultName: forced || pactlDefault || (Pipewire.defaultAudioSink?.name ?? "")
+    // Solo para probar en una instancia aparte: la salida que esta instancia
+    // toma como la de defecto, sin tocar la del sistema (run.sh,
+    // SHELL_AUDIO_SINK). Vacía = la real.
+    readonly property string testSink: Quickshell.env("SHELL_AUDIO_SINK") ?? ""
+    readonly property string defaultName: testSink || forced || pactlDefault || (Pipewire.defaultAudioSink?.name ?? "")
     readonly property PwNode defaultSink: findSink(defaultName)
 
     function findSink(name: string): PwNode {
@@ -324,21 +328,62 @@ Singleton {
     // sigue al nodo cuando este avisa.
     property real volume: 0
     property bool muted: false
+    // El volumen del nodo sin recortar: wpctl puede pasar de 1 (el aviso de
+    // volumen pinta ese tramo de advertencia).
+    property real level: 0
     // Lo que mueve un paso de ruedita.
     readonly property real volumeStep: 0.05
     readonly property PwNodeAudio audio: defaultSink?.audio ?? null
 
-    onAudioChanged: pull()
+    // Cambió el volumen o el mute de la salida por defecto, venga de donde
+    // venga (el teclado con wpctl, la ruedita, el slider, el mixer, otra
+    // app): la barra muestra el aviso de volumen (maquetas/VolumeOsd). No
+    // sale al cambiar de salida ni al arrancar: lo que el nodo nuevo trae no
+    // es un cambio, y durante `settleMs` después de cambiar de nodo lo que
+    // llegue tarde tampoco.
+    signal adjusted()
+    // Veces que salió `adjusted` (para `status`).
+    property int adjustments: 0
+    readonly property int settleMs: 1000
+    property PwNodeAudio _seenAudio: null
+    property real _seenVolume: 0
+    property bool _seenMuted: false
+
+    onAudioChanged: {
+        pull();
+        _seenAudio = audio;
+        _seenVolume = audio?.volume ?? 0;
+        _seenMuted = audio?.muted ?? false;
+        settling.restart();
+    }
+    Timer {
+        id: settling
+        interval: root.settleMs
+    }
     Connections {
         target: root.audio
-        function onVolumeChanged() { root.pull(); }
-        function onMutedChanged() { root.pull(); }
+        function onVolumeChanged() { root.pull(); root.notice(); }
+        function onMutedChanged() { root.pull(); root.notice(); }
     }
     function pull() {
         if (!audio)
             return;
-        volume = Math.max(0, Math.min(1, audio.volume));
+        level = Math.max(0, audio.volume);
+        volume = Math.min(1, level);
         muted = audio.muted;
+    }
+    // Compara con lo último que dijo el mismo nodo: el valor optimista de
+    // setVolume no cuenta, la confirmación del nodo sí.
+    function notice() {
+        if (!audio || audio !== _seenAudio)
+            return;
+        const changed = Math.abs(audio.volume - _seenVolume) > 1e-4 || audio.muted !== _seenMuted;
+        _seenVolume = audio.volume;
+        _seenMuted = audio.muted;
+        if (!changed || settling.running)
+            return;
+        adjustments += 1;
+        adjusted();
     }
 
     function setVolume(v: real) {
@@ -717,6 +762,6 @@ Singleton {
 
     function describe(): string {
         const list = sinks.map(s => `${s.name === defaultName ? "*" : ""}${s.name}(${labelOf(s)})`).join(" ");
-        return `salidas=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forzado=${forced || "-"} volumen=${volume.toFixed(2)} mute=${muted} mutes=${mutes} fijadas=${pinned.length} ocultas=${hidden.length} config=${configured} guardadas=${saves} cambios=${sets} ultimo=${lastCommand || "-"} lista=[${list}]`;
+        return `salidas=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forzado=${forced || "-"} volumen=${volume.toFixed(2)} nivel=${level.toFixed(2)} mute=${muted} mutes=${mutes} ajustes=${adjustments}${testSink ? " prueba=" + testSink : ""} fijadas=${pinned.length} ocultas=${hidden.length} config=${configured} guardadas=${saves} cambios=${sets} ultimo=${lastCommand || "-"} lista=[${list}]`;
     }
 }
