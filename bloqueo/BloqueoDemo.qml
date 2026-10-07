@@ -17,8 +17,17 @@ FloatingWindow {
     implicitHeight: Math.round(target.height * 2 / 3)
 
     BloqueoVista {
+        id: view
+
         anchors.fill: parent
         screen: win.target
-        Component.onCompleted: forceActiveFocus()
+        Component.onCompleted: {
+            forceActiveFocus();
+            Bloqueo.demoView = view;
+        }
+        Component.onDestruction: {
+            if (Bloqueo.demoView === view)
+                Bloqueo.demoView = null;
+        }
     }
 }
