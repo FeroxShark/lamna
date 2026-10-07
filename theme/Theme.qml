@@ -120,11 +120,10 @@ Singleton {
     // borde de arriba y de la primera ventana. Un píxel: pegada, no apoyada.
     readonly property int notchGap: 1
     // Modo "flotante": alto de la rayita a la que se repliega la pastilla
-    // cuando una ventana la cruza.
-    readonly property int strip: space.xs
-    // Lo que separa a la rayita del borde de arriba: un píxel, como la del
-    // iPhone (Ferox, 2026-10-07).
-    readonly property int stripGap: 1
+    // cuando una ventana la cruza. Ferox la pidió más grande (2026-10-07; era
+    // space.xs): impar, para quedar centrada al píxel en la franja de 11 px
+    // entre el borde y las ventanas (gaps_out 10 + borde 1), a 2 de cada lado.
+    readonly property int strip: 7
     // La rayita es color sólido: un gris entre stripDark y stripLight, el
     // inverso continuo de la luminancia de lo que tiene detrás (lo muestrea
     // maquetas/StripTone): blanca sobre negro, oscura sobre blanco, y sobre
@@ -154,8 +153,8 @@ Singleton {
     readonly property real stripPercentile: 0.1
     // Borde de 1 px (edgeWidth) del tono contrario al de la rayita, por
     // adentro: cuánto del contrario se mezcla sobre el color de la rayita
-    // (0..1). 0 = sin borde.
-    readonly property real stripBorder: 0.25
+    // (0..1). 0 = sin borde. Entero (Ferox, 2026-10-07: con 0,25 no se veía).
+    readonly property real stripBorder: 1
 
     // Pantalla de bloqueo (bloqueo/BloqueoVista), provisorio hasta que lo
     // vea Ferox. Hyprland no desenfoca las superficies del lock (no son

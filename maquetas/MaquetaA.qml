@@ -44,7 +44,7 @@ import qs.services as Services
 //   del workspace activo cruza la pastilla (Services.Clients, por eventos),
 //   la pastilla se repliega, igual en los tres monitores (Ferox,
 //   2026-10-07), según Barra.collapseMode: a la rayita de color sólido de
-//   StripTone, centrada entre el borde de arriba y las ventanas (por
+//   StripTone, centrada entre el borde de arriba y las ventanas (`stripY`, por
 //   defecto), o a la pastilla compacta: el mismo vidrio, chico, con los
 //   workspaces del monitor y la hora con la fecha corta ("05:08 mié 7"); la
 //   hora sigue en el centro del monitor y los workspaces a su izquierda,
@@ -207,10 +207,10 @@ MaquetaWindow {
     readonly property real collapsedW: lerp(compactW, restW, stripOn)
     readonly property real collapsedH: lerp(compactH, stripH, stripOn)
     readonly property real collapsedX: lerp(compactX, cx - restW / 2, stripOn)
-    readonly property real collapsedY: lerp(fromEdge(edgeGapSpring.value, compactH), Theme.stripGap, stripOn)
+    readonly property real collapsedY: lerp(fromEdge(edgeGapSpring.value, compactH), stripY, stripOn)
     // Cuánto de la compacta se ve (0 con la rayita).
     readonly property real compactFade: cFade * compactOn
-    collapsedZone: rayitaHere ? edgeRect(restW, Theme.strip + edgeGap) : edgeRectAt(compactTargetX, compactTargetW, edgeGap + compactTargetH)
+    collapsedZone: rayitaHere ? edgeRect(restW, Math.max(stripY + stripH, HyprlandGaps.windowsAt(edge))) : edgeRectAt(compactTargetX, compactTargetW, edgeGap + compactTargetH)
 
     // El color de la rayita: sólido, el inverso continuo de lo que tiene
     // detrás. Muestrea lo que rodea a la rayita (pegada arriba, del ancho
@@ -221,7 +221,7 @@ MaquetaWindow {
     StripTone {
         id: stripTone
         screen: root.screen
-        strip: Qt.rect(root.restRect.x, Theme.stripGap, root.restRect.width, root.stripH)
+        strip: Qt.rect(root.restRect.x, root.stripY, root.restRect.width, root.stripH)
         // Con el aviso la rayita crece sobre lo que mira: espera a que vuelva.
         active: root.flotante && root.rayitaHere && root.collapsed && !collapseSpring.running && !stripMix.running && !Barra.volumeShown && !osdGrowSpring.running
     }
@@ -589,8 +589,11 @@ MaquetaWindow {
     readonly property real barH: Math.max(clockH.value + padV * 2, Theme.hitTarget)
     // Borde izquierdo de la píldora en reposo.
     readonly property real restX: cx - restHalf
-    // El alto de la rayita, pegada al borde (Barra.rayita).
+    // El alto de la rayita (Barra.rayita) y su distancia al borde: centrada
+    // en la franja entre el borde y las ventanas (sin reserva, empiezan a
+    // gaps_out + border_size).
     readonly property real stripH: Theme.strip
+    readonly property int stripY: Math.max(0, Math.round((HyprlandGaps.windowsAt(edge) - stripH) / 2))
 
     // Lo reservado sale de los destinos, no de los resortes.
     restExtent: Math.max(clock.implicitHeight + padVTarget * 2, Theme.hitTarget)

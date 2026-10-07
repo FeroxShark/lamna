@@ -14,6 +14,10 @@ import Quickshell.Io
 // que descontarlo:
 //
 //     exclusiveZone: lo que ocupa el elemento + hueco deseado - HyprlandGaps.top
+//
+// También general:border_size (`border`): sin reserva, la primera ventana
+// empieza a gaps_out + border del borde (`windowsAt`), y la rayita se centra
+// en esa franja.
 Singleton {
     id: root
 
@@ -23,6 +27,13 @@ Singleton {
     readonly property int right: outer.right
     readonly property int bottom: outer.bottom
     readonly property int left: outer.left
+    // El borde de las ventanas (general:border_size).
+    readonly property int border: borderSize.value
+    // Hasta dónde llega, desde un borde, la franja libre de ventanas sin
+    // zona exclusiva: el gaps_out de ese borde más el borde de la ventana.
+    function windowsAt(edge: int): int {
+        return at(edge) + border;
+    }
     // Veces que Hyprland recargó la config desde que arrancó el shell.
     property int reloads: 0
 
@@ -78,6 +89,34 @@ Singleton {
         option: "general:gaps_out"
     }
 
+    Process {
+        id: borderSize
+
+        property int value: 1
+        property bool stale: false
+
+        function reload() {
+            if (running)
+                stale = true;
+            else
+                running = true;
+        }
+
+        command: ["hyprctl", "getoption", "general:border_size", "-j"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: borderSize.value = JSON.parse(text).int ?? 0
+        }
+        onExited: code => {
+            if (code !== 0)
+                console.warn(`hyprctl getoption general:border_size terminó con código ${code}`);
+            if (stale) {
+                stale = false;
+                running = true;
+            }
+        }
+    }
+
     Connections {
         target: Hyprland
         function onRawEvent(event: HyprlandEvent) {
@@ -85,6 +124,7 @@ Singleton {
                 return;
             root.reloads += 1;
             outer.reload();
+            borderSize.reload();
         }
     }
 }

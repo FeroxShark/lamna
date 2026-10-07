@@ -93,7 +93,7 @@ Item {
     readonly property bool animating: tone.running
 
     // Píxeles de la lectura: las filas de `band` una a una (la rayita mide
-    // 4), y de las columnas una de cada `probeStep` (sin mezclar: la franja
+    // Theme.strip), y de las columnas una de cada `probeStep` (sin mezclar: la franja
     // va sin suavizado). getImageData crea un objeto por valor: con la
     // franja entera (unos 1500 píxeles) la lectura llegaba a 5 ms.
     readonly property int probeStep: 8
