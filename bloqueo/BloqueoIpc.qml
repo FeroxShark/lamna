@@ -1,0 +1,74 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// IPC de la pantalla de bloqueo:
+//
+//     qs -p ~/Proyectos/shell ipc call bloqueo bloquear     bloquea (campo en el monitor enfocado)
+//     ./run.sh ipc call bloqueo en DP-2                      bloquea con el campo en ese monitor
+//     ./run.sh ipc call bloqueo demo                         abre o cierra la UI en una ventana, sin lock
+//     ./run.sh ipc call bloqueo status
+//
+// No hay `desbloquear`: solo desbloquea la contraseña. Para probar sin
+// teclado (el input inyectado no pasa por el foco del compositor), solo en
+// la demo o en una instancia con SHELL_BLOQUEO_PRUEBA:
+//
+//     ./run.sh ipc call bloqueo probar <contraseña>          la escribe y la envía
+//     ./run.sh ipc call bloqueo escribir <texto> | esc | enter
+Scope {
+    IpcHandler {
+        target: "bloqueo"
+
+        function bloquear(): string {
+            Bloqueo.bloquear("");
+            return Bloqueo.describe();
+        }
+        function en(screen: string): string {
+            Bloqueo.bloquear(screen);
+            return Bloqueo.describe();
+        }
+        function demo(): string {
+            if (Bloqueo.demo)
+                Bloqueo.cerrarDemo();
+            else
+                Bloqueo.abrirDemo("");
+            return Bloqueo.describe();
+        }
+        function probar(password: string): string {
+            if (!testable())
+                return refused();
+            Bloqueo.limpiar();
+            Bloqueo.escribir(password);
+            Bloqueo.enviar();
+            return Bloqueo.describe();
+        }
+        function escribir(text: string): string {
+            if (!testable())
+                return refused();
+            Bloqueo.escribir(text);
+            return Bloqueo.describe();
+        }
+        function esc(): string {
+            if (!testable())
+                return refused();
+            Bloqueo.limpiar();
+            return Bloqueo.describe();
+        }
+        function enter(): string {
+            if (!testable())
+                return refused();
+            Bloqueo.enviar();
+            return Bloqueo.describe();
+        }
+        function status(): string {
+            return Bloqueo.describe();
+        }
+
+        function testable(): bool {
+            return Bloqueo.demo || Bloqueo.testSeconds > 0;
+        }
+        function refused(): string {
+            return "solo en la demo o con SHELL_BLOQUEO_PRUEBA";
+        }
+    }
+}
