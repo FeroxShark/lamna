@@ -14,6 +14,7 @@ Shape {
     // arriba: el botón que despliega la bandeja), y los del selector de
     // salida: "check", "pencil", "pin", "eye", "eyeOff", "headphones",
     // "speaker" y "monitor"; y los del mixer: "mic", "cycle" y "mixer"
+    // ("micOff", el micrófono tachado, es del aviso de micrófono)
     // (el mute del mixer usa el mismo "volumeOff"); y el del portapapeles:
     // "close" (borrar una entrada).
     property string name
@@ -41,6 +42,7 @@ Shape {
         monitor: "M 2 3 H 14 V 11 H 2 Z M 8 11 V 13.5 M 5 13.5 H 11",
         // Los del mixer: micrófono, el ciclador y el mezclador.
         mic: "M 8 1.75 A 2.25 2.25 0 0 1 10.25 4 V 8 A 2.25 2.25 0 0 1 5.75 8 V 4 A 2.25 2.25 0 0 1 8 1.75 Z M 3.75 7.5 A 4.25 4.25 0 0 0 12.25 7.5 M 8 11.75 V 14.25 M 5.5 14.25 H 10.5",
+        micOff: "M 8 1.75 A 2.25 2.25 0 0 1 10.25 4 V 8 A 2.25 2.25 0 0 1 5.75 8 V 4 A 2.25 2.25 0 0 1 8 1.75 Z M 3.75 7.5 A 4.25 4.25 0 0 0 12.25 7.5 M 8 11.75 V 14.25 M 5.5 14.25 H 10.5 M 2.75 2.75 L 13.25 13.25",
         cycle: "M 2.5 6 H 13 L 10.5 3.5 M 13.5 10 H 3 L 5.5 12.5",
         mixer: "M 3 2.5 V 13.5 M 8 2.5 V 13.5 M 13 2.5 V 13.5 M 1.5 9.5 H 4.5 M 6.5 5 H 9.5 M 11.5 11 H 14.5",
         // El del portapapeles: una cruz.
