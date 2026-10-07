@@ -506,8 +506,12 @@ MaquetaWindow {
     }
 
     // La bandeja del sistema, solo en el principal, a la derecha del reloj.
-    // Click afuera la repliega (el mismo mecanismo que el launcher: apretar
-    // fuera de la ventana suelta el foco tomado, y eso es `cleared`).
+    // Se repliega sola cuando el mouse deja la pastilla (con el mismo
+    // Motion.lingerMs del repliegue), así que un click afuera también la
+    // cierra. No usa HyprlandFocusGrab como el launcher: el grab le da el
+    // foco del puntero a la ventana y el HoverHandler la cree revelada con
+    // el mouse en cualquier lado (medido: revelada=true con el cursor a
+    // 1000 px).
     Tray {
         id: tray
 
@@ -521,10 +525,10 @@ MaquetaWindow {
         width: implicitWidth
         height: implicitHeight
     }
-    HyprlandFocusGrab {
-        windows: [root]
-        active: tray.open
-        onCleared: tray.open = false
+    Timer {
+        interval: Motion.lingerMs
+        running: tray.open && !root.hovered && !root.pinned
+        onTriggered: tray.open = false
     }
 
     // Los workspaces, pegados al reloj por la izquierda (en los laterales,

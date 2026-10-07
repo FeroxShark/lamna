@@ -15,6 +15,7 @@ import qs.services as Services
 //     ./run.sh ipc call maqueta spam 10 3    10 cambios de reveal por segundo, 3 s
 //     ./run.sh ipc call maqueta wsspam 10 3  10 cambios de workspace (de mentira) por segundo, 3 s
 //     ./run.sh ipc call maqueta bandeja      despliega o repliega la bandeja de la A
+//     ./run.sh ipc call maqueta bandejaspam 10 3  10 despliegues/repliegues por segundo, 3 s
 //     ./run.sh ipc call maqueta reserve      reserva la franja sí / no
 //     ./run.sh ipc call maqueta status
 //     ./run.sh ipc call barra modo flotante  cómo convive la pastilla del principal
@@ -46,16 +47,20 @@ Scope {
 
     property int spamLeft: 0
     property int wsSpamLeft: 0
+    property int traySpamLeft: 0
     // Workspaces de mentira para la A del monitor principal mientras corre
     // `wsspam`; null = los reales.
     property var wsOverride: null
     property real maxStep: 0
     property real lastProgress: 0
+    // Desvío máximo del centro del reloj respecto del centro del monitor
+    // mientras algo se movía (ver describeA).
+    property real clockDrift: 0
 
     function describe(): string {
         if (!current)
             return `maqueta=off reserva=${reserve}`;
-        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.exclusiveZone} ${variant === "a" ? loader.item.describeA() : ""} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).shown.map(s => `${s.id}:${s.windows.length}`))} activo=${Services.Workspaces.of(screen.name).active} vacios=${JSON.stringify(Services.Workspaces.of(screen.name).spare)} bandeja=${JSON.stringify(SystemTray.items.values.map(t => t.id))} recargas=${HyprlandGaps.reloads}`;
+        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} bandejaspam=${traySpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.exclusiveZone} ${variant === "a" ? loader.item.describeA() : ""} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).shown.map(s => `${s.id}:${s.windows.length}`))} activo=${Services.Workspaces.of(screen.name).active} vacios=${JSON.stringify(Services.Workspaces.of(screen.name).spare)} bandeja=${JSON.stringify(SystemTray.items.values.map(t => t.id))} recargas=${HyprlandGaps.reloads}`;
     }
 
     // El modo de la pastilla del principal y las ventanas que la cruzan.
@@ -83,6 +88,7 @@ Scope {
         }
         function hover(): string {
             root.maxStep = 0;
+            root.clockDrift = 0;
             root.pinned = !root.pinned;
             return root.describe();
         }
@@ -90,6 +96,7 @@ Scope {
             if (perSecond <= 0 || seconds <= 0)
                 return "uso: spam <cambios por segundo> <segundos>";
             root.maxStep = 0;
+            root.clockDrift = 0;
             root.spamLeft = Math.round(perSecond * seconds);
             spammer.interval = Math.round(1000 / perSecond);
             spammer.restart();
@@ -118,7 +125,22 @@ Scope {
         function bandeja(): string {
             if (!root.loaded)
                 return "la maqueta A no está cargada";
+            root.clockDrift = 0;
             loader.item.toggleTray();
+            return root.describe();
+        }
+        // Despliega y repliega la bandeja N veces por segundo durante S
+        // segundos, desde adentro (sin un proceso de IPC por cambio).
+        function bandejaspam(perSecond: real, seconds: real): string {
+            if (perSecond <= 0 || seconds <= 0)
+                return "uso: bandejaspam <cambios por segundo> <segundos>";
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            root.clockDrift = 0;
+            root.maxStep = 0;
+            root.traySpamLeft = Math.round(perSecond * seconds);
+            traySpammer.interval = Math.round(1000 / perSecond);
+            traySpammer.restart();
             return root.describe();
         }
         function status(): string {
@@ -151,6 +173,20 @@ Scope {
                 return;
             stop();
             root.pinned = false;
+        }
+    }
+
+    Timer {
+        id: traySpammer
+
+        repeat: true
+        onTriggered: {
+            loader.item.toggleTray();
+            root.traySpamLeft -= 1;
+            if (root.traySpamLeft > 0)
+                return;
+            stop();
+            loader.item.setTray(false);
         }
     }
 
@@ -203,11 +239,21 @@ Scope {
             // La A del principal: dónde está el centro del reloj (y el del
             // monitor), cuántos vacíos agregó el equilibrador, la pastilla
             // que se ve y la bandeja.
+            // `horaDesvio` es lo más lejos que estuvo el centro del reloj del
+            // centro del monitor en cualquier frame animado desde el último
+            // `hover`, `spam` o `bandeja` (tiene que quedar en 0).
             function describeA(): string {
-                return `horaCentro=${a.clockCenter.toFixed(1)} centro=${a.cx.toFixed(1)} relleno=${a.fill} pastilla=${a.pillW.toFixed(1)} bandejaAbierta=${a.trayOpen} despliegues=${a.trayOpens}`;
+                return `horaCentro=${a.clockCenter.toFixed(1)} centro=${a.cx.toFixed(1)} horaDesvio=${root.clockDrift.toFixed(2)} relleno=${a.fill} pastilla=${a.pillW.toFixed(1)} bandejaAbierta=${a.trayOpen} despliegues=${a.trayOpens}`;
             }
             function toggleTray() {
                 a.trayOpen = !a.trayOpen;
+            }
+            function setTray(open: bool) {
+                a.trayOpen = open;
+            }
+            FrameAnimation {
+                running: a.animating
+                onTriggered: root.clockDrift = Math.max(root.clockDrift, Math.abs(a.clockCenter - a.cx))
             }
             // Las pastillas de los otros monitores de la A, una por monitor:
             // lo reservado, el ancho de la pantalla y el hueco con cada
