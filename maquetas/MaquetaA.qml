@@ -622,8 +622,13 @@ MaquetaWindow {
         if (fill <= 0)
             return list;
         const out = list.slice();
-        for (let i = 0; i < fill; i++)
-            out.push({ id: wsSpare[i], windows: [] });
+        // Leídos a mitad de un cambio, `shown` puede ser el nuevo y
+        // `wsSpare` el viejo: un vacío que ya se muestra no se repite.
+        const used = new Set(list.map(s => s.id));
+        for (let i = 0; i < fill && i < wsSpare.length; i++) {
+            if (!used.has(wsSpare[i]))
+                out.push({ id: wsSpare[i], windows: [] });
+        }
         return out.sort((a, b) => a.id - b.id);
     }
     // Mitad de la pastilla, destino, en reposo y revelada.
