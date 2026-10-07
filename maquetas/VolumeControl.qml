@@ -15,7 +15,8 @@ import qs.ui
 // por resorte `snappy` con fade. `highlight` (0..1) es el resalte del aviso
 // de volumen (Barra.volumeShown): un tinte detrás de todo el control cuando
 // el volumen cambia desde afuera (el teclado, el mixer) con la pastilla
-// revelada.
+// revelada, y lo llenado del slider va hacia el color del nivel
+// (Theme.levelColor).
 //
 //     VolumeControl { value: algo.volume; muted: algo.muted; onMoved: v => algo.volume = v; onMute: algo.toggleMuted() }
 Item {
@@ -81,6 +82,7 @@ Item {
 
             width: Theme.space.xxl * 3
             value: root.value
+            fill: Theme.mix(Theme.accent, Theme.levelColor(shownValue, mutedFade.value), root.highlight)
             opacity: root.dim
             onMoved: v => root.moved(v)
         }
