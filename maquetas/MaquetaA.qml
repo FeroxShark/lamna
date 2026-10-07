@@ -7,24 +7,26 @@ import qs.launcher
 import qs.power
 import qs.services as Services
 
-// Maqueta A: píldora arriba que crece a barra, una por monitor.
+// Maqueta A: píldora arriba que crece a barra, la misma en cada monitor
+// (pedido de Ferox 2026-10-07: antes los laterales tenían solo workspaces).
 //
 // En reposo, una píldora de vidrio fino pegada al borde de arriba, al
-// centro. En el monitor principal la hora y la fecha van en el centro exacto
-// del monitor (y de la pastilla), siempre: a su izquierda los workspaces de
-// ese monitor (el activo y los ocupados, con los íconos de las ventanas de
-// cada uno; ver services/Workspaces y Workspaces.qml) y a su derecha la
-// bandeja del sistema replegada en un botón (Tray). Al pasar el mouse el
-// mismo vidrio crece hacia los dos lados por igual y se espesa: a la
-// derecha descubre los controles (volumen y apagado), que ya están en su
-// lugar, y a la izquierda hace el mismo lugar. Los workspaces vacíos del
-// bloque del monitor son el equilibrador (pedido de Ferox 2026-10-07): si
-// el lado derecho es más ancho (la bandeja, o los controles revelados), se
-// agregan a la izquierda los vacíos de menor número que entren, en orden,
-// y lo que no llena una ranura entera queda como aire; así la hora no se
-// mueve. En los laterales no hay reloj ni bandeja: solo los workspaces, sin
-// reveal. El alto es el mismo en todas, así la reserva es igual y las
-// ventanas quedan alineadas entre pantallas.
+// centro. La hora y la fecha van en el centro exacto del monitor (y de la
+// pastilla), siempre: a su izquierda los workspaces de ese monitor (el
+// activo y los ocupados, con los íconos de las ventanas de cada uno; ver
+// services/Workspaces y Workspaces.qml) y a su derecha la bandeja del
+// sistema replegada en un botón (Tray, una vista por monitor del mismo
+// servicio). Al pasar el mouse el mismo vidrio crece hacia los dos lados
+// por igual y se espesa: a la derecha descubre los controles (volumen y
+// apagado), que ya están en su lugar, y a la izquierda hace el mismo lugar.
+// Los workspaces vacíos del bloque del monitor son el equilibrador (pedido
+// de Ferox 2026-10-07): si el lado derecho es más ancho (la bandeja, o los
+// controles revelados), se agregan a la izquierda los vacíos de menor
+// número que entren, en orden, y lo que no llena una ranura entera queda
+// como aire; así la hora no se mueve. El alto es el mismo en todas, así la
+// reserva es igual y las ventanas quedan alineadas entre pantallas. `main`
+// es solo la del monitor principal: la que escribe el estado en `Barra` y
+// se anota en el checklist; lo que se ve es igual en las tres.
 //
 // En cualquier monitor, la pastilla es el launcher: al abrirlo
 // (Launcher.open, en el monitor que diga Launcher.screenName) el mismo
@@ -35,16 +37,19 @@ import qs.services as Services
 // ya tiene el alto del panel más alto desde el arranque, así que abrir es
 // solo mover resortes. Los dos no conviven: abrir uno cierra el otro.
 //
-// En el principal, además, la pastilla convive con las ventanas según el
-// modo de `Barra` (los laterales no cambian):
+// Además, la pastilla convive con las ventanas según el modo de `Barra`
+// (el mismo en los tres monitores):
 //
 // - flotante: no reserva nada, las ventanas suben hasta arriba. Si alguna
 //   del workspace activo cruza la pastilla (Services.Clients, por eventos),
-//   la pastilla se repliega a una rayita pegada al borde de arriba; vuelve
-//   con el mouse sobre la rayita (la zona de input es solo esa), al abrir el
-//   launcher o cuando nada la cruza. Al irse el mouse sigue revelada
-//   Motion.lingerMs y entonces se cierra y se repliega a la vez, en un solo
-//   movimiento.
+//   la pastilla se repliega, según Barra.collapseMode, a una pastilla
+//   compacta (el mismo vidrio, chico, con la hora y la fecha corta:
+//   "05:08  mié 7", centrada arriba; por defecto) o a una rayita de color
+//   sólido pegada al borde de arriba (StripTone). Vuelve con el mouse
+//   encima (la zona de input es solo eso), al abrir el launcher o cuando
+//   nada la cruza: expandirse es el reveal y la vuelta del repliegue a la
+//   vez, un solo movimiento. Al irse el mouse sigue revelada
+//   Motion.lingerMs y entonces se cierra y se repliega a la vez.
 // - muesca: pegada arriba a Theme.notchGap, con menos aire adentro (el
 //   texto y los íconos miden lo mismo) y reserva exactamente su alto +
 //   notchGap, sin descontar gaps_out: ese se pone en 1 para este monitor en
@@ -53,14 +58,14 @@ MaquetaWindow {
     id: root
 
     edge: Qt.TopEdge
-    // Monitor principal: con reloj y reveal. Laterales: solo workspaces.
+    // La del monitor principal: escribe el estado en `Barra` y se anota en
+    // el checklist. Lo que muestra es lo mismo en todas.
     property bool main: true
-    expands: main
 
-    // --- Modo (solo en el principal) ---------------------------------------
+    // --- Modo (el mismo en todos los monitores) ----------------------------
 
-    readonly property bool flotante: main && Barra.flotante
-    readonly property bool muesca: main && Barra.muesca
+    readonly property bool flotante: Barra.flotante
+    readonly property bool muesca: Barra.muesca
 
     edgeGap: muesca ? Theme.notchGap : Theme.space.xs
     windowGap: muesca ? 0 : edgeGap
@@ -123,8 +128,8 @@ MaquetaWindow {
             collapses += 1;
     }
 
-    // 0 = pastilla, 1 = rayita. Replegarse es una salida (sin rebote);
-    // volver, una entrada.
+    // 0 = pastilla, 1 = replegada (compacta o rayita). Replegarse es una
+    // salida (sin rebote); volver, una entrada.
     Spring {
         id: collapseSpring
         objectName: "repliegue"
@@ -139,18 +144,50 @@ MaquetaWindow {
     }
     readonly property real cProgress: collapseSpring.value
     readonly property real cFade: Math.max(0, Math.min(1, Motion.reducedMotion ? collapseFade.value : cProgress))
-    collapsedZone: edgeRect(restW, Theme.strip + edgeGap)
+    // A qué se repliega: 0 = la pastilla compacta, 1 = la rayita
+    // (Barra.collapseMode). Cambiarlo en vivo es una transición, no un salto.
+    Spring {
+        id: stripMix
+        token: Motion.smooth
+        to: Barra.rayita ? 1 : 0
+        fade: true
+    }
+    readonly property real stripOn: stripMix.value
+    // La pastilla compacta: el reloj chico con su aire. El alto es el mínimo
+    // que deja el texto.
+    readonly property int compactPadV: Theme.space.xs
+    readonly property int compactPadH: Theme.space.md
+    Spring {
+        id: compactClockW
+        token: Motion.smooth
+        to: compactClock.implicitWidth
+    }
+    Spring {
+        id: compactClockH
+        token: Motion.smooth
+        to: compactClock.implicitHeight
+    }
+    readonly property real compactW: compactClockW.value + compactPadH * 2
+    readonly property real compactH: compactClockH.value + compactPadV * 2
+    readonly property real compactTargetW: compactClock.implicitWidth + compactPadH * 2
+    readonly property real compactTargetH: compactClock.implicitHeight + compactPadV * 2
+    // Lo replegado que se ve: entre la compacta y la rayita.
+    readonly property real collapsedW: lerp(compactW, restW, stripOn)
+    readonly property real collapsedH: lerp(compactH, stripH, stripOn)
+    readonly property real collapsedY: lerp(fromEdge(edgeGapSpring.value, compactH), 0, stripOn)
+    collapsedZone: Barra.rayita ? edgeRect(restW, Theme.strip + edgeGap) : edgeRect(compactTargetW, edgeGap + compactTargetH)
 
     // El color de la rayita: sólido, el inverso continuo de lo que tiene
     // detrás. Muestrea lo que rodea a la rayita (pegada arriba, del ancho
     // de la pastilla en reposo) solo mientras está replegada y quieta (a
     // mitad del repliegue la captura vería la pastilla), y de nuevo cuando
-    // cambian las ventanas del monitor.
+    // cambian las ventanas del monitor. Solo con Barra.rayita: la compacta
+    // es vidrio y no mira nada.
     StripTone {
         id: stripTone
         screen: root.screen
         strip: Qt.rect(root.restRect.x, 0, root.restRect.width, root.stripH)
-        active: root.flotante && root.collapsed && !collapseSpring.running
+        active: root.flotante && Barra.rayita && root.collapsed && !collapseSpring.running && !stripMix.running
     }
     Connections {
         target: Services.Clients
@@ -200,6 +237,12 @@ MaquetaWindow {
         target: Barra
         property: "pill"
         value: root.restRect
+        when: root.main
+    }
+    Binding {
+        target: Barra
+        property: "compact"
+        value: Qt.rect(root.cx - root.compactTargetW / 2, root.edgeGap, root.compactTargetW, root.compactTargetH)
         when: root.main
     }
     Binding {
@@ -269,9 +312,9 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripTone.animating || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || stripTone.animating || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy
 
-    // --- Selector de salida (solo en el principal) ---------------------------
+    // --- Selector de salida ----------------------------------------------------
 
     // El selector de salida (OutputPicker) nace del slider de volumen de la
     // pastilla revelada y cuelga debajo. Mientras está abierto la pastilla
@@ -280,9 +323,10 @@ MaquetaWindow {
     // cierra con un click afuera; un click en la pastilla que nadie toma (el
     // reloj, el vidrio) también, y que el mouse se vaya de los dos por más de
     // Motion.lingerMs. Elegir una salida no lo cierra (Ferox prueba cuál es
-    // cuál, 2026-10-07). Abrir el launcher o el apagado lo cierra.
+    // cuál, 2026-10-07). Abrir el launcher o el apagado lo cierra. Cada
+    // monitor tiene el suyo; por IPC se abre el del monitor enfocado.
     readonly property alias picker: picker
-    readonly property bool pickerOn: shown && main && picker.open
+    readonly property bool pickerOn: shown && picker.open
     picking: pickerOn
     pickZone: Qt.rect(picker.x, picker.y, picker.width, picker.height)
     onPressedOutsidePick: picker.open = false
@@ -384,7 +428,7 @@ MaquetaWindow {
     // resortes, lo que se ve.
 
     readonly property real cx: width / 2
-    readonly property real clockHalf: main ? clock.implicitWidth / 2 : 0
+    readonly property real clockHalf: clock.implicitWidth / 2
     // Ancho de los workspaces que hay que mostrar (activo y ocupados), destino.
     readonly property real wsBaseW: {
         let w = 0;
@@ -396,15 +440,15 @@ MaquetaWindow {
     // La bandeja con su separación (destino y animada). Sin ítems no ocupa
     // nada: la separación entra con el botón, al ritmo de su ancho.
     function trayExtOf(w: real): real {
-        return main ? w + wsGap * Math.min(1, w / Theme.hitTarget) : 0;
+        return w + wsGap * Math.min(1, w / Theme.hitTarget);
     }
     readonly property real trayExt: trayExtOf(tray.implicitWidth)
     readonly property real trayTargetExt: trayExtOf(tray.targetWidth)
     // Lado izquierdo sin equilibrar, destino: los workspaces con su aire.
-    readonly property real leftNeed: restPadTarget + wsBaseW + (main ? wsGap : 0)
+    readonly property real leftNeed: restPadTarget + wsBaseW + wsGap
     // Lado derecho, destino, en reposo y revelada.
-    readonly property real rightRest: main ? trayTargetExt + restPadTarget : restPadTarget
-    readonly property real rightOpen: main ? trayTargetExt + gap + right.implicitWidth + pad : rightRest
+    readonly property real rightRest: trayTargetExt + restPadTarget
+    readonly property real rightOpen: trayTargetExt + gap + right.implicitWidth + pad
     // Vacíos que agrega el equilibrador a la izquierda: los que entren
     // enteros en la diferencia, de los que haya.
     function fillFor(rightW: real): int {
@@ -425,14 +469,14 @@ MaquetaWindow {
         return out.sort((a, b) => a.id - b.id);
     }
     // Mitad de la pastilla, destino, en reposo y revelada.
-    readonly property real restHalf: main ? clockHalf + Math.max(leftNeed + restFill * workspaces.slot, rightRest) : restPadTarget + wsBaseW / 2
-    readonly property real openHalf: main ? clockHalf + Math.max(leftNeed + openFill * workspaces.slot, rightOpen) : restHalf
+    readonly property real restHalf: clockHalf + Math.max(leftNeed + restFill * workspaces.slot, rightRest)
+    readonly property real openHalf: clockHalf + Math.max(leftNeed + openFill * workspaces.slot, rightOpen)
     readonly property real restW: restHalf * 2
     readonly property real openW: openHalf * 2
     // Los lados animados: los resortes de cada pieza. La mitad que se ve es
     // el lado más ancho, así la pastilla queda centrada en el reloj.
-    readonly property real leftAnim: main ? clockW.value / 2 + wsGap + workspaces.implicitWidth + restPad : workspaces.implicitWidth / 2 + restPad
-    readonly property real rightAnim: main ? clockW.value / 2 + trayExt + lerp(0, gap + sideW.value, progress) + lerp(restPad, pad, progress) : leftAnim
+    readonly property real leftAnim: clockW.value / 2 + wsGap + workspaces.implicitWidth + restPad
+    readonly property real rightAnim: clockW.value / 2 + trayExt + lerp(0, gap + sideW.value, progress) + lerp(restPad, pad, progress)
     readonly property real pillHalf: Math.max(leftAnim, rightAnim)
     readonly property real pillW: pillHalf * 2
     // Lo de cada lado va contra su borde de la pastilla (Ferox, 2026-10-07:
@@ -441,7 +485,7 @@ MaquetaWindow {
     // workspaces arrancan en el borde; a la derecha el grupo bandeja +
     // controles termina en el borde (la flechita, en reposo, pegada a él).
     readonly property real sidePad: lerp(restPad, pad, progress)
-    readonly property real controlsExt: main ? lerp(0, gap + sideW.value, progress) : 0
+    readonly property real controlsExt: lerp(0, gap + sideW.value, progress)
     readonly property real trayLeft: cx + pillHalf - sidePad - controlsExt - tray.implicitWidth
     // Aire de cada lado (lo que le falta para igualar al más ancho) y lo que
     // queda entre la flechita (o el último control) y el borde derecho: 0.
@@ -458,13 +502,11 @@ MaquetaWindow {
     property alias trayOpen: tray.open
     readonly property alias trayOpens: tray.opens
     // Un solo alto, en reposo y revelada, en todos los monitores: el del
-    // reloj con su aire, y nunca menos que un control. En los laterales el
-    // reloj no se ve pero se mide igual.
+    // reloj con su aire, y nunca menos que un control.
     readonly property real barH: Math.max(clockH.value + padV * 2, Theme.hitTarget)
     // Borde izquierdo de la píldora en reposo.
     readonly property real restX: cx - restHalf
-    // Lo que se ve de la pastilla con el repliegue: de la pastilla (o el
-    // launcher) a la rayita, pegada al borde.
+    // El alto de la rayita, pegada al borde (Barra.rayita).
     readonly property real stripH: Theme.strip
 
     // Lo reservado sale de los destinos, no de los resortes.
@@ -487,16 +529,16 @@ MaquetaWindow {
     Surface {
         id: bar
 
-        width: root.lerp(root.lerp(root.lerp(root.pillW, root.launcherW, root.lProgress), root.powerW, root.pProgress), root.restW, root.cProgress)
-        height: root.px(root.lerp(root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress), root.stripH, root.cProgress))
-        // Todo centrado: la pastilla, los paneles y la rayita.
+        width: root.lerp(root.lerp(root.lerp(root.pillW, root.launcherW, root.lProgress), root.powerW, root.pProgress), root.collapsedW, root.cProgress)
+        height: root.px(root.lerp(root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress), root.collapsedH, root.cProgress))
+        // Todo centrado: la pastilla, los paneles, la compacta y la rayita.
         x: root.px(root.cx - width / 2)
-        y: root.px(root.lerp(root.fromEdge(edgeGapSpring.value, height), 0, root.cProgress))
+        y: root.px(root.lerp(root.fromEdge(edgeGapSpring.value, height), root.collapsedY, root.cProgress))
         // Pastilla: redonda. Paneles: el radio grande.
         radius: root.lerp(height / 2, Theme.radius.xl, root.panelFade)
-        // La rayita va más densa que la pastilla: tiene que verse sobre una
-        // ventana.
-        material: root.mix(root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.panelFade), Theme.material.regular, root.cFade)
+        // La compacta es el mismo vidrio fino. La rayita va más densa: tiene
+        // que verse sobre una ventana.
+        material: root.mix(root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.panelFade), Theme.material.regular, root.cFade * root.stripOn)
     }
     // La rayita: color sólido sobre el vidrio, que aparece con el repliegue,
     // con un borde fino del tono contrario por adentro (Theme.stripBorder).
@@ -509,7 +551,8 @@ MaquetaWindow {
         color: stripTone.color
         border.width: stripTone.borderWidth
         border.color: stripTone.borderColor
-        opacity: root.cFade
+        opacity: root.cFade * root.stripOn
+        visible: opacity > 0
     }
 
     // El launcher, centrado en el vidrio y recortado a él: el vidrio lo
@@ -566,7 +609,6 @@ MaquetaWindow {
         clip: true
         opacity: root.contentFade
         enabled: root.revealed
-        visible: root.main
 
         // Los controles van a la derecha de la bandeja, a `gap`: el vidrio
         // los descubre al crecer hacia ese lado. Si en reposo el lado
@@ -593,11 +635,10 @@ MaquetaWindow {
         id: picker
 
         origin: right.slider
-        visible: root.main
         register: root.main
     }
 
-    // La bandeja del sistema, solo en el principal, a la derecha del reloj.
+    // La bandeja del sistema, a la derecha del reloj.
     // Se repliega sola cuando el mouse deja la pastilla (con el mismo
     // Motion.lingerMs del repliegue), así que un click afuera también la
     // cierra. No usa HyprlandFocusGrab como el launcher: el grab le da el
@@ -608,10 +649,9 @@ MaquetaWindow {
         id: tray
 
         window: root
-        visible: root.main
         opacity: root.restFade * (1 - root.cFade)
-        enabled: root.main && !root.holding && !root.collapsed
-        blocked: !root.main || root.holding || root.collapsed
+        enabled: !root.holding && !root.collapsed
+        blocked: root.holding || root.collapsed
         x: root.px(root.trayLeft)
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
@@ -624,9 +664,9 @@ MaquetaWindow {
             tray.open = false;
     }
 
-    // Los workspaces, contra el borde izquierdo de la pastilla (en los
-    // laterales, centrados). Si este lado es el ancho, eso es pegados al
-    // reloj a `wsGap`; si no, el aire queda entre ellos y el reloj.
+    // Los workspaces, contra el borde izquierdo de la pastilla. Si este lado
+    // es el ancho, eso es pegados al reloj a `wsGap`; si no, el aire queda
+    // entre ellos y el reloj.
     Workspaces {
         id: workspaces
 
@@ -635,7 +675,7 @@ MaquetaWindow {
         onPicked: id => Services.Workspaces.goTo(id)
         opacity: root.restFade * (1 - root.cFade)
         enabled: !root.holding && !root.collapsed
-        x: root.px(root.main ? root.cx - root.pillHalf + root.restPad : root.cx - width / 2)
+        x: root.px(root.cx - root.pillHalf + root.restPad)
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
         height: implicitHeight
@@ -646,11 +686,24 @@ MaquetaWindow {
         id: clock
 
         fake: root.fake
-        visible: root.main
         opacity: root.restFade * (1 - root.cFade)
         width: implicitWidth
         height: implicitHeight
         x: root.px(root.cx - clockW.value / 2)
+        y: root.px(bar.y + (bar.height - height) / 2)
+    }
+    // El reloj de la pastilla compacta (hora y fecha corta), en el mismo
+    // centro: con el repliegue los dos se cruzan.
+    Clock {
+        id: compactClock
+
+        fake: root.fake
+        compact: true
+        opacity: root.cFade * (1 - root.stripOn)
+        visible: opacity > 0
+        width: implicitWidth
+        height: implicitHeight
+        x: root.px(root.cx - compactClockW.value / 2)
         y: root.px(bar.y + (bar.height - height) / 2)
     }
 }

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.SystemTray
 import qs.services as Services
+import qs.launcher
 
 // Las tres maquetas del elemento siempre visible (CLAUDE.md §6, Fase 3), para
 // que Ferox elija. Solo existen si el shell arranca con SHELL_MAQUETA o si se
@@ -18,11 +19,13 @@ import qs.services as Services
 //     ./run.sh ipc call maqueta bandejaspam 10 3  10 despliegues/repliegues por segundo, 3 s
 //     ./run.sh ipc call maqueta reserve      reserva la franja sí / no
 //     ./run.sh ipc call maqueta status
-//     ./run.sh ipc call barra modo flotante  cómo convive la pastilla del principal
-//                                            con las ventanas (ver Barra.qml)
+//     ./run.sh ipc call barra modo flotante  cómo conviven las pastillas con las
+//                                            ventanas (ver Barra.qml)
+//     ./run.sh ipc call barra repliegue compacta  a qué se repliega la pastilla cubierta
+//                                            (compacta o rayita)
 //     ./run.sh ipc call barra status
 //     ./run.sh ipc call audio toggle         el selector de salida de audio (OutputPicker)
-//                                            en la pastilla de la A del principal
+//                                            en la pastilla de la A del monitor enfocado
 //     ./run.sh ipc call audio elegir NOMBRE  hace a esa salida la de defecto (services/Audio)
 //     ./run.sh ipc call audio status
 //
@@ -31,8 +34,8 @@ import qs.services as Services
 // cuántas veces el mouse real entró en la zona de la variante, y las
 // medidas: alto en reposo y revelada, hueco con el borde, hueco con las
 // ventanas y lo que reserva (sin los gaps_out de Hyprland), `laterales`
-// (con la A: lo que reserva cada pastilla de los otros monitores) y los
-// workspaces reales del monitor principal. Los frames perdidos se leen con
+// (con la A: la pastilla de cada uno de los otros monitores, la misma que
+// la del principal) y los workspaces reales del monitor principal. Los frames perdidos se leen con
 // `debug stats`.
 Scope {
     id: root
@@ -67,11 +70,12 @@ Scope {
         return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} bandejaspam=${traySpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.exclusiveZone} ${variant === "a" ? loader.item.describeA() : ""} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).shown.map(s => `${s.id}:${s.windows.length}`))} activo=${Services.Workspaces.of(screen.name).active} vacios=${JSON.stringify(Services.Workspaces.of(screen.name).spare)} bandeja=${JSON.stringify(SystemTray.items.values.map(t => t.id))} recargas=${HyprlandGaps.reloads}`;
     }
 
-    // El modo de la pastilla del principal y las ventanas que la cruzan.
+    // El selector de salida: el abierto, o el del monitor enfocado.
     function describeAudio(): string {
         const picker = root.loaded ? loader.item.picker().describe() : "selector=sin cargar";
         return `${picker} ${Services.Audio.describe()}`;
     }
+    // El modo de la pastilla y las ventanas que la cruzan (en el principal).
     function describeBarra(): string {
         return `${Barra.describe()} ventanas=${Services.Clients.describe(screen.name)}`;
     }
@@ -158,7 +162,8 @@ Scope {
 
     // El selector de salida de audio y el audio real (services/Audio).
     //
-    //     audio toggle | open | close   el popup, en la pastilla de la A del principal
+    //     audio toggle | open | close   el popup, en la pastilla de la A del monitor
+    //                                   enfocado (abierto en otro, lo cierra ahí)
     //     audio editar                  entra o sale del modo edición
     //     audio otras                   muestra o esconde las no fijadas
     //     audio elegir NOMBRE           salida por defecto (node.name de pactl)
@@ -174,18 +179,23 @@ Scope {
         function toggle(): string {
             if (!root.loaded)
                 return "la maqueta A no está cargada";
-            loader.item.picker().open = !loader.item.picker().open;
+            const p = loader.item.picker();
+            if (p.open)
+                p.open = false;
+            else
+                loader.item.focusedPicker().open = true;
             return root.describeAudio();
         }
         function open(): string {
             if (!root.loaded)
                 return "la maqueta A no está cargada";
-            loader.item.picker().open = true;
+            loader.item.closePickers();
+            loader.item.focusedPicker().open = true;
             return root.describeAudio();
         }
         function close(): string {
             if (root.loaded)
-                loader.item.picker().open = false;
+                loader.item.closePickers();
             return root.describeAudio();
         }
         function editar(): string {
@@ -253,6 +263,12 @@ Scope {
         function modo(name: string): string {
             if (!Barra.set(name))
                 return `uso: modo <${Barra.modes.join("|")}>  (actual: ${Barra.mode})`;
+            return root.describeBarra();
+        }
+        // A qué se repliega la pastilla cubierta: compacta o rayita.
+        function repliegue(name: string): string {
+            if (!Barra.setCollapse(name))
+                return `uso: repliegue <${Barra.collapseModes.join("|")}>  (actual: ${Barra.collapseMode})`;
             return root.describeBarra();
         }
         // Fuerza que "una ventana cruza la pastilla" (si, no o auto).
@@ -337,8 +353,14 @@ Scope {
         active: root.loaded
 
         Scope {
+            // La A del monitor principal (la que mide y escribe en Barra).
+            readonly property MaquetaA a: pastillas.instances.find(w => w.main) ?? null
+
             function byName(name: string): MaquetaWindow {
                 return name === "a" ? a : name === "b" ? b : name === "c" ? c : null;
+            }
+            function byScreen(name: string): MaquetaA {
+                return pastillas.instances.find(w => w.screen.name === name) ?? a;
             }
             // La A del principal: dónde está el centro del reloj (y el del
             // monitor), cuántos vacíos agregó el equilibrador, la pastilla
@@ -352,21 +374,32 @@ Scope {
             function toggleTray() {
                 a.trayOpen = !a.trayOpen;
             }
+            // El selector abierto, si hay uno; si no, el del principal.
             function picker(): OutputPicker {
-                return a.picker;
+                return (pastillas.instances.find(w => w.picker.open) ?? a).picker;
+            }
+            // El del monitor enfocado (Launcher.focusedOutput, el mismo
+            // criterio que el launcher y el apagado).
+            function focusedPicker(): OutputPicker {
+                return byScreen(Launcher.focusedOutput()).picker;
+            }
+            function closePickers() {
+                for (const w of pastillas.instances)
+                    w.picker.open = false;
             }
             function setTray(open: bool) {
                 a.trayOpen = open;
             }
             FrameAnimation {
-                running: a.animating
+                running: a?.animating ?? false
                 onTriggered: root.clockDrift = Math.max(root.clockDrift, Math.abs(a.clockCenter - a.cx))
             }
             // Las pastillas de los otros monitores de la A, una por monitor:
-            // lo reservado, el ancho de la pantalla y el hueco con cada
-            // borde (izquierdo, derecho y arriba), en píxeles lógicos.
+            // lo reservado, el ancho de la pantalla, el hueco con cada
+            // borde (izquierdo, derecho y arriba), en píxeles lógicos, y si
+            // está revelada o replegada.
             function describeLaterales(): string {
-                return laterales.instances.map(w => `${w.screen.name}:${w.reservation}[ancho=${w.width} izq=${w.restRect.x.toFixed(1)} der=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} arriba=${w.restRect.y} pastilla=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)}]`).join(" ");
+                return pastillas.instances.filter(w => !w.main).map(w => `${w.screen.name}:${w.reservation}[ancho=${w.width} izq=${w.restRect.x.toFixed(1)} der=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} arriba=${w.restRect.y} pastilla=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)} revelada=${w.revealed} cubierta=${w.covered} replegada=${w.collapsed}]`).join(" ");
             }
 
             // No se llama `fake`: adentro del delegate de Variants ese nombre
@@ -375,30 +408,25 @@ Scope {
                 id: fakeData
             }
 
-            MaquetaA {
-                id: a
-                screen: root.screen
-                fake: fakeData
-                shown: root.variant === "a"
-                pinned: root.pinned
-                reserve: root.reserve
-                wsOverride: root.wsOverride
-            }
-            // La A tiene una píldora por monitor: en los laterales solo con
-            // los workspaces, sin reveal, con la misma reserva.
+            // La A: la misma pastilla en cada monitor (pedido de Ferox
+            // 2026-10-07). La del principal (`main`) es la que mide, la que
+            // escribe en Barra y la única que toma el pin y los workspaces de
+            // mentira de `wsspam`.
             Variants {
-                id: laterales
+                id: pastillas
 
-                model: Quickshell.screens.filter(s => s !== root.screen)
+                model: Quickshell.screens
 
                 MaquetaA {
                     required property ShellScreen modelData
 
                     screen: modelData
-                    main: false
+                    main: modelData === root.screen
                     fake: fakeData
                     shown: root.variant === "a"
+                    pinned: main && root.pinned
                     reserve: root.reserve
+                    wsOverride: main ? root.wsOverride : null
                 }
             }
             MaquetaB {
