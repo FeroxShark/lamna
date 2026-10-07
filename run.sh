@@ -119,6 +119,15 @@ export SHELL_NOTIFS="${SHELL_NOTIFS:-1}"
 export SHELL_BLOQUEO_PRUEBA="${SHELL_BLOQUEO_PRUEBA:-0}"
 export SHELL_BLOQUEO_PAM="${SHELL_BLOQUEO_PAM:-}"
 
+# Autolock (bloqueo/): minutos sin actividad hasta bloquear solo (decisión de
+# Ferox 2026-10-07). 0 = apagado. Respeta los inhibidores de idle (fullscreen
+# con idle_inhibit, video) y nunca suspende ni apaga pantallas. Se pausa en
+# vivo con `./run.sh ipc call bloqueo autolock false` (true lo reanuda).
+#   SHELL_AUTOLOCK_SEG=N   solo para una instancia de prueba: N segundos,
+#                pisa a SHELL_AUTOLOCK_MIN. Siempre con SHELL_BLOQUEO_PRUEBA.
+export SHELL_AUTOLOCK_MIN="${SHELL_AUTOLOCK_MIN:-30}"
+export SHELL_AUTOLOCK_SEG="${SHELL_AUTOLOCK_SEG:-0}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 #   CLIPHIST_DB_PATH=/tmp/cliphist-prueba/db   la base de cliphist que usa el
