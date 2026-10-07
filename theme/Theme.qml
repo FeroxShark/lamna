@@ -42,6 +42,9 @@ Singleton {
     readonly property color pressTint: alpha("#ffffff", tuning.feedback.press)
     // Riel de un Slider (la parte sin llenar).
     readonly property color track: alpha("#ffffff", tuning.feedback.track)
+    // Relleno del workspace activo cuando tiene ventanas: el acento, pero
+    // translúcido, así los íconos encima se leen.
+    readonly property color activeFill: alpha(accent, tuning.feedback.active)
 
     // --- Materiales (§6.1) ------------------------------------------------
 
@@ -205,7 +208,7 @@ Singleton {
             edge: { top: t.edge.top, bottom: t.edge.bottom },
             shadow: t.shadow,
             scrim: t.scrim,
-            feedback: { hover: t.feedback.hover, press: t.feedback.press, track: t.feedback.track },
+            feedback: { hover: t.feedback.hover, press: t.feedback.press, track: t.feedback.track, active: t.feedback.active },
             text: { primary: t.text.primary, secondary: t.text.secondary, disabled: t.text.disabled },
             density: t.density,
             font: { family: t.font.family, file: t.font.file }
@@ -253,6 +256,7 @@ Singleton {
             property real hover: 0.08
             property real press: 0.08
             property real track: 0.16
+            property real active: 0.22
         }
         property JsonObject text: JsonObject {
             property real primary: 0.95
