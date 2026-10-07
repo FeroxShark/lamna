@@ -30,6 +30,10 @@ PanelWindow {
     // Lo mismo, pero dicho por la variante: false = este elemento no reserva
     // aunque `reserve` esté (la pastilla flotante de Barra).
     property bool reservable: true
+    // >= 0: reservar exactamente esto, sin descontar gaps_out y en
+    // cualquier modo (el carril de los laterales de la A). -1 = lo de
+    // `reservable` y `reservation`.
+    property int reserveExact: -1
     // Descontar los gaps_out de Hyprland de la reserva (ver `reservation`).
     // false = reservar exactamente edgeGap + alto + windowGap (la muesca).
     property bool subtractGaps: true
@@ -173,7 +177,7 @@ PanelWindow {
 
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
-    exclusiveZone: shown && reserve && reservable && (HyprlandGaps.ready || !subtractGaps) ? reservation : 0
+    exclusiveZone: !shown || !reserve ? 0 : reserveExact >= 0 ? reserveExact : reservable && (HyprlandGaps.ready || !subtractGaps) ? reservation : 0
     mask: Region {
         item: root.shown ? zone : null
         regions: [
