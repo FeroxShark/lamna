@@ -9,6 +9,7 @@ import qs.captura
 import qs.launcher
 import qs.power
 import qs.mixer
+import qs.fondo
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
@@ -52,6 +53,27 @@ ShellRoot {
     // instanciada oculta desde el arranque.
     MixerWindow {}
     MixerIpc {}
+
+    // Fondo de pantalla (SHELL_FONDO=1: una capa background por monitor,
+    // fondo/FondoWindow) y su selector (ipc call fondos toggle: una capa por
+    // monitor, mapeada desde el arranque, se abre en el enfocado).
+    Variants {
+        model: Fondo.enabled ? Quickshell.screens : []
+
+        FondoWindow {
+            required property ShellScreen modelData
+            screen: modelData
+        }
+    }
+    Variants {
+        model: Quickshell.screens
+
+        FondosWindow {
+            required property ShellScreen modelData
+            screen: modelData
+        }
+    }
+    FondoIpc {}
 
     LazyLoader {
         active: Quickshell.env("SHELL_DEMO") === "1"

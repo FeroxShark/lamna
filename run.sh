@@ -56,6 +56,17 @@ export SHELL_BARRA="${SHELL_BARRA:-flotante}"
 # `./run.sh ipc call power seco`.
 export SHELL_POWER_DRY="${SHELL_POWER_DRY:-0}"
 
+# 1 = el shell dibuja el fondo de pantalla (fondo/FondoWindow: una capa
+# background por monitor, namespace fondo-shell, con transición al cambiar).
+# Lee y escribe ~/.config/fondo/<salida|todos> como fondo-poner. Mientras
+# corra fondo.service (el fondo provisorio) tiene que quedar en 0: las dos
+# capas se taparían. El selector (ipc call fondos toggle) anda igual, pero
+# el preview en vivo solo existe con el fondo del shell.
+export SHELL_FONDO="${SHELL_FONDO:-0}"
+
+# De dónde saca el selector las imágenes (jpg, jpeg, png; sin recursión).
+export SHELL_FONDOS_DIR="${SHELL_FONDOS_DIR:-$HOME/Pictures/Wallpapers}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 

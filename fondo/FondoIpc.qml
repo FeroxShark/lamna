@@ -1,0 +1,93 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// IPC del fondo y del selector:
+//
+//     qs -p ~/Proyectos/shell ipc call fondos toggle     el selector, en el monitor enfocado
+//     ./run.sh ipc call fondos open | close
+//     ./run.sh ipc call fondos en DP-2                   abre en ese monitor
+//     ./run.sh ipc call fondos next | prev | go N        mueve la selección (con preview)
+//     ./run.sh ipc call fondos enter                     aplica a todos (Enter)
+//     ./run.sh ipc call fondos aqui                      aplica solo a este monitor (Shift+Enter)
+//     ./run.sh ipc call fondos esc                       cierra y vuelve al que estaba
+//     ./run.sh ipc call fondos rescan                    relee el directorio
+//     ./run.sh ipc call fondos spam 10 3                 10 toggles por segundo, 3 s
+//     ./run.sh ipc call fondos status | list
+//
+//     qs -p ~/Proyectos/shell ipc call fondo poner RUTA [SALIDA]   lo mismo que fondo-poner
+//     ./run.sh ipc call fondo status
+Scope {
+    IpcHandler {
+        target: "fondos"
+
+        function toggle(): string {
+            Fondos.toggle("");
+            return Fondos.describe();
+        }
+        function open(): string {
+            Fondos.show("");
+            return Fondos.describe();
+        }
+        function en(screen: string): string {
+            Fondos.show(screen);
+            return Fondos.describe();
+        }
+        function close(): string {
+            Fondos.hide();
+            return Fondos.describe();
+        }
+        function esc(): string {
+            Fondos.hide();
+            return Fondos.describe();
+        }
+        function next(): string {
+            Fondos.next();
+            return Fondos.describe();
+        }
+        function prev(): string {
+            Fondos.prev();
+            return Fondos.describe();
+        }
+        function go(index: int): string {
+            Fondos.select(index);
+            return Fondos.describe();
+        }
+        function enter(): string {
+            Fondos.apply(false);
+            return Fondos.describe() + " " + Fondo.describe();
+        }
+        function aqui(): string {
+            Fondos.apply(true);
+            return Fondos.describe() + " " + Fondo.describe();
+        }
+        function rescan(): string {
+            Fondos.rescan();
+            return Fondos.describe();
+        }
+        function spam(perSecond: real, seconds: real): string {
+            if (perSecond <= 0 || seconds <= 0)
+                return "uso: spam <cambios por segundo> <segundos>";
+            Fondos.spamTest(perSecond, seconds);
+            return Fondos.describe();
+        }
+        function status(): string {
+            return Fondos.describe() + " " + Fondo.describe();
+        }
+        function list(): string {
+            return Fondos.list();
+        }
+    }
+
+    IpcHandler {
+        target: "fondo"
+
+        function poner(path: string, output: string): string {
+            Fondo.poner(path, output);
+            return Fondo.describe();
+        }
+        function status(): string {
+            return Fondo.describe();
+        }
+    }
+}
