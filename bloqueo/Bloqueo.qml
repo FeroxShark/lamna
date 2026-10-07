@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Services.Pam
+import Quickshell.Wayland
 import qs.motion
 
 // Estado de la pantalla de bloqueo. El lock es BloqueoLock (WlSessionLock,
@@ -20,6 +21,11 @@ import qs.motion
 // Desbloquear solo pasa por un PAM exitoso, o por SHELL_BLOQUEO_PRUEBA (el
 // autodesbloqueo de una instancia de prueba, ver run.sh). Bloquear no
 // suspende ni apaga pantallas: la PC nunca se suspende (Ferox).
+//
+// Autolock: después de SHELL_AUTOLOCK_MIN minutos sin actividad (30; 0 =
+// apagado) bloquea solo, salvo que haya un inhibidor de idle (fullscreen con
+// idle_inhibit, un video, un IdleInhibitor). Solo bloquea: no suspende ni
+// apaga pantallas. `ipc call bloqueo autolock false` lo pausa en vivo.
 //
 // Si el proceso muere con la sesión bloqueada, el compositor la deja
 // bloqueada (pantalla roja en Hyprland): se recupera desde un TTY
@@ -71,6 +77,37 @@ Singleton {
     // SHELL_BLOQUEO_PAM: otra carpeta con el archivo `bloqueo` de PAM, para
     // probar el desbloqueo sin la contraseña de Ferox. Vacía = la del repo.
     readonly property string pamDir: Quickshell.env("SHELL_BLOQUEO_PAM") || Quickshell.shellPath("bloqueo/pam")
+
+    // Autolock por inactividad. SHELL_AUTOLOCK_SEG (segundos, solo para
+    // probar) pisa a SHELL_AUTOLOCK_MIN. 0 = apagado.
+    readonly property int autolockSeconds: {
+        const seg = parseInt(Quickshell.env("SHELL_AUTOLOCK_SEG") || "0") || 0;
+        if (seg > 0)
+            return seg;
+        const min = parseInt(Quickshell.env("SHELL_AUTOLOCK_MIN") ?? "30");
+        return isNaN(min) ? 30 * 60 : Math.max(0, min) * 60;
+    }
+    // Pausa en vivo (ipc call bloqueo autolock false). No se guarda.
+    property bool autolockPaused: false
+    readonly property bool autolockOn: autolockSeconds > 0 && !autolockPaused
+    property int autolocks: 0
+
+    property IdleMonitor idle: IdleMonitor {
+        enabled: root.autolockOn && !root.locked
+        timeout: root.autolockSeconds
+        respectInhibitors: true
+        onIsIdleChanged: {
+            if (!isIdle || root.locked || !root.autolockOn)
+                return;
+            root.autolocks += 1;
+            console.log(`bloqueo: autolock tras ${root.autolockSeconds} s sin actividad`);
+            root.bloquear("");
+        }
+    }
+
+    function describeAutolock(): string {
+        return `autolock=${autolockSeconds <= 0 ? "apagado" : autolockPaused ? "pausado" : "on"} espera=${autolockSeconds} s inactivo=${idle.isIdle} autobloqueos=${autolocks}`;
+    }
 
     readonly property string mainOutput: Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1"
     function focusedOutput(): string {
@@ -177,7 +214,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `bloqueo=${locked ? "on" : "off"} seguro=${secure} demo=${demo} monitor=${fieldScreen || "-"} enfocado=${focusedOutput()} campo=${buffer.length} verificando=${busy} saliendo=${unlocking} mensaje=${message || "-"} bloqueos=${locks} fallos=${failures} ultimo=${lastResult || "-"} prueba=${testSeconds} pam=${pamDir}`;
+        return `bloqueo=${locked ? "on" : "off"} seguro=${secure} demo=${demo} monitor=${fieldScreen || "-"} enfocado=${focusedOutput()} campo=${buffer.length} verificando=${busy} saliendo=${unlocking} mensaje=${message || "-"} bloqueos=${locks} fallos=${failures} ultimo=${lastResult || "-"} prueba=${testSeconds} pam=${pamDir} ${describeAutolock()}`;
     }
 
     property string _pending: ""
