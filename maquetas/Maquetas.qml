@@ -71,6 +71,10 @@ Scope {
         return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} bandejaspam=${traySpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.exclusiveZone} ${variant === "a" ? loader.item.describeA() : ""} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).shown.map(s => `${s.id}:${s.windows.length}`))} activo=${Services.Workspaces.of(screen.name).active} vacios=${JSON.stringify(Services.Workspaces.of(screen.name).spare)} bandeja=${JSON.stringify(SystemTray.items.values.map(t => t.id))} recargas=${HyprlandGaps.reloads}`;
     }
 
+    // El calendario: el abierto, o el del principal.
+    function describeCalendar(): string {
+        return root.loaded ? loader.item.calendar().describe() : "calendario=sin cargar";
+    }
     // El selector de salida: el abierto, o el del monitor enfocado.
     function describeAudio(): string {
         const picker = root.loaded ? loader.item.picker().describe() : "selector=sin cargar";
@@ -257,6 +261,66 @@ Scope {
         }
     }
 
+    // El calendario que nace del reloj (Calendar).
+    //
+    //     calendario toggle | open | close   en la pastilla de la A del monitor enfocado
+    //     calendario siguiente | anterior    cambia de mes (el abierto)
+    //     calendario hoy                     vuelve al mes de hoy
+    //     calendario spam 10 3               10 aperturas/cierres por segundo, 3 s
+    //     calendario status
+    IpcHandler {
+        target: "calendario"
+
+        function toggle(): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            const c = loader.item.calendar();
+            if (c.open)
+                c.open = false;
+            else
+                loader.item.focusedCalendar().open = true;
+            return root.describeCalendar();
+        }
+        function open(): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            loader.item.closeCalendars();
+            loader.item.focusedCalendar().open = true;
+            return root.describeCalendar();
+        }
+        function close(): string {
+            if (root.loaded)
+                loader.item.closeCalendars();
+            return root.describeCalendar();
+        }
+        function siguiente(): string {
+            if (root.loaded)
+                loader.item.calendar().flip(1);
+            return root.describeCalendar();
+        }
+        function anterior(): string {
+            if (root.loaded)
+                loader.item.calendar().flip(-1);
+            return root.describeCalendar();
+        }
+        function hoy(): string {
+            if (root.loaded)
+                loader.item.calendar().goToday();
+            return root.describeCalendar();
+        }
+        function spam(perSecond: real, seconds: real): string {
+            if (perSecond <= 0 || seconds <= 0)
+                return "uso: spam <cambios por segundo> <segundos>";
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            loader.item.calendar().spamTest(perSecond, seconds);
+            return root.describeCalendar();
+        }
+        function status(): string {
+            return root.describeCalendar();
+        }
+    }
+
     IpcHandler {
         target: "barra"
 
@@ -407,6 +471,17 @@ Scope {
             function closePickers() {
                 for (const w of pastillas.instances)
                     w.picker.open = false;
+            }
+            // El calendario abierto, si hay uno; si no, el del principal.
+            function calendar(): Calendar {
+                return (pastillas.instances.find(w => w.calendarOn) ?? a).calendar;
+            }
+            function focusedCalendar(): Calendar {
+                return byScreen(Launcher.focusedOutput()).calendar;
+            }
+            function closeCalendars() {
+                for (const w of pastillas.instances)
+                    w.calendar.open = false;
             }
             function setTray(open: bool) {
                 a.trayOpen = open;
