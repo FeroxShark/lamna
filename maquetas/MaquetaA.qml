@@ -274,22 +274,18 @@ MaquetaWindow {
 
     // El selector de salida (OutputPicker) nace del slider de volumen de la
     // pastilla revelada y cuelga debajo. Mientras está abierto la pastilla
-    // sigue revelada, la zona de input es la pastilla más el popup, y el
-    // mismo grab del launcher lo cierra con un click afuera. Abrir el
-    // launcher o el apagado lo cierra.
+    // sigue revelada, la zona de input es la pastilla más el rect del popup
+    // (dos rectángulos, ver MaquetaWindow), y el mismo grab del launcher lo
+    // cierra con un click afuera; un click en la pastilla que nadie toma (el
+    // reloj, el vidrio) también. Abrir el launcher o el apagado lo cierra.
     readonly property alias picker: picker
     readonly property bool pickerOn: shown && main && picker.open
     picking: pickerOn
-    pickZone: union(openZone, Qt.rect(picker.x - slack, picker.y, picker.width + slack * 2, picker.height + slack))
+    pickZone: Qt.rect(picker.x, picker.y, picker.width, picker.height)
+    onPressedOutsidePick: picker.open = false
     onHoldingChanged: {
         if (holding)
             picker.open = false;
-    }
-
-    function union(a: rect, b: rect): rect {
-        const x = Math.min(a.x, b.x);
-        const y = Math.min(a.y, b.y);
-        return Qt.rect(x, y, Math.max(a.x + a.width, b.x + b.width) - x, Math.max(a.y + a.height, b.y + b.height) - y);
     }
 
     // Click afuera del launcher o del menú abierto: lo cierra (además de

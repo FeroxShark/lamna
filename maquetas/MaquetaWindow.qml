@@ -66,10 +66,17 @@ PanelWindow {
     property rect collapsedZone
     // Un popup nacido de la pastilla revelada está abierto (el selector de
     // salida): sigue revelada aunque el mouse se vaya al popup, la zona de
-    // input es `pickZone` (la pastilla más el popup) y la ventana pide el
-    // teclado a demanda, como con `held`.
+    // input es la pastilla (`openZone`) más `pickZone` (el rect del popup,
+    // solo) y la ventana pide el teclado a demanda, como con `held`. Son dos
+    // rectángulos, no su caja envolvente: lo transparente que queda entre el
+    // popup y el resto de la pastilla no es de esta ventana, así que un click
+    // ahí cae en lo que haya debajo y el HyprlandFocusGrab lo ve como "click
+    // afuera" (Ferox, 2026-10-07). Un click en la pastilla misma fuera del
+    // popup, sobre algo que no lo toma (el reloj, el vidrio), sale por
+    // `pressedOutsidePick`: la variante cierra el popup.
     property bool picking: false
     property rect pickZone
+    signal pressedOutsidePick()
     // Resortes propios de la variante que también cuentan como animación
     // (para alinear al píxel solo cuando todo está quieto).
     property bool extraAnimating: false
@@ -151,6 +158,11 @@ PanelWindow {
     exclusiveZone: shown && reserve && reservable && (HyprlandGaps.ready || !subtractGaps) ? reservation : 0
     mask: Region {
         item: root.shown ? zone : null
+        regions: [
+            Region {
+                item: root.shown && root.picking ? pickItem : null
+            }
+        ]
     }
     WlrLayershell.namespace: "shell-maqueta"
     WlrLayershell.layer: WlrLayer.Top
@@ -211,12 +223,36 @@ PanelWindow {
         Item {
             id: zone
 
-            readonly property rect r: root.held ? root.heldZone : root.picking ? root.pickZone : root.revealed ? root.openZone : root.collapsed ? root.collapsedZone : root.restZone
+            readonly property rect r: root.held ? root.heldZone : root.revealed ? root.openZone : root.collapsed ? root.collapsedZone : root.restZone
 
             x: r.x
             y: r.y
             width: r.width
             height: r.height
+        }
+        // El popup abierto, sumado a la máscara mientras `picking`.
+        Item {
+            id: pickItem
+
+            x: root.pickZone.x
+            y: root.pickZone.y
+            width: root.pickZone.width
+            height: root.pickZone.height
+        }
+        // Debajo de todo el contenido: un press que ningún control tomó
+        // (reloj, vidrio) con el popup abierto. Dentro del popup no cuenta.
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.picking
+            acceptedButtons: Qt.AllButtons
+            onPressed: mouse => {
+                const z = root.pickZone;
+                if (mouse.x >= z.x && mouse.x < z.x + z.width && mouse.y >= z.y && mouse.y < z.y + z.height) {
+                    mouse.accepted = false;
+                    return;
+                }
+                root.pressedOutsidePick();
+            }
         }
 
         // Al elegirla entra desde su borde; al dejarla vuelve a él.

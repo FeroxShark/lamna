@@ -165,6 +165,7 @@ Scope {
     //     audio fijar NOMBRE            fija o suelta esa salida (persiste)
     //     audio ocultar NOMBRE          oculta o muestra esa salida (persiste)
     //     audio volumen 0.5 | subir | bajar   el volumen real de la salida por defecto
+    //     audio mute                    silencia o devuelve la salida por defecto (el parlante)
     //     audio spam 10 3               10 aperturas/cierres por segundo, 3 s
     //     audio status
     IpcHandler {
@@ -222,6 +223,10 @@ Scope {
         }
         function subir(): string {
             Services.Audio.nudgeVolume(1);
+            return root.describeAudio();
+        }
+        function mute(): string {
+            Services.Audio.toggleMuted();
             return root.describeAudio();
         }
         function bajar(): string {
