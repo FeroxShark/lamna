@@ -1,0 +1,6 @@
+module qs.bloqueo
+singleton Bloqueo 1.0 Bloqueo.qml
+BloqueoLock 1.0 BloqueoLock.qml
+BloqueoVista 1.0 BloqueoVista.qml
+BloqueoDemo 1.0 BloqueoDemo.qml
+BloqueoIpc 1.0 BloqueoIpc.qml
