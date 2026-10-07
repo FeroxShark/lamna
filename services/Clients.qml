@@ -34,7 +34,9 @@ Singleton {
         for (let i = 0; i < monitors.length; i++) {
             const mon = monitors[i];
             out[mon.name] = [];
-            active[mon.name] = mon.activeWorkspace?.id ?? -1;
+            // Sin foco, Quickshell lo deja en null hasta un evento: el de
+            // hyprctl monitors (Workspaces.monitorsActive), como la vista.
+            active[mon.name] = mon.activeWorkspace?.id ?? Workspaces.monitorsActive[mon.name] ?? -1;
             origin[mon.name] = { x: mon.x, y: mon.y };
         }
         const list = Hyprland.toplevels.values;
