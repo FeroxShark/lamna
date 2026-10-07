@@ -26,6 +26,12 @@ PanelWindow {
     property bool pinned: false
     // Reserva la franja del elemento en reposo para que las ventanas no lo tapen.
     property bool reserve: true
+    // Lo mismo, pero dicho por la variante: false = este elemento no reserva
+    // aunque `reserve` esté (la pastilla flotante de Barra).
+    property bool reservable: true
+    // Descontar los gaps_out de Hyprland de la reserva (ver `reservation`).
+    // false = reservar exactamente edgeGap + alto + windowGap (la muesca).
+    property bool subtractGaps: true
     // false = no se revela con el mouse: queda en reposo (los monitores
     // laterales de la A).
     property bool expands: true
@@ -43,6 +49,11 @@ PanelWindow {
     // roba el foco.
     property bool held: false
     property rect heldZone
+    // El elemento está replegado (la pastilla flotante, cuando una ventana la
+    // cruza): no se revela con el mouse hasta que entra en `collapsedZone`,
+    // que es chica para no taparle los clicks al resto del borde.
+    property bool collapsed: false
+    property rect collapsedZone
     // Resortes propios de la variante que también cuentan como animación
     // (para alinear al píxel solo cuando todo está quieto).
     property bool extraAnimating: false
@@ -61,14 +72,17 @@ PanelWindow {
     readonly property bool animating: reveal.running || revealFade.running || presenceSpring.running || extraAnimating
     // Veces que el mouse real entró en la zona: si queda en 0, el input no llega.
     property int hovers: 0
+    // El mouse está en la zona.
+    readonly property alias hovered: hover.hovered
 
     readonly property bool top: edge === Qt.TopEdge
     // Separación del elemento con el borde de la pantalla. Chica: cada píxel
-    // que el elemento no usa lo ganan las ventanas en alto.
-    readonly property int edgeGap: Theme.space.xs
+    // que el elemento no usa lo ganan las ventanas en alto. La variante puede
+    // cambiarla (la muesca va a Theme.notchGap).
+    property int edgeGap: Theme.space.xs
     // Separación del elemento con las ventanas: la misma que con el borde,
     // así el elemento queda centrado en su franja (Ferox, 2026-10-06).
-    readonly property int windowGap: edgeGap
+    property int windowGap: edgeGap
     // Lo que la zona revelada se estira alrededor del vidrio, para que salir
     // por un pelo no la cierre.
     readonly property int slack: Theme.space.lg
@@ -100,11 +114,11 @@ PanelWindow {
     // gaps_out ya es más grande que edgeGap + alto + windowGap, la zona
     // exclusiva no puede ser negativa: queda en 0 y el hueco de abajo lo
     // decide Hyprland (sale más grande que windowGap).
-    readonly property int reservation: Math.max(0, Math.ceil(edgeGap + restExtent + windowGap - HyprlandGaps.at(edge)))
+    readonly property int reservation: Math.max(0, Math.ceil(edgeGap + restExtent + windowGap - (subtractGaps ? HyprlandGaps.at(edge) : 0)))
 
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
-    exclusiveZone: shown && reserve && HyprlandGaps.ready ? reservation : 0
+    exclusiveZone: shown && reserve && reservable && (HyprlandGaps.ready || !subtractGaps) ? reservation : 0
     mask: Region {
         item: root.shown ? zone : null
     }
@@ -157,7 +171,7 @@ PanelWindow {
         Item {
             id: zone
 
-            readonly property rect r: root.held ? root.heldZone : root.revealed ? root.openZone : root.restZone
+            readonly property rect r: root.held ? root.heldZone : root.revealed ? root.openZone : root.collapsed ? root.collapsedZone : root.restZone
 
             x: r.x
             y: r.y

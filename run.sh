@@ -44,6 +44,12 @@ export SHELL_MAQUETA="${SHELL_MAQUETA:-}"
 # probarla sin mover las ventanas del escritorio.
 export SHELL_MAQUETA_RESERVE="${SHELL_MAQUETA_RESERVE:-1}"
 
+# Cómo convive la pastilla del monitor principal con las ventanas
+# (maquetas/Barra.qml): flotante (sin reserva, se repliega si una ventana la
+# cruza) o muesca (pegada arriba, reserva su alto + 1 px). Se cambia en vivo
+# con `./run.sh ipc call barra modo flotante|muesca`.
+export SHELL_BARRA="${SHELL_BARRA:-flotante}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 

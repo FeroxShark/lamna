@@ -15,6 +15,9 @@ import qs.services as Services
 //     ./run.sh ipc call maqueta wsspam 10 3  10 cambios de workspace (de mentira) por segundo, 3 s
 //     ./run.sh ipc call maqueta reserve      reserva la franja sí / no
 //     ./run.sh ipc call maqueta status
+//     ./run.sh ipc call barra modo flotante  cómo convive la pastilla del principal
+//                                            con las ventanas (ver Barra.qml)
+//     ./run.sh ipc call barra status
 //
 // `status` trae el salto más grande de progreso entre dos frames desde el
 // último hover o spam (una interrupción con salto se vería ahí), `hovers`:
@@ -50,7 +53,12 @@ Scope {
     function describe(): string {
         if (!current)
             return `maqueta=off reserva=${reserve}`;
-        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.reservation} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).ids)} activo=${Services.Workspaces.of(screen.name).active} recargas=${HyprlandGaps.reloads}`;
+        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.exclusiveZone} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).ids)} activo=${Services.Workspaces.of(screen.name).active} recargas=${HyprlandGaps.reloads}`;
+    }
+
+    // El modo de la pastilla del principal y las ventanas que la cruzan.
+    function describeBarra(): string {
+        return `${Barra.describe()} ventanas=${Services.Clients.describe(screen.name)}`;
     }
 
     onVariantChanged: {
@@ -108,6 +116,20 @@ Scope {
         }
     }
 
+    IpcHandler {
+        target: "barra"
+
+        // Cambia el modo en vivo: flotante o muesca.
+        function modo(name: string): string {
+            if (!Barra.set(name))
+                return `uso: modo <${Barra.modes.join("|")}>  (actual: ${Barra.mode})`;
+            return root.describeBarra();
+        }
+        function status(): string {
+            return root.describeBarra();
+        }
+    }
+
     Timer {
         id: spammer
 
@@ -162,10 +184,11 @@ Scope {
             function byName(name: string): MaquetaWindow {
                 return name === "a" ? a : name === "b" ? b : name === "c" ? c : null;
             }
-            // Las pastillas de los otros monitores de la A: "DP-2:44 DP-1:44"
-            // (nombre: lo reservado).
+            // Las pastillas de los otros monitores de la A, una por monitor:
+            // lo reservado, el ancho de la pantalla y el hueco con cada
+            // borde (izquierdo, derecho y arriba), en píxeles lógicos.
             function describeLaterales(): string {
-                return laterales.instances.map(w => `${w.screen.name}:${w.reservation}`).join(" ");
+                return laterales.instances.map(w => `${w.screen.name}:${w.reservation}[ancho=${w.width} izq=${w.restRect.x.toFixed(1)} der=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} arriba=${w.restRect.y} pastilla=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)}]`).join(" ");
             }
 
             // No se llama `fake`: adentro del delegate de Variants ese nombre

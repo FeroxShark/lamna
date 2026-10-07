@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Hyprland
 import qs.motion
 import qs.theme
 import qs.ui
@@ -22,6 +23,20 @@ import qs.services as Services
 // aparecen el campo y la lista; al cerrar vuelve a la pastilla. La ventana
 // ya tiene el alto del launcher abierto, así que abrir es solo mover
 // resortes.
+//
+// En el principal, además, la pastilla convive con las ventanas según el
+// modo de `Barra` (los laterales no cambian):
+//
+// - flotante: no reserva nada, las ventanas suben hasta arriba. Si alguna
+//   del workspace activo cruza la pastilla (Services.Clients, por eventos),
+//   la pastilla se repliega a una rayita pegada al borde de arriba; vuelve
+//   con el mouse sobre la rayita (la zona de input es solo esa), al abrir el
+//   launcher o cuando nada la cruza. Al irse el mouse espera
+//   Motion.lingerMs y se repliega.
+// - muesca: pegada arriba a Theme.notchGap, con menos aire adentro (el
+//   texto y los íconos miden lo mismo) y reserva exactamente su alto +
+//   notchGap, sin descontar gaps_out: ese se pone en 1 para este monitor en
+//   la config de Hyprland.
 MaquetaWindow {
     id: root
 
@@ -30,16 +45,140 @@ MaquetaWindow {
     property bool main: true
     expands: main
 
+    // --- Modo (solo en el principal) ---------------------------------------
+
+    readonly property bool flotante: main && Barra.flotante
+    readonly property bool muesca: main && Barra.muesca
+
+    edgeGap: muesca ? Theme.notchGap : Theme.space.xs
+    windowGap: muesca ? 0 : edgeGap
+    subtractGaps: !muesca
+    reservable: !flotante
+
+    // El cambio de modo mueve la pastilla y le cambia el aire: por resorte,
+    // como todo. Lo que reserva no se anima (sería un reconfigure del
+    // compositor por frame): usa los destinos.
+    readonly property int padVTarget: muesca ? Theme.space.xs : Theme.space.sm
+    readonly property int restPadTarget: muesca ? Theme.space.md : Theme.space.lg
+    Spring {
+        id: padVSpring
+        token: Motion.smooth
+        to: root.padVTarget
+    }
+    Spring {
+        id: restPadSpring
+        token: Motion.smooth
+        to: root.restPadTarget
+    }
+    Spring {
+        id: edgeGapSpring
+        token: Motion.smooth
+        to: root.edgeGap
+    }
+
     // Relleno de la barra a los costados de los controles.
     readonly property int pad: Theme.space.sm
     // Relleno de la píldora arriba y abajo del reloj.
-    readonly property int padV: Theme.space.sm
+    readonly property real padV: padVSpring.value
     // Relleno de la píldora en reposo, a los costados.
-    readonly property int restPad: Theme.space.lg
+    readonly property real restPad: restPadSpring.value
     // Separación entre los workspaces y el reloj.
     readonly property int wsGap: Theme.space.sm
     // Separación mínima entre lo de reposo y cada grupo de controles.
     readonly property int gap: Theme.space.xl
+
+    // --- Repliegue (modo flotante) ------------------------------------------
+
+    // La pastilla en reposo, en coordenadas del monitor (la ventana va de
+    // borde a borde y está pegada arriba). Es el destino, no lo que se ve:
+    // si usara lo dibujado, replegarse la descubriría y volvería a salir.
+    readonly property rect restRect: Qt.rect((width - restW) / 2, edgeGap, restW, barH)
+    // Alguna ventana del workspace activo cruza la pastilla (con el hueco
+    // que debería quedar entre las dos).
+    readonly property bool covered: flotante && Services.Clients.covers(screen.name, Qt.rect(restRect.x - windowGap, restRect.y - windowGap, restRect.width + windowGap * 2, restRect.height + windowGap * 2))
+    // El mouse está encima o se fue hace menos de Motion.lingerMs.
+    property bool linger: false
+    collapsed: shown && covered && !linger && !launcherOn && !pinned
+    property int collapses: 0
+
+    onHoveredChanged: {
+        if (hovered) {
+            lingerTimer.stop();
+            linger = true;
+        } else {
+            lingerTimer.restart();
+        }
+    }
+    onCollapsedChanged: {
+        if (collapsed)
+            collapses += 1;
+    }
+    Timer {
+        id: lingerTimer
+        interval: Motion.lingerMs
+        onTriggered: root.linger = false
+    }
+
+    // 0 = pastilla, 1 = rayita. Replegarse es una salida (sin rebote);
+    // volver, una entrada.
+    Spring {
+        id: collapseSpring
+        objectName: "repliegue"
+        token: root.collapsed ? Motion.smoothExit : Motion.smooth
+        to: root.collapsed ? 1 : 0
+    }
+    Spring {
+        id: collapseFade
+        token: collapseSpring.token
+        to: collapseSpring.to
+        fade: true
+    }
+    readonly property real cProgress: collapseSpring.value
+    readonly property real cFade: Math.max(0, Math.min(1, Motion.reducedMotion ? collapseFade.value : cProgress))
+    collapsedZone: edgeRect(restW, Theme.strip + edgeGap)
+
+    Binding {
+        target: Barra
+        property: "covered"
+        value: root.covered
+        when: root.main
+    }
+    Binding {
+        target: Barra
+        property: "collapsed"
+        value: root.collapsed
+        when: root.main
+    }
+    Binding {
+        target: Barra
+        property: "collapse"
+        value: root.cProgress
+        when: root.main
+    }
+    Binding {
+        target: Barra
+        property: "linger"
+        value: root.linger
+        when: root.main
+    }
+    Binding {
+        target: Barra
+        property: "exclusive"
+        value: root.exclusiveZone
+        when: root.main
+    }
+    Binding {
+        target: Barra
+        property: "pill"
+        value: root.restRect
+        when: root.main
+    }
+    Binding {
+        target: Barra
+        property: "collapses"
+        value: root.collapses
+        when: root.main
+    }
 
     // Workspaces a mostrar. `wsOverride` reemplaza los reales (para el
     // wsspam de Maquetas); null = los de Hyprland.
@@ -69,7 +208,16 @@ MaquetaWindow {
     }
     held: launcherOn
     heldZone: edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight)
-    extraAnimating: launcherAnimating
+    extraAnimating: launcherAnimating || collapseSpring.running || collapseFade.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running
+
+    // Click afuera del launcher abierto: lo cierra (además de Esc). Mientras
+    // está abierto la ventana tiene el foco tomado; apretar fuera de ella lo
+    // suelta y eso es `cleared`.
+    HyprlandFocusGrab {
+        windows: [root]
+        active: root.launcherOn
+        onCleared: Launcher.hide()
+    }
 
     // Le avisa al estado si hay algo moviéndose y mide el salto más grande
     // de progreso entre dos frames (para `launcher status` y el checklist).
@@ -121,9 +269,13 @@ MaquetaWindow {
     readonly property real barH: Math.max(clockH.value + padV * 2, Theme.hitTarget)
     // Borde izquierdo de la píldora en reposo.
     readonly property real restX: (width - restW) / 2
+    // Lo que se ve de la pastilla con el repliegue: de la pastilla (o el
+    // launcher) a la rayita, pegada al borde.
+    readonly property real stripH: Theme.strip
 
-    restExtent: barH
-    openExtent: barH
+    // Lo reservado sale de los destinos, no de los resortes.
+    restExtent: Math.max(clock.implicitHeight + padVTarget * 2, Theme.hitTarget)
+    openExtent: restExtent
     restZone: edgeRect(restW, edgeGap + barH)
     openZone: edgeRect(openW + slack * 2, edgeGap + barH + slack)
 
@@ -139,13 +291,15 @@ MaquetaWindow {
     Surface {
         id: bar
 
-        width: root.lerp(root.lerp(root.restW, root.openW, root.progress), root.launcherW, root.lProgress)
-        height: root.px(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress))
+        width: root.lerp(root.lerp(root.lerp(root.restW, root.openW, root.progress), root.launcherW, root.lProgress), root.restW, root.cProgress)
+        height: root.px(root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), root.stripH, root.cProgress))
         x: root.px((root.width - width) / 2)
-        y: root.px(root.fromEdge(root.edgeGap, height))
+        y: root.px(root.lerp(root.fromEdge(edgeGapSpring.value, height), 0, root.cProgress))
         // Pastilla: redonda. Launcher: el radio grande de los paneles.
         radius: root.lerp(height / 2, Theme.radius.xl, root.lFade)
-        material: root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.lFade)
+        // La rayita va más densa que la pastilla: tiene que verse sobre una
+        // ventana.
+        material: root.mix(root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.lFade), Theme.material.regular, root.cFade)
     }
 
     // El launcher, centrado en el vidrio y recortado a él: el vidrio lo
@@ -211,8 +365,8 @@ MaquetaWindow {
         ids: root.ws.ids
         current: root.ws.active
         onPicked: id => Services.Workspaces.goTo(id)
-        opacity: 1 - root.lFade
-        enabled: !root.launcherOn
+        opacity: (1 - root.lFade) * (1 - root.cFade)
+        enabled: !root.launcherOn && !root.collapsed
         x: root.px(root.restX + root.restPad)
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
@@ -224,7 +378,7 @@ MaquetaWindow {
 
         fake: root.fake
         visible: root.main
-        opacity: 1 - root.lFade
+        opacity: (1 - root.lFade) * (1 - root.cFade)
         width: implicitWidth
         height: implicitHeight
         x: root.px(workspaces.x + workspaces.width + root.wsGap)
