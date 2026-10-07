@@ -38,7 +38,7 @@ import qs.services as Services
 // solo mover resortes. Los dos no conviven: abrir uno cierra el otro.
 //
 // En los laterales la pastilla siempre está a la vista y reserva su franja,
-// con gaps_out arriba y abajo: las ventanas empiezan debajo, nunca la cruzan
+// con la mitad de gaps_out arriba y abajo: las ventanas empiezan debajo, nunca la cruzan
 // (Ferox, 2026-10-07). Sin repliegue ni vistazo; el hover y Super la revelan
 // igual. En el principal convive con las ventanas según el modo de `Barra`:
 //
@@ -94,12 +94,12 @@ MaquetaWindow {
     // --- Modo (solo el principal) --------------------------------------------
 
     // Los laterales no tienen modo (Ferox, 2026-10-07): la pastilla siempre a
-    // la vista, reservando su franja, con gaps_out arriba y abajo (el mismo
-    // hueco que Hyprland deja entre ventanas y borde). No se repliegan.
+    // la vista, reservando su franja, con la mitad de gaps_out arriba y abajo
+    // (Theme.lateralGap: el gaps_out entero era demasiado). No se repliegan.
     readonly property bool flotante: main && Barra.flotante
     readonly property bool muesca: main && Barra.muesca
 
-    edgeGap: !main ? HyprlandGaps.at(edge) : muesca ? Theme.notchGap : Theme.space.xs
+    edgeGap: !main ? Math.round(HyprlandGaps.at(edge) * Theme.lateralGap) : muesca ? Theme.notchGap : Theme.space.xs
     windowGap: muesca ? 0 : edgeGap
     subtractGaps: !muesca
     reservable: !flotante
