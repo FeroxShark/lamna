@@ -16,7 +16,6 @@ import Quickshell.Io
 //     ./run.sh ipc call portapapeles down | up        mueve la selección
 //     ./run.sh ipc call portapapeles wheel -1         una muesca de ruedita hacia abajo
 //     ./run.sh ipc call portapapeles enter            copia la elegida y cierra
-//     ./run.sh ipc call portapapeles borrar           borra la elegida
 //     ./run.sh ipc call portapapeles vaciar           pide la confirmación
 //     ./run.sh ipc call portapapeles confirmar        vacía (con la confirmación pedida)
 //     ./run.sh ipc call portapapeles esc
@@ -60,10 +59,6 @@ Scope {
         }
         function enter(): string {
             Portapapeles.enter();
-            return Portapapeles.describe();
-        }
-        function borrar(): string {
-            Portapapeles.remove(-1);
             return Portapapeles.describe();
         }
         function vaciar(): string {

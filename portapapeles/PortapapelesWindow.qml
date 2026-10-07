@@ -19,11 +19,11 @@ import qs.ui
 // Arriba el campo de búsqueda (filtra en vivo) y "Vaciar todo", que pide
 // confirmación en el mismo lugar. Abajo la lista: filas fijas que se
 // reciclan al scrollear, una selección que viaja con `snappy` y un scroll
-// con `snappy` (como el launcher). Al borrar, la entrada se desvanece en su
-// lugar y las de abajo suben con `smooth`.
+// con `snappy` (como el launcher). Las entradas no se borran sueltas: solo
+// se vacía todo.
 //
 // Teclado (OnDemand solo abierta; el foco lo da el HyprlandFocusGrab):
-// flechas y Tab mueven, Enter copia, Shift+Supr borra la elegida, Esc
+// flechas y Tab mueven, Enter copia, Esc
 // cierra (o suelta la confirmación). Click afuera cierra.
 PanelWindow {
     id: win
@@ -56,7 +56,6 @@ PanelWindow {
         if (on) {
             scroll.jump(Portapapeles.offset * rowH);
             selY.jump(Portapapeles.selected * rowH);
-            collapse.jump(0);
             field.forceActiveFocus();
         }
     }
@@ -80,21 +79,6 @@ PanelWindow {
         to: Portapapeles.results.length > 0 ? 1 : 0
         fade: true
     }
-    // Al borrar: las filas desde la borrada empiezan una fila más abajo y
-    // suben; la borrada (ghost) se desvanece en su lugar.
-    property int collapseAt: -1
-    Spring {
-        id: collapse
-        objectName: "portapapeles.colapso"
-        token: Motion.smooth
-        to: 0
-    }
-    Spring {
-        id: ghostFade
-        token: Motion.snappyExit
-        to: 0
-        fade: true
-    }
     // La confirmación de "Vaciar todo", en crossfade con el botón.
     Spring {
         id: confirmFade
@@ -108,26 +92,11 @@ PanelWindow {
         to: Portapapeles.results.length === 0 ? 1 : 0
         fade: true
     }
-    Connections {
-        target: Portapapeles
-
-        function onRemoved(index: int, entry: var) {
-            if (!win.here)
-                return;
-            ghost.index = index;
-            ghost.entry = entry;
-            ghostFade.jump(1);
-            ghostFade.to = 0;
-            ghost.entry = null;
-            win.collapseAt = index;
-            collapse.jump(win.rowH);
-        }
-    }
 
     Binding {
         target: Portapapeles
         property: "animating"
-        value: fader.running || scroll.running || selY.running || collapse.running || ghostFade.running || confirmFade.running
+        value: fader.running || scroll.running || selY.running || confirmFade.running
         when: win.here
     }
     FrameAnimation {
@@ -240,11 +209,6 @@ PanelWindow {
                         break;
                     case Qt.Key_Escape:
                         Portapapeles.back();
-                        break;
-                    case Qt.Key_Delete:
-                        if (!(event.modifiers & Qt.ShiftModifier))
-                            return;
-                        Portapapeles.remove(-1);
                         break;
                     default:
                         return;
@@ -363,31 +327,14 @@ PanelWindow {
 
                     index: row.at
                     entry: Portapapeles.results[row.at] ?? null
-                    selected: Portapapeles.selected === row.at
                     radius: win.rowRadius
                     pad: win.pad
                     x: win.pad
-                    y: row.at * win.rowH - scroll.value + (win.collapseAt >= 0 && row.at >= win.collapseAt ? collapse.value : 0)
+                    y: row.at * win.rowH - scroll.value
                     width: list.width - win.pad * 2
                     height: win.rowH
                     onPicked: i => Portapapeles.choose(i)
-                    onDeleteRequested: i => Portapapeles.remove(i)
                 }
-            }
-
-            // La entrada borrada, desvaneciéndose donde estaba.
-            PortapapelesRow {
-                id: ghost
-
-                radius: win.rowRadius
-                pad: win.pad
-                x: win.pad
-                y: ghost.index * win.rowH - scroll.value
-                width: list.width - win.pad * 2
-                height: win.rowH
-                opacity: ghostFade.value
-                visible: ghostFade.value > 0
-                enabled: false
             }
 
             Text {

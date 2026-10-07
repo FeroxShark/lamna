@@ -1,13 +1,11 @@
 import QtQuick
 import Quickshell.Widgets
-import qs.maquetas
 import qs.motion
 import qs.theme
 import qs.ui
 
 // Una fila del portapapeles: el texto en una o dos líneas, la miniatura de
-// una imagen, o un secreto tapado; y a la derecha el botón de borrar, que
-// aparece con el hover o con la fila elegida. Las filas están instanciadas
+// una imagen, o un secreto tapado. Las filas están instanciadas
 // de antemano y se reciclan al scrollear (como las del launcher); cada una
 // muestra la entrada de su índice o se apaga con un fade si no hay. La
 // última entrada se conserva mientras se apaga.
@@ -17,7 +15,6 @@ Item {
     property int index: 0
     // Una entrada de Portapapeles.results, o null.
     property var entry: null
-    property bool selected: false
     property real radius: Theme.radius.md
     property int pad: Theme.space.sm
     // Lado de la caja de la miniatura (alto) y su ancho máximo.
@@ -25,7 +22,6 @@ Item {
     property int thumbMaxW: thumbH * 2
 
     signal picked(int index)
-    signal deleteRequested(int index)
 
     property var shown: null
     onEntryChanged: {
@@ -35,7 +31,7 @@ Item {
     readonly property string kind: shown ? shown.kind : ""
     readonly property string thumb: kind === "image" ? (Portapapeles.thumbs[shown.id] ?? "") : ""
 
-    readonly property bool animating: presence.running || thumbFade.running || closeFade.running
+    readonly property bool animating: presence.running || thumbFade.running
 
     opacity: Math.max(0, Math.min(1, presence.value))
     visible: opacity > 0
@@ -54,15 +50,6 @@ Item {
         to: image.status === Image.Ready ? 1 : 0
         fade: true
     }
-    Spring {
-        id: closeFade
-        token: hover.hovered || root.selected ? Motion.snappy : Motion.hoverLeave
-        to: hover.hovered || root.selected ? 1 : 0
-        fade: true
-    }
-    HoverHandler {
-        id: hover
-    }
 
     Pressable {
         anchors.fill: parent
@@ -75,7 +62,7 @@ Item {
 
             anchors.fill: parent
             anchors.leftMargin: root.pad * 2
-            anchors.rightMargin: root.pad * 2 + closeButton.width
+            anchors.rightMargin: root.pad * 2
 
             // Texto: hasta dos líneas, cortadas con "…".
             Text {
@@ -156,28 +143,6 @@ Item {
                     elide: Text.ElideRight
                 }
             }
-        }
-    }
-
-    // Borrar del historial. Va encima de la fila: su click no la elige.
-    Pressable {
-        id: closeButton
-
-        objectName: "portapapeles.borrar"
-        width: Theme.hitTarget
-        height: Theme.hitTarget
-        x: parent.width - width - root.pad
-        anchors.verticalCenter: parent.verticalCenter
-        radius: Theme.innerRadius(root.radius, root.pad)
-        opacity: closeFade.value
-        enabled: root.entry !== null && closeFade.value > 0
-        activeFocusOnTab: false
-        onClicked: root.deleteRequested(root.index)
-
-        Icon {
-            name: "close"
-            color: Theme.textMuted
-            anchors.centerIn: parent
         }
     }
 }

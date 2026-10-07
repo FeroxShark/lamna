@@ -12,7 +12,6 @@ import qs.debug
 //
 //     Portapapeles.toggle("")      abre en el monitor enfocado o cierra
 //     Portapapeles.choose(-1)      la elegida al portapapeles (wl-copy) y cierra
-//     Portapapeles.remove(-1)      borra la elegida del historial
 //     Portapapeles.askWipe()       pide confirmación para vaciar todo
 //     Portapapeles.wipe()          vacía (solo con la confirmación pedida)
 //
@@ -62,16 +61,11 @@ Singleton {
 
     readonly property string tmpDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/shell-portapapeles"
 
-    // Una entrada salió de la lista (borrada): la vista la desvanece en su
-    // lugar y sube las de abajo.
-    signal removed(int index, var entry)
-
     // Para `status` y el checklist (Debug.spamTargets).
     readonly property string spamName: "portapapeles"
     property int opens: 0
     property int outsideClicks: 0
     property int copies: 0
-    property int deletes: 0
     property string lastCopied: ""
     property string lastError: ""
     property int spamLeft: 0
@@ -178,31 +172,6 @@ Singleton {
         hide();
     }
 
-    // Borra la elegida (o la de `index`). La lista cambia al instante; si
-    // cliphist falla, se relee.
-    function remove(index: int) {
-        const i = index >= 0 ? index : selected;
-        const e = results[i] ?? null;
-        if (!e)
-            return;
-        confirmingWipe = false;
-        entries = entries.filter(x => x.id !== e.id);
-        _search();
-        deletes += 1;
-        removed(i, e);
-        _deleteQueue.push(e.id);
-        _runDeletes();
-    }
-    property var _deleteQueue: []
-    function _runDeletes() {
-        if (deleter.running || _deleteQueue.length === 0)
-            return;
-        const ids = _deleteQueue;
-        _deleteQueue = [];
-        deleter.command = ["bash", "-c", `dir=$1; shift; printf '%s\\t\\n' "$@" | cliphist delete || exit 1; for id; do rm -f "$dir/$id"-*; done`, "portapapeles", tmpDir].concat(ids);
-        deleter.running = true;
-    }
-
     function askWipe() {
         if (entries.length > 0)
             confirmingWipe = true;
@@ -306,7 +275,7 @@ Singleton {
 
     function describe(): string {
         const c = current;
-        return `portapapeles=${open ? "on" : (loading ? "cargando" : "off")} monitor=${screenName || "-"} enfocado=${focusedOutput()} entradas=${entries.length} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${c ? c.id + ":" + c.kind : "-"} miniaturas=${Object.keys(thumbs).length} confirmando=${confirmingWipe} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} copiadas=${copies} borradas=${deletes} ultima=${lastCopied || "-"} error=${lastError || "-"}`;
+        return `portapapeles=${open ? "on" : (loading ? "cargando" : "off")} monitor=${screenName || "-"} enfocado=${focusedOutput()} entradas=${entries.length} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${c ? c.id + ":" + c.kind : "-"} miniaturas=${Object.keys(thumbs).length} confirmando=${confirmingWipe} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} copiadas=${copies} ultima=${lastCopied || "-"} error=${lastError || "-"}`;
     }
     // Lo que se ve de cada resultado (los secretos, tapados).
     function list(): string {
@@ -339,17 +308,6 @@ Singleton {
                 root.lastError = `copiar terminó con código ${code}`;
                 console.warn("portapapeles:", root.lastError);
             }
-        }
-    }
-    Process {
-        id: deleter
-        onExited: code => {
-            if (code !== 0) {
-                root.lastError = `borrar terminó con código ${code}`;
-                console.warn("portapapeles:", root.lastError);
-                lister.running = true;
-            }
-            root._runDeletes();
         }
     }
     Process {
