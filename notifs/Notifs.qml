@@ -220,6 +220,22 @@ Singleton {
         _pop(key, data);
     }
 
+    // Una de mentira, sin objeto ni acciones (para probar sin el bus:
+    // `notifs simular`). Entra como cualquier otra.
+    function simulate(appName: string, summary: string, body: string, critical: bool) {
+        received += 1;
+        const key = _nextKey++;
+        const data = { appName: appName, summary: summary, body: body, image: "", icon: "", urgency: critical ? 2 : 1, actions: "[]", hasDefault: false, timeout: critical ? 0 : -1 };
+        history.insert(0, Object.assign({ key: key, nid: 0, time: Date.now(), read: false, live: false, gone: false }, _plain(data)));
+        _trim();
+        _recount();
+        if (dnd && !critical) {
+            suppressed += 1;
+            return;
+        }
+        _pop(key, data);
+    }
+
     function _pop(key: int, data: var) {
         popups.insert(0, Object.assign({ key: key, serial: 0, leaving: false }, data));
         shown += 1;
