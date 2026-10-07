@@ -1,0 +1,3 @@
+module qs.grabacion
+singleton Grabacion 1.0 Grabacion.qml
+GrabacionIpc 1.0 GrabacionIpc.qml
