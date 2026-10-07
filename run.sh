@@ -63,6 +63,13 @@ export SHELL_BARRA_REPLIEGUE="${SHELL_BARRA_REPLIEGUE:-rayita}"
 # `./run.sh ipc call power seco`.
 export SHELL_POWER_DRY="${SHELL_POWER_DRY:-0}"
 
+# 0 = no registra los atajos globales de Hyprland (hl.dsp.global, appid
+# `shell`: `shell:asomar`, Super apretada asoma las barras). Un appid:nombre
+# lo puede registrar un solo cliente y el segundo es un error de protocolo
+# que lo desconecta: la instancia de prueba va con SHELL_ATAJOS=0 (el atajo
+# se prueba con `./run.sh ipc call barra asomar true|false`).
+export SHELL_ATAJOS="${SHELL_ATAJOS:-1}"
+
 # 1 = el shell dibuja el fondo de pantalla (fondo/FondoWindow: una capa
 # background por monitor, namespace fondo-shell, con transición al cambiar).
 # Lee y escribe ~/.config/fondo/<salida|todos> como fondo-poner. Mientras
