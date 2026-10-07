@@ -18,9 +18,10 @@ import Quickshell.Services.Pipewire
 //     evento "on server" de `pactl subscribe`. Pipewire.defaultAudioSink se
 //     queda clavado después de la primera lectura; solo sirve de respaldo
 //     hasta que pactl contesta.
-//   - Elegir salida: `pactl set-default-sink` y mover los streams que hay
-//     sonando con `pactl move-sink-input` (sin eso lo que ya suena sigue en
-//     la vieja). Mientras pactl no confirme, `forced` hace de valor
+//   - Elegir salida: `pactl set-default-sink` y mover con
+//     `pactl move-sink-input` solo los streams que estaban en la salida por
+//     defecto vieja (sin eso lo que ya suena sigue en la vieja); los que
+//     estaban a propósito en otra salida se quedan donde están. Mientras pactl no confirme, `forced` hace de valor
 //     optimista: vence al segundo.
 //   - Fijadas y ocultas: ~/.config/shell/audio.json, por node.name, con la
 //     etiqueta guardada para que una fijada desenchufada se siga mostrando
@@ -183,10 +184,14 @@ Singleton {
     property int sets: 0
     property string lastCommand: ""
 
-    // Cambia la salida por defecto y lleva lo que suena a la nueva.
+    // Cambia la salida por defecto y lleva a la nueva lo que sonaba en la
+    // vieja. Si todavía hay una mudanza en curso (elegir dos veces seguidas),
+    // se muda desde todas las de la racha: parte de los streams pudo no haber
+    // llegado a la del medio.
     function setDefault(name: string): bool {
         if (!name || name === defaultName && !forced)
             return false;
+        moveFrom = (moving() ? moveFrom : []).concat(defaultName ? [defaultName] : []);
         forced = name;
         forcedAt = Date.now();
         sets += 1;
@@ -209,8 +214,8 @@ Singleton {
                 root.forced = "";
                 return;
             }
-            inputsReader.running = false;
-            inputsReader.running = true;
+            sinksReader.running = false;
+            sinksReader.running = true;
             root.readDefault();
         }
     }
@@ -232,6 +237,36 @@ Singleton {
         return node.startsWith("pata__") || node.startsWith("output.combo_") || node.startsWith("output.loopback-");
     }
 
+    // Las salidas de las que se mudan los streams (node.name) y sus índices
+    // de pulse, que es lo que trae cada sink-input en `sink` (no es el id de
+    // PipeWire, así que se buscan en `pactl list sinks`).
+    property var moveFrom: []
+    property var moveFromIndex: []
+    function moving(): bool {
+        return setter.running || sinksReader.running || inputsReader.running || mover.running || moveQueue.length > 0;
+    }
+
+    Process {
+        id: sinksReader
+        command: ["pactl", "-f", "json", "list", "sinks"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let list = [];
+                try {
+                    list = JSON.parse(text);
+                } catch (e) {
+                    console.warn("Audio: no se pudo leer sinks:", e);
+                    return;
+                }
+                root.moveFromIndex = list.filter(s => s.name !== setter.target && root.moveFrom.includes(s.name)).map(s => s.index);
+                if (root.moveFromIndex.length === 0)
+                    return;
+                inputsReader.running = false;
+                inputsReader.running = true;
+            }
+        }
+    }
+
     Process {
         id: inputsReader
         command: ["pactl", "-f", "json", "list", "sink-inputs"]
@@ -245,6 +280,8 @@ Singleton {
                     return;
                 }
                 for (const input of list) {
+                    if (!root.moveFromIndex.includes(input.sink))
+                        continue;
                     const props = input.properties ?? {};
                     if (root.isProbe(props) || root.isComboLeg(props))
                         continue;
