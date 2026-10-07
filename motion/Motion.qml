@@ -138,6 +138,10 @@ Singleton {
     property int recordingPulseMs: 900
     readonly property int recordingPulse: scaled(recordingPulseMs)
     readonly property int pulseEasing: Easing.InOutSine
+    // Lo que una notificación (notifs/) queda a la vista si la app no pide
+    // otro tiempo, sin contar el rato con el mouse encima (lo pausa). Las
+    // críticas no expiran. Espera: no sigue a speedScale.
+    readonly property int notifHoldMs: 5000
     // Sacudida del campo de contraseña al rechazarla (bloqueo/): un resorte
     // `snappy` que pasa por estos destinos, en múltiplos de shakeOffset (px),
     // uno cada shakeStepMs. Cada cambio de destino conserva la velocidad:
