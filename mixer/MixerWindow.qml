@@ -65,7 +65,7 @@ FloatingWindow {
         elevated: false
         focus: true
         material: Theme.material.thick
-        radius: Theme.radius.xl
+        radius: Theme.radius.lg
 
         Keys.onEscapePressed: Mixer.hide()
 
