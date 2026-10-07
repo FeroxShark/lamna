@@ -1,0 +1,3 @@
+module qs.colorpicker
+singleton ColorPicker 1.0 ColorPicker.qml
+ColorPickerIpc 1.0 ColorPickerIpc.qml
