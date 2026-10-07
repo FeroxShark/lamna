@@ -53,7 +53,7 @@ Singleton {
                 w: info.size[0],
                 h: info.size[1],
                 floating: !!info.floating,
-                fullscreen: !!info.fullscreen,
+                fullscreen: info.fullscreen || 0, // 0 ninguno, 1 maximizada, 2 pantalla completa
                 address: tl.address
             });
         }
@@ -80,7 +80,7 @@ Singleton {
     }
 
     function describe(output: string): string {
-        return of(output).map(c => `${c.x},${c.y} ${c.w}x${c.h}${c.floating ? " flot" : ""}${c.fullscreen ? " full" : ""}`).join(" | ") || "-";
+        return of(output).map(c => `${c.x},${c.y} ${c.w}x${c.h}${c.floating ? " flot" : ""}${c.fullscreen ? " fs=" + c.fullscreen : ""}`).join(" | ") || "-";
     }
 
     Connections {
