@@ -35,6 +35,12 @@ layout(std140, binding = 0) uniform buf {
     vec4 edgeTop;
     vec4 edgeBottom;
     vec4 shadowColor;
+    // Contorno del tono contrario al tinte, en el borde de afuera (0 de
+    // ancho = sin contorno: el borde de luz queda pegado al borde).
+    vec4 outline;
+    float outlineWidth;
+    // Brillo de arriba que se apaga hacia abajo (transparente = tinte liso).
+    vec4 sheen;
 };
 
 // Distancia con signo a un rectángulo redondeado centrado en el origen.
@@ -51,11 +57,17 @@ void main() {
     float d = roundRect(c, halfGlass, radius);
     float cover = clamp(0.5 - d, 0.0, 1.0);
 
-    // Anillo de edgeWidth px pegado al borde, por dentro.
-    float ring = cover - clamp(0.5 - d - edgeWidth, 0.0, 1.0);
+    // Contorno de outlineWidth px pegado al borde y, por dentro de él, el
+    // anillo de luz de edgeWidth px.
+    float inside = clamp(0.5 - d - outlineWidth, 0.0, 1.0);
+    float outer = cover - inside;
+    float ring = inside - clamp(0.5 - d - outlineWidth - edgeWidth, 0.0, 1.0);
     float down = clamp((p.y - margin) / (halfGlass.y * 2.0), 0.0, 1.0);
-    vec4 edge = mix(edgeTop, edgeBottom, down) * ring;
-    vec4 glass = edge + tint * cover * (1.0 - edge.a);
+    vec4 edge = mix(edgeTop, edgeBottom, down) * ring + outline * outer;
+    // El brillo se apaga en curva: arriba se nota, a la mitad ya casi no.
+    vec4 lit = sheen * (1.0 - down) * (1.0 - down);
+    vec4 body = (lit + tint * (1.0 - lit.a)) * cover;
+    vec4 glass = edge + body * (1.0 - edge.a);
 
     // Sombra: el rectángulo del vidrio achicado y corrido hacia abajo por
     // shadowOffset, así el borde de abajo coincide y arriba casi no asoma.
