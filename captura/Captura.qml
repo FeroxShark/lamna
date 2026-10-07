@@ -23,7 +23,9 @@ import qs.theme
 // La captura se recorta del congelado (no se saca otra), se guarda en
 // ~/Pictures/Screenshots/screenshot_<fecha>.png y se copia al portapapeles
 // con wl-copy. Si el área cruza monitores se recorta al monitor donde está
-// su centro.
+// su centro. La grabación de pantalla (grabacion/) usa el mismo selector
+// con pickForRecording(): el área elegida sale por areaPicked, recortada
+// igual, en vez de guardarse.
 //
 // Las ventanas están mapeadas desde el arranque, transparentes y sin input:
 // abrir es cargar las imágenes y mover resortes.
@@ -60,6 +62,13 @@ Scope {
     property rect target: Qt.rect(0, 0, 0, 0)
     // Qué es el target: "ventana", "monitor" o "area".
     property string targetKind: ""
+
+    // Para qué se abrió: "captura" (recorta y guarda) o "grabacion" (el área
+    // elegida se le pasa a grabacion/ con areaPicked, recién cuando la capa
+    // ya se fue, así no sale en el video).
+    property string purpose: "captura"
+    property var _picked: null
+    signal areaPicked(rect r)
 
     // Dónde quedó la última captura, y cómo le fue.
     property string lastFile: ""
@@ -130,6 +139,10 @@ Scope {
 
     onStateChanged: {
         if (state === "idle") {
+            const picked = _picked;
+            _picked = null;
+            if (picked)
+                areaPicked(picked);
             dimSpring.jump(0);
             for (const sl of _slots)
                 sl.jump(0);
@@ -268,8 +281,17 @@ Scope {
     // --- Ciclo ----------------------------------------------------------------
 
     function start(): string {
+        return _startFor("captura");
+    }
+    // El mismo selector, para elegir el área de una grabación.
+    function pickForRecording(): string {
+        return _startFor("grabacion");
+    }
+    function _startFor(what: string): string {
         if (state !== "idle")
             return describe();
+        purpose = what;
+        _picked = null;
         lastError = "";
         state = "freezing";
         pending = Quickshell.screens.length + 4;
@@ -356,6 +378,11 @@ Scope {
             _close();
             return;
         }
+        if (purpose === "grabacion") {
+            _picked = Qt.rect(x0, y0, x1 - x0, y1 - y0);
+            _close();
+            return;
+        }
         const geometry = `${x1 - x0}x${y1 - y0}+${x0 - m.x}+${y0 - m.y}`;
         lastFile = `${outDir}/screenshot_${Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH-mm-ss")}.png`;
         saver.command = ["bash", "-c", `set -e; mkdir -p "$3"; magick "$1" -crop "$2" +repage "$4"; wl-copy --type image/png < "$4"; timeout 3 notify-send -a captura -i "$4" "Captura guardada" "$(basename "$4") · copiada al portapapeles" 2>/dev/null || true`, "captura", frozenPath(m.name), geometry, outDir, lastFile];
@@ -368,7 +395,7 @@ Scope {
     }
 
     function describe(): string {
-        return `estado=${state} ventanas=${windows.length} monitores=${monitors.length} puntero=${Math.round(px)},${Math.round(py)} target=${targetKind}:${target.x},${target.y},${target.width}x${target.height} realce=${hole.x.toFixed(1)},${hole.y.toFixed(1)},${hole.width.toFixed(1)}x${hole.height.toFixed(1)} radio=${rounding} luces=${lights.x.toFixed(2)},${lights.y.toFixed(2)},${lights.z.toFixed(2)} salida=${exitFade.toFixed(3)} oscurecido=${dim.toFixed(3)} animando=${animating} apretado=${pressed} arrastre=${dragging} hovers=${hovers} archivo=${lastFile || "-"} error=${lastError || "-"}`;
+        return `estado=${state} para=${purpose} ventanas=${windows.length} monitores=${monitors.length} puntero=${Math.round(px)},${Math.round(py)} target=${targetKind}:${target.x},${target.y},${target.width}x${target.height} realce=${hole.x.toFixed(1)},${hole.y.toFixed(1)},${hole.width.toFixed(1)}x${hole.height.toFixed(1)} radio=${rounding} luces=${lights.x.toFixed(2)},${lights.y.toFixed(2)},${lights.z.toFixed(2)} salida=${exitFade.toFixed(3)} oscurecido=${dim.toFixed(3)} animando=${animating} apretado=${pressed} arrastre=${dragging} hovers=${hovers} archivo=${lastFile || "-"} error=${lastError || "-"}`;
     }
 
     // --- Procesos ---------------------------------------------------------------
