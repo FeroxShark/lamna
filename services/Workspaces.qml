@@ -10,33 +10,24 @@ import Quickshell.Hyprland
 //
 // Hyprland solo mantiene vivo un workspace si tiene ventanas o está activo
 // en algún monitor, así que `Hyprland.workspaces` ya es "ocupados + activo".
-// Los bloques por monitor (1-10, 11-25, 26-40) salen de las workspace rules
-// del compositor (`hyprctl workspacerules -j`, se vuelven a leer con
-// `configreloaded`): el elemento muestra siempre los primeros N del bloque
-// de cada monitor (`fixedMain` en el principal, `fixedSide` en los otros),
-// estén ocupados o no, y además cualquier ocupado o activo que esté más
-// allá, al final, mientras exista (pedido de Ferox, 2026-10-06).
+// Eso es lo que se muestra (`shown`, pedido de Ferox 2026-10-07: los vacíos
+// no se ven). Los bloques por monitor (1-10, 11-25, 26-40) salen de las
+// workspace rules del compositor (`hyprctl workspacerules -j`, se vuelven a
+// leer con `configreloaded`) y dan `spare`: los vacíos del bloque que no se
+// muestran, de menor a mayor. La vista los usa como equilibrador: agrega los
+// que hagan falta a la izquierda para que la hora quede centrada.
 //
 //     Workspaces.of("HDMI-A-1")
 //         { ids: [15, 16], active: 16,
-//           shown: [{ id: 11, windows: [] }, { id: 12, windows: [] }, { id: 13, windows: [] },
-//                   { id: 15, windows: [{ class: "kitty", address }, ...] }, { id: 16, windows: [...] }] }
+//           shown: [{ id: 15, windows: [{ class: "kitty", address }, ...] }, { id: 16, windows: [...] }],
+//           spare: [11, 12, 13, 14, 17, 18, 19, 20] }
 //     Workspaces.goTo(16)                  cambia a ese workspace
 Singleton {
     id: root
 
-    // Cuántos workspaces se muestran siempre, por monitor.
-    readonly property string mainOutput: Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1"
-    readonly property int fixedMain: 3
-    readonly property int fixedSide: 5
-
-    function fixedCount(output: string): int {
-        return output === mainOutput ? fixedMain : fixedSide;
-    }
-
     // { salida: { lo, hi } }: el bloque de workspaces de cada monitor según
     // las workspace rules. Vacío hasta que hyprctl responde: mientras tanto
-    // se muestran solo los ocupados, como antes.
+    // no hay vacíos de reserva (`spare` queda vacío).
     property var blocks: ({})
     readonly property bool blocksReady: Object.keys(blocks).length > 0
 
@@ -77,7 +68,7 @@ Singleton {
                 continue;
             const name = ws.monitor.name;
             if (!out[name])
-                out[name] = { ids: [], active: -1, shown: [] };
+                out[name] = { ids: [], active: -1, shown: [], spare: [] };
             out[name].ids.push(ws.id);
         }
         const monitors = Hyprland.monitors.values;
@@ -85,36 +76,44 @@ Singleton {
             const mon = monitors[i];
             const active = mon.activeWorkspace?.id ?? -1;
             if (!out[mon.name])
-                out[mon.name] = { ids: [], active: -1, shown: [] };
+                out[mon.name] = { ids: [], active: -1, shown: [], spare: [] };
             out[mon.name].active = active;
         }
         for (const name in out) {
             const m = out[name];
             m.ids.sort((a, b) => a - b);
-            m.shown = shownFor(name, m.ids, m.active);
+            m.shown = shownFor(m.ids, m.active);
+            m.spare = spareFor(name, m.shown);
         }
         return out;
     }
 
-    // Los que se muestran en `output`: los primeros N del bloque, más los
-    // ocupados (y el activo) que estén después, ordenados. Sin bloque
-    // conocido, los ocupados y el activo, como antes.
-    function shownFor(output: string, ids: var, active: int): var {
+    // Los que se muestran: los ocupados y el activo, ordenados. Un ocupado
+    // de otro bloque no es de este monitor por mucho que Hyprland lo haya
+    // traído: igual se muestra, porque está acá.
+    function shownFor(ids: var, active: int): var {
         const want = new Set(ids);
         if (active > 0)
             want.add(active);
-        const block = blocks[output];
-        if (block) {
-            const n = Math.min(fixedCount(output), block.hi - block.lo + 1);
-            for (let id = block.lo; id < block.lo + n; id++)
-                want.add(id);
-            // Un ocupado de otro bloque no es de este monitor por mucho que
-            // Hyprland lo haya traído: igual se muestra, porque está acá.
-        }
         return Array.from(want).sort((a, b) => a - b).map(id => ({ id: id, windows: windows[id] ?? [] }));
     }
 
-    readonly property var empty: ({ ids: [], active: -1, shown: [] })
+    // Los vacíos del bloque de `output` que no se muestran, de menor a
+    // mayor: la reserva del equilibrador. Sin bloque conocido, ninguno.
+    function spareFor(output: string, shown: var): var {
+        const block = blocks[output];
+        if (!block)
+            return [];
+        const used = new Set(shown.map(s => s.id));
+        const out = [];
+        for (let id = block.lo; id <= block.hi; id++) {
+            if (!used.has(id))
+                out.push(id);
+        }
+        return out;
+    }
+
+    readonly property var empty: ({ ids: [], active: -1, shown: [], spare: [] })
 
     // Lo de un monitor, nunca undefined.
     function of(output: string): var {
