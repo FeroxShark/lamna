@@ -494,9 +494,9 @@ MaquetaWindow {
         id: grab
         windows: [root]
         active: root.holding || root.picking
-        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open} salidas=${picker.open})`)
+        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open})`)
         onCleared: {
-            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open} salidas=${picker.open})`);
+            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open})`);
             if (Launcher.open)
                 Launcher.outsideClicks += 1;
             if (Power.open)
