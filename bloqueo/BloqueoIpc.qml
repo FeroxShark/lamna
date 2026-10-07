@@ -9,6 +9,7 @@ import Quickshell.Io
 //     ./run.sh ipc call bloqueo demo                         abre o cierra la UI en una ventana, sin lock
 //     ./run.sh ipc call bloqueo status
 //     ./run.sh ipc call bloqueo foto /tmp/bloqueo.png        guarda lo que dibuja la demo
+//     ./run.sh ipc call bloqueo autolock true|false|status   reanuda, pausa o muestra el autolock
 //
 // No hay `desbloquear`: solo desbloquea la contraseña. Para probar sin
 // teclado (el input inyectado no pasa por el foco del compositor), solo en
@@ -67,6 +68,15 @@ Scope {
                 return "sin demo abierta";
             view.grabToImage(r => console.log(`bloqueo: foto ${r.saveToFile(path) ? "guardada en" : "no se pudo guardar en"} ${path}`));
             return `foto pedida: ${path}`;
+        }
+        function autolock(state: string): string {
+            if (state === "true")
+                Bloqueo.autolockPaused = false;
+            else if (state === "false")
+                Bloqueo.autolockPaused = true;
+            else if (state !== "status")
+                return "autolock true|false|status";
+            return Bloqueo.describeAutolock();
         }
         function status(): string {
             return Bloqueo.describe();
