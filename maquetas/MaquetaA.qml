@@ -363,12 +363,19 @@ MaquetaWindow {
     Spring {
         id: osdLevel
         token: Motion.snappy
-        to: Services.Audio.level
+        to: Barra.micShown ? Services.Audio.micLevel : Services.Audio.level
     }
     Spring {
         id: osdMuted
         token: Motion.snappy
-        to: Services.Audio.muted ? 1 : 0
+        to: (Barra.micShown ? Services.Audio.micMuted : Services.Audio.muted) ? 1 : 0
+        fade: true
+    }
+    // El aviso de micrófono (Barra.micShown): cruza el contenido de VolumeOsd.
+    Spring {
+        id: osdMic
+        token: Motion.snappy
+        to: Barra.micShown ? 1 : 0
         fade: true
     }
     readonly property real osd: Math.max(0, Math.min(1, osdSpring.value))
@@ -773,7 +780,7 @@ MaquetaWindow {
             x: Math.round(root.trayLeft + tray.implicitWidth + root.gap) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             // El menú de apagado se abre en esta misma pastilla.
-            volumeHighlight: root.osd
+            volumeHighlight: root.osd * (1 - osdMic.value)
             onPower: Power.show(root.screen.name)
             // Click derecho en el slider: el selector de salida.
             onOutputs: picker.toggle()
@@ -922,6 +929,7 @@ MaquetaWindow {
             level: osdLevel.value
             max: Services.Audio.volumeMax
             muted: osdMuted.value
+            mic: Math.max(0, Math.min(1, osdMic.value))
         }
     }
 }
