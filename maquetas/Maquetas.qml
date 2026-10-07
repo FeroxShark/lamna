@@ -24,6 +24,7 @@ import qs.launcher
 //     ./run.sh ipc call barra repliegue compacta  a qué se repliega la pastilla cubierta
 //                                            (compacta o rayita)
 //     ./run.sh ipc call barra volumen        el aviso de volumen, sin tocar el volumen
+//     ./run.sh ipc call barra mic            el aviso de micrófono, sin tocar el mute
 //     ./run.sh ipc call barra status
 //     ./run.sh ipc call audio toggle         el selector de salida de audio (OutputPicker)
 //                                            en la pastilla de la A del monitor enfocado
@@ -354,6 +355,11 @@ Scope {
         // Muestra el aviso de volumen sin tocar el volumen.
         function volumen(): string {
             Barra.showVolume();
+            return root.describeBarra();
+        }
+        // Muestra el aviso de micrófono sin tocar el mute.
+        function mic(): string {
+            Barra.showMic();
             return root.describeBarra();
         }
         // El vistazo de la pastilla del principal, como si hubiera cambiado
