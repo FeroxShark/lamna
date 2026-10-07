@@ -155,7 +155,7 @@ MaquetaWindow {
     // Super apretada (Barra.peeking) la revela y la saca del repliegue.
     lingers: covered
     // El vistazo y el aviso de volumen (`glancing`) la sacan de la rayita.
-    collapsed: shown && covered && !linger && !holding && !pinned && !pickerOn && !Barra.peeking && !glancing
+    collapsed: shown && covered && !linger && !holding && !pinned && !picking && !Barra.peeking && !glancing
     property int collapses: 0
 
     onCollapsedChanged: {
@@ -447,7 +447,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -461,15 +461,24 @@ MaquetaWindow {
     // cuál, 2026-10-07). Abrir el launcher o el apagado lo cierra. Cada
     // monitor tiene el suyo; por IPC se abre el del monitor enfocado.
     readonly property alias picker: picker
+    readonly property alias calendar: calendar
     readonly property bool pickerOn: shown && picker.open
-    picking: pickerOn
-    pickZone: Qt.rect(picker.x, picker.y, picker.width, picker.height)
-    onPressedOutsidePick: picker.open = false
+    // El calendario (Calendar) nace del reloj con la misma mecánica; los
+    // dos no conviven. Irse con el mouse no lo cierra.
+    readonly property bool calendarOn: shown && calendar.open
+    picking: pickerOn || calendarOn
+    pickZone: calendarOn ? Qt.rect(calendar.x, calendar.y, calendar.width, calendar.height) : Qt.rect(picker.x, picker.y, picker.width, picker.height)
+    onPressedOutsidePick: {
+        picker.open = false;
+        calendar.open = false;
+    }
     // El mouse se fue de la pastilla y del popup (con la gracia de lingerMs).
     onPickLeft: picker.open = false
     onHoldingChanged: {
-        if (holding)
+        if (holding) {
             picker.open = false;
+            calendar.open = false;
+        }
     }
 
     // Click afuera del launcher o del menú abierto: lo cierra (además de
@@ -484,7 +493,7 @@ MaquetaWindow {
     HyprlandFocusGrab {
         id: grab
         windows: [root]
-        active: root.holding || root.pickerOn
+        active: root.holding || root.picking
         onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open} salidas=${picker.open})`)
         onCleared: {
             console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open} salidas=${picker.open})`);
@@ -497,6 +506,7 @@ MaquetaWindow {
             Launcher.hide();
             Power.hide();
             picker.open = false;
+            calendar.open = false;
         }
     }
 
@@ -669,8 +679,8 @@ MaquetaWindow {
     // cambiar el tamaño de la ventana al abrir sería un reconfigure del
     // compositor.
     // El selector de salida cuelga debajo de la pastilla: también entra.
-    // El aviso de volumen crecido, también.
-    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, barH * Theme.osdScale, launcherPanel.maxHeight, powerPanel.maxHeight, barH + picker.gap + picker.maxHeight) + Theme.shadowMargin)
+    // El aviso de volumen crecido y el calendario, también.
+    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, barH * Theme.osdScale, launcherPanel.maxHeight, powerPanel.maxHeight, barH + picker.gap + picker.maxHeight, barH + Theme.space.sm + calendar.implicitHeight) + Theme.shadowMargin)
 
     Surface {
         id: bar
@@ -780,6 +790,10 @@ MaquetaWindow {
 
         origin: right.slider
         register: root.main
+        onOpenChanged: {
+            if (open)
+                calendar.open = false;
+        }
     }
 
     // La bandeja del sistema, a la derecha del reloj.
@@ -836,6 +850,34 @@ MaquetaWindow {
         height: implicitHeight
         x: root.px(root.cx - clockW.value / 2)
         y: root.px(bar.y + (bar.baseH - height) / 2)
+    }
+    // Click en el reloj: el calendario. Hover y press como cualquier
+    // Pressable, sobre el reloj y con su aire.
+    Pressable {
+        objectName: "reloj"
+        x: clock.x - Theme.space.sm
+        y: Math.round(bar.y + (bar.baseH - height) / 2)
+        width: clock.width + Theme.space.sm * 2
+        height: Theme.hitTarget
+        radius: height / 2
+        padding: 0
+        opacity: clock.opacity
+        enabled: clock.opacity > 0 && !root.holding && !root.collapsed
+        onClicked: calendar.toggle()
+    }
+    // Cuelga debajo de la pastilla (no del reloj: el aire de abajo de la
+    // pastilla más `gap`).
+    Calendar {
+        id: calendar
+
+        origin: clock
+        today: root.fake.clock.date
+        register: root.main
+        gap: Math.round(bar.y + bar.baseH - clock.y - clock.height) + Theme.space.sm
+        onOpenChanged: {
+            if (open)
+                picker.open = false;
+        }
     }
     // El reloj de la pastilla compacta (hora y fecha corta), en el mismo
     // centro: con el repliegue los dos se cruzan.
