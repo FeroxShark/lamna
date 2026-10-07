@@ -97,9 +97,19 @@ Item {
     function sync() {
         const want = items;
         let i = 0;
+        // Dónde queda la próxima ranura viva: una nueva nace ahí, no en 0
+        // (si no, entra deslizándose desde la punta).
+        let x = 0;
+        let last = -1;
         for (let k = 0; k < want.length; k++) {
             const it = want[k];
             const id = it.id;
+            // Un id repetido (una lectura a medio actualizar de quien arma
+            // `items`) haría una segunda fila del mismo workspace, que al
+            // morir se queda con el relleno del activo.
+            if (id === last)
+                continue;
+            last = id;
             const n = it.windows.length;
             // Un string, no un array: ListModel convierte los arrays en
             // modelos anidados y la ranura no podría leerlos.
@@ -113,8 +123,9 @@ Item {
                 rows.setProperty(i, "count", n);
                 rows.setProperty(i, "classes", classes);
             } else {
-                rows.insert(i, { wsId: id, targetX: 0, targetW: slotWidth(n), alive: true, count: n, classes: classes });
+                rows.insert(i, { wsId: id, targetX: x, targetW: slotWidth(n), alive: true, count: n, classes: classes });
             }
+            x += slotWidth(n);
             i++;
         }
         for (; i < rows.count; i++)
@@ -126,13 +137,17 @@ Item {
         let x = 0;
         let n = 0;
         let found = false;
+        let foundAlive = false;
         for (let i = 0; i < rows.count; i++) {
             const row = rows.get(i);
             const w = slotWidth(row.count);
             rows.setProperty(i, "targetX", x);
             rows.setProperty(i, "targetW", w);
-            if (row.wsId === current) {
+            // El que vale es el vivo: uno que se está yendo con el mismo id
+            // no le saca el relleno.
+            if (row.wsId === current && !foundAlive) {
                 found = true;
+                foundAlive = row.alive;
                 if (row.count > 0) {
                     activeX = x;
                     activeW = w;
@@ -256,10 +271,14 @@ Item {
                 to: cell.alive ? 1 : 0
                 fade: true
                 // Diferido: sacar la fila destruye este item, y mejor no
-                // desde adentro de su propia señal.
+                // desde adentro de su propia señal. Una función por fila:
+                // Qt.callLater junta las llamadas a la misma función en el
+                // mismo tick y solo sacaría la última que terminó.
                 onSettled: {
-                    if (!cell.alive)
-                        Qt.callLater(root.drop, cell.wsId);
+                    if (!cell.alive) {
+                        const id = cell.wsId;
+                        Qt.callLater(() => root.drop(id));
+                    }
                 }
             }
             // El punto del vacío y los íconos se cruzan cuando llega o se va
