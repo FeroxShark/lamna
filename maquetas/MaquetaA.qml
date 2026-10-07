@@ -277,12 +277,16 @@ MaquetaWindow {
     // sigue revelada, la zona de input es la pastilla más el rect del popup
     // (dos rectángulos, ver MaquetaWindow), y el mismo grab del launcher lo
     // cierra con un click afuera; un click en la pastilla que nadie toma (el
-    // reloj, el vidrio) también. Abrir el launcher o el apagado lo cierra.
+    // reloj, el vidrio) también, y que el mouse se vaya de los dos por más de
+    // Motion.lingerMs. Elegir una salida no lo cierra (Ferox prueba cuál es
+    // cuál, 2026-10-07). Abrir el launcher o el apagado lo cierra.
     readonly property alias picker: picker
     readonly property bool pickerOn: shown && main && picker.open
     picking: pickerOn
     pickZone: Qt.rect(picker.x, picker.y, picker.width, picker.height)
     onPressedOutsidePick: picker.open = false
+    // El mouse se fue de la pastilla y del popup (con la gracia de lingerMs).
+    onPickLeft: picker.open = false
     onHoldingChanged: {
         if (holding)
             picker.open = false;

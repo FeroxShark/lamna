@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import qs.debug
 import qs.motion
@@ -9,7 +11,7 @@ import qs.services as Services
 // slider de volumen de la pastilla revelada (click derecho) y crece hacia
 // abajo. Una fila por salida: ícono, nombre podado y un tilde en la activa.
 // Click en una fila la hace la salida por defecto (services/Audio mueve lo
-// que suena) y cierra el popup.
+// que suena); el popup sigue abierto, con el tilde en la nueva.
 //
 // Se ven solo las fijadas; abajo, "+ otras (N)" muestra las demás enchufadas.
 // El lápiz entra en modo edición: aparecen todas, y cada fila tiene un pin
@@ -20,9 +22,10 @@ import qs.services as Services
 // resorte por fila (y, presencia): aparecer, irse o cambiar de modo es un
 // fade más un corrimiento, nunca un salto. El alto va por resorte también.
 //
-// Cierra con Esc, al elegir, o con click afuera (el HyprlandFocusGrab de la
-// pastilla, igual que el launcher). La ventana suma su rect a la máscara de
-// input mientras está abierto (`pickZone` de MaquetaWindow).
+// Cierra con Esc, con click afuera (el HyprlandFocusGrab de la pastilla,
+// igual que el launcher) o cuando el mouse deja la pastilla y el popup por
+// más de Motion.lingerMs. La ventana suma su rect a la máscara de input
+// mientras está abierto (`pickZone` de MaquetaWindow).
 //
 //     OutputPicker { origin: right.slider }
 Popup {
@@ -97,10 +100,12 @@ Popup {
         event.accepted = true;
     }
 
+    // Elegir no cierra: Ferox suele estar probando cuál parlante es cuál
+    // (2026-10-07). El tilde viaja a la nueva y el popup sigue abierto hasta
+    // Esc, un click afuera o que el mouse se vaya (MaquetaWindow.pickLeft).
     function pick(name: string) {
         picks += 1;
         Services.Audio.setDefault(name);
-        open = false;
     }
 
     // --- Espejo de las salidas -------------------------------------------------
@@ -297,7 +302,7 @@ Popup {
                 required property real targetY
 
                 // Elegible: enchufada y fuera del modo edición.
-                readonly property bool choosable: live && !root.editing
+                readonly property bool choosable: row.live && !root.editing
 
                 x: 0
                 y: ry.running ? ry.value : Math.round(ry.value)

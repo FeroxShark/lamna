@@ -77,6 +77,21 @@ PanelWindow {
     property bool picking: false
     property rect pickZone
     signal pressedOutsidePick()
+    // El mouse se fue de la pastilla y del popup hace Motion.lingerMs (la
+    // gracia para cruzar el hueco entre los dos): la variante lo cierra.
+    // Solo cuenta si el mouse estuvo adentro desde que se abrió (abierto por
+    // IPC con el mouse en otro lado, no se cierra solo). Se mira la posición
+    // y no solo `hovered`: con el HyprlandFocusGrab activo la ventana tiene
+    // el foco del puntero y `hovered` puede quedar en true con el cursor
+    // lejos (ver Tray en MaquetaA).
+    signal pickLeft()
+    readonly property bool pointerInPick: picking && hover.hovered && (inRect(hover.point.position, openZone) || inRect(hover.point.position, pickZone))
+    property bool _pickArmed: false
+    onPickingChanged: _pickArmed = picking && pointerInPick
+    onPointerInPickChanged: {
+        if (pointerInPick)
+            _pickArmed = true;
+    }
     // Resortes propios de la variante que también cuentan como animación
     // (para alinear al píxel solo cuando todo está quieto).
     property bool extraAnimating: false
@@ -134,6 +149,9 @@ PanelWindow {
     // centrada: la pastilla que se revela hacia un solo lado).
     function edgeRectAt(x: real, w: real, depth: real): rect {
         return Qt.rect(Math.round(x), top ? 0 : height - depth, Math.round(w), Math.ceil(depth));
+    }
+    function inRect(p: point, r: rect): bool {
+        return p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
     }
     function lerp(a: real, b: real, t: real): real {
         return a + (b - a) * t;
@@ -246,13 +264,17 @@ PanelWindow {
             enabled: root.picking
             acceptedButtons: Qt.AllButtons
             onPressed: mouse => {
-                const z = root.pickZone;
-                if (mouse.x >= z.x && mouse.x < z.x + z.width && mouse.y >= z.y && mouse.y < z.y + z.height) {
+                if (root.inRect(Qt.point(mouse.x, mouse.y), root.pickZone)) {
                     mouse.accepted = false;
                     return;
                 }
                 root.pressedOutsidePick();
             }
+        }
+        Timer {
+            interval: Motion.lingerMs
+            running: root.picking && root._pickArmed && !root.pointerInPick && !root.pinned
+            onTriggered: root.pickLeft()
         }
 
         // Al elegirla entra desde su borde; al dejarla vuelve a él.
