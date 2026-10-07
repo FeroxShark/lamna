@@ -79,6 +79,13 @@ export SHELL_FONDOS_DIR="${SHELL_FONDOS_DIR:-$HOME/Pictures/Wallpapers}"
 # el fondo de Ferox: SHELL_FONDO_CONFIG=/tmp/fondo-prueba/ (con la barra).
 export SHELL_FONDO_CONFIG="${SHELL_FONDO_CONFIG:-}"
 
+# El node.name de la salida que esta instancia toma como la de defecto (el
+# volumen de la pastilla, la ruedita, el aviso de volumen), sin tocar la del
+# sistema. Vacío = la real. Solo para probar en una instancia aparte sobre un
+# sink nulo: SHELL_AUDIO_SINK=prueba_shell (ver docs/aviso-volumen.md). No
+# cambia adónde va el audio ni lo que hace `audio elegir`.
+export SHELL_AUDIO_SINK="${SHELL_AUDIO_SINK:-}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 #   CLIPHIST_DB_PATH=/tmp/cliphist-prueba/db   la base de cliphist que usa el
