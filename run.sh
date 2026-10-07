@@ -50,6 +50,12 @@ export SHELL_MAQUETA_RESERVE="${SHELL_MAQUETA_RESERVE:-1}"
 # con `./run.sh ipc call barra modo flotante|muesca`.
 export SHELL_BARRA="${SHELL_BARRA:-flotante}"
 
+# 1 = el menú de apagado (power/) no ejecuta nada: loguea el comando
+# (systemctl poweroff, systemctl reboot, uwsm stop) y sigue. Para probar en
+# una instancia aparte sin apagar la máquina. Se cambia en vivo con
+# `./run.sh ipc call power seco`.
+export SHELL_POWER_DRY="${SHELL_POWER_DRY:-0}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 

@@ -1,0 +1,5 @@
+module qs.power
+singleton Power 1.0 Power.qml
+PowerIpc 1.0 PowerIpc.qml
+PowerPanel 1.0 PowerPanel.qml
+PowerRow 1.0 PowerRow.qml
