@@ -30,6 +30,9 @@ Item {
     // Por encima de este valor el tramo llenado que lo pasa se pinta de
     // advertencia (el mixer: de 100 a 150 %). NaN = sin tramo.
     property real warnAbove: NaN
+    // Color de lo llenado y del thumb (el control de volumen lo tiñe con el
+    // nivel durante el aviso de volumen).
+    property color fill: Theme.accent
 
     readonly property bool hovered: area.containsMouse
     readonly property bool pressed: _dragging
@@ -170,7 +173,7 @@ Item {
             width: root._thumbCenter
             height: parent.height
             radius: height / 2
-            color: Theme.accent
+            color: root.fill
 
             Rectangle {
                 anchors.fill: parent
@@ -232,7 +235,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: width / 2
-            color: Theme.accent
+            color: root.fill
             scale: Motion.pressAt(press.value)
 
             Rectangle {
