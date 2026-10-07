@@ -163,14 +163,15 @@ Singleton {
             appName: n.appName || "",
             summary: n.summary || "",
             body: n.body || "",
-            image: n.image || "",
+            image: _imageOf(n),
             icon: _iconOf(n),
             urgency: critical ? 2 : n.urgency === NotificationUrgency.Low ? 0 : 1,
             // "default" es el click en la tarjeta, no un botón.
             actions: JSON.stringify(acts.filter(a => a.identifier !== "default").map(a => ({ id: a.identifier, text: a.text }))),
             hasDefault: acts.some(a => a.identifier === "default"),
-            // expireTimeout viene en segundos; -1 o 0 = lo que diga el servidor.
-            timeout: critical ? 0 : n.expireTimeout > 0 ? Math.round(n.expireTimeout * 1000) : -1
+            // expireTimeout viene en ms (medido: notify-send -t 2000 da 2000);
+            // -1 o 0 = lo que diga el servidor.
+            timeout: critical ? 0 : n.expireTimeout > 0 ? Math.round(n.expireTimeout) : -1
         };
     }
     // Lo que va al historial: sin ícono, imagen ni acciones (el objeto ya
@@ -190,12 +191,24 @@ Singleton {
         return out;
     }
 
+    // La imagen de la notificación. Un `-i nombre` de notify-send llega
+    // como image-path y Quickshell lo pasa a image://icon/nombre aunque el
+    // tema no lo tenga: se resuelve como un ícono, "" si no está.
+    function _imageOf(n: Notification): string {
+        const image = n.image || "";
+        return image.startsWith("image://icon/") ? _resolve(image.slice(13)) : image;
+    }
+    // El ícono de la app (app_icon, o el de su .desktop).
     function _iconOf(n: Notification): string {
         let name = n.appIcon || "";
         if (name === "" && n.desktopEntry) {
             const entry = DesktopEntries.heuristicLookup(n.desktopEntry);
             name = entry ? entry.icon : "";
         }
+        return _resolve(name);
+    }
+    // Un nombre del tema, una ruta o una URL, a algo que Image pueda cargar.
+    function _resolve(name: string): string {
         if (name === "")
             return "";
         if (name.startsWith("file://") || name.startsWith("image://"))
