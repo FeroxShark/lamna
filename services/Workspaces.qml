@@ -20,8 +20,7 @@ import Quickshell.Hyprland
 //     Workspaces.of("HDMI-A-1")
 //         { ids: [15, 16], active: 16,
 //           shown: [{ id: 15, windows: [{ class: "kitty", address }, ...] }, { id: 16, windows: [...] }],
-//           spare: [11, 12, 13, 14, 17, 18, 19, 20],
-//           app: "kitty" }                 la app activa del monitor ("" si no hay)
+//           spare: [11, 12, 13, 14, 17, 18, 19, 20] }
 //     Workspaces.goTo(16)                  cambia a ese workspace
 Singleton {
     id: root
@@ -53,25 +52,6 @@ Singleton {
         return out;
     }
 
-    // { nombre de salida: address }: la última ventana enfocada de cada
-    // monitor. Hyprland enfoca una sola en todo el escritorio; esto recuerda
-    // la de cada monitor para `app`.
-    property var lastFocus: ({})
-
-    Connections {
-        target: Hyprland
-
-        function onActiveToplevelChanged() {
-            const t = Hyprland.activeToplevel;
-            const name = t?.monitor?.name;
-            if (!name || root.lastFocus[name] === t.address)
-                return;
-            const next = Object.assign({}, root.lastFocus);
-            next[name] = t.address;
-            root.lastFocus = next;
-        }
-    }
-
     // { nombre de salida: { ids: [ocupados, ordenados], active: id, shown } }.
     // Es un solo objeto que se rehace entero con cada cambio, así que un
     // binding sobre byMonitor[nombre] se entera de todo. Nunca pasa de unas
@@ -88,7 +68,7 @@ Singleton {
                 continue;
             const name = ws.monitor.name;
             if (!out[name])
-                out[name] = { ids: [], active: -1, shown: [], spare: [], app: "" };
+                out[name] = { ids: [], active: -1, shown: [], spare: [] };
             out[name].ids.push(ws.id);
         }
         const monitors = Hyprland.monitors.values;
@@ -96,7 +76,7 @@ Singleton {
             const mon = monitors[i];
             const active = mon.activeWorkspace?.id ?? monitorsActive[mon.name] ?? -1;
             if (!out[mon.name])
-                out[mon.name] = { ids: [], active: -1, shown: [], spare: [], app: "" };
+                out[mon.name] = { ids: [], active: -1, shown: [], spare: [] };
             out[mon.name].active = active;
         }
         for (const name in out) {
@@ -104,7 +84,6 @@ Singleton {
             m.ids.sort((a, b) => a - b);
             m.shown = shownFor(m.ids, m.active);
             m.spare = spareFor(name, m.shown);
-            m.app = appFor(name, m.active);
         }
         return out;
     }
@@ -145,15 +124,6 @@ Singleton {
         }
     }
 
-    // La app activa de un monitor: la última enfocada ahí si sigue en su
-    // workspace activo; si no, la primera de ese workspace. "" si está vacío.
-    function appFor(output: string, active: int): string {
-        const list = windows[active] ?? [];
-        const want = lastFocus[output];
-        const w = list.find(x => x.address === want) ?? list[0];
-        return w ? w.class : "";
-    }
-
     // Los vacíos del bloque de `output` que no se muestran, de menor a
     // mayor: la reserva del equilibrador. Sin bloque conocido, ninguno.
     function spareFor(output: string, shown: var): var {
@@ -169,7 +139,7 @@ Singleton {
         return out;
     }
 
-    readonly property var empty: ({ ids: [], active: -1, shown: [], spare: [], app: "" })
+    readonly property var empty: ({ ids: [], active: -1, shown: [], spare: [] })
 
     // Lo de un monitor, nunca undefined.
     function of(output: string): var {

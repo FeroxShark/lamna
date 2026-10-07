@@ -414,7 +414,7 @@ Scope {
             // borde (izquierdo, derecho y arriba), en píxeles lógicos, y si
             // está revelada o replegada.
             function describeLaterales(): string {
-                return pastillas.instances.filter(w => !w.main).map(w => `${w.screen.name}:${w.exclusiveZone}[ancho=${w.width} izq=${w.restRect.x.toFixed(1)} der=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} arriba=${w.restRect.y} pastilla=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)} revelada=${w.revealed} cubierta=${w.covered} replegada=${w.collapsed} carril=${w.laneHere} app=${w.ws.app}]`).join(" ");
+                return pastillas.instances.filter(w => !w.main).map(w => `${w.screen.name}:${w.exclusiveZone}[ancho=${w.width} izq=${w.restRect.x.toFixed(1)} der=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} arriba=${w.restRect.y} pastilla=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)} revelada=${w.revealed} cubierta=${w.covered} replegada=${w.collapsed}]`).join(" ");
             }
 
             // No se llama `fake`: adentro del delegate de Variants ese nombre

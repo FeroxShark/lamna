@@ -125,13 +125,6 @@ Singleton {
     // Lo que separa a la rayita del borde de arriba: un píxel, como la del
     // iPhone (Ferox, 2026-10-07).
     readonly property int stripGap: 1
-    // Monitores laterales: el carril fijo (decidido 2026-10-07), una cápsula
-    // de este alto que reserva lo mismo, así las ventanas bajan solo eso.
-    readonly property int laneH: 14
-    // Los puntos de los workspaces del carril (diámetro).
-    readonly property int laneDot: 6
-    // El ícono de la app activa en el carril.
-    readonly property int laneIcon: 10
     // La rayita es color sólido: un gris entre stripDark y stripLight, el
     // inverso continuo de la luminancia de lo que tiene detrás (lo muestrea
     // maquetas/StripTone): blanca sobre negro, oscura sobre blanco, y sobre

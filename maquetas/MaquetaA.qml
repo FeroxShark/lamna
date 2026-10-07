@@ -42,13 +42,13 @@ import qs.services as Services
 //
 // - flotante: no reserva nada, las ventanas suben hasta arriba. Si alguna
 //   del workspace activo cruza la pastilla (Services.Clients, por eventos),
-//   la pastilla se repliega. En el principal, según Barra.collapseMode: a
-//   la rayita de color sólido de StripTone, a Theme.stripGap del borde de
-//   arriba (por defecto), o a la pastilla compacta. En los laterales,
-//   siempre a la compacta (decidido 2026-10-07): el mismo vidrio, chico,
-//   con los workspaces del monitor y la hora con la fecha corta ("05:08
-//   mié 7"); la hora sigue en el centro del monitor y los workspaces a su
-//   izquierda, así que la compacta no es simétrica. Vuelve con el mouse
+//   la pastilla se repliega, igual en los tres monitores (Ferox,
+//   2026-10-07), según Barra.collapseMode: a la rayita de color sólido de
+//   StripTone, centrada entre el borde de arriba y las ventanas (por
+//   defecto), o a la pastilla compacta: el mismo vidrio, chico, con los
+//   workspaces del monitor y la hora con la fecha corta ("05:08 mié 7"); la
+//   hora sigue en el centro del monitor y los workspaces a su izquierda,
+//   así que la compacta no es simétrica. Vuelve con el mouse
 //   encima (la zona de input es solo eso), al abrir el launcher o cuando
 //   nada la cruza: expandirse es el reveal y la vuelta del repliegue a la
 //   vez, un solo movimiento. Al irse el mouse sigue revelada
@@ -64,12 +64,6 @@ import qs.services as Services
 // lugar (su alto sale de `bar.baseH`, sin el crecimiento), así la hora no se
 // mueve y vuelve al mismo píxel. Lo lleno va del color del nivel
 // (Theme.levelColor).
-//
-// Los laterales no se repliegan a la compacta sino al carril (Carril,
-// decidido 2026-10-07): una cápsula fija de Theme.laneH con un punto por
-// workspace y el ícono de la app activa, que reserva ese alto en cualquier
-// modo (las ventanas bajan solo eso). Es su reposo, cubierta o no: vuelve a
-// la pastilla con el mouse encima (revelada) o con Super apretada.
 //
 // Super apretada (Barra.peeking): en los tres monitores la pastilla queda
 // revelada igual que con el mouse encima (`peeked`, el mismo `revealed` del
@@ -97,8 +91,6 @@ MaquetaWindow {
     windowGap: muesca ? 0 : edgeGap
     subtractGaps: !muesca
     reservable: !flotante
-    // Los laterales reservan el carril, en cualquier modo.
-    reserveExact: laneHere ? Theme.laneH : -1
     peeked: Barra.peeking
 
     // El cambio de modo mueve la pastilla y le cambia el aire: por resorte,
@@ -148,10 +140,9 @@ MaquetaWindow {
     // (`linger`, de MaquetaWindow). Cubierta, el reveal espera lo mismo
     // (`lingers`): el cierre y el repliegue salen en el mismo tick y son un
     // solo movimiento.
-    // El carril de los laterales es su reposo: replegada aunque nada la
-    // cruce. Super apretada (Barra.peeking) la saca de cualquier repliegue.
-    lingers: covered || laneHere
-    collapsed: shown && (covered || laneHere) && !linger && !holding && !pinned && !pickerOn && !Barra.peeking
+    // Super apretada (Barra.peeking) la revela y la saca del repliegue.
+    lingers: covered
+    collapsed: shown && covered && !linger && !holding && !pinned && !pickerOn && !Barra.peeking
     property int collapses: 0
 
     onCollapsedChanged: {
@@ -176,9 +167,9 @@ MaquetaWindow {
     readonly property real cProgress: collapseSpring.value
     readonly property real cFade: Math.max(0, Math.min(1, Motion.reducedMotion ? collapseFade.value : cProgress))
     // A qué se repliega: 0 = la pastilla compacta, 1 = la rayita (solo el
-    // principal, según Barra.collapseMode). Cambiarlo en vivo es una
-    // transición, no un salto.
-    readonly property bool rayitaHere: main && Barra.rayita
+    // según Barra.collapseMode, en los tres monitores). Cambiarlo en vivo es
+    // una transición, no un salto.
+    readonly property bool rayitaHere: Barra.rayita
     Spring {
         id: stripMix
         objectName: "rayitaMix"
@@ -187,14 +178,8 @@ MaquetaWindow {
         fade: true
     }
     readonly property real stripOn: stripMix.value
-    // Los laterales se repliegan al carril, no a la compacta ni a la rayita.
-    readonly property bool laneHere: !main
-    readonly property real laneOn: laneHere ? 1 : 0
-    // Cuánto de lo replegado es la compacta (ni rayita ni carril).
-    readonly property real compactOn: (1 - stripOn) * (1 - laneOn)
-    // El carril, centrado entre el borde y las ventanas: reserva su alto y
-    // Hyprland suma gaps_out, que queda repartido arriba y abajo.
-    readonly property int laneY: Math.round(HyprlandGaps.at(edge) / 2)
+    // Cuánto de lo replegado es la compacta (no la rayita).
+    readonly property real compactOn: 1 - stripOn
     // La pastilla compacta: los workspaces y el reloj chico con su aire. El
     // alto es el mínimo que dejan el texto y el relleno de los workspaces.
     readonly property int compactPadV: Theme.space.xs
@@ -219,14 +204,13 @@ MaquetaWindow {
     readonly property real compactTargetH: Math.max(compactClock.implicitHeight, workspaces.fillH) + compactPadV * 2
     readonly property real compactTargetX: cx + compactClock.implicitWidth / 2 + compactPadH - compactTargetW
     // Lo replegado que se ve: entre la compacta y la rayita.
-    // En los laterales, el carril.
-    readonly property real collapsedW: laneHere ? carril.implicitWidth : lerp(compactW, restW, stripOn)
-    readonly property real collapsedH: laneHere ? Theme.laneH : lerp(compactH, stripH, stripOn)
-    readonly property real collapsedX: laneHere ? cx - carril.implicitWidth / 2 : lerp(compactX, cx - restW / 2, stripOn)
-    readonly property real collapsedY: laneHere ? laneY : lerp(fromEdge(edgeGapSpring.value, compactH), Theme.stripGap, stripOn)
-    // Cuánto de la compacta se ve (0 con la rayita o el carril).
+    readonly property real collapsedW: lerp(compactW, restW, stripOn)
+    readonly property real collapsedH: lerp(compactH, stripH, stripOn)
+    readonly property real collapsedX: lerp(compactX, cx - restW / 2, stripOn)
+    readonly property real collapsedY: lerp(fromEdge(edgeGapSpring.value, compactH), Theme.stripGap, stripOn)
+    // Cuánto de la compacta se ve (0 con la rayita).
     readonly property real compactFade: cFade * compactOn
-    collapsedZone: laneHere ? edgeRect(carril.targetWidth, laneY + Theme.laneH) : rayitaHere ? edgeRect(restW, Theme.strip + edgeGap) : edgeRectAt(compactTargetX, compactTargetW, edgeGap + compactTargetH)
+    collapsedZone: rayitaHere ? edgeRect(restW, Theme.strip + edgeGap) : edgeRectAt(compactTargetX, compactTargetW, edgeGap + compactTargetH)
 
     // El color de la rayita: sólido, el inverso continuo de lo que tiene
     // detrás. Muestrea lo que rodea a la rayita (pegada arriba, del ancho
@@ -351,8 +335,6 @@ MaquetaWindow {
     // apaga lo mismo que él se prende (crossfade).
     readonly property real osdStrip: osd * cFade * stripOn
     readonly property real osdPill: osd * (1 - fadeProgress) * (1 - cFade * (1 - compactOn))
-    // En el carril lo muestra el carril (su barra de nivel).
-    readonly property real osdLane: osd * cFade * laneOn
     readonly property real osdOut: 1 - osdPill
     // La escala de la rayita: hasta 1, o hasta el nivel si lo pasa.
     readonly property real osdRange: Math.max(1, osdLevel.value)
@@ -411,7 +393,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || stripTone.animating || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || carril.animating
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || stripTone.animating || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -557,7 +539,7 @@ MaquetaWindow {
     readonly property int openFill: fillFor(rightOpen)
     // En la compacta no hay nada que equilibrar: solo los que hay que
     // mostrar.
-    readonly property int fill: collapsed && !rayitaHere && !laneHere ? 0 : revealed ? openFill : restFill
+    readonly property int fill: collapsed && !rayitaHere ? 0 : revealed ? openFill : restFill
     // Lo que ve la vista de workspaces: los que hay que mostrar más los
     // vacíos del equilibrador, en orden numérico.
     readonly property var wsItems: {
@@ -692,24 +674,6 @@ MaquetaWindow {
         }
     }
 
-    // El carril de los laterales: lo de adentro del vidrio replegado.
-    Carril {
-        id: carril
-
-        x: bar.x
-        y: bar.y
-        width: bar.width
-        height: bar.height
-        items: root.ws.shown
-        current: root.ws.active
-        app: root.ws.app ?? ""
-        osd: root.osd
-        level: osdLevel.value
-        muted: osdMuted.value
-        opacity: root.cFade * root.laneOn * root.restFade
-        visible: root.laneHere && opacity > 0
-    }
-
     // El launcher, centrado en el vidrio y recortado a él: el vidrio lo
     // descubre al crecer.
     Item {
@@ -829,10 +793,9 @@ MaquetaWindow {
         items: root.wsItems
         current: root.ws.active
         onPicked: id => Services.Workspaces.goTo(id)
-        // Siguen a la vista en la compacta, no en la rayita ni en el carril
-        // (que tiene sus puntos).
+        // Siguen a la vista en la compacta, no en la rayita.
         opacity: root.restFade * (1 - root.cFade * (1 - root.compactOn)) * root.osdOut
-        enabled: !root.holding && !(root.collapsed && (root.rayitaHere || root.laneHere))
+        enabled: !root.holding && !(root.collapsed && root.rayitaHere)
         x: root.px(root.lerp(root.cx - root.pillHalf + root.restPad, root.compactX + root.compactPadH, root.cFade * root.compactOn))
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: implicitWidth
