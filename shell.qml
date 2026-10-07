@@ -14,6 +14,7 @@ import qs.portapapeles
 import qs.bloqueo
 import qs.colorpicker
 import qs.grabacion
+import qs.notifs
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
@@ -102,6 +103,16 @@ ShellRoot {
     // Selector de color (ipc call colorpicker pick): hyprpicker en un proceso
     // aparte, copia el hex y avisa con una muestra.
     ColorPickerIpc {}
+
+    // Notificaciones (notifs/): el servidor de org.freedesktop.Notifications
+    // vive en el singleton Notifs; las tarjetas, en una capa arriba a la
+    // derecha del principal, mapeada desde el arranque. IPC: ipc call notifs.
+    NotifsWindow {
+        screen: root.mainScreen
+        topGap: HyprlandGaps.top
+        rightGap: HyprlandGaps.right
+    }
+    NotifsIpc {}
 
     // Pantalla de bloqueo (ipc call bloqueo bloquear): un WlSessionLock, que
     // crea una superficie por monitor solo mientras está bloqueado. La demo
