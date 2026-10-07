@@ -18,11 +18,18 @@ import qs.theme
 //
 //   1. ScreencopyView captura UN frame del monitor (no en vivo: en vivo el
 //      compositor copiaría la pantalla a 200 Hz).
-//   2. ShaderEffectSource recorta la franja `band` (la pastilla en reposo,
-//      debajo de la rayita) con mipmaps.
-//   3. grabToImage la reduce a `probeW` × `probeH` píxeles: con mipmaps cada
-//      uno es un promedio de su zona.
-//   4. Un Canvas de ese tamaño lee los píxeles y saca la luminancia media.
+//   2. ShaderEffectSource recorta `band`: el rect de la rayita (`strip`)
+//      agrandado Theme.stripSampleMargin a los costados y abajo, en píxeles
+//      del monitor, sin escalar.
+//   3. grabToImage lo baja a una imagen del mismo tamaño (unos 300 × 6).
+//   4. Un Canvas de ese tamaño lee los píxeles, salvo los de la rayita
+//      misma (la captura la incluye: mirarla sería mirarse), y arma el
+//      histograma de luminancia: la mediana y los percentiles
+//      Theme.stripPercentile y 1 - Theme.stripPercentile (`lo`, `hi`).
+//
+// Antes se promediaba la pastilla en reposo entera (36 px por debajo de la
+// rayita): sobre un fondo negro con una zona blanca justo detrás de la
+// rayita ganaba el negro de abajo y la rayita salía blanca sobre blanco.
 //
 // Todo eso cada Motion.stripSampleMs (2 Hz), y de nuevo cuando cambian las
 // ventanas (`resample()`). Con la pastilla desplegada no se muestrea nada:
@@ -30,25 +37,45 @@ import qs.theme
 // (`stepMs`) porque la captura, la textura y la lectura son asíncronas y no
 // avisan: entre captureFrame y el frame siguiente no hay señal.
 //
-// El lado: pasa al claro cuando la luminancia baja de Theme.stripLumaLow y
-// al oscuro cuando sube de Theme.stripLumaHigh. En el medio se queda como
-// está: un fondo gris no la hace saltar de lado. El gris, adentro del lado,
-// es `grayFor(luma)`: 1 - luminancia, empujado hacia el extremo del lado
-// hasta quedar a Theme.stripContrast del fondo (un gris medio da casi el
-// extremo: el inverso solo sería el mismo gris, invisible).
+// El lado (`sideFor`): la clara sirve si lo más claro de atrás (`hi`) queda
+// por debajo de Theme.stripLumaLow, la oscura si lo más oscuro (`lo`) queda
+// por encima de Theme.stripLumaHigh; para quedarse del lado en que está
+// alcanza con el otro umbral (histéresis: un fondo gris no la hace saltar).
+// Si sirve uno solo, ese. Si no sirve ninguno (zona mixta, negro y blanco
+// detrás) gana la oscura, salvo que la clara contraste claramente más: la
+// oscura contra lo blanco se ve, y contra lo negro la dibuja su borde
+// claro; la clara sobre lo blanco desaparece. El gris, adentro del lado, es
+// `grayFor`: 1 - la mediana, empujado hacia el extremo del lado hasta
+// quedar a Theme.stripContrast del percentil que lo limita (`hi` para la
+// clara, `lo` para la oscura): sobre un gris medio da casi el extremo.
 Item {
     id: root
 
     required property ShellScreen screen
-    // Franja a muestrear, en coordenadas del monitor.
-    property rect band
+    // La rayita, en coordenadas del monitor.
+    property rect strip
+    // Lo que se muestrea: la rayita agrandada Theme.stripSampleMargin, en
+    // píxeles enteros y adentro del monitor.
+    readonly property rect band: {
+        const m = Theme.stripSampleMargin;
+        const x0 = Math.max(0, Math.floor(strip.x) - m);
+        const y0 = Math.max(0, Math.floor(strip.y) - m);
+        const x1 = Math.min(screen.width, Math.ceil(strip.x + strip.width) + m);
+        const y1 = Math.min(screen.height, Math.ceil(strip.y + strip.height) + m);
+        return Qt.rect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+    }
     // Muestrea (la pastilla está replegada).
     property bool active: false
 
     // true = del lado claro (fondo oscuro).
     property bool light: true
-    // Última luminancia medida, 0..1 (-1 = todavía ninguna).
+    // Última luminancia medida (la mediana), 0..1 (-1 = todavía ninguna),
+    // y sus percentiles de los extremos.
     property real luma: -1
+    property real lumaLo: -1
+    property real lumaHi: -1
+    // Píxeles de la última muestra (sin los de la rayita).
+    property int pixels: 0
     // Gris destino de la rayita, 0 = stripDark, 1 = stripLight. Se mueve
     // solo si la muestra nueva lo corre más de Theme.stripGrayStep: el ruido
     // de una muestra a otra no pone el resorte a andar.
@@ -65,9 +92,9 @@ Item {
     readonly property int borderWidth: Theme.stripBorder > 0 ? Theme.edgeWidth : 0
     readonly property bool animating: tone.running
 
-    // Píxeles de la lectura: pocos, que ya vienen promediados.
-    readonly property int probeW: 8
-    readonly property int probeH: 2
+    // Píxeles de la lectura: los de `band`, uno a uno.
+    readonly property int probeW: band.width
+    readonly property int probeH: band.height
     // Entre un paso y el siguiente: un par de frames a 60 Hz. No sigue a
     // speedScale (microMs, no micro): es espera, no movimiento.
     readonly property int stepMs: Motion.microMs
@@ -81,11 +108,23 @@ Item {
         return base + (top - base) * Theme.stripBorder;
     }
 
-    // El gris (0..1) para una luminancia `l` del lado `lightSide`: el
-    // inverso, y nunca a menos de Theme.stripContrast del fondo.
-    function grayFor(l: real, lightSide: bool): real {
-        const inv = 1 - l;
-        const g = lightSide ? Math.max(inv, l + Theme.stripContrast) : Math.min(inv, l - Theme.stripContrast);
+    // El lado para una muestra con percentiles `lo` y `hi`, estando ahora
+    // del lado `lightNow` (ver arriba).
+    function sideFor(lo: real, hi: real, lightNow: bool): bool {
+        const canLight = hi < (lightNow ? Theme.stripLumaHigh : Theme.stripLumaLow);
+        const canDark = lo > (lightNow ? Theme.stripLumaHigh : Theme.stripLumaLow);
+        if (canLight !== canDark)
+            return canLight;
+        if (canLight)
+            return lightNow;
+        return 1 - hi > lo + Theme.stripLumaHigh - Theme.stripLumaLow;
+    }
+
+    // El gris (0..1) para la mediana `mid` del lado `lightSide`: el inverso,
+    // y nunca a menos de Theme.stripContrast del percentil que lo limita.
+    function grayFor(mid: real, lo: real, hi: real, lightSide: bool): real {
+        const inv = 1 - mid;
+        const g = lightSide ? Math.max(inv, hi + Theme.stripContrast) : Math.min(inv, lo - Theme.stripContrast);
         return Math.max(0, Math.min(1, g));
     }
 
@@ -97,7 +136,7 @@ Item {
     }
 
     function describe(): string {
-        return `rayita=${light ? "clara" : "oscura"} gris=${gray.toFixed(3)} borde=${Theme.stripBorder} luminancia=${luma < 0 ? "-" : luma.toFixed(3)} muestras=${samples} muestreoMs=${lastMs} paso=${_step} captura=${shot.hasContent ? shot.sourceSize.width + "x" + shot.sourceSize.height : "no"}`;
+        return `rayita=${light ? "clara" : "oscura"} gris=${gray.toFixed(3)} borde=${Theme.stripBorder} luminancia=${luma < 0 ? "-" : luma.toFixed(3)} lo=${lumaLo < 0 ? "-" : lumaLo.toFixed(3)} hi=${lumaHi < 0 ? "-" : lumaHi.toFixed(3)} franja=${band.x},${band.y},${band.width}x${band.height} pixeles=${pixels} muestras=${samples} muestreoMs=${lastMs} paso=${_step} captura=${shot.hasContent ? shot.sourceSize.width + "x" + shot.sourceSize.height : "no"}`;
     }
 
     width: 0
@@ -181,17 +220,49 @@ Item {
         const t0 = Debug.desde();
         const ctx = probe.getContext("2d");
         ctx.drawImage(_grab.url, 0, 0, probe.width, probe.height);
-        const d = ctx.getImageData(0, 0, probe.width, probe.height).data;
-        let sum = 0;
-        for (let i = 0; i < d.length; i += 4)
-            sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-        const l = sum / (d.length / 4) / 255;
-        luma = l;
-        if (l < Theme.stripLumaLow)
-            light = true;
-        else if (l > Theme.stripLumaHigh)
-            light = false;
-        const g = grayFor(l, light);
+        const w = probe.width;
+        const h = probe.height;
+        const d = ctx.getImageData(0, 0, w, h).data;
+        // La rayita, relativa a la franja: esos píxeles son ella misma.
+        const sx0 = Math.floor(strip.x) - band.x;
+        const sy0 = Math.floor(strip.y) - band.y;
+        const sx1 = Math.ceil(strip.x + strip.width) - band.x;
+        const sy1 = Math.ceil(strip.y + strip.height) - band.y;
+        const hist = new Uint32Array(256);
+        let n = 0;
+        for (let y = 0; y < h; y++) {
+            const inRow = y >= sy0 && y < sy1;
+            for (let x = 0; x < w; x++) {
+                if (inRow && x >= sx0 && x < sx1)
+                    continue;
+                const i = (y * w + x) * 4;
+                hist[Math.round(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2])] += 1;
+                n += 1;
+            }
+        }
+        pixels = n;
+        if (n === 0) {
+            _finish();
+            return;
+        }
+        const pct = p => {
+            const target = p * (n - 1);
+            let acc = 0;
+            for (let v = 0; v < 256; v++) {
+                acc += hist[v];
+                if (acc > target)
+                    return v / 255;
+            }
+            return 1;
+        };
+        const lo = pct(Theme.stripPercentile);
+        const mid = pct(0.5);
+        const hi = pct(1 - Theme.stripPercentile);
+        luma = mid;
+        lumaLo = lo;
+        lumaHi = hi;
+        light = sideFor(lo, hi, light);
+        const g = grayFor(mid, lo, hi, light);
         if (samples === 0 || Math.abs(g - gray) > Theme.stripGrayStep)
             gray = g;
         // La primera vez no hay nada que transicionar: arranca en el color
@@ -224,7 +295,7 @@ Item {
         height: sourceSize.height
     }
 
-    // La franja, con mipmaps. Afuera de la ventana (y = alto): grabToImage
+    // La franja, píxel a píxel. Afuera de la ventana (y = alto): grabToImage
     // necesita un item visible, y acá no se ve.
     ShaderEffectSource {
         id: band
@@ -235,8 +306,7 @@ Item {
         sourceRect: root.band
         live: false
         hideSource: true
-        mipmap: true
-        smooth: true
+        smooth: false
     }
 
     Canvas {

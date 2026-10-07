@@ -142,14 +142,15 @@ MaquetaWindow {
     collapsedZone: edgeRect(restW, Theme.strip + edgeGap)
 
     // El color de la rayita: sólido, el inverso continuo de lo que tiene
-    // detrás. Muestrea la franja de la pastilla en reposo (debajo de la
-    // rayita) solo mientras está replegada, y de nuevo cuando cambian las
-    // ventanas del monitor.
+    // detrás. Muestrea lo que rodea a la rayita (pegada arriba, del ancho
+    // de la pastilla en reposo) solo mientras está replegada y quieta (a
+    // mitad del repliegue la captura vería la pastilla), y de nuevo cuando
+    // cambian las ventanas del monitor.
     StripTone {
         id: stripTone
         screen: root.screen
-        band: Qt.rect(root.restRect.x, root.stripH, root.restRect.width, root.restRect.y + root.restRect.height - root.stripH)
-        active: root.flotante && root.collapsed
+        strip: Qt.rect(root.restRect.x, 0, root.restRect.width, root.stripH)
+        active: root.flotante && root.collapsed && !collapseSpring.running
     }
     Connections {
         target: Services.Clients

@@ -108,6 +108,14 @@ Singleton {
     // Lo mínimo que tiene que cambiar el gris de una muestra a otra para que
     // la rayita cambie de color (unos 5 de 255): menos es ruido.
     readonly property real stripGrayStep: 0.02
+    // Lo que se mira alrededor de la rayita (px, a los costados y abajo):
+    // lo que tiene justo detrás, sin la rayita misma, que sale en la captura.
+    readonly property int stripSampleMargin: 2
+    // Percentil de los extremos (0..0.5) de lo que hay detrás: el gris se
+    // empuja hasta contrastar con el 10 % más claro (rayita clara) o el
+    // 10 % más oscuro (rayita oscura), así una zona mixta no la deja
+    // invisible.
+    readonly property real stripPercentile: 0.1
     // Borde de 1 px (edgeWidth) del tono contrario al de la rayita, por
     // adentro: cuánto del contrario se mezcla sobre el color de la rayita
     // (0..1). 0 = sin borde.
