@@ -278,6 +278,15 @@ Scope {
                 return "uso: cubierta <si|no|auto>";
             return root.describeBarra();
         }
+        // Como Super apretada (true) o soltada (false): las barras se
+        // asoman en los tres monitores.
+        function asomar(on: string): string {
+            const v = { "true": true, "1": true, si: true, "sí": true, "false": false, "0": false, no: false }[on];
+            if (v === undefined)
+                return "uso: asomar <true|false>";
+            Barra.peek(v);
+            return root.describeBarra();
+        }
         // Muestra el aviso de volumen sin tocar el volumen.
         function volumen(): string {
             Barra.showVolume();
@@ -405,7 +414,7 @@ Scope {
             // borde (izquierdo, derecho y arriba), en píxeles lógicos, y si
             // está revelada o replegada.
             function describeLaterales(): string {
-                return pastillas.instances.filter(w => !w.main).map(w => `${w.screen.name}:${w.reservation}[ancho=${w.width} izq=${w.restRect.x.toFixed(1)} der=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} arriba=${w.restRect.y} pastilla=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)} revelada=${w.revealed} cubierta=${w.covered} replegada=${w.collapsed}]`).join(" ");
+                return pastillas.instances.filter(w => !w.main).map(w => `${w.screen.name}:${w.exclusiveZone}[ancho=${w.width} izq=${w.restRect.x.toFixed(1)} der=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} arriba=${w.restRect.y} pastilla=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)} revelada=${w.revealed} cubierta=${w.covered} replegada=${w.collapsed} carril=${w.laneHere}]`).join(" ");
             }
 
             // No se llama `fake`: adentro del delegate de Variants ese nombre
