@@ -103,7 +103,8 @@ Singleton {
     // cumplirla, así sobre un gris medio nunca queda invisible.
     readonly property real stripContrast: 0.5
     // Borde de 1 px (edgeWidth) del tono contrario al de la rayita, por
-    // adentro: alfa. 0 = sin borde.
+    // adentro: cuánto del contrario se mezcla sobre el color de la rayita
+    // (0..1). 0 = sin borde.
     readonly property real stripBorder: 0.25
 
     // Borde interno de luz del vidrio y anillo de foco de teclado.

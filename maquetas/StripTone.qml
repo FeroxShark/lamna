@@ -56,8 +56,10 @@ Item {
     property int samples: 0
     property int lastMs: 0
     readonly property color color: Qt.rgba(root.mix(Theme.stripDark.r, Theme.stripLight.r), root.mix(Theme.stripDark.g, Theme.stripLight.g), root.mix(Theme.stripDark.b, Theme.stripLight.b), 1)
-    // El borde: el tono contrario, con el alfa de Theme.stripBorder.
-    readonly property color borderColor: Qt.rgba(root.mix(Theme.stripLight.r, Theme.stripDark.r), root.mix(Theme.stripLight.g, Theme.stripDark.g), root.mix(Theme.stripLight.b, Theme.stripDark.b), Theme.stripBorder)
+    // El borde: el tono contrario mezclado sobre el de la rayita con el alfa
+    // de Theme.stripBorder, ya resuelto y opaco (un borde translúcido de
+    // Rectangle deja ver lo de atrás, no el relleno).
+    readonly property color borderColor: Qt.rgba(root.over(color.r, Theme.stripDark.r + Theme.stripLight.r - color.r), root.over(color.g, Theme.stripDark.g + Theme.stripLight.g - color.g), root.over(color.b, Theme.stripDark.b + Theme.stripLight.b - color.b), 1)
     readonly property int borderWidth: Theme.stripBorder > 0 ? Theme.edgeWidth : 0
     readonly property bool animating: tone.running
 
@@ -70,6 +72,11 @@ Item {
 
     function mix(a: real, b: real): real {
         return a + (b - a) * Math.max(0, Math.min(1, tone.value));
+    }
+
+    // Mezcla `top` sobre `base` con el alfa del borde.
+    function over(base: real, top: real): real {
+        return base + (top - base) * Theme.stripBorder;
     }
 
     // El gris (0..1) para una luminancia `l` del lado `lightSide`: el
