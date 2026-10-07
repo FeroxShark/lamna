@@ -12,6 +12,8 @@ Row {
 
     // El slider del volumen, para anclarle el selector de salida.
     readonly property alias slider: volume.sliderItem
+    // El resalte del aviso de volumen (ver VolumeControl).
+    property real volumeHighlight: 0
 
     signal power()
     signal outputs()
@@ -23,6 +25,7 @@ Row {
 
         value: Services.Audio.volume
         muted: Services.Audio.muted
+        highlight: root.volumeHighlight
         onMoved: value => Services.Audio.setVolume(value)
         onSecondary: root.outputs()
         onMute: Services.Audio.toggleMuted()

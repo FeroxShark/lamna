@@ -12,7 +12,10 @@ import qs.ui
 // anclado a `sliderItem`. Click izquierdo en el parlante avisa con `mute`:
 // el sistema entero (la salida por defecto) se silencia o vuelve. Con `muted`
 // el parlante se tacha y el slider y el número se atenúan (Theme.mutedOpacity),
-// por resorte `snappy` con fade.
+// por resorte `snappy` con fade. `highlight` (0..1) es el resalte del aviso
+// de volumen (Barra.volumeShown): un tinte detrás de todo el control cuando
+// el volumen cambia desde afuera (el teclado, el mixer) con la pastilla
+// revelada.
 //
 //     VolumeControl { value: algo.volume; muted: algo.muted; onMoved: v => algo.volume = v; onMute: algo.toggleMuted() }
 Item {
@@ -22,6 +25,8 @@ Item {
     property real value: 0
     // El sistema está en silencio.
     property bool muted: false
+    // El resalte del aviso de volumen, ya por resorte.
+    property real highlight: 0
     // El slider, para anclarle un popup.
     readonly property alias sliderItem: slider
 
@@ -40,6 +45,13 @@ Item {
     }
     readonly property real dim: 1 - mutedFade.value * (1 - Theme.mutedOpacity)
 
+    Rectangle {
+        anchors.fill: parent
+        radius: height / 2
+        color: Theme.hoverTint
+        opacity: root.highlight
+        visible: opacity > 0
+    }
     Row {
         id: row
 

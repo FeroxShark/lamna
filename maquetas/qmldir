@@ -12,6 +12,7 @@ IconButton 1.0 IconButton.qml
 Workspaces 1.0 Workspaces.qml
 Tray 1.0 Tray.qml
 VolumeControl 1.0 VolumeControl.qml
+VolumeOsd 1.0 VolumeOsd.qml
 LeftControls 1.0 LeftControls.qml
 RightControls 1.0 RightControls.qml
 OutputPicker 1.0 OutputPicker.qml

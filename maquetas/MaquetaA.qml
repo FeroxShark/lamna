@@ -53,6 +53,14 @@ import qs.services as Services
 //   nada la cruza: expandirse es el reveal y la vuelta del repliegue a la
 //   vez, un solo movimiento. Al irse el mouse sigue revelada
 //   Motion.lingerMs y entonces se cierra y se repliega a la vez.
+// El aviso de volumen (Barra.volumeShown, pedido de Ferox 2026-10-07): al
+// cambiar el volumen o el mute de la salida por defecto, en el lugar que la
+// pastilla ya tiene y sin moverla. Sin revelar (en reposo o compacta), el
+// contenido se cruza con VolumeOsd (parlante, barra chica y número); la
+// rayita se vuelve la barra de nivel (lo lleno del color de la rayita, el
+// resto atenuado); revelada, el control de volumen se resalta. Solo
+// opacidades: la hora no se mueve y vuelve al mismo píxel.
+//
 // - muesca: pegada arriba a Theme.notchGap, con menos aire adentro (el
 //   texto y los íconos miden lo mismo) y reserva exactamente su alto +
 //   notchGap, sin descontar gaps_out: ese se pone en 1 para este monitor en
@@ -271,6 +279,39 @@ MaquetaWindow {
     property var wsOverride: null
     readonly property var ws: wsOverride ?? Services.Workspaces.of(root.screen.name)
     readonly property var wsSpare: ws.spare ?? []
+
+    // --- Aviso de volumen ------------------------------------------------------
+
+    // 0 = nada, 1 = a la vista (entra con smooth, sale con smoothExit).
+    Spring {
+        id: osdSpring
+        objectName: "avisoVolumen"
+        token: Barra.volumeShown ? Motion.smooth : Motion.smoothExit
+        to: Barra.volumeShown ? 1 : 0
+        fade: true
+    }
+    // El nivel y el mute que muestra, por resorte: con el atajo repitiendo
+    // la barra corre en vez de saltar de a 5 %.
+    Spring {
+        id: osdLevel
+        token: Motion.snappy
+        to: Services.Audio.level
+    }
+    Spring {
+        id: osdMuted
+        token: Motion.snappy
+        to: Services.Audio.muted ? 1 : 0
+        fade: true
+    }
+    readonly property real osd: Math.max(0, Math.min(1, osdSpring.value))
+    // Repartido según lo que se ve: la rayita, la pastilla sin revelar o el
+    // control de volumen revelado. Lo que tapa el aviso en la pastilla se
+    // apaga lo mismo que él se prende (crossfade).
+    readonly property real osdStrip: osd * cFade * stripOn
+    readonly property real osdPill: osd * (1 - fadeProgress) * (1 - cFade * stripOn)
+    readonly property real osdOut: 1 - osdPill
+    // La escala de la rayita: hasta 1, o hasta el nivel si lo pasa.
+    readonly property real osdRange: Math.max(1, osdLevel.value)
 
     // --- Launcher y menú de apagado (en cualquier monitor) -----------------
 
@@ -569,8 +610,47 @@ MaquetaWindow {
         color: stripTone.color
         border.width: stripTone.borderWidth
         border.color: stripTone.borderColor
-        opacity: root.cFade * root.stripOn
+        // Con el aviso de volumen es el resto de la barra de nivel: atenuada.
+        opacity: root.cFade * root.stripOn * (1 - root.osd * (1 - Theme.mutedOpacity))
         visible: opacity > 0
+    }
+    // El aviso de volumen en la rayita: lo lleno es la misma rayita entera
+    // (mismo tono y borde), recortada al nivel. Con mute, atenuada también.
+    Item {
+        x: bar.x
+        y: bar.y
+        width: bar.width * Math.min(osdLevel.value, 1) / root.osdRange
+        height: bar.height
+        clip: true
+        opacity: root.osdStrip * (1 - osdMuted.value * (1 - Theme.mutedOpacity))
+        visible: opacity > 0
+
+        Rectangle {
+            width: bar.width
+            height: bar.height
+            radius: bar.radius
+            color: stripTone.color
+            border.width: stripTone.borderWidth
+            border.color: stripTone.borderColor
+        }
+    }
+    // De 100 % para arriba, de advertencia.
+    Item {
+        x: bar.x + bar.width / root.osdRange
+        y: bar.y
+        width: bar.width * (osdLevel.value - 1) / root.osdRange
+        height: bar.height
+        clip: true
+        opacity: root.osdStrip * (1 - osdMuted.value * (1 - Theme.mutedOpacity))
+        visible: osdLevel.value > 1 && opacity > 0
+
+        Rectangle {
+            x: -parent.x + bar.x
+            width: bar.width
+            height: bar.height
+            radius: bar.radius
+            color: Theme.warning
+        }
     }
 
     // El launcher, centrado en el vidrio y recortado a él: el vidrio lo
@@ -638,6 +718,7 @@ MaquetaWindow {
             x: Math.round(root.trayLeft + tray.implicitWidth + root.gap) - uncover.x
             y: Math.round((uncover.height - height) / 2)
             // El menú de apagado se abre en esta misma pastilla.
+            volumeHighlight: root.osd
             onPower: Power.show(root.screen.name)
             // Click derecho en el slider: el selector de salida.
             onOutputs: picker.toggle()
@@ -667,7 +748,7 @@ MaquetaWindow {
         id: tray
 
         window: root
-        opacity: root.restFade * (1 - root.cFade)
+        opacity: root.restFade * (1 - root.cFade) * root.osdOut
         enabled: !root.holding && !root.collapsed
         blocked: root.holding || root.collapsed
         x: root.px(root.trayLeft)
@@ -692,7 +773,7 @@ MaquetaWindow {
         current: root.ws.active
         onPicked: id => Services.Workspaces.goTo(id)
         // Siguen a la vista en la compacta, no en la rayita.
-        opacity: root.restFade * (1 - root.cFade * root.stripOn)
+        opacity: root.restFade * (1 - root.cFade * root.stripOn) * root.osdOut
         enabled: !root.holding && !(root.collapsed && root.rayitaHere)
         x: root.px(root.lerp(root.cx - root.pillHalf + root.restPad, root.compactX + root.compactPadH, root.cFade * (1 - root.stripOn)))
         y: root.px(bar.y + (bar.height - height) / 2)
@@ -705,7 +786,7 @@ MaquetaWindow {
         id: clock
 
         fake: root.fake
-        opacity: root.restFade * (1 - root.cFade)
+        opacity: root.restFade * (1 - root.cFade) * root.osdOut
         width: implicitWidth
         height: implicitHeight
         x: root.px(root.cx - clockW.value / 2)
@@ -718,11 +799,24 @@ MaquetaWindow {
 
         fake: root.fake
         compact: true
-        opacity: root.compactFade
+        opacity: root.compactFade * root.osdOut
         visible: opacity > 0
         width: implicitWidth
         height: implicitHeight
         x: root.px(root.cx - compactClockW.value / 2)
         y: root.px(bar.y + (bar.height - height) / 2)
+    }
+
+    // El aviso de volumen en la pastilla sin revelar (en reposo o compacta):
+    // ocupa el vidrio que hay, con el aire de la compacta a los costados.
+    VolumeOsd {
+        x: Math.round(bar.x + root.compactPadH)
+        y: Math.round(bar.y)
+        width: Math.max(0, bar.width - root.compactPadH * 2)
+        height: bar.height
+        level: osdLevel.value
+        muted: osdMuted.value
+        opacity: root.osdPill * root.restFade
+        visible: opacity > 0
     }
 }
