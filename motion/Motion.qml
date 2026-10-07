@@ -131,6 +131,12 @@ Singleton {
     // vista después del último cambio: cada cambio lo vuelve a contar desde
     // cero. Espera, no movimiento: no sigue a speedScale.
     readonly property int osdHoldMs: 1500
+    // Lo que la pastilla replegada sale a la vista al cambiar de workspace
+    // o al recibir el foco del monitor (el vistazo, maquetas/MaquetaA),
+    // después del último cambio: mostrar dónde está y volver a la rayita.
+    // Más corto que el aviso de volumen: es un dato de un vistazo, no un
+    // nivel que se está ajustando. Espera: no sigue a speedScale.
+    readonly property int glanceHoldMs: 1000
     // Sacudida del campo de contraseña al rechazarla (bloqueo/): un resorte
     // `snappy` que pasa por estos destinos, en múltiplos de shakeOffset (px),
     // uno cada shakeStepMs. Cada cambio de destino conserva la velocidad:
