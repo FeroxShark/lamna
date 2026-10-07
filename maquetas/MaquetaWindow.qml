@@ -74,7 +74,14 @@ PanelWindow {
     // (para alinear al píxel solo cuando todo está quieto).
     property bool extraAnimating: false
 
-    readonly property bool revealed: shown && expands && !held && (hover.hovered || pinned || picking)
+    // El mouse está en la zona, o se fue hace menos de Motion.lingerMs.
+    // El reveal dura lo mismo que el linger: al irse el mouse la pastilla se
+    // queda revelada esos ms y recién después se cierra, en el mismo tick en
+    // que la variante se repliega (la pastilla flotante) y la bandeja se
+    // pliega. Así el cierre es un solo movimiento, como la apertura, y no
+    // "se achica y después se mete" en dos fases (Ferox, 2026-10-07).
+    property bool linger: false
+    readonly property bool revealed: shown && expands && !held && (hover.hovered || linger || pinned || picking)
     // 0 = reposo, 1 = revelada. Puede pasarse un poco de 1 por el rebote.
     readonly property real progress: reveal.value
     // El mismo progreso para opacidades y colores. Con reducedMotion lo que
@@ -178,9 +185,19 @@ PanelWindow {
         HoverHandler {
             id: hover
             onHoveredChanged: {
-                if (hovered)
+                if (hovered) {
                     root.hovers += 1;
+                    lingerTimer.stop();
+                    root.linger = true;
+                } else {
+                    lingerTimer.restart();
+                }
             }
+        }
+        Timer {
+            id: lingerTimer
+            interval: Motion.lingerMs
+            onTriggered: root.linger = false
         }
         // El gesto firma: la ruedita sobre el shell mueve el volumen.
         WheelHandler {

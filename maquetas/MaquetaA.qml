@@ -42,8 +42,8 @@ import qs.services as Services
 //   del workspace activo cruza la pastilla (Services.Clients, por eventos),
 //   la pastilla se repliega a una rayita pegada al borde de arriba; vuelve
 //   con el mouse sobre la rayita (la zona de input es solo esa), al abrir el
-//   launcher o cuando nada la cruza. Al irse el mouse espera
-//   Motion.lingerMs y se repliega.
+//   launcher o cuando nada la cruza. Al irse el mouse sigue revelada
+//   Motion.lingerMs y entonces se cierra y se repliega a la vez.
 // - muesca: pegada arriba a Theme.notchGap, con menos aire adentro (el
 //   texto y los íconos miden lo mismo) y reserva exactamente su alto +
 //   notchGap, sin descontar gaps_out: ese se pone en 1 para este monitor en
@@ -109,27 +109,15 @@ MaquetaWindow {
     // `Barra.coveredOverride` lo fuerza por IPC, para probar el repliegue y
     // la rayita sin mover ventanas.
     readonly property bool covered: flotante && (Barra.coveredOverride >= 0 ? Barra.coveredOverride > 0 : Services.Clients.covers(screen.name, Qt.rect(restRect.x - windowGap, restRect.y - windowGap, restRect.width + windowGap * 2, restRect.height + windowGap * 2)))
-    // El mouse está encima o se fue hace menos de Motion.lingerMs.
-    property bool linger: false
+    // Se repliega cuando el mouse se fue hace más de Motion.lingerMs
+    // (`linger`, de MaquetaWindow): en ese mismo tick el reveal se cierra,
+    // así que el cierre y el repliegue son un solo movimiento.
     collapsed: shown && covered && !linger && !holding && !pinned && !pickerOn
     property int collapses: 0
 
-    onHoveredChanged: {
-        if (hovered) {
-            lingerTimer.stop();
-            linger = true;
-        } else {
-            lingerTimer.restart();
-        }
-    }
     onCollapsedChanged: {
         if (collapsed)
             collapses += 1;
-    }
-    Timer {
-        id: lingerTimer
-        interval: Motion.lingerMs
-        onTriggered: root.linger = false
     }
 
     // 0 = pastilla, 1 = rayita. Replegarse es una salida (sin rebote);
