@@ -6,6 +6,7 @@ import qs.ui
 import qs.launcher
 import qs.power
 import qs.grabacion
+import qs.notifs
 import qs.services as Services
 
 // Maqueta A: píldora arriba que crece a barra, la misma en cada monitor
@@ -886,6 +887,29 @@ MaquetaWindow {
             if (open)
                 picker.open = false;
         }
+    }
+    // Notificaciones sin leer (Notifs.unread): un punto chico del acento
+    // pegado a la derecha del reloj, en el aire que ya hay entre él y la
+    // bandeja; no ocupa lugar, así la hora no se mueve. Entra y sale con
+    // un fade `smooth`; se apaga con lo demás de la pastilla.
+    Spring {
+        id: unreadSpring
+        objectName: "sinLeer"
+        token: Notifs.unread > 0 ? Motion.smooth : Motion.smoothExit
+        to: Notifs.unread > 0 ? 1 : 0
+        fade: true
+    }
+    Rectangle {
+        readonly property int size: Theme.space.xs
+
+        width: size
+        height: size
+        radius: size / 2
+        color: Theme.accent
+        x: root.px(clock.x + clock.width + (root.wsGap - size) / 2)
+        y: root.px(clock.y + (clock.height - size) / 2)
+        opacity: unreadSpring.value * clock.opacity
+        visible: opacity > 0
     }
     // El reloj de la pastilla compacta (hora y fecha corta), en el mismo
     // centro: con el repliegue los dos se cruzan.
