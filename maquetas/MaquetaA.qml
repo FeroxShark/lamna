@@ -59,7 +59,7 @@ import qs.services as Services
 // contenido se cruza con VolumeOsd (parlante, barra chica y número); la
 // rayita se vuelve la barra de nivel (lo lleno del color de la rayita, el
 // resto atenuado); revelada, el control de volumen se resalta. Sin revelar
-// (pastilla, compacta o rayita) el vidrio crece al doble (Theme.osdScale)
+// (pastilla, compacta o rayita) el vidrio crece un 30 % (Theme.osdScale)
 // hacia abajo y a los costados mientras dura: lo que tapa se queda en su
 // lugar (su alto sale de `bar.baseH`, sin el crecimiento), así la hora no se
 // mueve y vuelve al mismo píxel. Lo lleno va del color del nivel
@@ -309,8 +309,8 @@ MaquetaWindow {
         fade: true
     }
     readonly property real osd: Math.max(0, Math.min(1, osdSpring.value))
-    // El vidrio crece al doble mientras se ve (Ferox 2026-10-07: "se ve
-    // poco"): mueve algo, así que va aparte del fade, con su rebote al
+    // El vidrio crece (Theme.osdScale) mientras se ve (Ferox 2026-10-07: "se
+    // ve poco"): mueve algo, así que va aparte del fade, con su rebote al
     // llegar. Revelada no crece: el mouse está sobre el control.
     Spring {
         id: osdGrowSpring
@@ -621,6 +621,11 @@ MaquetaWindow {
         // La compacta es el mismo vidrio fino. La rayita va más densa: tiene
         // que verse sobre una ventana.
         material: root.mix(root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.panelFade), Theme.material.regular, root.cFade * root.stripOn)
+        // Que se ubique de un vistazo, sobre cualquier fondo: contorno del
+        // tono contrario y un brillo arriba. El aviso de volumen es este
+        // mismo vidrio crecido: lleva lo mismo.
+        outline: Theme.outline
+        sheen: Theme.sheen
     }
     // La rayita: color sólido sobre el vidrio, que aparece con el repliegue,
     // con un borde fino del tono contrario por adentro (Theme.stripBorder).
