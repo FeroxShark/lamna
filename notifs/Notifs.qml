@@ -7,61 +7,99 @@ import qs.debug
 
 // Servidor de notificaciones del shell (org.freedesktop.Notifications). La
 // vista es NotifsWindow (una capa arriba a la derecha del monitor principal,
-// mapeada desde el arranque); el IPC, NotifsIpc.
+// mapeada desde el arranque); el panel, NotifPanel (nace de la campanita de
+// la pastilla); el IPC, NotifsIpc.
 //
-//     Notifs.dismiss(key)        la descarta (click en la tarjeta)
+//     Notifs.dismiss(key)        la descarta: leída y cerrada (click en la tarjeta)
+//     Notifs.remove(key)         la saca del historial (y la cierra)
 //     Notifs.invoke(key, id)     corre una acción (un botón)
-//     Notifs.expire(key)         se le acabó el tiempo
-//     Notifs.setDnd(true)        no molestar: no sale nada, el historial guarda igual
-//     Notifs.markRead()          todo el historial leído (apaga el punto de la pastilla)
+//     Notifs.expire(key)         a la tarjeta se le acabó el tiempo
+//     Notifs.setDnd(true)        no molestar: no sale nada salvo las críticas
+//     Notifs.markRead()          todo el historial leído (apaga la campanita)
+//     Notifs.dismissUnread()     descarta las no leídas ("borrar todo" del panel)
+//     Notifs.clearHistory()      vacía el historial
+//     Notifs.showPanel(monitor)  abre el panel en la pastilla de ese monitor
 //
 // Lo que se ve son las tarjetas de `popups` (ListModel: la vista la recorre
 // con un Repeater y agregar una no recrea las otras). Cada una guarda una
 // copia de lo que muestra, así la salida se dibuja igual aunque el objeto
-// Notification ya no exista. Si la app reemplaza una notificación abierta
+// Notification ya no exista. Si la app reemplaza una notificación
 // (replaces_id), Quickshell actualiza el mismo objeto sin avisar de nuevo:
-// se escuchan sus cambios y la tarjeta se actualiza y vuelve a contar.
+// se escuchan sus cambios, la tarjeta se actualiza y vuelve a contar (si ya
+// no estaba a la vista, vuelve a salir).
 //
-// El historial (`history`) son copias planas, de la más nueva a la más
-// vieja, hasta `historyLimit`. Una notificación queda sin leer si expiró
-// sola o llegó con no molestar; la que se clickeó, se respondió con un botón
-// o la cerró la app, queda leída. Pedir el historial por IPC lo marca leído.
+// El historial (`history`, otro ListModel) son copias planas, de la más
+// nueva a la más vieja, hasta `historyLimit`. Que la tarjeta se vaya sola no
+// cierra la notificación: el objeto sigue vivo (`live`) y sus botones andan
+// desde el panel hasta que se descarte, la cierre la app o se caiga del
+// historial. Una notificación queda sin leer si expiró sola o llegó con no
+// molestar; la que se clickeó, se respondió con un botón, se descartó o la
+// cerró la app, queda leída. Abrir el panel no marca nada; pedir el
+// historial por IPC lo marca leído.
+//
+// Lo que sale del historial (`remove`, `clearHistory`) queda marcado `gone`
+// mientras el panel lo anima saliendo, y el panel lo saca (`_purge`); sin
+// panel (`views` en 0) sale de una.
 Singleton {
     id: root
 
-    // Tarjetas a la vista a la vez: con una más, la más vieja expira.
+    // Tarjetas a la vista a la vez: con una más, la más vieja se va.
     readonly property int maxPopups: 4
     readonly property int historyLimit: 50
 
     property bool dnd: false
 
     // { key, appName, summary, body, image, icon, urgency, actions (JSON),
-    //   timeout (ms, 0 = no expira), serial, leaving }
+    //   hasDefault, timeout (ms, 0 = no expira), serial, leaving }
     readonly property ListModel popups: ListModel {}
-    // { key, id, time, appName, summary, body, urgency, read }
-    property var history: []
-    readonly property int unread: history.reduce((n, e) => n + (e.read ? 0 : 1), 0)
+    // { key, nid, time, appName, summary, body, icon, urgency, actions (JSON),
+    //   hasDefault, read, live, gone }
+    readonly property ListModel history: ListModel {}
+    property int unread: 0
+    // En el historial, sin contar lo que está saliendo.
+    property int kept: 0
+
+    // El panel (NotifPanel): abierto o no, y en qué monitor.
+    property bool panelOpen: false
+    property string panelScreen: ""
+    // Paneles instanciados (uno por pastilla): los que animan la salida del
+    // historial.
+    property int views: 0
 
     // Para `status`.
     property int received: 0
     property int shown: 0
     property int suppressed: 0
 
-    // key → Notification vivo (mientras la app no la cierre).
+    // key → Notification vivo (mientras no se cierre).
     property var _objects: ({})
     property int _nextKey: 1
     // Nombre de ícono → ruta (Quickshell.iconPath recorre el tema en disco).
     property var _icons: ({})
 
+    function showPanel(screen: string) {
+        panelScreen = screen;
+        panelOpen = true;
+    }
+    function hidePanel() {
+        panelOpen = false;
+    }
+    function togglePanel(screen: string) {
+        if (panelOpen && panelScreen === screen)
+            hidePanel();
+        else
+            showPanel(screen);
+    }
+
     function setDnd(on: bool) {
         dnd = on;
         if (!on)
             return;
-        // Lo que estaba a la vista se va como si hubiera expirado: queda
-        // sin leer en el historial.
+        // Lo que estaba a la vista se va como si hubiera expirado (queda sin
+        // leer en el historial), menos las críticas.
         for (let i = 0; i < popups.count; i++) {
             const p = popups.get(i);
-            if (!p.leaving)
+            if (!p.leaving && p.urgency !== 2)
                 expire(p.key);
         }
     }
@@ -81,12 +119,27 @@ Singleton {
                 dismiss(p.key);
         }
     }
+    function dismissUnread() {
+        for (const key of _keys(e => !e.read && !e.gone))
+            dismiss(key);
+    }
+    function remove(key: int) {
+        const i = _entryIndex(key);
+        if (i < 0)
+            return;
+        history.setProperty(i, "gone", true);
+        dismiss(key);
+        _recount();
+        if (views === 0)
+            _purge(key);
+    }
+    function clearHistory() {
+        for (const key of _keys(e => !e.gone))
+            remove(key);
+    }
+    // La tarjeta se va; la notificación sigue viva (y sin leer).
     function expire(key: int) {
-        const n = _objects[key];
-        if (n)
-            n.expire();
-        else
-            _leave(key);
+        _leave(key);
     }
     function invoke(key: int, identifier: string) {
         _markRead(key);
@@ -104,12 +157,11 @@ Singleton {
     }
 
     function markRead() {
-        if (unread === 0)
-            return;
-        history = history.map(e => e.read ? e : Object.assign({}, e, { read: true }));
-    }
-    function clearHistory() {
-        history = [];
+        for (let i = 0; i < history.count; i++) {
+            if (!history.get(i).read)
+                history.setProperty(i, "read", true);
+        }
+        _recount();
     }
 
     // La vista avisa que la tarjeta terminó de salir.
@@ -118,6 +170,26 @@ Singleton {
         if (i >= 0)
             popups.remove(i);
     }
+    // El panel avisa que la entrada terminó de salir del historial.
+    function _purge(key: int) {
+        const i = _entryIndex(key);
+        if (i >= 0 && history.get(i).gone)
+            history.remove(i);
+    }
+
+    // Edad de una entrada para el panel: "ahora", "hace 5 min", "hace 2 h" o
+    // la fecha.
+    function ageText(time: real, now: real): string {
+        const minutes = Math.floor(Math.max(0, now - time) / 60000);
+        if (minutes < 1)
+            return "ahora";
+        if (minutes < 60)
+            return `hace ${minutes} min`;
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24)
+            return `hace ${hours} h`;
+        return Qt.formatDateTime(new Date(time), "dd/MM HH:mm");
+    }
 
     // --- Llegada --------------------------------------------------------------
 
@@ -125,11 +197,6 @@ Singleton {
         received += 1;
         const key = _nextKey++;
         const data = _snapshot(n);
-        history = [Object.assign({ key: key, id: n.id, time: Date.now(), read: false }, _plain(data))].concat(history).slice(0, historyLimit);
-        if (dnd) {
-            suppressed += 1;
-            return;
-        }
         n.tracked = true;
         _objects[key] = n;
         n.closed.connect(reason => root._closed(key, reason));
@@ -142,9 +209,21 @@ Singleton {
         n.urgencyChanged.connect(refresh);
         n.expireTimeoutChanged.connect(refresh);
 
+        history.insert(0, Object.assign({ key: key, nid: n.id, time: Date.now(), read: false, live: true, gone: false }, _plain(data)));
+        _trim();
+        _recount();
+        // Con no molestar solo pasan las críticas.
+        if (dnd && data.urgency !== 2) {
+            suppressed += 1;
+            return;
+        }
+        _pop(key, data);
+    }
+
+    function _pop(key: int, data: var) {
         popups.insert(0, Object.assign({ key: key, serial: 0, leaving: false }, data));
         shown += 1;
-        // La más vieja a la vista expira si ya no entra.
+        // La más vieja a la vista se va si ya no entra.
         let live = 0;
         for (let i = 0; i < popups.count; i++) {
             const p = popups.get(i);
@@ -153,6 +232,17 @@ Singleton {
             live += 1;
             if (live > maxPopups)
                 expire(p.key);
+        }
+    }
+
+    // Lo que se cae del historial se cierra de verdad.
+    function _trim() {
+        while (history.count > historyLimit) {
+            const key = history.get(history.count - 1).key;
+            history.remove(history.count - 1);
+            const n = _objects[key];
+            if (n)
+                n.expire();
         }
     }
 
@@ -174,10 +264,10 @@ Singleton {
             timeout: critical ? 0 : n.expireTimeout > 0 ? Math.round(n.expireTimeout) : -1
         };
     }
-    // Lo que va al historial: sin ícono, imagen ni acciones (el objeto ya
-    // no va a existir) y el cuerpo sin marcado.
+    // Lo que va al historial: sin imagen y el cuerpo sin marcado. Las
+    // acciones valen mientras el objeto viva (`live`).
     function _plain(data: var): var {
-        return { appName: data.appName, summary: data.summary, body: _stripMarkup(data.body), urgency: data.urgency };
+        return { appName: data.appName, summary: data.summary, body: _stripMarkup(data.body), icon: data.icon, urgency: data.urgency, actions: data.actions, hasDefault: data.hasDefault };
     }
     function _stripMarkup(s: string): string {
         return s.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&amp;/g, "&");
@@ -220,19 +310,41 @@ Singleton {
         return _icons[name];
     }
 
+    // La app la reemplazó: al historial arriba y sin leer, y la tarjeta se
+    // actualiza o vuelve a salir.
     function _refresh(key: int) {
         const n = _objects[key];
-        const i = _indexOf(key);
-        if (!n || i < 0)
+        if (!n)
             return;
         const data = _snapshot(n);
-        const p = popups.get(i);
-        popups.set(i, Object.assign({ key: key, serial: p.serial + 1, leaving: p.leaving }, data));
-        history = history.map(e => e.key === key ? Object.assign({}, e, _plain(data), { read: false, time: Date.now() }) : e);
+        const e = _entryIndex(key);
+        if (e >= 0 && !history.get(e).gone) {
+            history.set(e, Object.assign({ time: Date.now(), read: false }, _plain(data)));
+            if (e > 0)
+                history.move(e, 0, 1);
+            _recount();
+        }
+        const i = _indexOf(key);
+        if (i >= 0 && !popups.get(i).leaving) {
+            popups.set(i, Object.assign({ key: key, serial: popups.get(i).serial + 1, leaving: false }, data));
+            return;
+        }
+        if (dnd && data.urgency !== 2)
+            return;
+        // La que sale todavía está en el modelo: se va, y entra una nueva arriba.
+        if (i >= 0)
+            popups.setProperty(i, "key", -key);
+        _pop(key, data);
     }
 
     function _closed(key: int, reason: int) {
         delete _objects[key];
+        const e = _entryIndex(key);
+        if (e >= 0) {
+            history.setProperty(e, "live", false);
+            history.setProperty(e, "actions", "[]");
+            history.setProperty(e, "hasDefault", false);
+        }
         // La cerró la app, o la descartó Ferox: vista.
         if (reason !== NotificationCloseReason.Expired)
             _markRead(key);
@@ -246,8 +358,45 @@ Singleton {
     }
 
     function _markRead(key: int) {
-        if (history.some(e => e.key === key && !e.read))
-            history = history.map(e => e.key === key ? Object.assign({}, e, { read: true }) : e);
+        const i = _entryIndex(key);
+        if (i >= 0 && !history.get(i).read) {
+            history.setProperty(i, "read", true);
+            _recount();
+        }
+    }
+
+    function _recount() {
+        let u = 0, k = 0;
+        for (let i = 0; i < history.count; i++) {
+            const e = history.get(i);
+            if (e.gone)
+                continue;
+            k += 1;
+            if (!e.read)
+                u += 1;
+        }
+        unread = u;
+        kept = k;
+    }
+
+    // Las keys del historial que cumplen `test` (copiadas: el que llama
+    // puede tocar el modelo).
+    function _keys(test: var): var {
+        const out = [];
+        for (let i = 0; i < history.count; i++) {
+            const e = history.get(i);
+            if (test(e))
+                out.push(e.key);
+        }
+        return out;
+    }
+
+    function _entryIndex(key: int): int {
+        for (let i = 0; i < history.count; i++) {
+            if (history.get(i).key === key)
+                return i;
+        }
+        return -1;
     }
 
     function _indexOf(key: int): int {
@@ -264,7 +413,13 @@ Singleton {
         return Qt.formatDateTime(new Date(ms), "dd/MM HH:mm");
     }
     function historyText(): string {
-        return history.map(e => {
+        const list = [];
+        for (let i = 0; i < history.count; i++) {
+            const e = history.get(i);
+            if (!e.gone)
+                list.push(e);
+        }
+        return list.map(e => {
             const mark = e.read ? " " : "•";
             const urgent = e.urgency === 2 ? " [crítica]" : "";
             const body = e.body ? ` — ${e.body.replace(/\s*\n\s*/g, " ")}` : "";
@@ -277,7 +432,7 @@ Singleton {
             const p = popups.get(i);
             live.push(`${p.key}${p.leaving ? "(saliendo)" : ""}:${p.timeout}ms`);
         }
-        return `dnd=${dnd} aVista=${live.join(",") || "-"} historial=${history.length} sinLeer=${unread} recibidas=${received} mostradas=${shown} silenciadas=${suppressed}`;
+        return `dnd=${dnd} aVista=${live.join(",") || "-"} historial=${kept} sinLeer=${unread} panel=${panelOpen ? panelScreen : "off"} recibidas=${received} mostradas=${shown} silenciadas=${suppressed}`;
     }
 
     // SHELL_NOTIFS=0 (run.sh): sin servidor. Para una instancia de prueba
