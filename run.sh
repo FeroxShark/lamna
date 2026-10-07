@@ -125,7 +125,14 @@ export SHELL_BLOQUEO_PAM="${SHELL_BLOQUEO_PAM:-}"
 # vivo con `./run.sh ipc call bloqueo autolock false` (true lo reanuda).
 #   SHELL_AUTOLOCK_SEG=N   solo para una instancia de prueba: N segundos,
 #                pisa a SHELL_AUTOLOCK_MIN. Siempre con SHELL_BLOQUEO_PRUEBA.
-export SHELL_AUTOLOCK_MIN="${SHELL_AUTOLOCK_MIN:-30}"
+#   Una instancia de prueba (SHELL_ATAJOS=0 o SHELL_POWER_DRY=1) arranca con
+#   el autolock apagado si no se le pasa SHELL_AUTOLOCK_MIN: si no, bloquea la
+#   sesión real de Ferox por inactividad. La real (shell.service) sigue en 30.
+if [ "$SHELL_ATAJOS" = 0 ] || [ "$SHELL_POWER_DRY" = 1 ]; then
+    export SHELL_AUTOLOCK_MIN="${SHELL_AUTOLOCK_MIN:-0}"
+else
+    export SHELL_AUTOLOCK_MIN="${SHELL_AUTOLOCK_MIN:-30}"
+fi
 export SHELL_AUTOLOCK_SEG="${SHELL_AUTOLOCK_SEG:-0}"
 
 # Solo para diagnóstico, sin valor por defecto:
