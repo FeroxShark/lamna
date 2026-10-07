@@ -124,6 +124,19 @@ Singleton {
     // (0..1). 0 = sin borde.
     readonly property real stripBorder: 0.25
 
+    // Pantalla de bloqueo (bloqueo/BloqueoVista), provisorio hasta que lo
+    // vea Ferox. Hyprland no desenfoca las superficies del lock (no son
+    // capas: no hay layerrule), así que el vidrio del campo desenfoca el
+    // fondo en QML, una sola vez por imagen: lockBlur (0..1) de lockBlurMax
+    // px. lockDim oscurece el fondo entero para que el reloj se lea sobre un
+    // fondo claro.
+    readonly property real lockBlur: 1.0
+    readonly property int lockBlurMax: 48
+    readonly property color lockDim: alpha("#000000", 0.25)
+    // Puntos del campo de contraseña: diámetro y separación.
+    readonly property int lockDot: space.sm
+    readonly property int lockDotGap: space.sm
+
     // Borde interno de luz del vidrio y anillo de foco de teclado.
     readonly property int edgeWidth: 1
     readonly property int focusWidth: 2
@@ -161,6 +174,8 @@ Singleton {
         readonly property font body: root.font(13, root.weight.regular)
         readonly property font title: root.font(16, root.weight.semibold)
         readonly property font display: root.font(32, root.weight.semibold)
+        // El reloj grande de la pantalla de bloqueo (provisorio, lo ve Ferox).
+        readonly property font hero: root.font(96, root.weight.medium)
     }
 
     // --- Helpers ----------------------------------------------------------
