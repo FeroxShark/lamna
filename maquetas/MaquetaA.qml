@@ -878,6 +878,7 @@ MaquetaWindow {
             height: parent.height
             zoom: Theme.osdScale
             level: osdLevel.value
+            max: Services.Audio.volumeMax
             muted: osdMuted.value
         }
     }
