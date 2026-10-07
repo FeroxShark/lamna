@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import qs.motion
 import qs.services as Services
 
@@ -27,6 +28,8 @@ import qs.services as Services
 //                                             ventanas
 //     ./run.sh ipc call barra volumen         muestra el aviso de volumen como
 //                                             si el volumen hubiera cambiado
+//     ./run.sh ipc call barra asomar true     como Super apretada (y false:
+//                                             soltada): las barras se asoman
 //     ./run.sh ipc call barra status          el modo actual y el estado
 //
 // La barra es la misma en los tres monitores (pedido de Ferox 2026-10-07),
@@ -106,6 +109,54 @@ Singleton {
         }
     }
 
+    // Super apretada = las barras se asoman (decidido 2026-10-07): en los
+    // tres monitores la pastilla sale de lo replegado (la rayita, el carril)
+    // y muestra los workspaces y lo abierto, para ubicarse y navegar; al
+    // soltar vuelve. Después de Motion.peekDelayMs, así el toque de Super
+    // (F19, el launcher) no la hace parpadear. Llega por el atajo global
+    // `shell:asomar` (abajo) o por IPC (`barra asomar`).
+    //
+    // El atajo global y no dos `exec_cmd` (press y release): cada uno sería
+    // un proceso `qs ipc` aparte y en un toque rápido el del release puede
+    // llegar antes que el del press y dejarlas asomadas. El global viaja
+    // por Wayland, en orden, y Hyprland manda el release aunque en el medio
+    // se haya usado Super+tecla (un global no se "sombrea").
+    property bool peekHeld: false
+    property bool peeking: false
+    // Veces que se asomaron.
+    property int peeks: 0
+
+    function peek(on: bool) {
+        peekHeld = on;
+        if (!on) {
+            peekDelay.stop();
+            peeking = false;
+        } else if (!peeking && !peekDelay.running) {
+            peekDelay.start();
+        }
+    }
+    Timer {
+        id: peekDelay
+        interval: Motion.peekDelayMs
+        onTriggered: {
+            root.peeking = true;
+            root.peeks += 1;
+        }
+    }
+    // Un appid:nombre solo lo puede registrar un cliente (el segundo es un
+    // error de protocolo): la instancia de prueba va con SHELL_ATAJOS=0.
+    LazyLoader {
+        active: Quickshell.env("SHELL_ATAJOS") !== "0"
+
+        GlobalShortcut {
+            appid: "shell"
+            name: "asomar"
+            description: "Super apretada: las barras se asoman"
+            onPressed: root.peek(true)
+            onReleased: root.peek(false)
+        }
+    }
+
     function cover(name: string): bool {
         const v = { auto: -1, no: 0, si: 1, "sí": 1 }[name];
         if (v === undefined)
@@ -129,6 +180,6 @@ Singleton {
     }
 
     function describe(): string {
-        return `modo=${mode} repliegue=${collapseMode} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} avisos=${volumeShows} ${strip}`;
+        return `modo=${mode} repliegue=${collapseMode} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} avisos=${volumeShows} asomada=${peeking} super=${peekHeld} asomos=${peeks} ${strip}`;
     }
 }
