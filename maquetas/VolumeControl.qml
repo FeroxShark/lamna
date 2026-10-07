@@ -46,8 +46,15 @@ Item {
     }
     readonly property real dim: 1 - mutedFade.value * (1 - Theme.mutedOpacity)
 
+    // El resalte: el mismo aire a los dos lados del contenido (del parlante
+    // al número), no de la caja: el parlante tiene aire adentro de su botón
+    // y el número llega al borde (Ferox 2026-10-07: quedaba corrido).
     Rectangle {
-        anchors.fill: parent
+        readonly property real pad: Theme.space.xs
+
+        x: speaker.x + speaker.parent.x - pad
+        width: parent.width - x + pad
+        height: parent.height
         radius: height / 2
         color: Theme.hoverTint
         opacity: root.highlight
@@ -67,6 +74,7 @@ Item {
 
             // Los dos íconos se cruzan: nunca cambia de golpe.
             Icon {
+                id: speaker
                 anchors.centerIn: parent
                 name: "volume"
                 opacity: 1 - mutedFade.value
