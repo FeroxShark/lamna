@@ -2,6 +2,8 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.motion
+import qs.services as Services
 
 // Cómo convive la pastilla del monitor principal con las ventanas (pedido
 // de Ferox, 2026-10-06). Dos modos a la vez en el código, para elegir en
@@ -23,6 +25,8 @@ import Quickshell
 //                                             no, o auto): para probar el
 //                                             repliegue y la rayita sin mover
 //                                             ventanas
+//     ./run.sh ipc call barra volumen         muestra el aviso de volumen como
+//                                             si el volumen hubiera cambiado
 //     ./run.sh ipc call barra status          el modo actual y el estado
 //
 // La barra es la misma en los tres monitores (pedido de Ferox 2026-10-07),
@@ -74,6 +78,34 @@ Singleton {
     // medida, muestras).
     property string strip: ""
 
+    // El aviso de volumen (pedido de Ferox 2026-10-07): cada cambio del
+    // volumen o el mute de la salida por defecto (Services.Audio.adjusted)
+    // lo muestra en las pastillas de los tres monitores a la vez, en el
+    // lugar que ya tienen (ver VolumeOsd y MaquetaA), hasta
+    // Motion.osdHoldMs después del último cambio.
+    property bool volumeShown: false
+    // Veces que apareció (una racha de cambios cuenta una).
+    property int volumeShows: 0
+
+    function showVolume() {
+        if (!volumeShown)
+            volumeShows += 1;
+        volumeShown = true;
+        volumeHold.restart();
+    }
+    Timer {
+        id: volumeHold
+        interval: Motion.osdHoldMs
+        onTriggered: root.volumeShown = false
+    }
+    Connections {
+        target: Services.Audio
+
+        function onAdjusted() {
+            root.showVolume();
+        }
+    }
+
     function cover(name: string): bool {
         const v = { auto: -1, no: 0, si: 1, "sí": 1 }[name];
         if (v === undefined)
@@ -97,6 +129,6 @@ Singleton {
     }
 
     function describe(): string {
-        return `modo=${mode} repliegue=${collapseMode} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} ${strip}`;
+        return `modo=${mode} repliegue=${collapseMode} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} avisos=${volumeShows} ${strip}`;
     }
 }
