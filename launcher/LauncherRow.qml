@@ -6,18 +6,22 @@ import qs.theme
 import qs.ui
 
 // Una fila del launcher: ícono, nombre y nombre genérico. Las filas están
-// instanciadas de antemano (maxResults, fijas); cada una muestra el
-// resultado de su índice o se apaga con un fade si no hay. El último texto
-// se conserva mientras se apaga, así no cambia a vacío a mitad del fade.
+// instanciadas de antemano (una más que las visibles, fijas, y se reciclan
+// al scrollear); cada una muestra el resultado de su índice o se apaga con
+// un fade si no hay. El último texto se conserva mientras se apaga, así no
+// cambia a vacío a mitad del fade.
 Item {
     id: root
 
-    required property int index
+    // Índice del resultado que muestra (el que manda picked).
+    property int index: 0
     // Fila del índice de Applications, o null si no hay resultado acá.
     property var app: null
     property bool selected: false
     property real radius: Theme.radius.md
     property int pad: Theme.space.sm
+    // Tamaño del ícono: el texto arranca después de la columna del ícono.
+    property int iconSize: Theme.space.xl
 
     signal picked(int index)
 
@@ -63,7 +67,7 @@ Item {
 
                 x: root.pad
                 y: Math.round((parent.height - height) / 2)
-                implicitSize: Theme.space.xl
+                implicitSize: root.iconSize
                 asynchronous: true
                 source: root.shown ? Quickshell.iconPath(root.shown.icon, true) : ""
                 opacity: iconFade.value

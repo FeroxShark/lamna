@@ -13,6 +13,8 @@ import Quickshell.Io
 //
 //     ./run.sh ipc call launcher query firefox    escribe la consulta
 //     ./run.sh ipc call launcher down | up        mueve la selección
+//     ./run.sh ipc call launcher wheel 1          una muesca de ruedita (−1 = hacia abajo)
+//     ./run.sh ipc call launcher scroll 4         la lista arranca en la fila 4
 //     ./run.sh ipc call launcher enter            lanza la seleccionada
 //     ./run.sh ipc call launcher spam 10 3        10 toggles por segundo, 3 s
 Scope {
@@ -41,6 +43,14 @@ Scope {
         }
         function down(): string {
             Launcher.down();
+            return Launcher.describe();
+        }
+        function wheel(notches: real): string {
+            Launcher.wheel(notches);
+            return Launcher.describe();
+        }
+        function scroll(rows: real): string {
+            Launcher.scrollTo(rows);
             return Launcher.describe();
         }
         function enter(): string {
