@@ -6,9 +6,13 @@ import qs.motion
 import qs.theme
 
 // El color de la rayita (modo flotante de la pastilla, ver Barra): sólido, y
-// el que contraste con lo que tiene detrás. Oscuro (Theme.stripDark) sobre
-// una ventana clara, claro (Theme.stripLight) sobre una oscura, con una
-// transición `gentle` entre los dos.
+// el inverso continuo de lo que tiene detrás, como la barra de inicio del
+// iPhone (pedido de Ferox 2026-10-07): un gris entre Theme.stripDark y
+// Theme.stripLight, blanco sobre negro, oscuro sobre blanco, y sobre un gris
+// el que más contraste. Hay un lado (`light`, con histéresis) y adentro del
+// lado el gris sigue a la luminancia con una transición `gentle`. Además un
+// borde de 1 px del tono contrario, por adentro (Theme.stripBorder, 0 lo
+// apaga).
 //
 // Cómo mira qué hay detrás, mientras `active`:
 //
@@ -26,9 +30,12 @@ import qs.theme
 // (`stepMs`) porque la captura, la textura y la lectura son asíncronas y no
 // avisan: entre captureFrame y el frame siguiente no hay señal.
 //
-// Histéresis: pasa a clara cuando la luminancia baja de Theme.stripLumaLow y
-// a oscura cuando sube de Theme.stripLumaHigh. En el medio se queda como
-// está: un fondo gris no la hace parpadear.
+// El lado: pasa al claro cuando la luminancia baja de Theme.stripLumaLow y
+// al oscuro cuando sube de Theme.stripLumaHigh. En el medio se queda como
+// está: un fondo gris no la hace saltar de lado. El gris, adentro del lado,
+// es `grayFor(luma)`: 1 - luminancia, empujado hacia el extremo del lado
+// hasta quedar a Theme.stripContrast del fondo (un gris medio da casi el
+// extremo: el inverso solo sería el mismo gris, invisible).
 Item {
     id: root
 
@@ -38,15 +45,20 @@ Item {
     // Muestrea (la pastilla está replegada).
     property bool active: false
 
-    // true = rayita clara (fondo oscuro).
+    // true = del lado claro (fondo oscuro).
     property bool light: true
     // Última luminancia medida, 0..1 (-1 = todavía ninguna).
     property real luma: -1
+    // Gris destino de la rayita, 0 = stripDark, 1 = stripLight.
+    readonly property real gray: luma < 0 ? 1 : grayFor(luma, light)
     // Muestras tomadas, y lo que tardó la última de punta a punta (ms, de
     // captureFrame a la lectura).
     property int samples: 0
     property int lastMs: 0
     readonly property color color: Qt.rgba(root.mix(Theme.stripDark.r, Theme.stripLight.r), root.mix(Theme.stripDark.g, Theme.stripLight.g), root.mix(Theme.stripDark.b, Theme.stripLight.b), 1)
+    // El borde: el tono contrario, con el alfa de Theme.stripBorder.
+    readonly property color borderColor: Qt.rgba(root.mix(Theme.stripLight.r, Theme.stripDark.r), root.mix(Theme.stripLight.g, Theme.stripDark.g), root.mix(Theme.stripLight.b, Theme.stripDark.b), Theme.stripBorder)
+    readonly property int borderWidth: Theme.stripBorder > 0 ? Theme.edgeWidth : 0
     readonly property bool animating: tone.running
 
     // Píxeles de la lectura: pocos, que ya vienen promediados.
@@ -60,6 +72,14 @@ Item {
         return a + (b - a) * Math.max(0, Math.min(1, tone.value));
     }
 
+    // El gris (0..1) para una luminancia `l` del lado `lightSide`: el
+    // inverso, y nunca a menos de Theme.stripContrast del fondo.
+    function grayFor(l: real, lightSide: bool): real {
+        const inv = 1 - l;
+        const g = lightSide ? Math.max(inv, l + Theme.stripContrast) : Math.min(inv, l - Theme.stripContrast);
+        return Math.max(0, Math.min(1, g));
+    }
+
     // Vuelve a muestrear ya (las ventanas cambiaron). Si no está activo no
     // hace nada.
     function resample() {
@@ -68,7 +88,7 @@ Item {
     }
 
     function describe(): string {
-        return `rayita=${light ? "clara" : "oscura"} luminancia=${luma < 0 ? "-" : luma.toFixed(3)} muestras=${samples} muestreoMs=${lastMs} paso=${_step} captura=${shot.hasContent ? shot.sourceSize.width + "x" + shot.sourceSize.height : "no"}`;
+        return `rayita=${light ? "clara" : "oscura"} gris=${gray.toFixed(3)} tono=${tone.value.toFixed(3)} borde=${Theme.stripBorder} luminancia=${luma < 0 ? "-" : luma.toFixed(3)} muestras=${samples} muestreoMs=${lastMs} paso=${_step} captura=${shot.hasContent ? shot.sourceSize.width + "x" + shot.sourceSize.height : "no"}`;
     }
 
     width: 0
@@ -78,7 +98,7 @@ Item {
         id: tone
         objectName: "rayita.tono"
         token: Motion.gentle
-        to: root.light ? 1 : 0
+        to: root.gray
         fade: true
     }
 
@@ -165,7 +185,7 @@ Item {
         // La primera vez no hay nada que transicionar: arranca en el color
         // que corresponde.
         if (samples === 0)
-            tone.jump(light ? 1 : 0);
+            tone.jump(grayFor(l, light));
         samples += 1;
         lastMs = Date.now() - _t0;
         Debug.hasta("rayita.leer", t0, "");

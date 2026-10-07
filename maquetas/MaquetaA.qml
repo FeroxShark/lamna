@@ -150,7 +150,7 @@ MaquetaWindow {
     readonly property real cFade: Math.max(0, Math.min(1, Motion.reducedMotion ? collapseFade.value : cProgress))
     collapsedZone: edgeRect(restW, Theme.strip + edgeGap)
 
-    // El color de la rayita: sólido, el que contraste con lo que tiene
+    // El color de la rayita: sólido, el inverso continuo de lo que tiene
     // detrás. Muestrea la franja de la pastilla en reposo (debajo de la
     // rayita) solo mientras está replegada, y de nuevo cuando cambian las
     // ventanas del monitor.
@@ -490,7 +490,8 @@ MaquetaWindow {
         // ventana.
         material: root.mix(root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.panelFade), Theme.material.regular, root.cFade)
     }
-    // La rayita: color sólido sobre el vidrio, que aparece con el repliegue.
+    // La rayita: color sólido sobre el vidrio, que aparece con el repliegue,
+    // con un borde fino del tono contrario por adentro (Theme.stripBorder).
     Rectangle {
         x: bar.x
         y: bar.y
@@ -498,6 +499,8 @@ MaquetaWindow {
         height: bar.height
         radius: bar.radius
         color: stripTone.color
+        border.width: stripTone.borderWidth
+        border.color: stripTone.borderColor
         opacity: root.cFade
     }
 
