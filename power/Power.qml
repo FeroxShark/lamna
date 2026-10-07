@@ -115,7 +115,9 @@ Singleton {
     property Timer spammer: Timer {
         repeat: true
         onTriggered: {
-            root.toggle("");
+            // En la misma pastilla donde se abrió, no en la del monitor
+            // enfocado (abrir un panel ahí mueve el foco de Hyprland).
+            root.toggle(root.screenName);
             root.spamLeft -= 1;
             if (root.spamLeft > 0)
                 return;
