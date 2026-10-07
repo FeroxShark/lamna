@@ -102,6 +102,12 @@ export SHELL_AUDIO_SOURCE="${SHELL_AUDIO_SOURCE:-}"
 # `./run.sh ipc call grabacion audio` (vale desde la próxima grabación).
 export SHELL_GRABACION_AUDIO="${SHELL_GRABACION_AUDIO:-1}"
 
+# 0 = sin servidor de notificaciones (notifs/): no toma
+# org.freedesktop.Notifications en el bus. El nombre lo puede tener un solo
+# proceso: una instancia de prueba va con SHELL_NOTIFS=0 mientras el shell de
+# Ferox lo tenga (si no, lo pide igual y no lo consigue).
+export SHELL_NOTIFS="${SHELL_NOTIFS:-1}"
+
 # Pantalla de bloqueo (bloqueo/), solo para una instancia de prueba. Nunca en
 # el shell de Ferox:
 #   SHELL_BLOQUEO_PRUEBA=N   se desbloquea sola N segundos después de
