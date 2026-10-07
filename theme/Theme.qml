@@ -42,6 +42,9 @@ Singleton {
     readonly property color pressTint: alpha("#ffffff", tuning.feedback.press)
     // Riel de un Slider (la parte sin llenar).
     readonly property color track: alpha("#ffffff", tuning.feedback.track)
+    // Opacidad de un control silenciado (el slider y el número del volumen
+    // con el sistema en mute).
+    readonly property real mutedOpacity: tuning.feedback.muted
     // Relleno del workspace activo cuando tiene ventanas: el acento, pero
     // translúcido, así los íconos encima se leen.
     readonly property color activeFill: alpha(accent, tuning.feedback.active)
@@ -280,6 +283,7 @@ Singleton {
             property real press: 0.08
             property real track: 0.16
             property real active: 0.22
+            property real muted: 0.4
         }
         property JsonObject text: JsonObject {
             property real primary: 0.95

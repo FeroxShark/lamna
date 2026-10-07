@@ -341,9 +341,18 @@ Singleton {
     }
     function setMuted(on: bool) {
         muted = on;
+        mutes += 1;
         if (audio)
             audio.muted = on;
     }
+    // El click en el parlante de la pastilla: silencia o devuelve TODO lo que
+    // suena (la salida por defecto). Optimista: `muted` cambia en el acto y
+    // el nodo confirma por `pull()` cuando PipeWire avisa.
+    function toggleMuted() {
+        setMuted(!muted);
+    }
+    // Veces que se pidió un mute o unmute (para `status`).
+    property int mutes: 0
 
     // La ruedita: cada paso lleva a la siguiente marca de la grilla de
     // volumeStep (como el mixer viejo), así 0,47 sube a 0,50 y no a 0,52.
@@ -491,6 +500,6 @@ Singleton {
 
     function describe(): string {
         const list = sinks.map(s => `${s.name === defaultName ? "*" : ""}${s.name}(${labelOf(s)})`).join(" ");
-        return `salidas=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forzado=${forced || "-"} volumen=${volume.toFixed(2)} mute=${muted} fijadas=${pinned.length} ocultas=${hidden.length} config=${configured} guardadas=${saves} cambios=${sets} ultimo=${lastCommand || "-"} lista=[${list}]`;
+        return `salidas=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forzado=${forced || "-"} volumen=${volume.toFixed(2)} mute=${muted} mutes=${mutes} fijadas=${pinned.length} ocultas=${hidden.length} config=${configured} guardadas=${saves} cambios=${sets} ultimo=${lastCommand || "-"} lista=[${list}]`;
     }
 }

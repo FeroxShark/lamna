@@ -1,66 +1,101 @@
 import QtQuick
+import qs.motion
 import qs.theme
 import qs.ui
 
 // Volumen: ícono, slider y el número. No guarda el valor: avisa con `moved`.
 // Si el valor cambia desde afuera (la ruedita), el pulgar viaja hasta el lugar
-// nuevo y el número lo acompaña. Click derecho sobre el slider avisa con
-// `secondary`: la pastilla abre ahí el selector de salida (OutputPicker),
-// anclado a `sliderItem`.
+// nuevo y el número lo acompaña.
 //
-//     VolumeControl { value: algo.volume; onMoved: v => algo.volume = v }
-Row {
+// Click derecho en cualquier parte del control (del parlante al número) avisa
+// con `secondary`: la pastilla abre ahí el selector de salida (OutputPicker),
+// anclado a `sliderItem`. Click izquierdo en el parlante avisa con `mute`:
+// el sistema entero (la salida por defecto) se silencia o vuelve. Con `muted`
+// el parlante se tacha y el slider y el número se atenúan (Theme.mutedOpacity),
+// por resorte `snappy` con fade.
+//
+//     VolumeControl { value: algo.volume; muted: algo.muted; onMoved: v => algo.volume = v; onMute: algo.toggleMuted() }
+Item {
     id: root
 
     // De 0 a 1.
     property real value: 0
+    // El sistema está en silencio.
+    property bool muted: false
     // El slider, para anclarle un popup.
     readonly property alias sliderItem: slider
 
     signal moved(real value)
     signal secondary()
+    signal mute()
 
-    spacing: Theme.space.xs
+    implicitWidth: row.implicitWidth
+    implicitHeight: row.implicitHeight
 
-    Item {
-        width: Theme.hitTarget
-        height: Theme.hitTarget
-
-        Icon {
-            anchors.centerIn: parent
-            name: "volume"
-        }
+    Spring {
+        id: mutedFade
+        token: Motion.snappy
+        to: root.muted ? 1 : 0
+        fade: true
     }
-    Slider {
-        id: slider
+    readonly property real dim: 1 - mutedFade.value * (1 - Theme.mutedOpacity)
 
-        width: Theme.space.xxl * 3
-        value: root.value
-        onMoved: v => root.moved(v)
+    Row {
+        id: row
 
-        // El slider solo toma el botón izquierdo: el derecho pasa a esta
-        // capa, que está encima.
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.RightButton
-            onClicked: root.secondary()
+        spacing: Theme.space.xs
+
+        Pressable {
+            objectName: "mute"
+            width: Theme.hitTarget
+            height: Theme.hitTarget
+            radius: Theme.hitTarget / 2
+            onClicked: root.mute()
+
+            // Los dos íconos se cruzan: nunca cambia de golpe.
+            Icon {
+                anchors.centerIn: parent
+                name: "volume"
+                opacity: 1 - mutedFade.value
+            }
+            Icon {
+                anchors.centerIn: parent
+                name: "volumeOff"
+                opacity: mutedFade.value
+            }
         }
-    }
-    Text {
-        // Ancho reservado para el número más largo: no empuja a los vecinos.
-        width: Math.ceil(widest.advanceWidth)
-        height: Theme.hitTarget
-        horizontalAlignment: Text.AlignRight
-        verticalAlignment: Text.AlignVCenter
-        text: Math.round(slider.shownValue * 100)
-        font: Theme.type.label
-        color: Theme.textMuted
-        renderType: Theme.textRenderType
+        Slider {
+            id: slider
 
-        TextMetrics {
-            id: widest
+            width: Theme.space.xxl * 3
+            value: root.value
+            opacity: root.dim
+            onMoved: v => root.moved(v)
+        }
+        Text {
+            // Ancho reservado para el número más largo: no empuja a los vecinos.
+            width: Math.ceil(widest.advanceWidth)
+            height: Theme.hitTarget
+            horizontalAlignment: Text.AlignRight
+            verticalAlignment: Text.AlignVCenter
+            text: Math.round(slider.shownValue * 100)
             font: Theme.type.label
-            text: "100"
+            color: Theme.textMuted
+            opacity: root.dim
+            renderType: Theme.textRenderType
+
+            TextMetrics {
+                id: widest
+                font: Theme.type.label
+                text: "100"
+            }
         }
+    }
+    // El botón derecho, sobre todo el control. El Pressable del parlante y el
+    // slider solo toman el izquierdo, que pasa por esta capa sin tocarla.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        onClicked: root.secondary()
     }
 }
