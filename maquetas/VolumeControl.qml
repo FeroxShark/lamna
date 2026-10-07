@@ -16,14 +16,18 @@ import qs.ui
 // de volumen (Barra.volumeShown): un tinte detrás de todo el control cuando
 // el volumen cambia desde afuera (el teclado, el mixer) con la pastilla
 // revelada, y lo llenado del slider va hacia el color del nivel
-// (Theme.levelColor).
+// (Theme.levelColor). Con `max` por encima de 1 (Audio.volumeMax, 150 %)
+// el slider llega hasta ahí y el tramo que pasa de 100 % va de advertencia
+// (Slider.warnAbove); el riel no se alarga.
 //
 //     VolumeControl { value: algo.volume; muted: algo.muted; onMoved: v => algo.volume = v; onMute: algo.toggleMuted() }
 Item {
     id: root
 
-    // De 0 a 1.
+    // De 0 a `max`.
     property real value: 0
+    // Hasta dónde llega el slider (1 = 100 %).
+    property real max: 1
     // El sistema está en silencio.
     property bool muted: false
     // El resalte del aviso de volumen, ya por resorte.
@@ -89,6 +93,8 @@ Item {
             id: slider
 
             width: Theme.space.xxl * 3
+            to: root.max
+            warnAbove: root.max > 1 ? 1 : NaN
             value: root.value
             fill: Theme.mix(Theme.accent, Theme.levelColor(shownValue, mutedFade.value), root.highlight)
             opacity: root.dim
@@ -109,7 +115,7 @@ Item {
             TextMetrics {
                 id: widest
                 font: Theme.type.label
-                text: "100"
+                text: "150"
             }
         }
     }
