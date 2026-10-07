@@ -1,9 +1,9 @@
 import QtQuick
 import qs.theme
 
-// Vidrio esmerilado (SMOOTHNESS §6.1): tinte del material, grano fino y
-// estático (Theme.grain), borde interno de luz (más claro arriba, más tenue
-// abajo) y sombra grande y difusa.
+// Vidrio (SMOOTHNESS §6.1): tinte parejo del material, borde interno de luz
+// (más claro arriba, más tenue abajo) y sombra grande y difusa. Sin grano: el
+// esmerilado lo pone el blur de Hyprland.
 //
 //     Surface {
 //         material: Theme.material.thick
@@ -32,7 +32,6 @@ Item {
         readonly property real edgeWidth: Theme.edgeWidth
         readonly property real shadowBlur: Theme.shadowBlur
         readonly property real shadowOffset: Theme.shadowOffset
-        readonly property real grain: Theme.grain
         readonly property color tint: root.material
         readonly property color edgeTop: Theme.edgeTop
         readonly property color edgeBottom: Theme.edgeBottom

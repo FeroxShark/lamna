@@ -1,16 +1,18 @@
 #version 440
 
-// Vidrio de Surface (SMOOTHNESS §6.1) en un solo quad: tinte, grano, borde
+// Vidrio de Surface (SMOOTHNESS §6.1) en un solo quad: tinte parejo, borde
 // interno de luz y sombra. La sombra se recorta debajo del vidrio para que no
 // lo oscurezca: el alfa de adentro es exactamente el del material.
 //
-// El grano es el esmerilado: ruido fino, estático y por píxel, que se suma al
-// tinte. Sale de un hash entero de la posición del píxel dentro del vidrio,
-// así que no hay textura que cargar ni nada que cambie entre frames. Solo
-// mueve el color, no el alfa: la transparencia del material y el ignore_alpha
-// de Hyprland quedan como están. Y como es un sumando propio del vidrio y no
-// una mezcla con el fondo, se ve igual sobre un fondo claro que sobre uno
-// oscuro.
+// Sin grano: Ferox lo sacó (2026-10-06) porque ensuciaba el vidrio; el
+// esmerilado lo pone el blur de Hyprland, y el tinte queda liso.
+//
+// El borde del vidrio lleva un píxel de anti-aliasing (`cover`), que es una
+// rampa de alfa de 0 al alfa del material. Ojo: el `ignore_alpha` de la
+// layerrule de Hyprland corta el blur por alfa, así que los píxeles de la
+// rampa que quedan por debajo se componen sobre el fondo sin desenfocar y el
+// borde se ve con serrucho. Cuanto más bajo ese umbral respecto del material
+// más fino, más suave el borde (CLAUDE.md §8).
 //
 // Recompilar después de tocarlo:
 //     /usr/lib/qt6/bin/qsb --qt6 -o ui/shaders/glass.frag.qsb ui/shaders/glass.frag
@@ -28,25 +30,12 @@ layout(std140, binding = 0) uniform buf {
     float edgeWidth;
     float shadowBlur;
     float shadowOffset;
-    // Amplitud del grano: cada píxel del vidrio se aclara u oscurece hasta
-    // esta fracción de su alfa.
-    float grain;
     // Los colores llegan premultiplicados.
     vec4 tint;
     vec4 edgeTop;
     vec4 edgeBottom;
     vec4 shadowColor;
 };
-
-// Hash de un píxel, en [0, 1). Determinista: el mismo píxel da siempre el
-// mismo valor, por eso el grano es estático. Solo aritmética de float: Qt
-// elige la variante GLSL 100 del shader, que no tiene enteros sin signo ni
-// desplazamientos de bits.
-float hash(vec2 px) {
-    vec3 p3 = fract(vec3(floor(px).xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-}
 
 // Distancia con signo a un rectángulo redondeado centrado en el origen.
 float roundRect(vec2 p, vec2 halfSize, float r) {
@@ -66,11 +55,7 @@ void main() {
     float ring = cover - clamp(0.5 - d - edgeWidth, 0.0, 1.0);
     float down = clamp((p.y - margin) / (halfGlass.y * 2.0), 0.0, 1.0);
     vec4 edge = mix(edgeTop, edgeBottom, down) * ring;
-    // Grano: desplaza el color del tinte en ±grain·alfa, simétrico para no
-    // cambiar el promedio. Premultiplicado, el color no puede pasar el alfa.
-    float noise = (hash(p) - 0.5) * 2.0 * grain * tint.a;
-    vec4 frosted = vec4(clamp(tint.rgb + noise, 0.0, tint.a), tint.a);
-    vec4 glass = edge + frosted * cover * (1.0 - edge.a);
+    vec4 glass = edge + tint * cover * (1.0 - edge.a);
 
     // Sombra: el rectángulo del vidrio achicado y corrido hacia abajo por
     // shadowOffset, así el borde de abajo coincide y arriba casi no asoma.
