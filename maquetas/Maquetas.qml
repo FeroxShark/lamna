@@ -292,6 +292,12 @@ Scope {
             Barra.showVolume();
             return root.describeBarra();
         }
+        // El vistazo de la pastilla del principal, como si hubiera cambiado
+        // el workspace, sin tocar Hyprland.
+        function vistazo(): string {
+            loader.item?.a?.glance();
+            return root.describeBarra();
+        }
         function status(): string {
             return root.describeBarra();
         }
@@ -414,7 +420,7 @@ Scope {
             // borde (izquierdo, derecho y arriba), en píxeles lógicos, y si
             // está revelada o replegada.
             function describeLaterales(): string {
-                return pastillas.instances.filter(w => !w.main).map(w => `${w.screen.name}:${w.exclusiveZone}[ancho=${w.width} izq=${w.restRect.x.toFixed(1)} der=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} arriba=${w.restRect.y} pastilla=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)} revelada=${w.revealed} cubierta=${w.covered} replegada=${w.collapsed}]`).join(" ");
+                return pastillas.instances.filter(w => !w.main).map(w => `${w.screen.name}:${w.exclusiveZone}[ancho=${w.width} izq=${w.restRect.x.toFixed(1)} der=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} arriba=${w.restRect.y} pastilla=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)} revelada=${w.revealed} cubierta=${w.covered} replegada=${w.collapsed} vistazo=${w.glancing} vistazos=${w.glances}]`).join(" ");
             }
 
             // No se llama `fake`: adentro del delegate de Variants ese nombre
