@@ -52,6 +52,10 @@ Singleton {
                     generic: e.genericName,
                     comment: e.comment,
                     icon: e.icon,
+                    // Resuelto acá, al indexar: buscarlo en el tema cuesta
+                    // milisegundos la primera vez, y una fila del launcher
+                    // cambia de app en medio de un scroll.
+                    iconPath: Quickshell.iconPath(e.icon, true),
                     exec: exec,
                     nName: normalize(e.name),
                     nGeneric: normalize(e.genericName),

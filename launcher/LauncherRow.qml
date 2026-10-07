@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Widgets
 import qs.motion
 import qs.theme
@@ -69,7 +68,7 @@ Item {
                 y: Math.round((parent.height - height) / 2)
                 implicitSize: root.iconSize
                 asynchronous: true
-                source: root.shown ? Quickshell.iconPath(root.shown.icon, true) : ""
+                source: root.shown ? root.shown.iconPath : ""
                 opacity: iconFade.value
             }
             Text {
