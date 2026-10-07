@@ -75,13 +75,15 @@ PanelWindow {
     property bool extraAnimating: false
 
     // El mouse está en la zona, o se fue hace menos de Motion.lingerMs.
-    // El reveal dura lo mismo que el linger: al irse el mouse la pastilla se
-    // queda revelada esos ms y recién después se cierra, en el mismo tick en
-    // que la variante se repliega (la pastilla flotante) y la bandeja se
-    // pliega. Así el cierre es un solo movimiento, como la apertura, y no
-    // "se achica y después se mete" en dos fases (Ferox, 2026-10-07).
     property bool linger: false
-    readonly property bool revealed: shown && expands && !held && (hover.hovered || linger || pinned || picking)
+    // El reveal también espera el linger (la variante lo pide cuando, al
+    // irse el mouse, además se va a replegar: la pastilla flotante cubierta).
+    // Así el cierre y el repliegue salen en el mismo tick y son un solo
+    // movimiento, como la apertura, y no "se achica y después se mete" en
+    // dos fases (Ferox, 2026-10-07). Si no se va a replegar, cierra apenas
+    // se va el mouse, como siempre.
+    property bool lingers: false
+    readonly property bool revealed: shown && expands && !held && (hover.hovered || (lingers && linger) || pinned || picking)
     // 0 = reposo, 1 = revelada. Puede pasarse un poco de 1 por el rebote.
     readonly property real progress: reveal.value
     // El mismo progreso para opacidades y colores. Con reducedMotion lo que

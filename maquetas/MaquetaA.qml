@@ -43,7 +43,8 @@ import qs.services as Services
 //   la pastilla se repliega a una rayita pegada al borde de arriba; vuelve
 //   con el mouse sobre la rayita (la zona de input es solo esa), al abrir el
 //   launcher o cuando nada la cruza. Al irse el mouse sigue revelada
-//   Motion.lingerMs y entonces se cierra y se repliega a la vez.
+//   Motion.lingerMs y entonces se cierra y se repliega a la vez, en un solo
+//   movimiento.
 // - muesca: pegada arriba a Theme.notchGap, con menos aire adentro (el
 //   texto y los íconos miden lo mismo) y reserva exactamente su alto +
 //   notchGap, sin descontar gaps_out: ese se pone en 1 para este monitor en
@@ -110,8 +111,10 @@ MaquetaWindow {
     // la rayita sin mover ventanas.
     readonly property bool covered: flotante && (Barra.coveredOverride >= 0 ? Barra.coveredOverride > 0 : Services.Clients.covers(screen.name, Qt.rect(restRect.x - windowGap, restRect.y - windowGap, restRect.width + windowGap * 2, restRect.height + windowGap * 2)))
     // Se repliega cuando el mouse se fue hace más de Motion.lingerMs
-    // (`linger`, de MaquetaWindow): en ese mismo tick el reveal se cierra,
-    // así que el cierre y el repliegue son un solo movimiento.
+    // (`linger`, de MaquetaWindow). Cubierta, el reveal espera lo mismo
+    // (`lingers`): el cierre y el repliegue salen en el mismo tick y son un
+    // solo movimiento.
+    lingers: covered
     collapsed: shown && covered && !linger && !holding && !pinned && !pickerOn
     property int collapses: 0
 
