@@ -44,6 +44,7 @@ Item {
             icon: Services.Audio.iconFor(Services.Audio.defaultName)
             label: Services.Audio.defaultSink ? Services.Audio.labelOf(Services.Audio.defaultSink) : "Sin salida"
             value: Services.Audio.volume
+            max: Services.Audio.volumeMax
             muted: Services.Audio.muted
             onMoved: v => Services.Audio.setVolume(v)
             onWheel: steps => Services.Audio.nudgeVolume(steps)
