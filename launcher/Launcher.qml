@@ -2,15 +2,21 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import qs.debug
 import qs.motion
+import qs.power
 import qs.services as Services
 
 // Estado del launcher (buscador de apps, estilo Spotlight). La vista es
-// LauncherPanel, que vive adentro de la pastilla de la maqueta A del
-// monitor principal y la transforma; el IPC está en LauncherIpc.
+// LauncherPanel, que vive adentro de la pastilla de la maqueta A de cada
+// monitor y la transforma; el IPC está en LauncherIpc. Se abre en la
+// pastilla del monitor enfocado de Hyprland (con follow_mouse, donde está
+// el mouse), o en la que se pida. Hay una vista por monitor, pero el índice
+// de apps es uno solo (Services.Applications).
 //
-//     Launcher.toggle()        abre o cierra
+//     Launcher.toggle()        abre (en el monitor enfocado) o cierra
+//     Launcher.show("DP-2")    abre en la pastilla de ese monitor
 //     Launcher.query = "fire"  los resultados se recalculan solos
 //     Launcher.down() / up()   mueven la selección (y la lista la sigue)
 //     Launcher.wheel(notches)  la ruedita: desplaza la lista
@@ -24,6 +30,9 @@ Singleton {
     id: root
 
     property bool open: false
+    // Monitor donde está (o estuvo) abierto: la pastilla de ese monitor es
+    // la que se transforma. Se conserva al cerrar, así la salida se ve ahí.
+    property string screenName: ""
     property string query: ""
     property int selected: 0
     // Cuántas filas muestra la lista a la vez.
@@ -56,16 +65,23 @@ Singleton {
     onShownChanged: {
         if (shown !== open) {
             if (shown)
-                show();
+                show("");
             else
                 hide();
         }
     }
     onOpenChanged: shown = open
 
-    function show() {
+    // El monitor enfocado de Hyprland, o el principal si no se sabe.
+    function focusedOutput(): string {
+        return Hyprland.focusedMonitor?.name ?? (Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1");
+    }
+
+    function show(screen: string) {
         if (open)
             return;
+        Power.hide();
+        screenName = screen || focusedOutput();
         query = "";
         selected = 0;
         offset = 0;
@@ -75,11 +91,11 @@ Singleton {
     function hide() {
         open = false;
     }
-    function toggle() {
+    function toggle(screen: string) {
         if (open)
             hide();
         else
-            show();
+            show(screen);
     }
     function up() {
         if (results.length > 0)
@@ -128,7 +144,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `launcher=${open ? "on" : "off"} apps=${Services.Applications.count} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${current ? current.id : "-"} comando=${current ? Services.Applications.launchCommand(current).join(" ") : "-"} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} ultima=${lastLaunched || "-"}`;
+        return `launcher=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} apps=${Services.Applications.count} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${current ? current.id : "-"} comando=${current ? Services.Applications.launchCommand(current).join(" ") : "-"} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} ultima=${lastLaunched || "-"}`;
     }
 
     function _search() {
@@ -158,7 +174,7 @@ Singleton {
     property Timer spammer: Timer {
         repeat: true
         onTriggered: {
-            root.toggle();
+            root.toggle("");
             root.spamLeft -= 1;
             if (root.spamLeft > 0)
                 return;

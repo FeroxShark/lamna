@@ -44,6 +44,13 @@ Item {
 
     implicitHeight: fieldHeight + Math.max(0, listH.value)
 
+    // Al abrirse en esta pastilla el campo toma el teclado (el menú de
+    // apagado, en la misma ventana, lo pide igual cuando le toca).
+    onEnabledChanged: {
+        if (enabled)
+            field.forceActiveFocus();
+    }
+
     Spring {
         id: listH
         objectName: "launcher.lista"

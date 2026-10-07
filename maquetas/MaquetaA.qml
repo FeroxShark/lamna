@@ -4,6 +4,7 @@ import qs.motion
 import qs.theme
 import qs.ui
 import qs.launcher
+import qs.power
 import qs.services as Services
 
 // Maqueta A: píldora arriba que crece a barra, una por monitor.
@@ -21,12 +22,14 @@ import qs.services as Services
 // los workspaces. El alto es el mismo en todas, así la reserva es igual y
 // las ventanas quedan alineadas entre pantallas.
 //
-// En el principal, además, la pastilla es el launcher: al abrirlo
-// (Launcher.open) el mismo vidrio crece hacia abajo y a los costados hasta
-// ser el panel del buscador, y el reloj y los workspaces se apagan mientras
-// aparecen el campo y la lista; al cerrar vuelve a la pastilla. La ventana
-// ya tiene el alto del launcher abierto, así que abrir es solo mover
-// resortes.
+// En cualquier monitor, la pastilla es el launcher: al abrirlo
+// (Launcher.open, en el monitor que diga Launcher.screenName) el mismo
+// vidrio crece hacia abajo y a los costados hasta ser el panel del buscador,
+// y el reloj y los workspaces se apagan mientras aparecen el campo y la
+// lista; al cerrar vuelve a la pastilla. Lo mismo con el menú de apagado
+// (Power.open): la pastilla se transforma en las tres opciones. La ventana
+// ya tiene el alto del panel más alto desde el arranque, así que abrir es
+// solo mover resortes. Los dos no conviven: abrir uno cierra el otro.
 //
 // En el principal, además, la pastilla convive con las ventanas según el
 // modo de `Barra` (los laterales no cambian):
@@ -102,7 +105,7 @@ MaquetaWindow {
     readonly property bool covered: flotante && Services.Clients.covers(screen.name, Qt.rect(restRect.x - windowGap, restRect.y - windowGap, restRect.width + windowGap * 2, restRect.height + windowGap * 2))
     // El mouse está encima o se fue hace menos de Motion.lingerMs.
     property bool linger: false
-    collapsed: shown && covered && !linger && !launcherOn && !pinned
+    collapsed: shown && covered && !linger && !holding && !pinned
     property int collapses: 0
 
     onHoveredChanged: {
@@ -189,9 +192,11 @@ MaquetaWindow {
     property var wsOverride: null
     readonly property var ws: wsOverride ?? Services.Workspaces.of(root.screen.name)
 
-    // --- Launcher (solo en el principal) ----------------------------------
+    // --- Launcher y menú de apagado (en cualquier monitor) -----------------
 
-    readonly property bool launcherOn: main && shown && Launcher.open
+    // El launcher está (o estuvo) en esta pastilla.
+    readonly property bool launcherHere: Launcher.screenName === screen.name
+    readonly property bool launcherOn: shown && Launcher.open && launcherHere
     readonly property int launcherW: Theme.space.xxl * 18
     // 0 = pastilla, 1 = panel del launcher. Puede pasarse de 1 por el rebote.
     readonly property real lProgress: launcherSpring.value
@@ -210,26 +215,59 @@ MaquetaWindow {
         to: launcherSpring.to
         fade: true
     }
-    held: launcherOn
-    heldZone: edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight)
-    extraAnimating: launcherAnimating || collapseSpring.running || collapseFade.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running
+    // El menú de apagado está (o estuvo) en esta pastilla.
+    readonly property bool powerHere: Power.screenName === screen.name
+    readonly property bool powerOn: shown && Power.open && powerHere
+    readonly property int powerW: Theme.space.xxl * 7
+    // 0 = pastilla, 1 = menú de apagado.
+    readonly property real pProgress: powerSpring.value
+    readonly property real pFade: Math.max(0, Math.min(1, Motion.reducedMotion ? powerFade.value : pProgress))
+    readonly property bool powerAnimating: powerSpring.running || powerFade.running || powerPanel.animating
 
-    // Click afuera del launcher abierto: lo cierra (además de Esc). Mientras
-    // está abierto la ventana tiene el foco tomado; apretar fuera de ella lo
-    // suelta y eso es `cleared`. El grab se activa un `micro` después de
-    // abrir: pedido en el mismo frame que el teclado exclusivo, Hyprland lo
-    // limpiaba al instante (medido: con 0 ms se cierra solo, con `micro` no).
+    Spring {
+        id: powerSpring
+        objectName: "power"
+        token: root.powerOn ? Motion.smooth : Motion.smoothExit
+        to: root.powerOn ? 1 : 0
+    }
+    Spring {
+        id: powerFade
+        token: powerSpring.token
+        to: powerSpring.to
+        fade: true
+    }
+
+    // Algo tomó la pastilla (el launcher o el menú de apagado).
+    readonly property bool holding: launcherOn || powerOn
+    // 0 = pastilla, 1 = algún panel: lo que se apaga de la pastilla y lo
+    // que cambia de forma usa esto.
+    readonly property real panelFade: Math.max(lFade, pFade)
+    readonly property real restFade: (1 - lFade) * (1 - pFade)
+
+    held: holding
+    heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running
+
+    // Click afuera del launcher o del menú abierto: lo cierra (además de
+    // Esc). Mientras está abierto la ventana tiene el foco tomado; apretar
+    // fuera de ella lo suelta y eso es `cleared`. El grab se activa un
+    // `micro` después de abrir: pedido en el mismo frame que el teclado
+    // exclusivo, Hyprland lo limpiaba al instante (medido: con 0 ms se
+    // cierra solo, con `micro` no).
     Timer {
         id: grabDelay
         property bool armed: false
         interval: Motion.micro
-        onTriggered: armed = root.launcherOn
+        onTriggered: armed = root.holding
     }
-    onLauncherOnChanged: { if (launcherOn) grabDelay.restart(); else { grabDelay.stop(); grabDelay.armed = false; } }
+    onHoldingChanged: { if (holding) grabDelay.restart(); else { grabDelay.stop(); grabDelay.armed = false; } }
     HyprlandFocusGrab {
         windows: [root]
         active: grabDelay.armed
-        onCleared: Launcher.hide()
+        onCleared: {
+            Launcher.hide();
+            Power.hide();
+        }
     }
 
     // Le avisa al estado si hay algo moviéndose y mide el salto más grande
@@ -240,15 +278,30 @@ MaquetaWindow {
         target: Launcher
         property: "animating"
         value: root.launcherAnimating
-        when: root.main
+        when: root.launcherHere
     }
     FrameAnimation {
         property real last: 0
 
-        running: root.main && root.launcherAnimating
+        running: root.launcherHere && root.launcherAnimating
         onTriggered: {
             Launcher.maxStep = Math.max(Launcher.maxStep, Math.abs(root.lFade - last));
             last = root.lFade;
+        }
+    }
+    Binding {
+        target: Power
+        property: "animating"
+        value: root.powerAnimating
+        when: root.powerHere
+    }
+    FrameAnimation {
+        property real last: 0
+
+        running: root.powerHere && root.powerAnimating
+        onTriggered: {
+            Power.maxStep = Math.max(Power.maxStep, Math.abs(root.pFade - last));
+            last = root.pFade;
         }
     }
 
@@ -300,23 +353,24 @@ MaquetaWindow {
     // por frame). Lo que recibe input lo decide la máscara.
     anchors.left: true
     anchors.right: true
-    // El principal deja lugar al launcher abierto desde el arranque: cambiar
-    // el tamaño de la ventana al abrir sería un reconfigure del compositor.
-    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, main ? launcherPanel.maxHeight : 0) + Theme.shadowMargin)
+    // Deja lugar al panel más alto (launcher o apagado) desde el arranque:
+    // cambiar el tamaño de la ventana al abrir sería un reconfigure del
+    // compositor.
+    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, launcherPanel.maxHeight, powerPanel.maxHeight) + Theme.shadowMargin)
 
     Surface {
         id: bar
 
-        width: root.lerp(root.lerp(root.lerp(root.restW, root.openW, root.progress), root.launcherW, root.lProgress), root.restW, root.cProgress)
-        height: root.px(root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), root.stripH, root.cProgress))
-        // Revelada crece desde su borde izquierdo; el launcher va centrado.
-        x: root.px(root.lerp(root.lerp(root.restX, (root.width - root.launcherW) / 2, root.lProgress), root.restX, root.cProgress))
+        width: root.lerp(root.lerp(root.lerp(root.lerp(root.restW, root.openW, root.progress), root.launcherW, root.lProgress), root.powerW, root.pProgress), root.restW, root.cProgress)
+        height: root.px(root.lerp(root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress), root.stripH, root.cProgress))
+        // Revelada crece desde su borde izquierdo; los paneles van centrados.
+        x: root.px(root.lerp(root.lerp(root.lerp(root.restX, (root.width - root.launcherW) / 2, root.lProgress), (root.width - root.powerW) / 2, root.pProgress), root.restX, root.cProgress))
         y: root.px(root.lerp(root.fromEdge(edgeGapSpring.value, height), 0, root.cProgress))
-        // Pastilla: redonda. Launcher: el radio grande de los paneles.
-        radius: root.lerp(height / 2, Theme.radius.xl, root.lFade)
+        // Pastilla: redonda. Paneles: el radio grande.
+        radius: root.lerp(height / 2, Theme.radius.xl, root.panelFade)
         // La rayita va más densa que la pastilla: tiene que verse sobre una
         // ventana.
-        material: root.mix(root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.lFade), Theme.material.regular, root.cFade)
+        material: root.mix(root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.panelFade), Theme.material.regular, root.cFade)
     }
 
     // El launcher, centrado en el vidrio y recortado a él: el vidrio lo
@@ -327,7 +381,6 @@ MaquetaWindow {
         width: bar.width
         height: bar.height
         clip: true
-        visible: root.main
 
         LauncherPanel {
             id: launcherPanel
@@ -339,6 +392,26 @@ MaquetaWindow {
             radius: Theme.radius.xl
             opacity: root.lFade * root.lFade
             enabled: root.launcherOn
+        }
+    }
+
+    // El menú de apagado, igual que el launcher.
+    Item {
+        x: bar.x
+        y: bar.y
+        width: bar.width
+        height: bar.height
+        clip: true
+
+        PowerPanel {
+            id: powerPanel
+
+            x: Math.round((parent.width - width) / 2)
+            y: 0
+            width: root.powerW
+            radius: Theme.radius.xl
+            opacity: root.pFade * root.pFade
+            enabled: root.powerOn
         }
     }
 
@@ -364,6 +437,8 @@ MaquetaWindow {
             fake: root.fake
             x: Math.round(root.restX + root.restW + root.ext - root.pad - sideW.value) - uncover.x
             y: Math.round((uncover.height - height) / 2)
+            // El menú de apagado se abre en esta misma pastilla.
+            onPower: Power.show(root.screen.name)
         }
     }
 
@@ -373,8 +448,8 @@ MaquetaWindow {
 
         window: root
         visible: root.main
-        opacity: (1 - root.lFade) * (1 - root.cFade)
-        enabled: root.main && !root.launcherOn && !root.collapsed
+        opacity: root.restFade * (1 - root.cFade)
+        enabled: root.main && !root.holding && !root.collapsed
         x: root.px(root.restX + root.restPad)
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
@@ -387,8 +462,8 @@ MaquetaWindow {
         items: root.ws.shown
         current: root.ws.active
         onPicked: id => Services.Workspaces.goTo(id)
-        opacity: (1 - root.lFade) * (1 - root.cFade)
-        enabled: !root.launcherOn && !root.collapsed
+        opacity: root.restFade * (1 - root.cFade)
+        enabled: !root.holding && !root.collapsed
         x: root.px(root.restX + root.restPad + root.trayExt)
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
@@ -400,7 +475,7 @@ MaquetaWindow {
 
         fake: root.fake
         visible: root.main
-        opacity: (1 - root.lFade) * (1 - root.cFade)
+        opacity: root.restFade * (1 - root.cFade)
         width: implicitWidth
         height: implicitHeight
         x: root.px(workspaces.x + workspaces.width + root.wsGap)
