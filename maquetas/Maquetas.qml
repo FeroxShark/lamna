@@ -14,6 +14,7 @@ import qs.services as Services
 //     ./run.sh ipc call maqueta hover        la deja revelada sin mouse (o la suelta)
 //     ./run.sh ipc call maqueta spam 10 3    10 cambios de reveal por segundo, 3 s
 //     ./run.sh ipc call maqueta wsspam 10 3  10 cambios de workspace (de mentira) por segundo, 3 s
+//     ./run.sh ipc call maqueta bandeja      despliega o repliega la bandeja de la A
 //     ./run.sh ipc call maqueta reserve      reserva la franja sí / no
 //     ./run.sh ipc call maqueta status
 //     ./run.sh ipc call barra modo flotante  cómo convive la pastilla del principal
@@ -54,7 +55,7 @@ Scope {
     function describe(): string {
         if (!current)
             return `maqueta=off reserva=${reserve}`;
-        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.exclusiveZone} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).shown.map(s => `${s.id}:${s.windows.length}`))} activo=${Services.Workspaces.of(screen.name).active} bandeja=${JSON.stringify(SystemTray.items.values.map(t => t.id))} recargas=${HyprlandGaps.reloads}`;
+        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.exclusiveZone} ${variant === "a" ? loader.item.describeA() : ""} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).shown.map(s => `${s.id}:${s.windows.length}`))} activo=${Services.Workspaces.of(screen.name).active} vacios=${JSON.stringify(Services.Workspaces.of(screen.name).spare)} bandeja=${JSON.stringify(SystemTray.items.values.map(t => t.id))} recargas=${HyprlandGaps.reloads}`;
     }
 
     // El modo de la pastilla del principal y las ventanas que la cruzan.
@@ -111,6 +112,13 @@ Scope {
         }
         function reserve(): string {
             root.reserve = !root.reserve;
+            return root.describe();
+        }
+        // Despliega o repliega la bandeja de la A del principal.
+        function bandeja(): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            loader.item.toggleTray();
             return root.describe();
         }
         function status(): string {
@@ -191,6 +199,15 @@ Scope {
         Scope {
             function byName(name: string): MaquetaWindow {
                 return name === "a" ? a : name === "b" ? b : name === "c" ? c : null;
+            }
+            // La A del principal: dónde está el centro del reloj (y el del
+            // monitor), cuántos vacíos agregó el equilibrador, la pastilla
+            // que se ve y la bandeja.
+            function describeA(): string {
+                return `horaCentro=${a.clockCenter.toFixed(1)} centro=${a.cx.toFixed(1)} relleno=${a.fill} pastilla=${a.pillW.toFixed(1)} bandejaAbierta=${a.trayOpen} despliegues=${a.trayOpens}`;
+            }
+            function toggleTray() {
+                a.trayOpen = !a.trayOpen;
             }
             // Las pastillas de los otros monitores de la A, una por monitor:
             // lo reservado, el ancho de la pantalla y el hueco con cada

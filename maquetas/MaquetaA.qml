@@ -10,17 +10,21 @@ import qs.services as Services
 // Maqueta A: píldora arriba que crece a barra, una por monitor.
 //
 // En reposo, una píldora de vidrio fino pegada al borde de arriba, al
-// centro, con los workspaces de ese monitor (siempre los primeros del bloque
-// del monitor, con los íconos de las ventanas de cada uno; ver
-// services/Workspaces y Workspaces.qml). En el monitor principal lleva
-// además la bandeja del sistema a la izquierda (Tray) y la hora y la fecha a
-// la derecha, y al pasar el mouse el mismo vidrio se estira hacia la derecha
-// hasta ser una barra flotante, y se espesa; los controles (volumen y
-// apagado) ya están en su lugar y el vidrio los va descubriendo. El ancho en
-// reposo es el del contenido: un ícono de la bandeja o un workspace que
-// llega o se va lo cambia por resorte. En los laterales no se revela: solo
-// los workspaces. El alto es el mismo en todas, así la reserva es igual y
-// las ventanas quedan alineadas entre pantallas.
+// centro. En el monitor principal la hora y la fecha van en el centro exacto
+// del monitor (y de la pastilla), siempre: a su izquierda los workspaces de
+// ese monitor (el activo y los ocupados, con los íconos de las ventanas de
+// cada uno; ver services/Workspaces y Workspaces.qml) y a su derecha la
+// bandeja del sistema replegada en un botón (Tray). Al pasar el mouse el
+// mismo vidrio crece hacia los dos lados por igual y se espesa: a la
+// derecha descubre los controles (volumen y apagado), que ya están en su
+// lugar, y a la izquierda hace el mismo lugar. Los workspaces vacíos del
+// bloque del monitor son el equilibrador (pedido de Ferox 2026-10-07): si
+// el lado derecho es más ancho (la bandeja, o los controles revelados), se
+// agregan a la izquierda los vacíos de menor número que entren, en orden,
+// y lo que no llena una ranura entera queda como aire; así la hora no se
+// mueve. En los laterales no hay reloj ni bandeja: solo los workspaces, sin
+// reveal. El alto es el mismo en todas, así la reserva es igual y las
+// ventanas quedan alineadas entre pantallas.
 //
 // En cualquier monitor, la pastilla es el launcher: al abrirlo
 // (Launcher.open, en el monitor que diga Launcher.screenName) el mismo
@@ -191,6 +195,7 @@ MaquetaWindow {
     // wsspam de Maquetas); null = los de Hyprland.
     property var wsOverride: null
     readonly property var ws: wsOverride ?? Services.Workspaces.of(root.screen.name)
+    readonly property var wsSpare: ws.spare ?? []
 
     // --- Launcher y menú de apagado (en cualquier monitor) -----------------
 
@@ -246,7 +251,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating
 
     // Click afuera del launcher o del menú abierto: lo cierra (además de
     // Esc). Mientras está abierto la ventana tiene el foco tomado; apretar
@@ -324,20 +329,78 @@ MaquetaWindow {
         to: right.implicitWidth
     }
 
-    // La bandeja con su separación. Sin ítems no ocupa nada: la separación
-    // entra con el primer ícono, al ritmo del ancho de la bandeja.
-    readonly property real trayExt: main ? tray.implicitWidth + wsGap * Math.min(1, tray.implicitWidth / Theme.hitTarget) : 0
-    readonly property real restW: restPad * 2 + trayExt + workspaces.implicitWidth + (main ? wsGap + clockW.value : 0)
-    // Lo que la barra se estira hacia la derecha al revelarse: los controles
-    // con su aire. A la izquierda no crece: ahí ya está la bandeja.
-    readonly property real ext: main ? pad + sideW.value + gap - restPad : 0
-    readonly property real openW: restW + ext
+    // --- Geometría: todo alrededor del centro ----------------------------
+    //
+    // El centro del reloj es el centro del monitor. Cada lado tiene un ancho
+    // (medido desde ese centro) y la pastilla es simétrica: su mitad es el
+    // lado más ancho. Los destinos (sin resortes) deciden las zonas de
+    // input, la reserva y cuántos vacíos agrega el equilibrador; los
+    // resortes, lo que se ve.
+
+    readonly property real cx: width / 2
+    readonly property real clockHalf: main ? clock.implicitWidth / 2 : 0
+    // Ancho de los workspaces que hay que mostrar (activo y ocupados), destino.
+    readonly property real wsBaseW: {
+        let w = 0;
+        const list = ws.shown;
+        for (let i = 0; i < list.length; i++)
+            w += workspaces.slotWidth(list[i].windows.length);
+        return w;
+    }
+    // La bandeja con su separación (destino y animada). Sin ítems no ocupa
+    // nada: la separación entra con el botón, al ritmo de su ancho.
+    function trayExtOf(w: real): real {
+        return main ? w + wsGap * Math.min(1, w / Theme.hitTarget) : 0;
+    }
+    readonly property real trayExt: trayExtOf(tray.implicitWidth)
+    readonly property real trayTargetExt: trayExtOf(tray.targetWidth)
+    // Lado izquierdo sin equilibrar, destino: los workspaces con su aire.
+    readonly property real leftNeed: restPadTarget + wsBaseW + (main ? wsGap : 0)
+    // Lado derecho, destino, en reposo y revelada.
+    readonly property real rightRest: main ? trayTargetExt + restPadTarget : restPadTarget
+    readonly property real rightOpen: main ? trayTargetExt + gap + right.implicitWidth + pad : rightRest
+    // Vacíos que agrega el equilibrador a la izquierda: los que entren
+    // enteros en la diferencia, de los que haya.
+    function fillFor(rightW: real): int {
+        return Math.min(wsSpare.length, Math.max(0, Math.floor((rightW - leftNeed) / workspaces.slot)));
+    }
+    readonly property int restFill: fillFor(rightRest)
+    readonly property int openFill: fillFor(rightOpen)
+    readonly property int fill: revealed ? openFill : restFill
+    // Lo que ve la vista de workspaces: los que hay que mostrar más los
+    // vacíos del equilibrador, en orden numérico.
+    readonly property var wsItems: {
+        const list = ws.shown;
+        if (fill <= 0)
+            return list;
+        const out = list.slice();
+        for (let i = 0; i < fill; i++)
+            out.push({ id: wsSpare[i], windows: [] });
+        return out.sort((a, b) => a.id - b.id);
+    }
+    // Mitad de la pastilla, destino, en reposo y revelada.
+    readonly property real restHalf: main ? clockHalf + Math.max(leftNeed + restFill * workspaces.slot, rightRest) : restPadTarget + wsBaseW / 2
+    readonly property real openHalf: main ? clockHalf + Math.max(leftNeed + openFill * workspaces.slot, rightOpen) : restHalf
+    readonly property real restW: restHalf * 2
+    readonly property real openW: openHalf * 2
+    // Los lados animados: los resortes de cada pieza. La mitad que se ve es
+    // el lado más ancho, así la pastilla queda centrada en el reloj.
+    readonly property real leftAnim: main ? clockW.value / 2 + wsGap + workspaces.implicitWidth + restPad : workspaces.implicitWidth / 2 + restPad
+    readonly property real rightAnim: main ? clockW.value / 2 + trayExt + lerp(0, gap + sideW.value, progress) + lerp(restPad, pad, progress) : leftAnim
+    readonly property real pillHalf: Math.max(leftAnim, rightAnim)
+    readonly property real pillW: pillHalf * 2
+    // Centro del reloj en coordenadas del monitor, lo que se dibuja: para
+    // medir que no se mueve.
+    readonly property real clockCenter: clock.x + clock.width / 2
+    // La bandeja desplegada (para `maqueta bandeja` y `status`).
+    property alias trayOpen: tray.open
+    readonly property alias trayOpens: tray.opens
     // Un solo alto, en reposo y revelada, en todos los monitores: el del
     // reloj con su aire, y nunca menos que un control. En los laterales el
     // reloj no se ve pero se mide igual.
     readonly property real barH: Math.max(clockH.value + padV * 2, Theme.hitTarget)
     // Borde izquierdo de la píldora en reposo.
-    readonly property real restX: (width - restW) / 2
+    readonly property real restX: cx - restHalf
     // Lo que se ve de la pastilla con el repliegue: de la pastilla (o el
     // launcher) a la rayita, pegada al borde.
     readonly property real stripH: Theme.strip
@@ -346,7 +409,7 @@ MaquetaWindow {
     restExtent: Math.max(clock.implicitHeight + padVTarget * 2, Theme.hitTarget)
     openExtent: restExtent
     restZone: edgeRect(restW, edgeGap + barH)
-    openZone: edgeRectAt(restX - slack, openW + slack * 2, edgeGap + barH + slack)
+    openZone: edgeRect(openW + slack * 2, edgeGap + barH + slack)
 
     // De borde a borde: así la ventana no cambia de tamaño cada vez que
     // aparece o se va un workspace (eso es un reconfigure del compositor
@@ -361,10 +424,10 @@ MaquetaWindow {
     Surface {
         id: bar
 
-        width: root.lerp(root.lerp(root.lerp(root.lerp(root.restW, root.openW, root.progress), root.launcherW, root.lProgress), root.powerW, root.pProgress), root.restW, root.cProgress)
+        width: root.lerp(root.lerp(root.lerp(root.pillW, root.launcherW, root.lProgress), root.powerW, root.pProgress), root.restW, root.cProgress)
         height: root.px(root.lerp(root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress), root.stripH, root.cProgress))
-        // Revelada crece desde su borde izquierdo; los paneles van centrados.
-        x: root.px(root.lerp(root.lerp(root.lerp(root.restX, (root.width - root.launcherW) / 2, root.lProgress), (root.width - root.powerW) / 2, root.pProgress), root.restX, root.cProgress))
+        // Todo centrado: la pastilla, los paneles y la rayita.
+        x: root.px(root.cx - width / 2)
         y: root.px(root.lerp(root.fromEdge(edgeGapSpring.value, height), 0, root.cProgress))
         // Pastilla: redonda. Paneles: el radio grande.
         radius: root.lerp(height / 2, Theme.radius.xl, root.panelFade)
@@ -429,20 +492,22 @@ MaquetaWindow {
         enabled: root.revealed
         visible: root.main
 
-        // Los controles van en una caja de sideW pegada a la punta derecha
-        // de la barra.
+        // Los controles van a la derecha de la bandeja, a `gap`: el vidrio
+        // los descubre al crecer hacia ese lado.
         RightControls {
             id: right
 
             fake: root.fake
-            x: Math.round(root.restX + root.restW + root.ext - root.pad - sideW.value) - uncover.x
+            x: Math.round(root.cx + clockW.value / 2 + root.trayExt + root.gap) - uncover.x
             y: Math.round((uncover.height - height) / 2)
             // El menú de apagado se abre en esta misma pastilla.
             onPower: Power.show(root.screen.name)
         }
     }
 
-    // La bandeja del sistema, solo en el principal, en la punta izquierda.
+    // La bandeja del sistema, solo en el principal, a la derecha del reloj.
+    // Click afuera la repliega (el mismo mecanismo que el launcher: apretar
+    // fuera de la ventana suelta el foco tomado, y eso es `cleared`).
     Tray {
         id: tray
 
@@ -450,26 +515,35 @@ MaquetaWindow {
         visible: root.main
         opacity: root.restFade * (1 - root.cFade)
         enabled: root.main && !root.holding && !root.collapsed
-        x: root.px(root.restX + root.restPad)
+        blocked: !root.main || root.holding || root.collapsed
+        x: root.px(root.cx + clockW.value / 2 + root.trayExt - implicitWidth)
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
         height: implicitHeight
     }
+    HyprlandFocusGrab {
+        windows: [root]
+        active: tray.open
+        onCleared: tray.open = false
+    }
 
+    // Los workspaces, pegados al reloj por la izquierda (en los laterales,
+    // centrados).
     Workspaces {
         id: workspaces
 
-        items: root.ws.shown
+        items: root.wsItems
         current: root.ws.active
         onPicked: id => Services.Workspaces.goTo(id)
         opacity: root.restFade * (1 - root.cFade)
         enabled: !root.holding && !root.collapsed
-        x: root.px(root.restX + root.restPad + root.trayExt)
+        x: root.px(root.main ? root.cx - clockW.value / 2 - root.wsGap - width : root.cx - width / 2)
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
         height: implicitHeight
     }
 
+    // El reloj, en el centro exacto.
     Clock {
         id: clock
 
@@ -478,7 +552,7 @@ MaquetaWindow {
         opacity: root.restFade * (1 - root.cFade)
         width: implicitWidth
         height: implicitHeight
-        x: root.px(workspaces.x + workspaces.width + root.wsGap)
+        x: root.px(root.cx - clockW.value / 2)
         y: root.px(bar.y + (bar.height - height) / 2)
     }
 }

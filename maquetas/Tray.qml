@@ -43,7 +43,10 @@ Item {
     property int activations: 0
     property int menus: 0
     property int opens: 0
-    readonly property bool animating: buttonW.running || iconsW.running || widthSpring.running
+    // Replegada por la ventana (el launcher o el menú de apagado tomaron la
+    // pastilla, o se replegó a la rayita): se cierra y no se abre.
+    property bool blocked: false
+    readonly property bool animating: buttonW.running || iconsW.running
 
     // El ancho destino, sin resortes: el botón y, desplegada, los íconos.
     readonly property real targetWidth: (present ? slot : 0) + (open && present ? totalW : 0)
@@ -53,6 +56,10 @@ Item {
     onOpenChanged: {
         if (open)
             opens += 1;
+    }
+    onBlockedChanged: {
+        if (blocked)
+            open = false;
     }
     // Sin ítems no hay nada que desplegar.
     onPresentChanged: {
@@ -73,12 +80,13 @@ Item {
         to: root.present ? 1 : 0
         fade: true
     }
-    // Los íconos se descubren al desplegar: replegarse es una salida.
+    // Los íconos se descubren al desplegar: replegarse es una salida. Un
+    // ícono que llega o se va con la bandeja abierta mueve el mismo resorte.
     Spring {
         id: iconsW
         objectName: "tray.icons"
         token: root.open ? Motion.smooth : Motion.smoothExit
-        to: root.open && root.present ? widthSpring.value : 0
+        to: root.open && root.present ? root.totalW : 0
     }
     Spring {
         id: iconsFade
@@ -92,13 +100,6 @@ Item {
         token: root.open ? Motion.snappy : Motion.snappyExit
         to: root.open ? 1 : 0
     }
-    Spring {
-        id: widthSpring
-        objectName: "tray.width"
-        token: Motion.snappy
-        to: root.totalW
-    }
-
     // Una fila por ítem, en el orden en que llegaron. `icon` es una copia de
     // la ruta: la fila que se va la sigue dibujando sin el objeto.
     ListModel {
@@ -183,7 +184,7 @@ Item {
         padding: 0
         opacity: buttonFade.value
         scale: Motion.scaleAt(buttonFade.value)
-        enabled: root.present
+        enabled: root.present && !root.blocked
         visible: opacity > 0
         onClicked: root.open = !root.open
 
