@@ -212,10 +212,19 @@ MaquetaWindow {
 
     // Click afuera del launcher abierto: lo cierra (además de Esc). Mientras
     // está abierto la ventana tiene el foco tomado; apretar fuera de ella lo
-    // suelta y eso es `cleared`.
+    // suelta y eso es `cleared`. El grab se activa un `micro` después de
+    // abrir: pedido en el mismo frame que el teclado exclusivo, Hyprland lo
+    // limpiaba al instante (medido: con 0 ms se cierra solo, con `micro` no).
+    Timer {
+        id: grabDelay
+        property bool armed: false
+        interval: Motion.micro
+        onTriggered: armed = root.launcherOn
+    }
+    onLauncherOnChanged: { if (launcherOn) grabDelay.restart(); else { grabDelay.stop(); grabDelay.armed = false; } }
     HyprlandFocusGrab {
         windows: [root]
-        active: root.launcherOn
+        active: grabDelay.armed
         onCleared: Launcher.hide()
     }
 
