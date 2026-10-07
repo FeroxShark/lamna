@@ -19,3 +19,4 @@ OutputPicker 1.0 OutputPicker.qml
 singleton HyprlandGaps 1.0 HyprlandGaps.qml
 singleton Barra 1.0 Barra.qml
 StripTone 1.0 StripTone.qml
+Carril 1.0 Carril.qml
