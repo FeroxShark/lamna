@@ -26,7 +26,7 @@ import qs.services as Services
 // como aire; así la hora no se mueve. El alto es el mismo en todas, así la
 // reserva es igual y las ventanas quedan alineadas entre pantallas. `main`
 // es solo la del monitor principal: la que escribe el estado en `Barra` y
-// se anota en el checklist; lo que se ve es igual en las tres.
+// se anota en el checklist, y la única que tiene modo (abajo).
 //
 // En cualquier monitor, la pastilla es el launcher: al abrirlo
 // (Launcher.open, en el monitor que diga Launcher.screenName) el mismo
@@ -37,15 +37,17 @@ import qs.services as Services
 // ya tiene el alto del panel más alto desde el arranque, así que abrir es
 // solo mover resortes. Los dos no conviven: abrir uno cierra el otro.
 //
-// Además, la pastilla convive con las ventanas según el modo de `Barra`
-// (el mismo en los tres monitores):
+// En los laterales la pastilla siempre está a la vista y reserva su franja,
+// con gaps_out arriba y abajo: las ventanas empiezan debajo, nunca la cruzan
+// (Ferox, 2026-10-07). Sin repliegue ni vistazo; el hover y Super la revelan
+// igual. En el principal convive con las ventanas según el modo de `Barra`:
 //
 // - flotante: no reserva nada, las ventanas suben hasta arriba. Si alguna
 //   del workspace activo cruza la pastilla (Services.Clients, por eventos),
-//   la pastilla se repliega, igual en los tres monitores (Ferox,
-//   2026-10-07), según Barra.collapseMode: a la rayita de color sólido de
-//   StripTone, centrada entre el borde de arriba y las ventanas (`stripY`, por
-//   defecto), o a la pastilla compacta: el mismo vidrio, chico, con los
+//   la pastilla se repliega según Barra.collapseMode: a la rayita, el mismo
+//   vidrio de la pastilla hecho una línea, con su contorno suave, centrada
+//   entre el borde de arriba y las ventanas (`stripY`, por defecto), o a la
+//   pastilla compacta: el mismo vidrio, chico, con los
 //   workspaces del monitor y la hora con la fecha corta ("05:08 mié 7"); la
 //   hora sigue en el centro del monitor y los workspaces a su izquierda,
 //   así que la compacta no es simétrica. Vuelve con el mouse
@@ -72,7 +74,7 @@ import qs.services as Services
 // vuelve sola Motion.glanceHoldMs después del último cambio. Es el mismo
 // repliegue al revés, no un estado aparte.
 //
-// Super apretada (Barra.peeking): en los tres monitores la pastilla queda
+// Super apretada (Barra.peeking), sin espera: en los tres monitores la pastilla queda
 // revelada igual que con el mouse encima (`peeked`, el mismo `revealed` del
 // hover: mismo contenido, tamaño y resortes), saliendo de lo replegado si
 // hacía falta; al soltar vuelve, como al irse el mouse (Ferox, 2026-10-07).
@@ -89,12 +91,15 @@ MaquetaWindow {
     // el checklist. Lo que muestra es lo mismo en todas.
     property bool main: true
 
-    // --- Modo (el mismo en todos los monitores) ----------------------------
+    // --- Modo (solo el principal) --------------------------------------------
 
-    readonly property bool flotante: Barra.flotante
-    readonly property bool muesca: Barra.muesca
+    // Los laterales no tienen modo (Ferox, 2026-10-07): la pastilla siempre a
+    // la vista, reservando su franja, con gaps_out arriba y abajo (el mismo
+    // hueco que Hyprland deja entre ventanas y borde). No se repliegan.
+    readonly property bool flotante: main && Barra.flotante
+    readonly property bool muesca: main && Barra.muesca
 
-    edgeGap: muesca ? Theme.notchGap : Theme.space.xs
+    edgeGap: !main ? HyprlandGaps.at(edge) : muesca ? Theme.notchGap : Theme.space.xs
     windowGap: muesca ? 0 : edgeGap
     subtractGaps: !muesca
     reservable: !flotante
@@ -177,7 +182,7 @@ MaquetaWindow {
     // A qué se repliega: 0 = la pastilla compacta, 1 = la rayita (solo el
     // según Barra.collapseMode, en los tres monitores). Cambiarlo en vivo es
     // una transición, no un salto.
-    readonly property bool rayitaHere: Barra.rayita
+    readonly property bool rayitaHere: main && Barra.rayita
     Spring {
         id: stripMix
         objectName: "rayitaMix"
@@ -219,34 +224,6 @@ MaquetaWindow {
     // Cuánto de la compacta se ve (0 con la rayita).
     readonly property real compactFade: cFade * compactOn
     collapsedZone: rayitaHere ? edgeRect(restW, Math.max(stripY + stripH, HyprlandGaps.windowsAt(edge))) : edgeRectAt(compactTargetX, compactTargetW, edgeGap + compactTargetH)
-
-    // El color de la rayita: sólido, el inverso continuo de lo que tiene
-    // detrás. Muestrea lo que rodea a la rayita (pegada arriba, del ancho
-    // de la pastilla en reposo) solo mientras está replegada y quieta (a
-    // mitad del repliegue la captura vería la pastilla), y de nuevo cuando
-    // cambian las ventanas del monitor. Solo con Barra.rayita: la compacta
-    // es vidrio y no mira nada.
-    StripTone {
-        id: stripTone
-        screen: root.screen
-        strip: Qt.rect(root.restRect.x, root.stripY, root.restRect.width, root.stripH)
-        // El aviso de volumen la saca de la rayita (el vistazo): espera a que
-        // vuelva y se termine de achicar.
-        active: root.flotante && root.rayitaHere && root.collapsed && !collapseSpring.running && !stripMix.running && !Barra.volumeShown && !osdGrowSpring.running
-    }
-    Connections {
-        target: Services.Clients
-
-        function onByMonitorChanged() {
-            stripTone.resample();
-        }
-    }
-    Binding {
-        target: Barra
-        property: "strip"
-        value: stripTone.describe()
-        when: root.main
-    }
 
     Binding {
         target: Barra
@@ -316,6 +293,8 @@ MaquetaWindow {
     readonly property bool glancing: rayitaHere && (glanceShown || Barra.volumeShown)
 
     function glance() {
+        if (!rayitaHere)
+            return;
         if (!glanceShown)
             glances += 1;
         glanceShown = true;
@@ -468,7 +447,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || stripTone.animating || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -710,30 +689,15 @@ MaquetaWindow {
         y: root.px(root.lerp(root.fromEdge(edgeGapSpring.value, openH), root.collapsedY, root.cProgress))
         // Pastilla: redonda. Paneles: el radio grande.
         radius: root.lerp(height / 2, Theme.radius.xl, root.panelFade)
-        // La compacta es el mismo vidrio fino. La rayita va más densa: tiene
-        // que verse sobre una ventana.
-        material: root.mix(root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.panelFade), Theme.material.regular, root.cFade * root.stripOn)
-        // Que se ubique de un vistazo, sobre cualquier fondo: contorno del
-        // tono contrario y un brillo arriba. El aviso de volumen es este
-        // mismo vidrio crecido: lleva lo mismo.
+        // La compacta y la rayita son el mismo vidrio fino de la pastilla
+        // (Ferox, 2026-10-07: la rayita sólida, negra con borde blanco, no).
+        material: root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.panelFade)
+        // Que se ubique de un vistazo, sobre cualquier fondo: contorno suave
+        // del tono contrario y un brillo arriba. El aviso de volumen y la
+        // rayita son este mismo vidrio: llevan lo mismo.
         outline: Theme.outline
         sheen: Theme.sheen
     }
-    // La rayita: color sólido sobre el vidrio, que aparece con el repliegue,
-    // con un borde fino del tono contrario por adentro (Theme.stripBorder).
-    Rectangle {
-        x: bar.x
-        y: bar.y
-        width: bar.width
-        height: bar.height
-        radius: bar.radius
-        color: stripTone.color
-        border.width: stripTone.borderWidth
-        border.color: stripTone.borderColor
-        opacity: root.cFade * root.stripOn
-        visible: opacity > 0
-    }
-
     // El launcher, centrado en el vidrio y recortado a él: el vidrio lo
     // descubre al crecer.
     Item {
