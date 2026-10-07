@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.motion
+import qs.debug
 
 // El fondo de pantalla de un monitor: una capa background (namespace
 // fondo-shell, que a propósito no matchea ^shell-.*$: el blur de Hyprland
@@ -43,8 +44,24 @@ PanelWindow {
         right: true
     }
 
-    onWantedChanged: request(wanted)
+    // Un cambio a «todos» llega a los tres monitores en el mismo instante,
+    // y subir tres texturas de 8 MB en el mismo frame lo pasa de largo
+    // (medido: 11 ms). Cada monitor espera su lugar × staggerMs (§3.5), así
+    // las subidas caen en frames distintos; en el primero no se espera.
+    readonly property int place: Math.max(0, Quickshell.screens.indexOf(screen))
+    onWantedChanged: {
+        if (place === 0)
+            request(wanted);
+        else
+            stagger.restart();
+    }
     Component.onCompleted: request(wanted)
+
+    Timer {
+        id: stagger
+        interval: root.place * Motion.staggerMs
+        onTriggered: root.request(root.wanted)
+    }
 
     function request(path: string) {
         if (path === current)
@@ -63,10 +80,12 @@ PanelWindow {
     // La ranura de arriba ya tapa todo: las de abajo se sueltan, y el
     // archivo ya dice lo que mostraba el preview, así que ese se suelta.
     function settled(top: var) {
-        for (const s of slots) {
-            if (s !== top && s.path !== "")
-                s.release();
-        }
+        Debug.mide("fondo.soltar", () => {
+            for (const s of slots) {
+                if (s !== top && s.path !== "")
+                    s.release();
+            }
+        });
         changes += 1;
         if (pending !== "")
             request(pending);
@@ -117,7 +136,9 @@ PanelWindow {
             sourceSize: Qt.size(root.screen.width, root.screen.height)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            cache: false
+            // Compartido entre los tres monitores: una sola decodificación
+            // por archivo (misma url y sourceSize); la textura es de cada uno.
+            cache: true
             smooth: true
             mipmap: false
             onStatusChanged: {
