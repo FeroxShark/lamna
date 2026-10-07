@@ -111,6 +111,10 @@ Singleton {
     // Stagger en listas: los primeros staggerMax items escalonados, el resto junto.
     property int staggerMs: 20
     readonly property int staggerMax: 6
+    // Lo que algo revelado por hover espera después de que el mouse se va
+    // antes de esconderse (la pastilla flotante antes de replegarse). No
+    // sigue a speedScale: es espera, no movimiento.
+    readonly property int lingerMs: 400
 
     // --- Helpers ----------------------------------------------------------
 

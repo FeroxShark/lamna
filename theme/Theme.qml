@@ -81,6 +81,13 @@ Singleton {
     // Zona de click mínima en la barra (§4).
     readonly property int hitTarget: 32
 
+    // Modo "muesca" de la pastilla (maquetas/Barra): lo que la separa del
+    // borde de arriba y de la primera ventana. Un píxel: pegada, no apoyada.
+    readonly property int notchGap: 1
+    // Modo "flotante": alto de la rayita a la que se repliega la pastilla
+    // cuando una ventana la cruza.
+    readonly property int strip: space.xs
+
     // Borde interno de luz del vidrio y anillo de foco de teclado.
     readonly property int edgeWidth: 1
     readonly property int focusWidth: 2
