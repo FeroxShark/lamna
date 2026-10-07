@@ -39,6 +39,20 @@ Item {
     readonly property int fieldH: Theme.hitTarget + Theme.space.lg
     readonly property int fieldPad: Theme.space.xl
     readonly property int maxDots: Math.floor((fieldW - fieldPad * 2 + Theme.lockDotGap) / (Theme.lockDot + Theme.lockDotGap))
+    // Puntos prendidos. Uno nuevo entra con un pop (Theme.lockDotFrom → 1,
+    // `bouncy`) y el borrado sale al revés (`snappyExit`); el grupo se
+    // recentra con `smooth`. Si se van varios juntos (rechazo, Esc) salen en
+    // barrido de izquierda a derecha (Motion.stagger), mientras el campo se
+    // sacude.
+    readonly property int dotCount: Math.min(Bloqueo.buffer.length, maxDots)
+    property int _dotsOn: 0
+    onDotCountChanged: {
+        const n = dotCount;
+        const swept = _dotsOn - n > 1;
+        for (let i = Math.min(n, _dotsOn); i < Math.max(n, _dotsOn); i++)
+            dots.itemAt(i)?.show(i < n, swept ? Motion.stagger(i - n) : 0);
+        _dotsOn = n;
+    }
 
     // Entrada del fondo y del resto; el resto también sale al desbloquear.
     Spring {
@@ -249,33 +263,57 @@ Item {
             opacity: placeholder.value
         }
 
-        // Los puntos crecen desde la izquierda: uno nuevo no corre a los
-        // otros.
+        // Los puntos: uno por letra, centrados en el campo. Están creados
+        // desde el arranque (uno por lugar) y se prenden y apagan: así el
+        // que se borra puede salir animado. Ver dotCount.
+        Spring {
+            id: dotGroup
+            objectName: "bloqueo.puntos"
+            token: Motion.smooth
+            to: root.dotCount
+        }
         Repeater {
-            model: Math.min(Bloqueo.buffer.length, root.maxDots)
+            id: dots
+            model: root.withField ? root.maxDots : 0
 
             Rectangle {
                 id: dot
                 required property int index
+                property bool on: false
 
-                x: root.fieldPad + index * (Theme.lockDot + Theme.lockDotGap)
+                // Prende o apaga; un apagado con demora es parte del barrido.
+                function show(v: bool, delay: int) {
+                    sweep.stop();
+                    if (!v && delay > 0) {
+                        sweep.interval = delay;
+                        sweep.start();
+                    } else {
+                        on = v;
+                    }
+                }
+
+                x: root.fieldW / 2 + (index - (dotGroup.value - 1) / 2) * (Theme.lockDot + Theme.lockDotGap) - width / 2
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.lockDot
                 height: Theme.lockDot
                 radius: width / 2
                 color: Theme.text
-                opacity: dotIn.value * (1 - verifying.value * (1 - Theme.mutedOpacity))
-                scale: Motion.scaleAt(dotIn.value)
+                opacity: Math.max(0, Math.min(1, dotIn.value)) * (1 - verifying.value * (1 - Theme.mutedOpacity))
+                scale: Motion.reducedMotion ? 1 : Theme.lockDotFrom + (1 - Theme.lockDotFrom) * Math.max(0, dotIn.value)
 
                 Spring {
                     id: dotIn
-                    token: Motion.snappy
+                    token: dot.on ? Motion.bouncy : Motion.snappyExit
                     fade: true
-                    to: 0
-                    // Después del onCompleted del Spring, que fija el valor
-                    // inicial: así el punto entra animado.
-                    Component.onCompleted: Qt.callLater(() => to = 1)
+                    to: dot.on ? 1 : 0
                 }
+                Timer {
+                    id: sweep
+                    onTriggered: dot.on = false
+                }
+                // Si el campo aparece con algo escrito (cambió el monitor
+                // del campo), los puntos que ya estaban entran juntos.
+                Component.onCompleted: on = index < root._dotsOn
             }
         }
     }
