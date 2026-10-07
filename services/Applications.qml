@@ -91,6 +91,25 @@ Singleton {
         return app.iconPath;
     }
 
+    // Ícono de una ventana por su clase (class / initialClass de Hyprland, o
+    // el app id de Wayland): el .desktop que DesktopEntries le adivina
+    // (heuristicLookup: id, nombre, StartupWMClass) y, si no hay, un ícono
+    // genérico del tema. "" si el tema tampoco lo tiene (la vista dibuja un
+    // punto). Mismo costo que iconOf, misma caché: se resuelve una vez por
+    // clase y desde un handler, nunca desde un binding.
+    readonly property string genericIcon: "application-x-executable"
+    property var _classIcons: ({})
+    function iconForClass(klass: string): string {
+        if (_classIcons[klass] === undefined) {
+            _classIcons[klass] = Debug.mide("apps.iconoClase", () => {
+                const entry = klass !== "" ? DesktopEntries.heuristicLookup(klass) : null;
+                const name = entry?.icon || "";
+                return name !== "" ? Quickshell.iconPath(name, genericIcon) : Quickshell.iconPath(genericIcon, true);
+            });
+        }
+        return _classIcons[klass];
+    }
+
     // Íconos por tick del precalentado y cadencia. Un ícono frío puede
     // tardar 15 ms (la primera vez que se recorre un directorio del tema):
     // de a uno, y solo con todos los resortes quietos.
