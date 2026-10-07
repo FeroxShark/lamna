@@ -84,6 +84,8 @@ Singleton {
     readonly property int outlineWidth: 1
     // Brillo arriba del vidrio de la barra, que se apaga hacia abajo: le da cuerpo.
     readonly property color sheen: alpha(surfaceContrary, 0.07)
+    // El contorno de una notificación crítica (notifs/), en lugar de `outline`.
+    readonly property color criticalOutline: alpha(critical, 0.6)
 
     // --- Materiales (§6.1) ------------------------------------------------
 
