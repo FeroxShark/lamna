@@ -12,6 +12,7 @@ import qs.launcher
 //     ./run.sh ipc call notifs descartar        cierra las que están a la vista (quedan leídas)
 //     ./run.sh ipc call notifs leidas           marca todo leído sin listarlo
 //     ./run.sh ipc call notifs borrar           vacía el historial
+//     ./run.sh ipc call notifs simular app título cuerpo false   una de mentira (true = crítica), sin el bus
 //     ./run.sh ipc call notifs status
 Scope {
     IpcHandler {
@@ -44,6 +45,10 @@ Scope {
         }
         function borrar(): string {
             Notifs.clearHistory();
+            return Notifs.describe();
+        }
+        function simular(app: string, titulo: string, cuerpo: string, critica: bool): string {
+            Notifs.simulate(app, titulo, cuerpo, critica);
             return Notifs.describe();
         }
         function status(): string {
