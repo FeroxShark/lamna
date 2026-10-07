@@ -57,13 +57,20 @@ import qs.services as Services
 // cambiar el volumen o el mute de la salida por defecto, en el lugar que la
 // pastilla ya tiene y sin moverla. Sin revelar (en reposo o compacta), el
 // contenido se cruza con VolumeOsd (parlante, barra chica y número); la
-// rayita se vuelve la barra de nivel (lo lleno del color de la rayita, el
-// resto atenuado); revelada, el control de volumen se resalta. Sin revelar
-// (pastilla, compacta o rayita) el vidrio crece un 30 % (Theme.osdScale)
+// rayita sale del repliegue y se transforma en esa misma pastilla con
+// VolumeOsd, encima de las ventanas, y al terminar vuelve a ser rayita (el
+// vistazo, abajo); revelada, el control de volumen se resalta. Sin revelar
+// (pastilla o compacta) el vidrio crece un 30 % (Theme.osdScale)
 // hacia abajo y a los costados mientras dura: lo que tapa se queda en su
 // lugar (su alto sale de `bar.baseH`, sin el crecimiento), así la hora no se
 // mueve y vuelve al mismo píxel. Lo lleno va del color del nivel
 // (Theme.levelColor).
+//
+// El vistazo (pedido de Ferox 2026-10-07): con la rayita, al cambiar el
+// workspace activo de un monitor o al recibir el foco, la pastilla de ese
+// monitor sale del repliegue encima de las ventanas, mostrando dónde está, y
+// vuelve sola Motion.glanceHoldMs después del último cambio. Es el mismo
+// repliegue al revés, no un estado aparte.
 //
 // Super apretada (Barra.peeking): en los tres monitores la pastilla queda
 // revelada igual que con el mouse encima (`peeked`, el mismo `revealed` del
@@ -142,7 +149,8 @@ MaquetaWindow {
     // solo movimiento.
     // Super apretada (Barra.peeking) la revela y la saca del repliegue.
     lingers: covered
-    collapsed: shown && covered && !linger && !holding && !pinned && !pickerOn && !Barra.peeking
+    // El vistazo y el aviso de volumen (`glancing`) la sacan de la rayita.
+    collapsed: shown && covered && !linger && !holding && !pinned && !pickerOn && !Barra.peeking && !glancing
     property int collapses: 0
 
     onCollapsedChanged: {
@@ -222,7 +230,8 @@ MaquetaWindow {
         id: stripTone
         screen: root.screen
         strip: Qt.rect(root.restRect.x, root.stripY, root.restRect.width, root.stripH)
-        // Con el aviso la rayita crece sobre lo que mira: espera a que vuelva.
+        // El aviso de volumen la saca de la rayita (el vistazo): espera a que
+        // vuelva y se termine de achicar.
         active: root.flotante && root.rayitaHere && root.collapsed && !collapseSpring.running && !stripMix.running && !Barra.volumeShown && !osdGrowSpring.running
     }
     Connections {
@@ -288,6 +297,72 @@ MaquetaWindow {
         when: root.main
     }
 
+    // --- Vistazo (flotante, con la rayita) ---------------------------------
+
+    // Al cambiar el workspace activo de este monitor, o cuando este monitor
+    // recibe el foco, la rayita sale del repliegue: la pastilla en reposo
+    // encima de las ventanas ("total es sólo para mostrar", Ferox
+    // 2026-10-07), y vuelve sola Motion.glanceHoldMs después del último
+    // cambio. Con el aviso de volumen pasa lo mismo mientras dura, y la
+    // pastilla que sale es la de VolumeOsd: la rayita se transforma en el
+    // aviso. No es un estado aparte: es `collapsed` en false, así que el
+    // morph son los mismos resortes del repliegue (smooth al salir,
+    // smoothExit al volver) y el mouse o Super encima mandan (al irse, el
+    // linger de siempre). La compacta ya muestra los workspaces y el aviso:
+    // con ella no hace nada.
+    property bool glanceShown: false
+    // Veces que salió el vistazo (una racha de cambios cuenta una).
+    property int glances: 0
+    readonly property bool glancing: rayitaHere && (glanceShown || Barra.volumeShown)
+
+    function glance() {
+        if (!glanceShown)
+            glances += 1;
+        glanceShown = true;
+        glanceHold.restart();
+    }
+    Timer {
+        id: glanceHold
+        interval: Motion.glanceHoldMs
+        onTriggered: root.glanceShown = false
+    }
+    // El workspace activo de este monitor. Al arrancar (de -1 al real) no
+    // cuenta, ni el wsspam de Maquetas (`wsOverride`).
+    readonly property int wsActive: ws.active
+    property int wsSeen: -1
+    onWsActiveChanged: {
+        if (wsOverride !== null || wsActive <= 0)
+            return;
+        if (wsSeen > 0 && wsActive !== wsSeen)
+            glance();
+        wsSeen = wsActive;
+    }
+    // El foco pasó a este monitor desde otro (al arrancar no cuenta).
+    property string focusSeen: ""
+    Connections {
+        target: Hyprland
+
+        function onFocusedMonitorChanged() {
+            const name = Hyprland.focusedMonitor?.name ?? "";
+            if (root.focusSeen !== "" && name !== root.focusSeen && name === root.screen.name)
+                root.glance();
+            if (name !== "")
+                root.focusSeen = name;
+        }
+    }
+    Binding {
+        target: Barra
+        property: "glancing"
+        value: root.glancing
+        when: root.main
+    }
+    Binding {
+        target: Barra
+        property: "glances"
+        value: root.glances
+        when: root.main
+    }
+
     // Workspaces a mostrar. `wsOverride` reemplaza los reales (para el
     // wsspam de Maquetas); null = los de Hyprland.
     property var wsOverride: null
@@ -328,16 +403,16 @@ MaquetaWindow {
         to: Barra.volumeShown ? 1 : 0
     }
     readonly property real osdGrow: osdGrowSpring.value * (1 - fadeProgress)
-    // Cuántas veces el tamaño de la pastilla (o la compacta, o la rayita).
+    // Cuántas veces el tamaño de la pastilla (o la compacta).
     readonly property real grow: 1 + (Theme.osdScale - 1) * osdGrow
-    // Repartido según lo que se ve: la rayita, la pastilla sin revelar o el
-    // control de volumen revelado. Lo que tapa el aviso en la pastilla se
-    // apaga lo mismo que él se prende (crossfade).
-    readonly property real osdStrip: osd * cFade * stripOn
+    // Repartido según lo que se ve: la pastilla sin revelar (en reposo, la
+    // compacta o la que sale de la rayita) o el control de volumen revelado.
+    // La rayita no muestra el nivel: se transforma en la pastilla (vistazo).
     readonly property real osdPill: osd * (1 - fadeProgress) * (1 - cFade * (1 - compactOn))
-    readonly property real osdOut: 1 - osdPill
-    // La escala de la rayita: hasta 1, o hasta el nivel si lo pasa.
-    readonly property real osdRange: Math.max(1, osdLevel.value)
+    // Lo que tapa el aviso en la pastilla se apaga lo mismo que él se prende
+    // (crossfade). No depende del repliegue: al salir de la rayita, la hora
+    // y los workspaces no asoman mientras el aviso entra.
+    readonly property real osdOut: 1 - osd * (1 - fadeProgress)
 
     // --- Launcher y menú de apagado (en cualquier monitor) -----------------
 
@@ -650,31 +725,8 @@ MaquetaWindow {
         color: stripTone.color
         border.width: stripTone.borderWidth
         border.color: stripTone.borderColor
-        // Con el aviso de volumen es el resto de la barra de nivel: atenuada.
-        opacity: root.cFade * root.stripOn * (1 - root.osd * (1 - Theme.mutedOpacity))
+        opacity: root.cFade * root.stripOn
         visible: opacity > 0
-    }
-    // El aviso de volumen en la rayita: lo lleno es la misma rayita entera
-    // (misma forma y borde) del color del nivel (Theme.levelColor), recortada
-    // al nivel. Pasando 100 % la escala va hasta el nivel. Con mute, gris y
-    // atenuada.
-    Item {
-        x: bar.x
-        y: bar.y
-        width: bar.width * osdLevel.value / root.osdRange
-        height: bar.height
-        clip: true
-        opacity: root.osdStrip * (1 - osdMuted.value * (1 - Theme.mutedOpacity))
-        visible: opacity > 0
-
-        Rectangle {
-            width: bar.width
-            height: bar.height
-            radius: bar.radius
-            color: Theme.levelColor(osdLevel.value, osdMuted.value)
-            border.width: stripTone.borderWidth
-            border.color: stripTone.borderColor
-        }
     }
 
     // El launcher, centrado en el vidrio y recortado a él: el vidrio lo
