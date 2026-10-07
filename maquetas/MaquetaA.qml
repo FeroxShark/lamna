@@ -71,9 +71,10 @@ import qs.services as Services
 // modo (las ventanas bajan solo eso). Es su reposo, cubierta o no: vuelve a
 // la pastilla con el mouse encima (revelada) o con Super apretada.
 //
-// Super apretada (Barra.peeking): en los tres monitores la pastilla sale de
-// lo replegado (la rayita, la compacta o el carril) mientras dure, sin
-// revelar los controles; al soltar vuelve, como al irse el mouse.
+// Super apretada (Barra.peeking): en los tres monitores la pastilla queda
+// revelada igual que con el mouse encima (`peeked`, el mismo `revealed` del
+// hover: mismo contenido, tamaño y resortes), saliendo de lo replegado si
+// hacía falta; al soltar vuelve, como al irse el mouse (Ferox, 2026-10-07).
 //
 // - muesca: pegada arriba a Theme.notchGap, con menos aire adentro (el
 //   texto y los íconos miden lo mismo) y reserva exactamente su alto +
@@ -98,6 +99,7 @@ MaquetaWindow {
     reservable: !flotante
     // Los laterales reservan el carril, en cualquier modo.
     reserveExact: laneHere ? Theme.laneH : -1
+    peeked: Barra.peeking
 
     // El cambio de modo mueve la pastilla y le cambia el aire: por resorte,
     // como todo. Lo que reserva no se anima (sería un reconfigure del

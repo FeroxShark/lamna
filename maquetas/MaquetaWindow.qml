@@ -25,6 +25,9 @@ PanelWindow {
     property bool shown: false
     // Revelada aunque el mouse no esté: para probar por IPC.
     property bool pinned: false
+    // Revelada como con el mouse encima, sin mouse: Super apretada
+    // (Barra.peeking). Es el mismo estado que el hover, no uno aparte.
+    property bool peeked: false
     // Reserva la franja del elemento en reposo para que las ventanas no lo tapen.
     property bool reserve: true
     // Lo mismo, pero dicho por la variante: false = este elemento no reserva
@@ -109,7 +112,7 @@ PanelWindow {
     // dos fases (Ferox, 2026-10-07). Si no se va a replegar, cierra apenas
     // se va el mouse, como siempre.
     property bool lingers: false
-    readonly property bool revealed: shown && expands && !held && (hover.hovered || (lingers && linger) || pinned || picking)
+    readonly property bool revealed: shown && expands && !held && (hover.hovered || (lingers && linger) || pinned || picking || peeked)
     // 0 = reposo, 1 = revelada. Puede pasarse un poco de 1 por el rebote.
     readonly property real progress: reveal.value
     // El mismo progreso para opacidades y colores. Con reducedMotion lo que

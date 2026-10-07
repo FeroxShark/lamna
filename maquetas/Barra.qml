@@ -110,9 +110,9 @@ Singleton {
     }
 
     // Super apretada = las barras se asoman (decidido 2026-10-07): en los
-    // tres monitores la pastilla sale de lo replegado (la rayita, el carril)
-    // y muestra los workspaces y lo abierto, para ubicarse y navegar; al
-    // soltar vuelve. Después de Motion.peekDelayMs, así el toque de Super
+    // tres monitores la pastilla queda exactamente como con el mouse encima
+    // (el mismo `revealed` del hover, MaquetaWindow.peeked; Ferox,
+    // 2026-10-07), saliendo de la rayita si hacía falta; al soltar vuelve. Después de Motion.peekDelayMs, así el toque de Super
     // (F19, el launcher) no la hace parpadear. Llega por el atajo global
     // `shell:asomar` (abajo) o por IPC (`barra asomar`).
     //
