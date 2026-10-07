@@ -1,13 +1,15 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.launcher
 
 // IPC de las notificaciones:
 //
+//     ./run.sh ipc call notifs panel            abre o cierra el panel (en el monitor enfocado)
 //     ./run.sh ipc call notifs historial        las últimas (• = sin leer), y las marca leídas
-//     ./run.sh ipc call notifs dnd true|false   no molestar (el historial guarda igual)
+//     ./run.sh ipc call notifs dnd true|false   no molestar (pasan las críticas; el historial guarda igual)
 //     ./run.sh ipc call notifs alternarDnd      lo da vuelta (para un bind)
-//     ./run.sh ipc call notifs descartar        cierra las que están a la vista
+//     ./run.sh ipc call notifs descartar        cierra las que están a la vista (quedan leídas)
 //     ./run.sh ipc call notifs leidas           marca todo leído sin listarlo
 //     ./run.sh ipc call notifs borrar           vacía el historial
 //     ./run.sh ipc call notifs status
@@ -15,6 +17,10 @@ Scope {
     IpcHandler {
         target: "notifs"
 
+        function panel(): string {
+            Notifs.togglePanel(Launcher.focusedOutput());
+            return Notifs.describe();
+        }
         function historial(): string {
             const text = Notifs.historyText();
             Notifs.markRead();
