@@ -155,6 +155,8 @@ Singleton {
     // Puntos del campo de contraseña: diámetro y separación.
     readonly property int lockDot: space.sm
     readonly property int lockDotGap: space.sm
+    // Escala de la que nace un punto nuevo (y a la que vuelve al borrarse).
+    readonly property real lockDotFrom: 0.2
 
     // Borde interno de luz del vidrio y anillo de foco de teclado.
     readonly property int edgeWidth: 1
