@@ -83,7 +83,6 @@ MaquetaWindow {
         RightControls {
             id: right
 
-            fake: root.fake
             x: root.pad
             y: root.pad
         }

@@ -9,8 +9,10 @@ import qs.theme
 Shape {
     id: root
 
-    // "power", "restart", "logout", "volume", "apps" o "chevron" (hacia
-    // arriba: el botón que despliega la bandeja).
+    // "power", "restart", "logout", "volume", "apps", "chevron" (hacia
+    // arriba: el botón que despliega la bandeja), y los del selector de
+    // salida: "check", "pencil", "pin", "eye", "eyeOff", "headphones",
+    // "speaker" y "monitor".
     property string name
     property color color: Theme.text
 
@@ -24,8 +26,20 @@ Shape {
         logout: "M 6 14 H 3.33 A 1.33 1.33 0 0 1 2 12.67 V 3.33 A 1.33 1.33 0 0 1 3.33 2 H 6 M 10.67 11.33 L 14 8 L 10.67 4.67 M 14 8 H 6",
         volume: "M 2 6.25 H 4.5 L 8 3.25 V 12.75 L 4.5 9.75 H 2 Z M 10.5 5.75 A 3 3 0 0 1 10.5 10.25 M 12.25 3.75 A 5.5 5.5 0 0 1 12.25 12.25",
         apps: _square(2.25, 2.25) + _square(9.25, 2.25) + _square(2.25, 9.25) + _square(9.25, 9.25),
-        chevron: "M 4.5 10 L 8 6.5 L 11.5 10"
+        chevron: "M 4.5 10 L 8 6.5 L 11.5 10",
+        check: "M 3.5 8.25 L 6.75 11.5 L 12.5 4.75",
+        pencil: "M 2.75 13.25 L 3.5 10.25 L 11 2.75 L 13.25 5 L 5.75 12.5 Z M 9.5 4.25 L 11.75 6.5",
+        pin: "M 9.75 2.25 L 13.75 6.25 L 11.25 7 L 9 9.25 L 8.75 12.25 L 3.75 7.25 L 6.75 7 L 9 4.75 Z M 2.25 13.75 L 5.5 10.5",
+        eye: _eye(),
+        eyeOff: _eye() + "M 2.75 2.75 L 13.25 13.25",
+        headphones: "M 2.5 11.5 V 8 A 5.5 5.5 0 0 1 13.5 8 V 11.5 M 2.5 9.5 H 4.75 V 13.25 H 2.5 Z M 11.25 9.5 H 13.5 V 13.25 H 11.25 Z",
+        speaker: "M 4.25 2 H 11.75 V 14 H 4.25 Z M 8 7 A 2.5 2.5 0 1 0 8 12 A 2.5 2.5 0 1 0 8 7 M 8 4.25 A 0.6 0.6 0 1 0 8 5.45 A 0.6 0.6 0 1 0 8 4.25",
+        monitor: "M 2 3 H 14 V 11 H 2 Z M 8 11 V 13.5 M 5 13.5 H 11"
     })
+
+    function _eye(): string {
+        return "M 1.5 8 C 3.5 4.5 5.5 3.25 8 3.25 C 10.5 3.25 12.5 4.5 14.5 8 C 12.5 11.5 10.5 12.75 8 12.75 C 5.5 12.75 3.5 11.5 1.5 8 Z M 8 10.25 A 2.25 2.25 0 1 0 8 5.75 A 2.25 2.25 0 1 0 8 10.25 ";
+    }
 
     // Cuadrado redondeado de la grilla de "apps".
     function _square(x: real, y: real): string {

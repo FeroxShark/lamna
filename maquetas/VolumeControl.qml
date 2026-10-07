@@ -4,7 +4,9 @@ import qs.ui
 
 // Volumen: ícono, slider y el número. No guarda el valor: avisa con `moved`.
 // Si el valor cambia desde afuera (la ruedita), el pulgar viaja hasta el lugar
-// nuevo y el número lo acompaña.
+// nuevo y el número lo acompaña. Click derecho sobre el slider avisa con
+// `secondary`: la pastilla abre ahí el selector de salida (OutputPicker),
+// anclado a `sliderItem`.
 //
 //     VolumeControl { value: algo.volume; onMoved: v => algo.volume = v }
 Row {
@@ -12,8 +14,11 @@ Row {
 
     // De 0 a 1.
     property real value: 0
+    // El slider, para anclarle un popup.
+    readonly property alias sliderItem: slider
 
     signal moved(real value)
+    signal secondary()
 
     spacing: Theme.space.xs
 
@@ -32,6 +37,14 @@ Row {
         width: Theme.space.xxl * 3
         value: root.value
         onMoved: v => root.moved(v)
+
+        // El slider solo toma el botón izquierdo: el derecho pasa a esta
+        // capa, que está encima.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.RightButton
+            onClicked: root.secondary()
+        }
     }
     Text {
         // Ancho reservado para el número más largo: no empuja a los vecinos.

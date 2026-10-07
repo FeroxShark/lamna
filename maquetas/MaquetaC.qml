@@ -115,9 +115,7 @@ MaquetaWindow {
                 fake: root.fake
                 output: root.screen.name
             }
-            RightControls {
-                fake: root.fake
-            }
+            RightControls {}
         }
     }
 }

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.motion
 import qs.theme
+import qs.services as Services
 
 // Ventana de una maqueta del elemento siempre visible (CLAUDE.md §6, Fase 3).
 // Las tres variantes heredan de acá: la ventana, la zona que recibe el mouse,
@@ -63,11 +64,17 @@ PanelWindow {
     // que es chica para no taparle los clicks al resto del borde.
     property bool collapsed: false
     property rect collapsedZone
+    // Un popup nacido de la pastilla revelada está abierto (el selector de
+    // salida): sigue revelada aunque el mouse se vaya al popup, la zona de
+    // input es `pickZone` (la pastilla más el popup) y la ventana pide el
+    // teclado a demanda, como con `held`.
+    property bool picking: false
+    property rect pickZone
     // Resortes propios de la variante que también cuentan como animación
     // (para alinear al píxel solo cuando todo está quieto).
     property bool extraAnimating: false
 
-    readonly property bool revealed: shown && expands && !held && (hover.hovered || pinned)
+    readonly property bool revealed: shown && expands && !held && (hover.hovered || pinned || picking)
     // 0 = reposo, 1 = revelada. Puede pasarse un poco de 1 por el rebote.
     readonly property real progress: reveal.value
     // El mismo progreso para opacidades y colores. Con reducedMotion lo que
@@ -138,7 +145,7 @@ PanelWindow {
     }
     WlrLayershell.namespace: "shell-maqueta"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: held ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: held || picking ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     anchors.top: top
     anchors.bottom: !top
 
@@ -179,13 +186,13 @@ PanelWindow {
         WheelHandler {
             enabled: !root.held
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: event => root.fake.nudgeVolume(event.angleDelta.y / 120)
+            onWheel: event => Services.Audio.nudgeVolume(event.angleDelta.y / 120)
         }
 
         Item {
             id: zone
 
-            readonly property rect r: root.held ? root.heldZone : root.revealed ? root.openZone : root.collapsed ? root.collapsedZone : root.restZone
+            readonly property rect r: root.held ? root.heldZone : root.picking ? root.pickZone : root.revealed ? root.openZone : root.collapsed ? root.collapsedZone : root.restZone
 
             x: r.x
             y: r.y
