@@ -81,6 +81,10 @@ export SHELL_FONDO_CONFIG="${SHELL_FONDO_CONFIG:-}"
 
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
+#   CLIPHIST_DB_PATH=/tmp/cliphist-prueba/db   la base de cliphist que usa el
+#                portapapeles (portapapeles/): la leen los procesos de
+#                cliphist que lanza el shell. Una instancia de prueba la
+#                apunta a otro lado para no tocar el historial de Ferox.
 
 if [[ "${1:-}" == checklist ]]; then
     exec "$repo/debug/checklist.sh"

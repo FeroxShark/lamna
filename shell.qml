@@ -10,6 +10,7 @@ import qs.launcher
 import qs.power
 import qs.mixer
 import qs.fondo
+import qs.portapapeles
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
@@ -74,6 +75,18 @@ ShellRoot {
         }
     }
     FondoIpc {}
+
+    // Historial del portapapeles (ipc call portapapeles alternar, Super+V):
+    // una capa por monitor, mapeada desde el arranque, se abre en el enfocado.
+    Variants {
+        model: Quickshell.screens
+
+        PortapapelesWindow {
+            required property ShellScreen modelData
+            screen: modelData
+        }
+    }
+    PortapapelesIpc {}
 
     LazyLoader {
         active: Quickshell.env("SHELL_DEMO") === "1"
