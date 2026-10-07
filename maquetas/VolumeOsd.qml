@@ -26,7 +26,7 @@ Item {
     // 0 = sonando, 1 = en mute (por resorte, con fade).
     property real muted: 0
     // Cuántas veces más grande se dibuja todo.
-    property int zoom: 1
+    property real zoom: 1
     // Lo más larga que puede ser la barra: en una pastilla ancha no se
     // estira de punta a punta.
     readonly property real maxBarWidth: Theme.space.xxl * 3 * zoom
@@ -34,8 +34,8 @@ Item {
     readonly property real range: Math.max(1, level)
     readonly property real dim: 1 - muted * (1 - Theme.mutedOpacity)
     readonly property color fill: Theme.levelColor(level, muted)
-    readonly property int spacing: Theme.space.sm * zoom
-    readonly property font numberFont: Theme.font(Theme.type.label.pixelSize * zoom, Theme.type.label.weight)
+    readonly property int spacing: Math.round(Theme.space.sm * zoom)
+    readonly property font numberFont: Theme.font(Math.round(Theme.type.label.pixelSize * zoom), Theme.type.label.weight)
     // Ancho reservado para el número más largo: no corre la barra.
     readonly property real numberW: Math.ceil(widest.advanceWidth)
     readonly property real iconW: on.box * zoom
