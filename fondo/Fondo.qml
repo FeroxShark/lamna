@@ -22,6 +22,7 @@ import Quickshell.Io
 //     Fondo.poner(ruta, "todos")         la aplica a todos (y borra las propias)
 //     Fondo.poner(ruta, "HDMI-A-1")      solo a ese monitor
 //     Fondo.preview("HDMI-A-1", ruta)    la muestra ahí sin escribir nada
+//     Fondo.previewAll(ruta)             la muestra en todos (lo que haría «todos»)
 //     Fondo.clearPreviews()              vuelve a lo que dicen los archivos
 Singleton {
     id: root
@@ -80,6 +81,26 @@ Singleton {
             return;
         const p = Object.assign({}, previews);
         p[output] = path;
+        previews = p;
+    }
+    // Un preview en cada monitor, en una sola asignación (un cambio de
+    // `previews`, no uno por salida). Si ya mostraban esa, no hace nada.
+    function previewAll(path: string) {
+        const outs = Quickshell.screens.map(s => s.name);
+        if (outs.every(o => previews[o] === path))
+            return;
+        const p = {};
+        for (const o of outs)
+            p[o] = path;
+        previews = p;
+    }
+    // Suelta los previews de todos los monitores salvo ese.
+    function clearPreviewsExcept(output: string) {
+        if (Object.keys(previews).every(o => o === output))
+            return;
+        const p = {};
+        if (output in previews)
+            p[output] = previews[output];
         previews = p;
     }
     function clearPreview(output: string) {
