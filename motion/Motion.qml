@@ -122,11 +122,6 @@ Singleton {
     // color de la rayita (maquetas/StripTone). Lento a propósito: es
     // muestreo, no movimiento, y tampoco sigue a speedScale.
     readonly property int stripSampleMs: 500
-    // Lo que Super tiene que estar apretada antes de que las barras se
-    // asomen (maquetas/Barra): el mismo overload_tap_timeout de keyd, así
-    // un toque (el launcher, F19) no las hace parpadear. Espera, no
-    // movimiento: no sigue a speedScale.
-    readonly property int peekDelayMs: 200
     // Lo que el aviso de volumen de la barra (maquetas/VolumeOsd) queda a la
     // vista después del último cambio: cada cambio lo vuelve a contar desde
     // cero. Espera, no movimiento: no sigue a speedScale.
