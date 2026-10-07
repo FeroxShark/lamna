@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.SystemTray
 import qs.services as Services
 
 // Las tres maquetas del elemento siempre visible (CLAUDE.md §6, Fase 3), para
@@ -53,7 +54,7 @@ Scope {
     function describe(): string {
         if (!current)
             return `maqueta=off reserva=${reserve}`;
-        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.exclusiveZone} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).ids)} activo=${Services.Workspaces.of(screen.name).active} recargas=${HyprlandGaps.reloads}`;
+        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.exclusiveZone} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).shown.map(s => `${s.id}:${s.windows.length}`))} activo=${Services.Workspaces.of(screen.name).active} bandeja=${JSON.stringify(SystemTray.items.values.map(t => t.id))} recargas=${HyprlandGaps.reloads}`;
     }
 
     // El modo de la pastilla del principal y las ventanas que la cruzan.
@@ -94,10 +95,11 @@ Scope {
             return root.describe();
         }
         // Cambia los workspaces de la A del monitor principal N veces por
-        // segundo durante S segundos sin tocar Hyprland: la píldora activa
-        // viaja entre tres, y un punto aparece y desaparece. Para medir
-        // frames perdidos con `debug stats` sin cambiarle el workspace a
-        // nadie.
+        // segundo durante S segundos sin tocar Hyprland: el activo viaja
+        // entre tres, un cuarto aparece y desaparece, y las ventanas de cada
+        // uno cambian (de 0 a 5, con clases reales para que haya íconos y un
+        // "+1"). Para medir frames perdidos con `debug stats` sin cambiarle
+        // el workspace a nadie.
         function wsspam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
                 return "uso: wsspam <cambios por segundo> <segundos>";
@@ -150,13 +152,19 @@ Scope {
         property int step: 0
 
         repeat: true
+        readonly property list<string> classes: ["kitty", "thunar", "google-chrome", "vesktop", "Spotify"]
+
         onTriggered: {
             const base = Services.Workspaces.of(root.screen.name);
-            const first = base.ids.length > 0 ? base.ids[0] : 1;
-            const ids = [first, first + 1];
+            const first = base.shown.length > 0 ? base.shown[0].id : 1;
+            const ids = [first, first + 1, first + 2];
             if (step % 2 === 1)
-                ids.push(first + 2);
-            root.wsOverride = { ids: ids, active: first + step % 3 };
+                ids.push(first + 3);
+            const shown = ids.map((id, i) => {
+                const n = (step + i * 2) % 6;
+                return { id: id, windows: classes.slice(0, n).map(c => ({ class: c, address: `${id}-${c}` })) };
+            });
+            root.wsOverride = { ids: ids, active: first + step % 3, shown: shown };
             step += 1;
             root.wsSpamLeft -= 1;
             if (root.wsSpamLeft > 0)
