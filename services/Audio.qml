@@ -84,7 +84,7 @@ Singleton {
         out.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
         sinks = out;
         if (testSource)
-            testSourceNode = all.find(n => n.name === testSource && !n.isStream && !n.isSink && !!n.audio) ?? null;
+            testSourceNode = Array.from(all).find(n => n.name === testSource && !n.isStream && !n.isSink && !!n.audio) ?? null;
         rebuildMixer(all);
         if (configured)
             rememberLabels();
