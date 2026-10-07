@@ -50,6 +50,10 @@ export SHELL_MAQUETA_RESERVE="${SHELL_MAQUETA_RESERVE:-1}"
 # con `./run.sh ipc call barra modo flotante|muesca`.
 export SHELL_BARRA="${SHELL_BARRA:-flotante}"
 
+# Salida donde vive el mixer (mixer/, `./run.sh ipc call mixer toggle`): el
+# monitor derecho. Si no existe, cae en SHELL_MAIN_OUTPUT.
+export SHELL_MIXER_OUTPUT="${SHELL_MIXER_OUTPUT:-DP-1}"
+
 # 1 = el menú de apagado (power/) no ejecuta nada: loguea el comando
 # (systemctl poweroff, systemctl reboot, uwsm stop) y sigue. Para probar en
 # una instancia aparte sin apagar la máquina. Se cambia en vivo con

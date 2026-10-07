@@ -1,0 +1,7 @@
+module qs.mixer
+singleton Mixer 1.0 Mixer.qml
+MixerIpc 1.0 MixerIpc.qml
+MixerWindow 1.0 MixerWindow.qml
+MixerPanel 1.0 MixerPanel.qml
+DeviceRow 1.0 DeviceRow.qml
+AppRow 1.0 AppRow.qml

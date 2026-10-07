@@ -5,6 +5,7 @@ import qs.maquetas
 import qs.captura
 import qs.launcher
 import qs.power
+import qs.mixer
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
@@ -43,6 +44,13 @@ ShellRoot {
     // monitor; acá solo el IPC.
     LauncherIpc {}
     PowerIpc {}
+
+    // Mixer (ipc call mixer toggle): una capa propia en el monitor derecho
+    // (SHELL_MIXER_OUTPUT, DP-1), mapeada desde el arranque.
+    MixerWindow {
+        screen: Quickshell.screens.find(s => s.name === Mixer.outputName) ?? root.mainScreen
+    }
+    MixerIpc {}
 
     LazyLoader {
         active: Quickshell.env("SHELL_DEMO") === "1"
