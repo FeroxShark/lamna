@@ -26,6 +26,8 @@ import qs.services as Services
 //                                             ventanas
 //     ./run.sh ipc call barra volumen         muestra el aviso de volumen como
 //                                             si el volumen hubiera cambiado
+//     ./run.sh ipc call barra mic             el aviso de micrófono, sin tocar
+//                                             el mute
 //     ./run.sh ipc call barra asomar true     como Super apretada (y false:
 //                                             soltada): las barras se asoman
 //     ./run.sh ipc call barra status          el modo actual y el estado
@@ -84,7 +86,13 @@ Singleton {
     // lo muestra en las pastillas de los tres monitores a la vez, en el
     // lugar que ya tienen (ver VolumeOsd y MaquetaA), hasta
     // Motion.osdHoldMs después del último cambio.
+    // También lo usa el aviso de micrófono (`micShown`): es el mismo aviso,
+    // con otro contenido.
     property bool volumeShown: false
+    // El aviso muestra el mute del micrófono en vez del volumen (pedido de
+    // Ferox 2026-10-07, Services.Audio.micAdjusted): el último que cambió
+    // manda.
+    property bool micShown: false
     // Veces que apareció (una racha de cambios cuenta una).
     property int volumeShows: 0
 
@@ -96,6 +104,14 @@ Singleton {
     property int glances: 0
 
     function showVolume() {
+        micShown = false;
+        _show();
+    }
+    function showMic() {
+        micShown = true;
+        _show();
+    }
+    function _show() {
         if (!volumeShown)
             volumeShows += 1;
         volumeShown = true;
@@ -111,6 +127,9 @@ Singleton {
 
         function onAdjusted() {
             root.showVolume();
+        }
+        function onMicAdjusted() {
+            root.showMic();
         }
     }
 
@@ -176,6 +195,6 @@ Singleton {
     }
 
     function describe(): string {
-        return `modo=${mode} repliegue=${collapseMode} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} avisos=${volumeShows} vistazo=${glancing} vistazos=${glances} asomada=${peeking} super=${peekHeld} asomos=${peeks} ${strip}`;
+        return `modo=${mode} repliegue=${collapseMode} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} mic=${micShown} avisos=${volumeShows} vistazo=${glancing} vistazos=${glances} asomada=${peeking} super=${peekHeld} asomos=${peeks} ${strip}`;
     }
 }
