@@ -67,6 +67,11 @@ export SHELL_FONDO="${SHELL_FONDO:-0}"
 # De dónde saca el selector las imágenes (jpg, jpeg, png; sin recursión).
 export SHELL_FONDOS_DIR="${SHELL_FONDOS_DIR:-$HOME/Pictures/Wallpapers}"
 
+# Directorio de config del fondo (~/.config/fondo/<salida|todos>). Vacío =
+# el de siempre. Una instancia de prueba lo apunta a otro lado para no pisar
+# el fondo de Ferox: SHELL_FONDO_CONFIG=/tmp/fondo-prueba/ (con la barra).
+export SHELL_FONDO_CONFIG="${SHELL_FONDO_CONFIG:-}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 

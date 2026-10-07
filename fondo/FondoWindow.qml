@@ -32,6 +32,24 @@ PanelWindow {
     // Cuántas transiciones hubo, y la última que se mostró (status).
     property int changes: 0
     readonly property bool animating: slots.some(s => s.fade.running)
+    // Lo que de verdad se ve: la ranura más alta con algo dibujado. Si no
+    // coincide con `wanted`, la vista quedó trabada (fondo status lo marca).
+    readonly property string showing: {
+        let top = null;
+        for (const s of slots) {
+            if (s.path !== "" && s.fade.value > 0 && (!top || s.order > top.order))
+                top = s;
+        }
+        return top ? top.path : "";
+    }
+    readonly property string slotsText: slots.map(s => s.path === "" ? "-" : `${s.order}:${s.path.substring(s.path.lastIndexOf("/") + 1)}@${s.fade.value.toFixed(2)}`).join(",")
+    onShowingChanged: report()
+    onSlotsTextChanged: report()
+    onPendingChanged: report()
+    onAnimatingChanged: report()
+    function report() {
+        Fondo._setDrawn(output, { showing: showing, slots: slotsText, pending: pending, animating: animating });
+    }
 
     color: "black"
     exclusionMode: ExclusionMode.Ignore
@@ -102,10 +120,18 @@ PanelWindow {
         readonly property bool onTop: order === root.order
 
         function take(p: string, o: int) {
-            path = p;
             order = o;
             fadeSpring.to = 0;
             fadeSpring.jump(0);
+            // La fuente va al final: si la imagen ya está en el caché de Qt
+            // (otro monitor la mostró, o es a la que se vuelve con Esc), el
+            // status pasa a Ready en el acto, dentro de esta asignación, y
+            // onStatusChanged ya pone el resorte a 1. Con la fuente primero
+            // el jump(0) de abajo lo pisaba y la ranura quedaba en 0 para
+            // siempre: tapada, sin asentarse, sin soltar las de abajo ni
+            // procesar `pending` (el bug de 2026-10-07: después de unos
+            // previews, DP-1 y DP-2 no cambiaban más).
+            path = p;
         }
         function release() {
             path = "";

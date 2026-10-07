@@ -30,7 +30,9 @@ Singleton {
     // fondo.service, apagado: las dos capas se taparían.
     readonly property bool enabled: Quickshell.env("SHELL_FONDO") === "1"
     readonly property string home: Quickshell.env("HOME")
-    readonly property string dir: home + "/.config/fondo/"
+    // SHELL_FONDO_CONFIG: otro directorio de config (una instancia de prueba
+    // que no pise el fondo de Ferox).
+    readonly property string dir: Quickshell.env("SHELL_FONDO_CONFIG") || (home + "/.config/fondo/")
     // De dónde saca el selector las imágenes (jpg, jpeg, png; sin recursión).
     readonly property string wallpapersDir: Quickshell.env("SHELL_FONDOS_DIR") || (home + "/Pictures/Wallpapers")
     readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || (home + "/.cache")) + "/shell/fondos"
@@ -43,6 +45,16 @@ Singleton {
     // Previews en curso, por salida: le ganan a los archivos.
     property var previews: ({})
     readonly property bool previewing: Object.keys(previews).length > 0
+
+    // Lo que cada FondoWindow dibuja de verdad (lo escribe ella): por
+    // salida, { showing, slots, pending, animating }. Para `status`: si
+    // `showing` no coincide con pathOf(salida), la vista quedó trabada.
+    property var drawn: ({})
+    function _setDrawn(output: string, info: var) {
+        const d = Object.assign({}, drawn);
+        d[output] = info;
+        drawn = d;
+    }
 
     // Para `status`.
     property int puts: 0
@@ -93,7 +105,19 @@ Singleton {
     }
 
     function describe(): string {
-        const outs = Quickshell.screens.map(s => `${s.name}=${pathOf(s.name)}${previews[s.name] !== undefined ? "(preview)" : ""}`);
+        const outs = Quickshell.screens.map(s => {
+            const want = pathOf(s.name);
+            let t = `${s.name}=${want}${previews[s.name] !== undefined ? "(preview)" : ""}`;
+            const d = drawn[s.name];
+            if (d) {
+                t += ` dibuja=${d.showing || "-"}${d.showing !== want ? "(DESFASE)" : ""} ranuras=[${d.slots}]`;
+                if (d.pending)
+                    t += ` pendiente=${d.pending}`;
+                if (d.animating)
+                    t += " animando";
+            }
+            return t;
+        });
         return `fondo=${enabled ? "shell" : "externo"} todos=${todos} ${outs.join(" ")} escrituras=${puts} ultima=${lastPut}${lastError ? " error=" + lastError : ""}`;
     }
 
