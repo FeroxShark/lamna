@@ -8,8 +8,8 @@ import qs.debug
 import qs.theme
 
 // Estado del selector de fondos: una tira de miniaturas de
-// Fondo.wallpapersDir, con la elegida grande y con preview en vivo en el
-// monitor donde está abierto. La vista es FondosWindow (una por monitor,
+// Fondo.wallpapersDir, con la elegida grande y con preview en vivo en
+// todos los monitores (lo mismo que haría Enter). La vista es FondosWindow (una por monitor,
 // mapeada desde el arranque); el IPC, FondoIpc.
 //
 //     Fondos.toggle()          abre en el monitor enfocado o cierra
@@ -113,7 +113,7 @@ Singleton {
             return;
         selected = Math.max(0, Math.min(count - 1, i));
         if (Fondo.enabled && open)
-            Fondo.preview(screenName, items[selected].path);
+            Fondo.previewAll(items[selected].path);
     }
     function next() {
         select(selected + 1);
@@ -144,10 +144,12 @@ Singleton {
 
     // Aplica la elegida (a todos, o solo a este monitor) y cierra. El
     // preview queda hasta que el archivo diga lo mismo (FondoWindow), así
-    // no hay doble transición.
+    // no hay doble transición. Solo a este: los demás vuelven ya al suyo.
     function apply(onlyHere: bool) {
         if (!current)
             return;
+        if (onlyHere)
+            Fondo.clearPreviewsExcept(screenName);
         Fondo.poner(current.path, onlyHere ? screenName : "todos");
         applies += 1;
         open = false;
