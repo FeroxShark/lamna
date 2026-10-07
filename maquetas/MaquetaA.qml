@@ -456,7 +456,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || bellW.running || bellFade.running
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -475,11 +475,27 @@ MaquetaWindow {
     // El calendario (Calendar) nace del reloj con la misma mecánica; los
     // dos no conviven. Irse con el mouse no lo cierra.
     readonly property bool calendarOn: shown && calendar.open
-    picking: pickerOn || calendarOn
-    pickZone: calendarOn ? Qt.rect(calendar.x, calendar.y, calendar.width, calendar.height) : Qt.rect(picker.x, picker.y, picker.width, picker.height)
+    // El panel de notificaciones (NotifPanel) nace de la campanita, con la
+    // misma mecánica; su estado vive en Notifs (por el IPC). Tampoco convive
+    // con los otros dos, ni se cierra al irse el mouse.
+    readonly property bool notifsHere: Notifs.panelScreen === screen.name
+    readonly property bool notifsOn: shown && Notifs.panelOpen && notifsHere
+    picking: pickerOn || calendarOn || notifsOn
+    pickZone: notifsOn ? Qt.rect(notifPanel.x, notifPanel.y, notifPanel.width, notifPanel.height) : calendarOn ? Qt.rect(calendar.x, calendar.y, calendar.width, calendar.height) : Qt.rect(picker.x, picker.y, picker.width, picker.height)
+    function hideNotifs() {
+        if (notifsHere)
+            Notifs.hidePanel();
+    }
+    onNotifsOnChanged: {
+        if (notifsOn) {
+            picker.open = false;
+            calendar.open = false;
+        }
+    }
     onPressedOutsidePick: {
         picker.open = false;
         calendar.open = false;
+        hideNotifs();
     }
     // El mouse se fue de la pastilla y del popup (con la gracia de lingerMs).
     onPickLeft: picker.open = false
@@ -487,6 +503,7 @@ MaquetaWindow {
         if (holding) {
             picker.open = false;
             calendar.open = false;
+            hideNotifs();
         }
     }
 
@@ -503,9 +520,9 @@ MaquetaWindow {
         id: grab
         windows: [root]
         active: root.holding || root.picking
-        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open})`)
+        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn})`)
         onCleared: {
-            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open})`);
+            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn})`);
             if (Launcher.open)
                 Launcher.outsideClicks += 1;
             if (Power.open)
@@ -516,6 +533,7 @@ MaquetaWindow {
             Power.hide();
             picker.open = false;
             calendar.open = false;
+            root.hideNotifs();
         }
     }
 
@@ -591,18 +609,18 @@ MaquetaWindow {
             w += workspaces.slotWidth(list[i].windows.length);
         return w;
     }
-    // La bandeja con su separación (destino y animada). Sin ítems no ocupa
-    // nada: la separación entra con el botón, al ritmo de su ancho.
+    // La campanita y la bandeja con su separación (destino y animada). Sin
+    // ninguna de las dos no ocupan nada: la separación entra con el primer
+    // botón, al ritmo de su ancho.
     function trayExtOf(w: real): real {
         return w + wsGap * Math.min(1, w / Theme.hitTarget);
     }
-    readonly property real trayExt: trayExtOf(tray.implicitWidth)
-    readonly property real trayTargetExt: trayExtOf(tray.targetWidth)
+    readonly property real trayExt: trayExtOf(bellW.value + tray.implicitWidth)
     // Lado izquierdo sin equilibrar, destino: los workspaces con su aire.
     readonly property real leftNeed: restPadTarget + wsBaseW + wsGap
     // Lado derecho, destino, en reposo y revelada.
-    readonly property real rightRest: trayTargetExt + restPadTarget
-    readonly property real rightOpen: trayTargetExt + gap + right.implicitWidth + pad
+    readonly property real rightRest: trayExtOf((bellPinned ? bellSlot : 0) + tray.targetWidth) + restPadTarget
+    readonly property real rightOpen: trayExtOf(bellSlot + tray.targetWidth) + gap + right.implicitWidth + pad
     // Vacíos que agrega el equilibrador a la izquierda: los que entren
     // enteros en la diferencia, de los que haya.
     function fillFor(rightW: real): int {
@@ -688,8 +706,9 @@ MaquetaWindow {
     // cambiar el tamaño de la ventana al abrir sería un reconfigure del
     // compositor.
     // El selector de salida cuelga debajo de la pastilla: también entra.
-    // El aviso de volumen crecido y el calendario, también.
-    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, barH * Theme.osdScale, launcherPanel.maxHeight, powerPanel.maxHeight, barH + picker.gap + picker.maxHeight, barH + Theme.space.sm + calendar.implicitHeight) + Theme.shadowMargin)
+    // El aviso de volumen crecido, el calendario y el panel de
+    // notificaciones, también.
+    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, barH * Theme.osdScale, launcherPanel.maxHeight, powerPanel.maxHeight, barH + picker.gap + picker.maxHeight, barH + Theme.space.sm + calendar.implicitHeight, barH + Theme.space.sm + notifPanel.maxHeight) + Theme.shadowMargin)
 
     Surface {
         id: bar
@@ -800,8 +819,10 @@ MaquetaWindow {
         origin: right.slider
         register: root.main
         onOpenChanged: {
-            if (open)
+            if (open) {
                 calendar.open = false;
+                root.hideNotifs();
+            }
         }
     }
 
@@ -884,32 +905,102 @@ MaquetaWindow {
         register: root.main
         gap: Math.round(bar.y + bar.baseH - clock.y - clock.height) + Theme.space.sm
         onOpenChanged: {
-            if (open)
+            if (open) {
                 picker.open = false;
+                root.hideNotifs();
+            }
         }
     }
-    // Notificaciones sin leer (Notifs.unread): un punto chico del acento
-    // pegado a la derecha del reloj, en el aire que ya hay entre él y la
-    // bandeja; no ocupa lugar, así la hora no se mueve. Entra y sale con
-    // un fade `smooth`; se apaga con lo demás de la pastilla.
+    // La campanita (pedido de Ferox 2026-10-07): entre el reloj y la
+    // bandeja. Fantasma: sin nada que decir no está (no ocupa lugar). Sale
+    // con no leídas (Notifs.unread, la campana del acento), con no molestar
+    // (tachada) o con el panel abierto, y siempre con la pastilla revelada:
+    // ahí se abre el historial aunque esté todo leído. Entra y sale con
+    // snappy, su lugar crece al mismo ritmo (como el botón de la bandeja), y
+    // el acento y la tacha se cruzan. Se apaga con lo demás de la pastilla.
+    // Click: el panel (NotifPanel), en este monitor.
+    readonly property int bellSlot: Theme.hitTarget
+    readonly property bool bellPinned: Notifs.unread > 0 || Notifs.dnd || notifsOn
+    readonly property bool bellShown: bellPinned || revealed
     Spring {
-        id: unreadSpring
-        objectName: "sinLeer"
+        id: bellW
+        objectName: "campanita"
+        token: root.bellShown ? Motion.snappy : Motion.snappyExit
+        to: root.bellShown ? root.bellSlot : 0
+    }
+    Spring {
+        id: bellFade
+        token: bellW.token
+        to: root.bellShown ? 1 : 0
+        fade: true
+    }
+    Spring {
+        id: bellUnread
         token: Notifs.unread > 0 ? Motion.smooth : Motion.smoothExit
         to: Notifs.unread > 0 ? 1 : 0
         fade: true
     }
-    Rectangle {
-        readonly property int size: Theme.space.xs
+    Spring {
+        id: bellDnd
+        token: Motion.snappy
+        to: Notifs.dnd ? 1 : 0
+        fade: true
+    }
+    Pressable {
+        id: bell
 
-        width: size
-        height: size
-        radius: size / 2
-        color: Theme.accent
-        x: root.px(clock.x + clock.width + (root.wsGap - size) / 2)
-        y: root.px(clock.y + (clock.height - size) / 2)
-        opacity: unreadSpring.value * clock.opacity
+        readonly property real on: Math.max(0, Math.min(1, bellFade.value))
+        readonly property real unread: Math.max(0, Math.min(1, bellUnread.value))
+        readonly property real off: Math.max(0, Math.min(1, bellDnd.value))
+
+        objectName: "campanita"
+        x: root.px(root.trayLeft - bellW.value)
+        y: root.px(bar.y + (bar.baseH - height) / 2)
+        width: root.bellSlot
+        height: Theme.hitTarget
+        radius: height / 2
+        padding: 0
+        scale: Motion.scaleAt(on)
+        opacity: on * root.restFade * (1 - root.cFade) * root.osdOut
         visible: opacity > 0
+        enabled: root.bellShown && !root.holding && !root.collapsed
+        onClicked: {
+            if (root.notifsOn)
+                Notifs.hidePanel();
+            else
+                Notifs.showPanel(root.screen.name);
+        }
+
+        Icon {
+            anchors.centerIn: parent
+            name: "bell"
+            opacity: (1 - bell.off) * (1 - bell.unread)
+        }
+        Icon {
+            anchors.centerIn: parent
+            name: "bell"
+            color: Theme.accent
+            opacity: (1 - bell.off) * bell.unread
+        }
+        Icon {
+            anchors.centerIn: parent
+            name: "bellOff"
+            opacity: bell.off * (1 - bell.unread)
+        }
+        Icon {
+            anchors.centerIn: parent
+            name: "bellOff"
+            color: Theme.accent
+            opacity: bell.off * bell.unread
+        }
+    }
+    // Cuelga debajo de la pastilla, como el calendario.
+    NotifPanel {
+        id: notifPanel
+
+        origin: bell
+        open: root.notifsOn
+        gap: Math.round(bar.y + bar.baseH - bell.y - bell.height) + Theme.space.sm
     }
     // El reloj de la pastilla compacta (hora y fecha corta), en el mismo
     // centro: con el repliegue los dos se cruzan.
