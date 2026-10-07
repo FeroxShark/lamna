@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.debug
+import qs.motion
 
 // Las apps instaladas (archivos .desktop) y la búsqueda difusa del launcher.
 //
@@ -29,8 +30,18 @@ Singleton {
     readonly property real weightKeyword: 0.6
     readonly property real weightExec: 0.5
 
-    onEntriesChanged: rebuild()
+    // DesktopEntries avisa una vez por directorio que termina de leer (unas
+    // veinte veces al arrancar): se espera a que se calme y se indexa una
+    // sola vez. Cada reindexado cuesta unos milisegundos en el hilo de UI.
+    readonly property int settleMs: 100
+    onEntriesChanged: settle.restart()
     Component.onCompleted: rebuild()
+
+    Timer {
+        id: settle
+        interval: root.settleMs
+        onTriggered: root.rebuild()
+    }
 
     // Minúsculas y sin acentos: "Calculadora" y "calculadora" son lo mismo.
     function normalize(s: string): string {
@@ -52,10 +63,8 @@ Singleton {
                     generic: e.genericName,
                     comment: e.comment,
                     icon: e.icon,
-                    // Resuelto acá, al indexar: buscarlo en el tema cuesta
-                    // milisegundos la primera vez, y una fila del launcher
-                    // cambia de app en medio de un scroll.
-                    iconPath: Quickshell.iconPath(e.icon, true),
+                    // Ruta del ícono en el tema, resuelta por iconOf(): ver ahí.
+                    iconPath: undefined,
                     exec: exec,
                     nName: normalize(e.name),
                     nGeneric: normalize(e.genericName),
@@ -66,6 +75,43 @@ Singleton {
             rows.sort((a, b) => a.nName.localeCompare(b.nName));
             index = rows;
         });
+        _warmAt = 0;
+        warm.restart();
+    }
+
+    // Ruta del ícono de `app` en el tema. Quickshell.iconPath recorre el
+    // tema en disco la primera vez que ve cada nombre (2 a 3 ms por ícono,
+    // 56 apps = unos 160 ms): hacerlo al indexar trababa la entrada del
+    // shell. Se resuelve a pedido, una vez por app, y `warm` va adelantando
+    // el resto de a poquitos mientras nada se mueve, así para cuando se abre
+    // el launcher ya está todo resuelto.
+    function iconOf(app: var): string {
+        if (app.iconPath === undefined)
+            app.iconPath = Debug.mide("apps.icono", () => Quickshell.iconPath(app.icon, true));
+        return app.iconPath;
+    }
+
+    // Íconos por tick del precalentado y cadencia. Un ícono frío puede
+    // tardar 15 ms (la primera vez que se recorre un directorio del tema):
+    // de a uno, y solo con todos los resortes quietos.
+    readonly property int warmBatch: 1
+    readonly property int warmTickMs: 16
+    property int _warmAt: 0
+    Timer {
+        id: warm
+        interval: root.warmTickMs
+        repeat: true
+        onTriggered: {
+            if (Motion.busy)
+                return;
+            for (let n = 0; n < root.warmBatch && root._warmAt < root.index.length; root._warmAt++)
+                if (root.index[root._warmAt].iconPath === undefined) {
+                    root.iconOf(root.index[root._warmAt]);
+                    n++;
+                }
+            if (root._warmAt >= root.index.length)
+                stop();
+        }
     }
 
     // Puntaje de `q` (ya normalizado, sin espacios) contra `text`; 0 = no

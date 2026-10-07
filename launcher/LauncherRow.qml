@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Widgets
 import qs.motion
+import qs.services as Services
 import qs.theme
 import qs.ui
 
@@ -30,6 +31,10 @@ Item {
         if (app)
             shown = app;
     }
+    // La ruta del ícono se resuelve en el handler y no en un binding: iconOf
+    // la guarda en la app la primera vez, y escribir desde un binding hace
+    // que Qt lo tome por un binding loop.
+    onShownChanged: icon.source = shown ? Services.Applications.iconOf(shown) : ""
 
     readonly property bool animating: presence.running || iconFade.running
 
@@ -68,7 +73,6 @@ Item {
                 y: Math.round((parent.height - height) / 2)
                 implicitSize: root.iconSize
                 asynchronous: true
-                source: root.shown ? root.shown.iconPath : ""
                 opacity: iconFade.value
             }
             Text {
