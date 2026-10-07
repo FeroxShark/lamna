@@ -96,7 +96,12 @@ PanelWindow {
     // Zona de ancho `w` centrada, que va desde el borde de la pantalla hasta
     // `depth` hacia adentro.
     function edgeRect(w: real, depth: real): rect {
-        return Qt.rect(Math.round((width - w) / 2), top ? 0 : height - depth, Math.round(w), Math.ceil(depth));
+        return edgeRectAt((width - w) / 2, w, depth);
+    }
+    // La misma zona, con el borde izquierdo en `x` (para una que no está
+    // centrada: la pastilla que se revela hacia un solo lado).
+    function edgeRectAt(x: real, w: real, depth: real): rect {
+        return Qt.rect(Math.round(x), top ? 0 : height - depth, Math.round(w), Math.ceil(depth));
     }
     function lerp(a: real, b: real, t: real): real {
         return a + (b - a) * t;

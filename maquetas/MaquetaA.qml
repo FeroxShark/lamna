@@ -9,13 +9,17 @@ import qs.services as Services
 // Maqueta A: píldora arriba que crece a barra, una por monitor.
 //
 // En reposo, una píldora de vidrio fino pegada al borde de arriba, al
-// centro, con los workspaces de ese monitor (puntos para los ocupados, el
-// activo como píldora de acento). En el monitor principal lleva además la
-// hora y la fecha, y al pasar el mouse el mismo vidrio se estira hacia los
-// dos lados hasta ser una barra flotante, y se espesa; los controles ya
-// están en su lugar y el vidrio los va descubriendo. En los laterales no se
-// revela: solo los workspaces. El alto es el mismo en todas, así la reserva
-// es igual y las ventanas quedan alineadas entre pantallas.
+// centro, con los workspaces de ese monitor (siempre los primeros del bloque
+// del monitor, con los íconos de las ventanas de cada uno; ver
+// services/Workspaces y Workspaces.qml). En el monitor principal lleva
+// además la bandeja del sistema a la izquierda (Tray) y la hora y la fecha a
+// la derecha, y al pasar el mouse el mismo vidrio se estira hacia la derecha
+// hasta ser una barra flotante, y se espesa; los controles (volumen y
+// apagado) ya están en su lugar y el vidrio los va descubriendo. El ancho en
+// reposo es el del contenido: un ícono de la bandeja o un workspace que
+// llega o se va lo cambia por resorte. En los laterales no se revela: solo
+// los workspaces. El alto es el mismo en todas, así la reserva es igual y
+// las ventanas quedan alineadas entre pantallas.
 //
 // En el principal, además, la pastilla es el launcher: al abrirlo
 // (Launcher.open) el mismo vidrio crece hacia abajo y a los costados hasta
@@ -82,9 +86,9 @@ MaquetaWindow {
     readonly property real padV: padVSpring.value
     // Relleno de la píldora en reposo, a los costados.
     readonly property real restPad: restPadSpring.value
-    // Separación entre los workspaces y el reloj.
+    // Separación entre la bandeja, los workspaces y el reloj.
     readonly property int wsGap: Theme.space.sm
-    // Separación mínima entre lo de reposo y cada grupo de controles.
+    // Separación mínima entre lo de reposo y los controles revelados.
     readonly property int gap: Theme.space.xl
 
     // --- Repliegue (modo flotante) ------------------------------------------
@@ -264,14 +268,17 @@ MaquetaWindow {
     Spring {
         id: sideW
         token: Motion.smooth
-        to: Math.max(left.implicitWidth, right.implicitWidth)
+        to: right.implicitWidth
     }
 
-    readonly property real restW: restPad * 2 + workspaces.implicitWidth + (main ? wsGap + clockW.value : 0)
-    // Lo que la barra se estira a cada lado al revelarse: un grupo de
-    // controles con su aire.
+    // La bandeja con su separación. Sin ítems no ocupa nada: la separación
+    // entra con el primer ícono, al ritmo del ancho de la bandeja.
+    readonly property real trayExt: main ? tray.implicitWidth + wsGap * Math.min(1, tray.implicitWidth / Theme.hitTarget) : 0
+    readonly property real restW: restPad * 2 + trayExt + workspaces.implicitWidth + (main ? wsGap + clockW.value : 0)
+    // Lo que la barra se estira hacia la derecha al revelarse: los controles
+    // con su aire. A la izquierda no crece: ahí ya está la bandeja.
     readonly property real ext: main ? pad + sideW.value + gap - restPad : 0
-    readonly property real openW: restW + ext * 2
+    readonly property real openW: restW + ext
     // Un solo alto, en reposo y revelada, en todos los monitores: el del
     // reloj con su aire, y nunca menos que un control. En los laterales el
     // reloj no se ve pero se mide igual.
@@ -286,7 +293,7 @@ MaquetaWindow {
     restExtent: Math.max(clock.implicitHeight + padVTarget * 2, Theme.hitTarget)
     openExtent: restExtent
     restZone: edgeRect(restW, edgeGap + barH)
-    openZone: edgeRect(openW + slack * 2, edgeGap + barH + slack)
+    openZone: edgeRectAt(restX - slack, openW + slack * 2, edgeGap + barH + slack)
 
     // De borde a borde: así la ventana no cambia de tamaño cada vez que
     // aparece o se va un workspace (eso es un reconfigure del compositor
@@ -302,7 +309,8 @@ MaquetaWindow {
 
         width: root.lerp(root.lerp(root.lerp(root.restW, root.openW, root.progress), root.launcherW, root.lProgress), root.restW, root.cProgress)
         height: root.px(root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), root.stripH, root.cProgress))
-        x: root.px((root.width - width) / 2)
+        // Revelada crece desde su borde izquierdo; el launcher va centrado.
+        x: root.px(root.lerp(root.lerp(root.restX, (root.width - root.launcherW) / 2, root.lProgress), root.restX, root.cProgress))
         y: root.px(root.lerp(root.fromEdge(edgeGapSpring.value, height), 0, root.cProgress))
         // Pastilla: redonda. Launcher: el radio grande de los paneles.
         radius: root.lerp(height / 2, Theme.radius.xl, root.lFade)
@@ -348,17 +356,8 @@ MaquetaWindow {
         enabled: root.revealed
         visible: root.main
 
-        // Cada grupo va en una caja de sideW pegada a su punta de la barra:
-        // el de la izquierda alineado a la derecha, el otro a la izquierda.
-        IconButton {
-            id: left
-
-            icon: "apps"
-            checked: root.fake.backgroundApps
-            onClicked: root.fake.backgroundApps = !root.fake.backgroundApps
-            x: Math.round(root.restX - root.ext + root.pad + sideW.value - width) - uncover.x
-            y: Math.round((uncover.height - height) / 2)
-        }
+        // Los controles van en una caja de sideW pegada a la punta derecha
+        // de la barra.
         RightControls {
             id: right
 
@@ -368,15 +367,29 @@ MaquetaWindow {
         }
     }
 
+    // La bandeja del sistema, solo en el principal, en la punta izquierda.
+    Tray {
+        id: tray
+
+        window: root
+        visible: root.main
+        opacity: (1 - root.lFade) * (1 - root.cFade)
+        enabled: root.main && !root.launcherOn && !root.collapsed
+        x: root.px(root.restX + root.restPad)
+        y: root.px(bar.y + (bar.height - height) / 2)
+        width: implicitWidth
+        height: implicitHeight
+    }
+
     Workspaces {
         id: workspaces
 
-        ids: root.ws.ids
+        items: root.ws.shown
         current: root.ws.active
         onPicked: id => Services.Workspaces.goTo(id)
         opacity: (1 - root.lFade) * (1 - root.cFade)
         enabled: !root.launcherOn && !root.collapsed
-        x: root.px(root.restX + root.restPad)
+        x: root.px(root.restX + root.restPad + root.trayExt)
         y: root.px(bar.y + (bar.height - height) / 2)
         width: implicitWidth
         height: implicitHeight
