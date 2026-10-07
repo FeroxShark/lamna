@@ -97,6 +97,11 @@ export SHELL_AUDIO_SINK="${SHELL_AUDIO_SINK:-}"
 # el micrófono de defecto.
 export SHELL_AUDIO_SOURCE="${SHELL_AUDIO_SOURCE:-}"
 
+# 1 = la grabación de pantalla (grabacion/) graba también el audio del
+# sistema (la salida de defecto); 0 = solo video. Se cambia en vivo con
+# `./run.sh ipc call grabacion audio` (vale desde la próxima grabación).
+export SHELL_GRABACION_AUDIO="${SHELL_GRABACION_AUDIO:-1}"
+
 # Pantalla de bloqueo (bloqueo/), solo para una instancia de prueba. Nunca en
 # el shell de Ferox:
 #   SHELL_BLOQUEO_PRUEBA=N   se desbloquea sola N segundos después de
