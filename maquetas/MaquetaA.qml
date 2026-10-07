@@ -5,6 +5,7 @@ import qs.theme
 import qs.ui
 import qs.launcher
 import qs.power
+import qs.grabacion
 import qs.services as Services
 
 // Maqueta A: píldora arriba que crece a barra, la misma en cada monitor
@@ -930,6 +931,59 @@ MaquetaWindow {
             max: Services.Audio.volumeMax
             muted: osdMuted.value
             mic: Math.max(0, Math.min(1, osdMic.value))
+        }
+    }
+
+    // Grabando este monitor (grabacion/): un punto rojo en la punta izquierda
+    // del vidrio, en el aire antes de los workspaces; replegada, en la tapa
+    // redonda de la rayita. Entra con snappy y respira (Motion.recordingPulse,
+    // en el render thread) mientras dura. Se aparta con los paneles y el
+    // aviso de volumen, como el resto del contenido.
+    readonly property bool recordingHere: Grabacion.recording && Grabacion.screenName === screen.name
+    Spring {
+        id: recSpring
+        token: root.recordingHere ? Motion.snappy : Motion.snappyExit
+        to: root.recordingHere ? 1 : 0
+        fade: true
+    }
+    Item {
+        id: recDot
+
+        readonly property real on: Math.max(0, Math.min(1, recSpring.value))
+        readonly property real leftPad: root.lerp(root.restPad, root.compactPadH, root.cFade * root.compactOn)
+        readonly property real size: Math.min(Theme.recordingDot, bar.baseH - Theme.edgeWidth * 2)
+
+        width: size
+        height: size
+        x: root.px(bar.x + Math.min(leftPad, bar.baseH) / 2 - size / 2)
+        y: root.px(bar.y + (bar.baseH - size) / 2)
+        opacity: on * root.restFade * root.osdOut
+        scale: root.lerp(Motion.enterScale, 1, on)
+        visible: opacity > 0
+
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            color: Theme.recording
+
+            SequentialAnimation on opacity {
+                running: recDot.visible && !Motion.reducedMotion
+                loops: Animation.Infinite
+                alwaysRunToEnd: true
+
+                OpacityAnimator {
+                    from: 1
+                    to: Theme.recordingPulseMin
+                    duration: Motion.recordingPulse
+                    easing.type: Motion.pulseEasing
+                }
+                OpacityAnimator {
+                    from: Theme.recordingPulseMin
+                    to: 1
+                    duration: Motion.recordingPulse
+                    easing.type: Motion.pulseEasing
+                }
+            }
         }
     }
 }
