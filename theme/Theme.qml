@@ -178,6 +178,13 @@ Singleton {
     // Escala de la que nace un punto nuevo (y a la que vuelve al borrarse).
     readonly property real lockDotFrom: 0.2
 
+    // Punto de grabación (grabacion/) en la punta izquierda de la pastilla o
+    // la rayita: color, diámetro (en la rayita, lo que entra) y la opacidad
+    // a la que baja en el pulso.
+    readonly property color recording: critical
+    readonly property int recordingDot: 6
+    readonly property real recordingPulseMin: 0.4
+
     // Borde interno de luz del vidrio y anillo de foco de teclado.
     readonly property int edgeWidth: 1
     readonly property int focusWidth: 2
