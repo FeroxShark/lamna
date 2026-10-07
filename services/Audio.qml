@@ -324,13 +324,17 @@ Singleton {
 
     // --- Volumen y mute de la salida por defecto ----------------------------
 
-    // De 0 a 1. Copia local: cambia en el acto al pedirlo (UI optimista) y
-    // sigue al nodo cuando este avisa.
+    // De 0 a volumeMax. Copia local: cambia en el acto al pedirlo (UI
+    // optimista) y sigue al nodo cuando este avisa.
     property real volume: 0
     property bool muted: false
-    // El volumen del nodo sin recortar: wpctl puede pasar de 1 (el aviso de
-    // volumen pinta ese tramo de advertencia).
+    // El volumen del nodo sin recortar: otra app puede pasar de volumeMax.
     property real level: 0
+    // Tope de la salida por defecto desde el shell (Ferox 2026-10-07: hasta
+    // 150 %). La ruedita, el slider de la pastilla y el del mixer llegan
+    // hasta acá; pasando 1 se pinta de advertencia (Slider.warnAbove,
+    // VolumeOsd). Las teclas de Hyprland van con `wpctl -l 1.5`.
+    readonly property real volumeMax: 1.5
     // Lo que mueve un paso de ruedita.
     readonly property real volumeStep: 0.05
     readonly property PwNodeAudio audio: defaultSink?.audio ?? null
@@ -369,7 +373,7 @@ Singleton {
         if (!audio)
             return;
         level = Math.max(0, audio.volume);
-        volume = Math.min(1, level);
+        volume = Math.min(volumeMax, level);
         muted = audio.muted;
     }
     // Compara con lo último que dijo el mismo nodo: el valor optimista de
@@ -387,7 +391,7 @@ Singleton {
     }
 
     function setVolume(v: real) {
-        const clamped = Math.max(0, Math.min(1, v));
+        const clamped = Math.max(0, Math.min(volumeMax, v));
         volume = clamped;
         if (audio)
             audio.volume = clamped;
