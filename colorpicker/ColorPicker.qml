@@ -1,0 +1,83 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Selector de color sobre hyprpicker. El IPC es ColorPickerIpc.
+//
+//     ColorPicker.pick()          lanza hyprpicker; al elegir, copia y avisa
+//     ColorPicker.notify("#hex")  solo el aviso (para probar sin elegir)
+//
+// `hyprpicker -a -f hex` congela la pantalla, deja elegir un píxel, copia el
+// hex al portapapeles (él mismo llama a wl-copy) y lo imprime. Todo corre en
+// procesos aparte: el shell no espera. Esc en hyprpicker no imprime nada y no
+// avisa. El aviso es notify-send con una muestra del color (un SVG en
+// $XDG_RUNTIME_DIR/shell-colorpicker) como ícono y el hex en el hint
+// `x-shell-color`, para que el servidor de notificaciones del shell, cuando
+// exista, pueda dibujar la muestra él mismo.
+Singleton {
+    id: root
+
+    readonly property bool picking: picker.running
+    property string lastColor: ""
+    property string lastError: ""
+    property int picks: 0
+
+    readonly property string tmpDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/shell-colorpicker"
+
+    function pick(): bool {
+        if (picker.running)
+            return false;
+        lastError = "";
+        picker.running = true;
+        return true;
+    }
+
+    function notify(hex: string): bool {
+        if (!/^#[0-9a-fA-F]{6}$/.test(hex)) {
+            lastError = `color inválido: ${hex}`;
+            return false;
+        }
+        notifier.command = ["sh", "-c", notifyScript, "sh", hex.toUpperCase(), tmpDir];
+        notifier.startDetached();
+        return true;
+    }
+
+    function describe(): string {
+        return `eligiendo ${picking}  elegidos ${picks}  último ${lastColor || "-"}  error ${lastError || "-"}`;
+    }
+
+    // $1 = hex, $2 = carpeta de las muestras.
+    readonly property string notifyScript: 'mkdir -p "$2" && f="$2/${1#\\#}.svg" && '
+        + '{ [ -e "$f" ] || printf \'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">'
+        + '<rect width="64" height="64" rx="14" fill="%s"/></svg>\' "$1" > "$f"; } && '
+        + 'notify-send -a Shell -i "$f" -h "string:x-shell-color:$1" '
+        + '-h string:x-canonical-private-synchronous:colorpicker "Color copiado" "$1"'
+
+    Process {
+        id: picker
+
+        command: ["hyprpicker", "-a", "-f", "hex", "-q"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const hex = text.trim().split("\n").pop() ?? "";
+                if (hex === "")
+                    return;
+                root.lastColor = hex.toUpperCase();
+                root.picks++;
+                root.notify(hex);
+            }
+        }
+        onExited: code => {
+            if (code !== 0) {
+                root.lastError = `hyprpicker terminó con código ${code}`;
+                console.warn(root.lastError);
+            }
+        }
+    }
+
+    Process {
+        id: notifier
+    }
+}
