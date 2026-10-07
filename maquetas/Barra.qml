@@ -17,8 +17,7 @@ import qs.services as Services
 //     ./run.sh ipc call barra modo muesca     pegada arriba a 1 px, con menos
 //                                             aire, y reserva su alto + 1 px
 //     ./run.sh ipc call barra repliegue rayita     flotante: cubierta, queda
-//                                             la rayita (StripTone; por
-//                                             defecto)
+//                                             la rayita (por defecto)
 //     ./run.sh ipc call barra repliegue compacta   flotante: cubierta, queda
 //                                             la pastilla compacta
 //     ./run.sh ipc call barra cubierta si     fuerza "una ventana la cruza" (o
@@ -31,15 +30,14 @@ import qs.services as Services
 //                                             soltada): las barras se asoman
 //     ./run.sh ipc call barra status          el modo actual y el estado
 //
-// La barra es la misma en los tres monitores (pedido de Ferox 2026-10-07),
-// así que el modo vale para los tres. El estado (`covered`, `collapsed`...)
-// lo escribe la pastilla del principal (MaquetaA con main: true) para
-// `status`.
+// El modo vale solo para el principal (Ferox, 2026-10-07): los laterales
+// muestran siempre la pastilla y reservan su franja, con gaps_out arriba y
+// abajo. El estado (`covered`, `collapsed`...) lo escribe la pastilla del
+// principal (MaquetaA con main: true) para `status`.
 //
 // En flotante, lo que queda cuando una ventana cruza la pastilla es el
-// `collapseMode` (decidido 2026-10-07), el mismo en los tres monitores
-// (Ferox, 2026-10-07: las laterales funcionan igual que el principal):
-// `rayita` (por defecto), la rayita de color sólido de StripTone, centrada
+// `collapseMode` (decidido 2026-10-07): `rayita` (por defecto), el mismo
+// vidrio de la pastilla hecho una línea, con su contorno suave, centrada
 // entre el borde y las ventanas; o `compacta`, una pastilla chica del mismo
 // vidrio con los workspaces, la hora y la fecha corta ("05:08  mié 7").
 // SHELL_BARRA_REPLIEGUE fija el inicial.
@@ -77,7 +75,8 @@ Singleton {
     // 1 = sí.
     property int coveredOverride: -1
     // Flotante: la rayita, descripta por StripTone (color, luminancia
-    // medida, muestras).
+    // medida, muestras). Vacío desde que la rayita es vidrio (2026-10-07):
+    // StripTone queda sin usar.
     property string strip: ""
 
     // El aviso de volumen (pedido de Ferox 2026-10-07): cada cambio del
