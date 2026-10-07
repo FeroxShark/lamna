@@ -12,9 +12,10 @@ import qs.theme
 // del todo crecido el dueño lo deja a escala 1 y llega nítido.
 //
 // Lo lleno de la barra va del color del nivel (Theme.levelColor): frío abajo,
-// el acento a la mitad, cálido cerca de 100 %, advertencia y crítico pasando
-// 100 % (wpctl lo permite: la escala va entonces hasta el nivel), y gris en
-// mute. Con mute el parlante se cruza con el tachado y la barra y el número
+// el acento a la mitad, cálido cerca de 100 %, y gris en mute. La escala va
+// hasta `max` (Audio.volumeMax, 150 %; más si otra app pasó de ahí) y el
+// tramo por encima de 100 % se pinta aparte, de advertencia a crítico, como
+// el slider (Slider.warnAbove). Con mute el parlante se cruza con el tachado y la barra y el número
 // bajan además a Theme.mutedOpacity, como en VolumeControl.
 //
 //     VolumeOsd { level: nivel.value; muted: mute.value; zoom: Theme.osdScale; width: ...; height: ... }
@@ -23,6 +24,8 @@ Item {
 
     // El volumen, ya por resorte: de 0 a 1, o más.
     property real level: 0
+    // Hasta dónde llega la escala de la barra (1 = 100 %).
+    property real max: 1
     // 0 = sonando, 1 = en mute (por resorte, con fade).
     property real muted: 0
     // Cuántas veces más grande se dibuja todo.
@@ -31,9 +34,12 @@ Item {
     // estira de punta a punta.
     readonly property real maxBarWidth: Theme.space.xxl * 3 * zoom
 
-    readonly property real range: Math.max(1, level)
+    readonly property real range: Math.max(max, level)
     readonly property real dim: 1 - muted * (1 - Theme.mutedOpacity)
-    readonly property color fill: Theme.levelColor(level, muted)
+    // Hasta 100 %, el color del nivel; el tramo que pasa, el de su punta,
+    // que ya arranca en la advertencia.
+    readonly property color fill: Theme.levelColor(Math.min(1, level), muted)
+    readonly property color overFill: Theme.levelColor(Math.max(Theme.levelWarnAt, level), muted)
     readonly property int spacing: Math.round(Theme.space.sm * zoom)
     readonly property font numberFont: Theme.font(Math.round(Theme.type.label.pixelSize * zoom), Theme.type.label.weight)
     // Ancho reservado para el número más largo: no corre la barra.
@@ -47,7 +53,7 @@ Item {
     TextMetrics {
         id: widest
         font: root.numberFont
-        text: "100"
+        text: "150"
     }
 
     // Centrado en lo que le dan.
@@ -92,10 +98,21 @@ Item {
                 color: Theme.track
             }
             Rectangle {
-                width: parent.width * root.level / root.range
+                width: parent.width * Math.min(1, root.level) / root.range
                 height: parent.height
                 radius: height / 2
                 color: root.fill
+            }
+            // El tramo por encima de 100 %.
+            Rectangle {
+                readonly property real start: parent.width / root.range
+
+                visible: root.level > 1
+                x: start
+                width: Math.max(0, parent.width * root.level / root.range - start)
+                height: parent.height
+                radius: height / 2
+                color: root.overFill
             }
         }
         Text {
