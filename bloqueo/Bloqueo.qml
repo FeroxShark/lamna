@@ -1,0 +1,234 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Services.Pam
+import qs.motion
+
+// Estado de la pantalla de bloqueo. El lock es BloqueoLock (WlSessionLock,
+// protocolo ext-session-lock-v1: una superficie por monitor, que pone el
+// compositor encima de todo); la vista, BloqueoVista; el IPC, BloqueoIpc.
+//
+//     Bloqueo.bloquear("")        bloquea; el campo va en el monitor enfocado
+//     Bloqueo.escribir("a")       suma al campo (lo llaman las teclas)
+//     Bloqueo.enviar()            verifica con PAM; si está bien, desbloquea
+//     Bloqueo.limpiar()           vacía el campo (Esc)
+//
+// La contraseña la verifica PAM con bloqueo/pam/bloqueo (pam_unix y nada
+// más), leído desde el repo: no hace falta instalar nada en /etc/pam.d.
+// Desbloquear solo pasa por un PAM exitoso, o por SHELL_BLOQUEO_PRUEBA (el
+// autodesbloqueo de una instancia de prueba, ver run.sh). Bloquear no
+// suspende ni apaga pantallas: la PC nunca se suspende (Ferox).
+//
+// Si el proceso muere con la sesión bloqueada, el compositor la deja
+// bloqueada (pantalla roja en Hyprland): se recupera desde un TTY
+// (docs/bloqueo.md).
+Singleton {
+    id: root
+
+    // Pedido de bloqueo: BloqueoLock lo sigue con `locked`.
+    property bool locked: false
+    // El compositor confirmó el lock (todas las superficies dibujadas): lo
+    // escribe BloqueoLock.
+    property bool secure: false
+    // PAM dijo que sí: la vista hace la salida y al terminar llama a
+    // _finish(), que suelta el lock.
+    property bool unlocking: false
+    // Monitor donde va el campo: el enfocado al bloquear. Los otros muestran
+    // solo el fondo y el reloj.
+    property string screenName: ""
+    readonly property string fieldScreen: Quickshell.screens.some(s => s.name === screenName) ? screenName : (Quickshell.screens[0]?.name ?? "")
+
+    // La vista de prueba (BloqueoDemo): la misma UI en una ventana normal,
+    // sin tomar el lock. Verifica con PAM igual; si está bien, se cierra.
+    property bool demo: false
+    readonly property bool active: locked || demo
+
+    // Lo escrito. Vive acá (no en un TextInput) porque el foco de teclado
+    // puede estar en la superficie de cualquier monitor: todas escriben acá.
+    property string buffer: ""
+    readonly property int maxLength: 256
+    // PAM está verificando.
+    readonly property bool busy: pam.active
+    // Lo que se muestra debajo del campo.
+    property string message: ""
+    property bool messageIsError: false
+    // La vista sacude el campo.
+    signal rejected()
+
+    // Para `status`.
+    property int locks: 0
+    property int failures: 0
+    property string lastResult: ""
+
+    // SHELL_BLOQUEO_PRUEBA=N: solo para una instancia de prueba, desbloquea
+    // solo N segundos después de bloquear y habilita `ipc call bloqueo
+    // probar`. 0 = nunca (el valor de siempre).
+    readonly property int testSeconds: parseInt(Quickshell.env("SHELL_BLOQUEO_PRUEBA") || "0") || 0
+    // SHELL_BLOQUEO_PAM: otra carpeta con el archivo `bloqueo` de PAM, para
+    // probar el desbloqueo sin la contraseña de Ferox. Vacía = la del repo.
+    readonly property string pamDir: Quickshell.env("SHELL_BLOQUEO_PAM") || Quickshell.shellPath("bloqueo/pam")
+
+    readonly property string mainOutput: Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1"
+    function focusedOutput(): string {
+        return Hyprland.focusedMonitor?.name ?? mainOutput;
+    }
+
+    function bloquear(screen: string) {
+        if (locked)
+            return;
+        demo = false;
+        _reset();
+        screenName = screen || focusedOutput();
+        locks += 1;
+        unlocking = false;
+        locked = true;
+        console.log(`bloqueo: bloqueado, campo en ${fieldScreen}${testSeconds > 0 ? `, se desbloquea solo en ${testSeconds} s (SHELL_BLOQUEO_PRUEBA)` : ""}`);
+    }
+
+    function abrirDemo(screen: string) {
+        if (locked || demo)
+            return;
+        _reset();
+        screenName = screen || focusedOutput();
+        unlocking = false;
+        demo = true;
+    }
+    function cerrarDemo() {
+        if (!demo)
+            return;
+        pam.abort();
+        _reset();
+        demo = false;
+    }
+
+    function escribir(text: string) {
+        if (!active || unlocking || busy || text === "")
+            return;
+        buffer = (buffer + text).substring(0, maxLength);
+        if (messageIsError)
+            message = "";
+    }
+    function borrar() {
+        if (!active || unlocking || busy)
+            return;
+        buffer = buffer.substring(0, buffer.length - 1);
+    }
+    function limpiar() {
+        if (!active || unlocking || busy)
+            return;
+        buffer = "";
+        message = "";
+    }
+    function enviar() {
+        if (!active || unlocking || busy)
+            return;
+        // Vacío: solo la sacudida, no cuenta como intento.
+        if (buffer === "") {
+            rejected();
+            return;
+        }
+        _pending = buffer;
+        messageIsError = false;
+        message = "";
+        if (!pam.start()) {
+            _pending = "";
+            _reject("No se pudo verificar");
+        }
+    }
+
+    // El lock ya puede soltarse (la vista terminó la salida, o se cumplió la
+    // espera de respaldo).
+    function _finish() {
+        if (!unlocking)
+            return;
+        unlocking = false;
+        _reset();
+        if (demo) {
+            demo = false;
+            return;
+        }
+        locked = false;
+        console.log("bloqueo: desbloqueado");
+    }
+
+    function _accept(why: string) {
+        lastResult = why;
+        buffer = "";
+        message = "";
+        unlocking = true;
+        exitFallback.restart();
+    }
+    function _reject(text: string) {
+        failures += 1;
+        buffer = "";
+        messageIsError = text !== "";
+        message = text;
+        rejected();
+    }
+    function _reset() {
+        _pending = "";
+        buffer = "";
+        message = "";
+        messageIsError = false;
+    }
+
+    function describe(): string {
+        return `bloqueo=${locked ? "on" : "off"} seguro=${secure} demo=${demo} monitor=${fieldScreen || "-"} enfocado=${focusedOutput()} campo=${buffer.length} verificando=${busy} saliendo=${unlocking} mensaje=${message || "-"} bloqueos=${locks} fallos=${failures} ultimo=${lastResult || "-"} prueba=${testSeconds} pam=${pamDir}`;
+    }
+
+    property string _pending: ""
+
+    property PamContext pam: PamContext {
+        configDirectory: root.pamDir
+        config: "bloqueo"
+
+        onPamMessage: {
+            if (!responseRequired)
+                return;
+            // pam_unix pide la contraseña una sola vez: un segundo pedido
+            // es algo raro de la configuración, y se corta.
+            if (root._pending === "") {
+                abort();
+                return;
+            }
+            respond(root._pending);
+            root._pending = "";
+        }
+        onCompleted: result => {
+            root._pending = "";
+            if (result === PamResult.Success) {
+                console.log("bloqueo: contraseña correcta");
+                root._accept("ok");
+                return;
+            }
+            root.lastResult = PamResult.toString(result);
+            console.log(`bloqueo: contraseña rechazada (${root.lastResult})`);
+            root._reject("Contraseña incorrecta");
+        }
+        onError: error => {
+            root._pending = "";
+            root.lastResult = PamError.toString(error);
+            console.log(`bloqueo: error de PAM (${root.lastResult})`);
+            root._reject("No se pudo verificar");
+        }
+    }
+
+    // Respaldo de la salida: si la vista no avisa (no hay superficie, se
+    // cerró), el lock se suelta igual. Sigue a speedScale como la salida.
+    property Timer exitFallback: Timer {
+        interval: Motion.large * 2
+        onTriggered: root._finish()
+    }
+
+    // SHELL_BLOQUEO_PRUEBA: el autodesbloqueo de la instancia de prueba.
+    property Timer testTimer: Timer {
+        interval: root.testSeconds * 1000
+        running: root.testSeconds > 0 && root.locked && !root.unlocking
+        onTriggered: {
+            console.log("bloqueo: autodesbloqueo de prueba (SHELL_BLOQUEO_PRUEBA)");
+            root._accept("prueba");
+        }
+    }
+}
