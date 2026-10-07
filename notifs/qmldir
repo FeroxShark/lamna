@@ -1,0 +1,5 @@
+module qs.notifs
+singleton Notifs 1.0 Notifs.qml
+NotifsIpc 1.0 NotifsIpc.qml
+NotifsWindow 1.0 NotifsWindow.qml
+NotifCard 1.0 NotifCard.qml
