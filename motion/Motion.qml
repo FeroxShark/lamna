@@ -115,6 +115,10 @@ Singleton {
     // antes de esconderse (la pastilla flotante antes de replegarse). No
     // sigue a speedScale: es espera, no movimiento.
     readonly property int lingerMs: 400
+    // Cada cuánto la pastilla replegada mira qué tiene detrás para elegir el
+    // color de la rayita (maquetas/StripTone). Lento a propósito: es
+    // muestreo, no movimiento, y tampoco sigue a speedScale.
+    readonly property int stripSampleMs: 500
 
     // --- Helpers ----------------------------------------------------------
 

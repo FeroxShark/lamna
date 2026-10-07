@@ -157,6 +157,12 @@ Scope {
                 return `uso: modo <${Barra.modes.join("|")}>  (actual: ${Barra.mode})`;
             return root.describeBarra();
         }
+        // Fuerza que "una ventana cruza la pastilla" (si, no o auto).
+        function cubierta(name: string): string {
+            if (!Barra.cover(name))
+                return "uso: cubierta <si|no|auto>";
+            return root.describeBarra();
+        }
         function status(): string {
             return root.describeBarra();
         }

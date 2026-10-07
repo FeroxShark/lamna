@@ -106,7 +106,9 @@ MaquetaWindow {
     readonly property rect restRect: Qt.rect((width - restW) / 2, edgeGap, restW, barH)
     // Alguna ventana del workspace activo cruza la pastilla (con el hueco
     // que debería quedar entre las dos).
-    readonly property bool covered: flotante && Services.Clients.covers(screen.name, Qt.rect(restRect.x - windowGap, restRect.y - windowGap, restRect.width + windowGap * 2, restRect.height + windowGap * 2))
+    // `Barra.coveredOverride` lo fuerza por IPC, para probar el repliegue y
+    // la rayita sin mover ventanas.
+    readonly property bool covered: flotante && (Barra.coveredOverride >= 0 ? Barra.coveredOverride > 0 : Services.Clients.covers(screen.name, Qt.rect(restRect.x - windowGap, restRect.y - windowGap, restRect.width + windowGap * 2, restRect.height + windowGap * 2)))
     // El mouse está encima o se fue hace menos de Motion.lingerMs.
     property bool linger: false
     collapsed: shown && covered && !linger && !holding && !pinned
@@ -147,6 +149,30 @@ MaquetaWindow {
     readonly property real cProgress: collapseSpring.value
     readonly property real cFade: Math.max(0, Math.min(1, Motion.reducedMotion ? collapseFade.value : cProgress))
     collapsedZone: edgeRect(restW, Theme.strip + edgeGap)
+
+    // El color de la rayita: sólido, el que contraste con lo que tiene
+    // detrás. Muestrea la franja de la pastilla en reposo (debajo de la
+    // rayita) solo mientras está replegada, y de nuevo cuando cambian las
+    // ventanas del monitor.
+    StripTone {
+        id: stripTone
+        screen: root.screen
+        band: Qt.rect(root.restRect.x, root.stripH, root.restRect.width, root.restRect.y + root.restRect.height - root.stripH)
+        active: root.flotante && root.collapsed
+    }
+    Connections {
+        target: Services.Clients
+
+        function onByMonitorChanged() {
+            stripTone.resample();
+        }
+    }
+    Binding {
+        target: Barra
+        property: "strip"
+        value: stripTone.describe()
+        when: root.main
+    }
 
     Binding {
         target: Barra
@@ -251,7 +277,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripTone.animating || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating
 
     // Click afuera del launcher o del menú abierto: lo cierra (además de
     // Esc). Mientras está abierto esta ventana tiene el foco tomado (el grab
@@ -437,6 +463,16 @@ MaquetaWindow {
         // La rayita va más densa que la pastilla: tiene que verse sobre una
         // ventana.
         material: root.mix(root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.panelFade), Theme.material.regular, root.cFade)
+    }
+    // La rayita: color sólido sobre el vidrio, que aparece con el repliegue.
+    Rectangle {
+        x: bar.x
+        y: bar.y
+        width: bar.width
+        height: bar.height
+        radius: bar.radius
+        color: stripTone.color
+        opacity: root.cFade
     }
 
     // El launcher, centrado en el vidrio y recortado a él: el vidrio lo

@@ -13,6 +13,10 @@ import Quickshell
 //                                             una la cruza
 //     ./run.sh ipc call barra modo muesca     pegada arriba a 1 px, con menos
 //                                             aire, y reserva su alto + 1 px
+//     ./run.sh ipc call barra cubierta si     fuerza "una ventana la cruza" (o
+//                                             no, o auto): para probar el
+//                                             repliegue y la rayita sin mover
+//                                             ventanas
 //     ./run.sh ipc call barra status          el modo actual y el estado
 //
 // Los monitores laterales no cambian con el modo. El estado (`covered`,
@@ -40,6 +44,20 @@ Singleton {
     property rect pill
     // Veces que se replegó.
     property int collapses: 0
+    // Forzar `covered` por IPC: -1 = lo real (Services.Clients), 0 = no,
+    // 1 = sí.
+    property int coveredOverride: -1
+    // Flotante: la rayita, descripta por StripTone (color, luminancia
+    // medida, muestras).
+    property string strip: ""
+
+    function cover(name: string): bool {
+        const v = { auto: -1, no: 0, si: 1, "sí": 1 }[name];
+        if (v === undefined)
+            return false;
+        coveredOverride = v;
+        return true;
+    }
 
     function set(name: string): bool {
         if (modes.indexOf(name) < 0)
@@ -49,6 +67,6 @@ Singleton {
     }
 
     function describe(): string {
-        return `modo=${mode} cubierta=${covered} replegada=${collapsed} repliegue=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height}`;
+        return `modo=${mode} cubierta=${covered} replegada=${collapsed} repliegue=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} ${strip}`;
     }
 }

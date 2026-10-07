@@ -86,6 +86,16 @@ Singleton {
     // Modo "flotante": alto de la rayita a la que se repliega la pastilla
     // cuando una ventana la cruza.
     readonly property int strip: space.xs
+    // La rayita es color sólido, el que contraste con lo que tiene detrás
+    // (lo muestrea maquetas/StripTone): oscuro sobre una ventana clara,
+    // claro sobre una oscura.
+    readonly property color stripDark: surface
+    readonly property color stripLight: "#f4f5f7"
+    // Luminancia del fondo (0..1) por debajo de la cual la rayita va clara y
+    // por encima de la cual va oscura. En el medio se queda como está:
+    // histéresis, para que un fondo gris no la haga parpadear.
+    readonly property real stripLumaLow: 0.45
+    readonly property real stripLumaHigh: 0.55
 
     // Borde interno de luz del vidrio y anillo de foco de teclado.
     readonly property int edgeWidth: 1
