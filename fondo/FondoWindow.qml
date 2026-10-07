@@ -1,0 +1,157 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs.motion
+
+// El fondo de pantalla de un monitor: una capa background (namespace
+// fondo-shell, que a propósito no matchea ^shell-.*$: el blur de Hyprland
+// sobre una capa opaca de fondo sería trabajo de GPU en cada frame para
+// nada). Muestra Fondo.pathOf(salida) y, cuando cambia, hace la
+// transición: la imagen nueva entra por crossfade acercándose
+// (Motion.zoomAt, 1,04 → 1) con `gentle`, y la vieja queda quieta debajo
+// hasta que la nueva la tapa del todo; recién ahí se suelta (source vacío),
+// así en reposo hay una sola textura por monitor.
+//
+// Tres ranuras de imagen: una muestra, una entra, y queda una libre para que
+// un cambio que llega en medio de la transición entre encima sin esperar
+// (§3.2). Si llegan más, el último pendiente espera a que una ranura se
+// libere (los del medio se saltean: lo que se ve es siempre el último).
+// Cada imagen se decodifica ya a la resolución del monitor (sourceSize) en
+// el hilo de carga de Qt: un jpg de 5568×3712 queda en 1920×1080×4 = 8 MB.
+PanelWindow {
+    id: root
+
+    readonly property string output: screen.name
+    readonly property string wanted: Fondo.pathOf(output)
+    // La que se pidió por último (mostrándose o entrando).
+    property string current: ""
+    property string pending: ""
+    property int order: 0
+    // Cuántas transiciones hubo, y la última que se mostró (status).
+    property int changes: 0
+    readonly property bool animating: slots.some(s => s.fade.running)
+
+    color: "black"
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: "fondo-shell"
+    WlrLayershell.layer: WlrLayer.Background
+    anchors {
+        top: true
+        bottom: true
+        left: true
+        right: true
+    }
+
+    onWantedChanged: request(wanted)
+    Component.onCompleted: request(wanted)
+
+    function request(path: string) {
+        if (path === current)
+            return;
+        const slot = slots.find(s => s.path === "");
+        if (!slot) {
+            pending = path;
+            return;
+        }
+        pending = "";
+        current = path;
+        order += 1;
+        slot.take(path, order);
+    }
+
+    // La ranura de arriba ya tapa todo: las de abajo se sueltan, y el
+    // archivo ya dice lo que mostraba el preview, así que ese se suelta.
+    function settled(top: var) {
+        for (const s of slots) {
+            if (s !== top && s.path !== "")
+                s.release();
+        }
+        changes += 1;
+        if (pending !== "")
+            request(pending);
+    }
+
+    readonly property list<Item> slots: [slotA, slotB, slotC]
+
+    component Slot: Item {
+        id: slot
+
+        property string path: ""
+        property int order: 0
+        readonly property Spring fade: fadeSpring
+        readonly property bool onTop: order === root.order
+
+        function take(p: string, o: int) {
+            path = p;
+            order = o;
+            fadeSpring.to = 0;
+            fadeSpring.jump(0);
+        }
+        function release() {
+            path = "";
+            fadeSpring.to = 0;
+            fadeSpring.jump(0);
+        }
+
+        anchors.fill: parent
+        z: order
+        visible: path !== "" && fadeSpring.value > 0
+        opacity: Math.min(1, fadeSpring.value)
+        scale: Motion.zoomAt(fadeSpring.value)
+
+        Spring {
+            id: fadeSpring
+            objectName: "fondo." + root.output
+            token: Motion.gentle
+            fade: true
+            onSettled: {
+                if (slot.onTop && slot.path !== "" && value >= 1 - precision)
+                    root.settled(slot);
+            }
+        }
+
+        Image {
+            anchors.fill: parent
+            source: slot.path ? "file://" + slot.path : ""
+            sourceSize: Qt.size(root.screen.width, root.screen.height)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: false
+            smooth: true
+            mipmap: false
+            onStatusChanged: {
+                if (status === Image.Ready) {
+                    // La primera imagen (arranque) no hace transición: no hay
+                    // nada de dónde venir, salvo el negro.
+                    fadeSpring.to = 1;
+                    if (root.changes === 0 && slot.order === 1) {
+                        fadeSpring.jump(1);
+                        root.settled(slot);
+                    }
+                } else if (status === Image.Error) {
+                    console.warn(`Fondo ${root.output}: no se pudo cargar ${slot.path}`);
+                    if (slot.onTop) {
+                        root.current = "";
+                        slot.release();
+                        if (root.pending !== "")
+                            root.request(root.pending);
+                    } else {
+                        slot.release();
+                    }
+                }
+            }
+        }
+    }
+
+    Slot { id: slotA }
+    Slot { id: slotB }
+    Slot { id: slotC }
+
+    // El archivo ya dice lo mismo que el preview: el preview sobra.
+    readonly property string fileWanted: Fondo.fileOf(output)
+    onFileWantedChanged: {
+        if (Fondo.previews[output] === fileWanted)
+            Fondo.clearPreview(output);
+    }
+}

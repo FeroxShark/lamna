@@ -144,6 +144,11 @@ Singleton {
     function offsetAt(progress: real): real {
         return reducedMotion ? 0 : enterOffset * (1 - progress);
     }
+    // El espejo de scaleAt para lo que entra desde más grande (el fondo de
+    // pantalla al cambiar: llega acercándose, 1/enterScale → 1).
+    function zoomAt(progress: real): real {
+        return reducedMotion ? 1 : 2 - scaleAt(progress);
+    }
     // De progreso de press (0 = suelto, 1 = presionado) a escala.
     function pressAt(progress: real): real {
         return reducedMotion ? 1 : 1 - (1 - pressScale) * progress;
