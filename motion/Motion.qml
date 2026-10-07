@@ -132,6 +132,12 @@ Singleton {
     // Más corto que el aviso de volumen: es un dato de un vistazo, no un
     // nivel que se está ajustando. Espera: no sigue a speedScale.
     readonly property int glanceHoldMs: 1000
+    // Pulso del punto de grabación (grabacion/, en la pastilla): media vuelta
+    // de opacidad, ida o vuelta, con una curva suave en los dos extremos. Es
+    // el único loop permitido: indica actividad real (§3.5).
+    property int recordingPulseMs: 900
+    readonly property int recordingPulse: scaled(recordingPulseMs)
+    readonly property int pulseEasing: Easing.InOutSine
     // Sacudida del campo de contraseña al rechazarla (bloqueo/): un resorte
     // `snappy` que pasa por estos destinos, en múltiplos de shakeOffset (px),
     // uno cada shakeStepMs. Cada cambio de destino conserva la velocidad:
