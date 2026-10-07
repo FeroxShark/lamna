@@ -6,8 +6,8 @@ import qs.services as Services
 
 // IPC del mixer:
 //
-//     qs -p ~/Proyectos/shell ipc call mixer toggle
-//     ./run.sh ipc call mixer open | close
+//     qs -p ~/Proyectos/shell ipc call mixer toggle   abre; abierta y enfocada, cierra; abierta sin foco, la enfoca
+//     ./run.sh ipc call mixer open | close    open con la ventana abierta la enfoca
 //     ./run.sh ipc call mixer status          estado del mixer más apps y micrófonos
 //
 // Para probar sin mouse (NOMBRE es el node.name, APP el nombre de la app
@@ -19,7 +19,6 @@ import qs.services as Services
 //     ./run.sh ipc call mixer mic NOMBRE       elige ese micrófono
 //     ./run.sh ipc call mixer micvol V         volumen del micrófono por defecto
 //     ./run.sh ipc call mixer micmute          alterna el mute del micrófono
-//     ./run.sh ipc call mixer spam 10 3        10 toggles por segundo, 3 s
 Scope {
     id: root
 
@@ -74,12 +73,6 @@ Scope {
         function micmute(): string {
             Services.Audio.toggleNodeMuted(Services.Audio.defaultSource);
             return Services.Audio.describeMixer();
-        }
-        function spam(perSecond: real, seconds: real): string {
-            if (perSecond <= 0 || seconds <= 0)
-                return "uso: spam <cambios por segundo> <segundos>";
-            Mixer.spamTest(perSecond, seconds);
-            return Mixer.describe();
         }
         function status(): string {
             return Mixer.describe() + " " + Services.Audio.describeMixer();

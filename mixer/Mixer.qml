@@ -2,12 +2,11 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import qs.debug
 import qs.theme
 
-// Estado del mixer (audio-diseno.md §2 B). La vista es MixerWindow, una capa
-// propia en el monitor derecho (DP-1, SHELL_MIXER_OUTPUT), mapeada desde el
-// arranque; el IPC está en MixerIpc.
+// Estado del mixer (audio-diseno.md §2 B). La vista es MixerWindow, una
+// ventana normal (clase shell-mixer, título "Mezclador") que se queda abierta
+// hasta que Ferox la cierre; el IPC está en MixerIpc.
 //
 //     Mixer.toggle() / show() / hide()
 //
@@ -20,38 +19,29 @@ Singleton {
     id: root
 
     property bool open: false
-    // Salida donde vive: el monitor derecho.
-    readonly property string outputName: Quickshell.env("SHELL_MIXER_OUTPUT") || "DP-1"
     // Filas de apps instanciadas (ranuras fijas, recicladas): más apps que
     // esto se cuentan en un "+N" al pie.
     readonly property int maxRows: 8
     readonly property int rowH: Theme.hitTarget + Theme.space.sm
     readonly property int panelW: Theme.space.xxl * 13
 
-    // Para `status` y el checklist (Debug.spamTargets).
-    readonly property string spamName: "mixer"
+    // Lo pone la vista: la ventana tiene el foco de teclado.
+    property bool focused: false
+
+    // Para `status`.
     property int opens: 0
-    property int outsideClicks: 0
-    property int spamLeft: 0
-    property real maxStep: 0
-    // Lo pone la vista.
-    property bool animating: false
-    property bool mapped: false
-    readonly property bool spamQuiet: !open && !animating
-    property bool shown: false
-    onShownChanged: {
-        if (shown !== open) {
-            if (shown)
-                show();
-            else
-                hide();
-        }
-    }
-    onOpenChanged: shown = open
+    property int focuses: 0
+
+    // show() con la ventana ya abierta la enfoca (MixerWindow), en vez de
+    // abrir otra. toggle() cierra solo si ya estaba enfocada.
+    signal focusRequested
 
     function show() {
-        if (open)
+        if (open) {
+            focuses += 1;
+            focusRequested();
             return;
+        }
         opens += 1;
         open = true;
     }
@@ -59,34 +49,13 @@ Singleton {
         open = false;
     }
     function toggle() {
-        if (open)
+        if (open && focused)
             hide();
         else
             show();
     }
 
-    function spamTest(perSecond: real, seconds: real) {
-        maxStep = 0;
-        spamLeft = Math.round(perSecond * seconds);
-        spammer.interval = Math.round(1000 / perSecond);
-        spammer.restart();
-    }
-
     function describe(): string {
-        return `mixer=${open ? "on" : "off"} monitor=${outputName} mapeado=${mapped} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks}`;
-    }
-
-    Component.onCompleted: Debug.registrar(root)
-
-    property Timer spammer: Timer {
-        repeat: true
-        onTriggered: {
-            root.toggle();
-            root.spamLeft -= 1;
-            if (root.spamLeft > 0)
-                return;
-            stop();
-            root.hide();
-        }
+        return `mixer=${open ? "on" : "off"} enfocada=${focused} aperturas=${opens} enfoques=${focuses}`;
     }
 }

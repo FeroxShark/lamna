@@ -1,3 +1,6 @@
+//@ pragma AppId shell-mixer
+// El app id del proceso es la clase de la ventana del mixer (mixer/MixerWindow),
+// la única toplevel del shell: Quickshell no tiene app id por ventana.
 import QtQuick
 import Quickshell
 import qs.debug
@@ -45,11 +48,9 @@ ShellRoot {
     LauncherIpc {}
     PowerIpc {}
 
-    // Mixer (ipc call mixer toggle): una capa propia en el monitor derecho
-    // (SHELL_MIXER_OUTPUT, DP-1), mapeada desde el arranque.
-    MixerWindow {
-        screen: Quickshell.screens.find(s => s.name === Mixer.outputName) ?? root.mainScreen
-    }
+    // Mixer (ipc call mixer toggle): una ventana normal (clase shell-mixer),
+    // instanciada oculta desde el arranque.
+    MixerWindow {}
     MixerIpc {}
 
     LazyLoader {

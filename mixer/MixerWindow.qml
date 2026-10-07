@@ -1,106 +1,79 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Wayland
-import qs.motion
 import qs.theme
 import qs.ui
 
-// La ventana del mixer: una capa propia (namespace shell-mixer, así le
-// aplica el blur de ^shell-.*$) en el monitor derecho, centrada, de tamaño
-// fijo. Mapeada desde el arranque y transparente, con la máscara de input
-// vacía y sin teclado hasta abrir (el patrón de shell-lab: mapear cuesta
-// unos 40 ms y pierde frames). Abrir es mover un resorte: fade más escala
-// 0,96 → 1 con `gentle`, sale con `gentleExit`. No nace de ningún origen
-// visual porque vive en otro monitor que la pastilla.
+// La ventana del mixer: una ventana normal (toplevel xdg, no una capa), así
+// se queda abierta hasta que Ferox la cierre (pedido 2026-10-07). La clase
+// es `shell-mixer` (el `//@ pragma AppId` de shell.qml: Quickshell no tiene
+// app id por ventana, y esta es la única toplevel del shell) y el título
+// "Mezclador". El monitor (DP-1), el flotar, el centrado y el radio los pone
+// una window rule de Hyprland en los dotfiles de Ferox; sin la regla abre
+// flotante (mínimo = máximo) en el monitor enfocado.
 //
-// Esc cierra (teclado OnDemand solo abierto); click afuera cierra con el
-// mismo HyprlandFocusGrab del launcher (OnDemand, no Exclusive: ver
-// MaquetaWindow).
-Scope {
-    id: root
+// Cierra con Esc (enfocada), con el cierre de ventana del compositor
+// (Super+Q) o por IPC (`close`, o `toggle` estando enfocada). Nada de click
+// afuera ni perder el foco. La entrada y la salida las anima Hyprland (popin
+// de `windows` / `windowsOut`): un resorte propio adentro duplicaría el
+// movimiento. El contenido está instanciado desde el arranque (oculto);
+// abrir es mapear la ventana.
+FloatingWindow {
+    id: win
 
-    required property ShellScreen screen
+    title: "Mezclador"
+    color: "transparent"
+    visible: false
+    implicitWidth: panel.width
+    implicitHeight: panel.height
+    minimumSize: Qt.size(panel.width, panel.height)
+    maximumSize: Qt.size(panel.width, panel.height)
 
-    Spring {
-        id: reveal
-        objectName: "mixer"
-        token: Mixer.open ? Motion.gentle : Motion.gentleExit
-        to: Mixer.open ? 1 : 0
-        fade: true
+    // Sin binding a `visible`: el compositor también la cierra (Super+Q), y
+    // eso tiene que llegar a Mixer.open.
+    Connections {
+        target: Mixer
+
+        function onOpenChanged() {
+            win.visible = Mixer.open;
+        }
+        // Ya abierta: se enfoca en vez de duplicarse. Por pid, que es único
+        // por instancia del shell.
+        function onFocusRequested() {
+            Hyprland.dispatch(`hl.dsp.focus({ window = "pid:${Quickshell.processId}" })`);
+        }
     }
-
     Binding {
         target: Mixer
-        property: "animating"
-        value: reveal.running
+        property: "focused"
+        value: win.visible && panel.Window.active
     }
-    // Salto más grande de progreso entre dos frames (checklist).
-    FrameAnimation {
-        property real last: 0
-        running: reveal.running
-        onTriggered: {
-            Mixer.maxStep = Math.max(Mixer.maxStep, Math.abs(reveal.value - last));
-            last = reveal.value;
-        }
+    onVisibleChanged: {
+        if (visible)
+            panel.forceActiveFocus();
+        else
+            Mixer.hide();
     }
 
-    PanelWindow {
-        id: win
+    Surface {
+        id: panel
 
-        screen: root.screen
-        color: "transparent"
-        mask: Region {
-            item: Mixer.open ? panel : null
-        }
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: "shell-mixer"
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: Mixer.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        width: content.width + content.pad * 2
+        height: content.height + content.pad * 2
+        // Sin sombra propia (la ventana es justo el vidrio; la sombra y el
+        // blur los pone Hyprland) y el radio igual al `rounding` de la regla.
+        elevated: false
+        focus: true
+        material: Theme.material.thick
+        radius: Theme.radius.xl
 
-        // Sin anclas: centrada en el monitor. El alto incluye el recorrido
-        // de la entrada.
-        implicitWidth: panel.width + Theme.shadowMargin * 2
-        implicitHeight: panel.height + Theme.shadowMargin * 2 + Motion.enterOffset
+        Keys.onEscapePressed: Mixer.hide()
 
-        Component.onCompleted: Mixer.mapped = true
-
-        HyprlandFocusGrab {
-            id: grab
-            windows: [win]
-            active: Mixer.open
-            onActiveChanged: console.log(`grab mixer: ${active ? "activo" : "inactivo"}`)
-            onCleared: {
-                console.log("grab mixer: cleared (click afuera o foco perdido)");
-                if (Mixer.open)
-                    Mixer.outsideClicks += 1;
-                Mixer.hide();
-            }
-        }
-
-        Surface {
-            id: panel
-
-            x: Theme.shadowMargin
-            y: Theme.shadowMargin + Motion.offsetAt(reveal.value)
-            width: content.width + content.pad * 2
-            height: content.height + content.pad * 2
-            opacity: Math.max(0, Math.min(1, reveal.value))
-            scale: Motion.scaleAt(reveal.value)
-            visible: opacity > 0
-            enabled: Mixer.open
-            focus: true
-            material: Theme.material.thick
-            radius: Theme.radius.xl
-
-            Keys.onEscapePressed: Mixer.hide()
-
-            MixerPanel {
-                id: content
-                x: pad
-                y: pad
-                radius: panel.radius
-            }
+        MixerPanel {
+            id: content
+            x: pad
+            y: pad
+            radius: panel.radius
         }
     }
 }
