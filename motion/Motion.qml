@@ -142,6 +142,9 @@ Singleton {
     // otro tiempo, sin contar el rato con el mouse encima (lo pausa). Las
     // críticas no expiran. Espera: no sigue a speedScale.
     readonly property int notifHoldMs: 5000
+    // Cada cuánto se rehace la hora relativa ("hace 3 min") del panel de
+    // notificaciones mientras está abierto. Espera: no sigue a speedScale.
+    readonly property int notifAgeMs: 30000
     // Sacudida del campo de contraseña al rechazarla (bloqueo/): un resorte
     // `snappy` que pasa por estos destinos, en múltiplos de shakeOffset (px),
     // uno cada shakeStepMs. Cada cambio de destino conserva la velocidad:
