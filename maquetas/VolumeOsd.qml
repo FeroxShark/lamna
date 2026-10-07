@@ -18,7 +18,13 @@ import qs.theme
 // el slider (Slider.warnAbove). Con mute el parlante se cruza con el tachado y la barra y el número
 // bajan además a Theme.mutedOpacity, como en VolumeControl.
 //
-//     VolumeOsd { level: nivel.value; muted: mute.value; zoom: Theme.osdScale; width: ...; height: ... }
+// Con `mic` en 1 es el aviso de micrófono (pedido de Ferox 2026-10-07): el
+// micrófono (tachado en mute, del color de advertencia), y la barra y el
+// número con el nivel del micrófono; en mute lo lleno va a advertencia en
+// vez de a gris y no se apaga. El dueño le pasa el nivel y el mute del
+// micrófono en `level` y `muted`.
+//
+//     VolumeOsd { level: nivel.value; muted: mute.value; mic: esMic.value; zoom: Theme.osdScale; width: ...; height: ... }
 Item {
     id: root
 
@@ -28,18 +34,23 @@ Item {
     property real max: 1
     // 0 = sonando, 1 = en mute (por resorte, con fade).
     property real muted: 0
+    // 0 = el volumen, 1 = el micrófono (por resorte: cruza los íconos).
+    property real mic: 0
     // Cuántas veces más grande se dibuja todo.
     property real zoom: 1
     // Lo más larga que puede ser la barra: en una pastilla ancha no se
     // estira de punta a punta.
     readonly property real maxBarWidth: Theme.space.xxl * 3 * zoom
 
-    readonly property real range: Math.max(max, level)
-    readonly property real dim: 1 - muted * (1 - Theme.mutedOpacity)
+    // El micrófono no pasa de 100 % por sí solo: su escala vuelve a 1.
+    readonly property real range: Math.max(max + (1 - max) * mic, level)
+    readonly property real dim: 1 - muted * (1 - mic) * (1 - Theme.mutedOpacity)
     // Hasta 100 %, el color del nivel; el tramo que pasa, el de su punta,
-    // que ya arranca en la advertencia.
-    readonly property color fill: Theme.levelColor(Math.min(1, level), muted)
-    readonly property color overFill: Theme.levelColor(Math.max(Theme.levelWarnAt, level), muted)
+    // que ya arranca en la advertencia. El micrófono en mute va a advertencia.
+    readonly property color fill: Theme.mix(Theme.levelColor(Math.min(1, level), muted),
+                                            Theme.mix(Theme.levelColor(Math.min(1, level), 0), Theme.warning, muted), mic)
+    readonly property color overFill: Theme.mix(Theme.levelColor(Math.max(Theme.levelWarnAt, level), muted),
+                                                Theme.mix(Theme.levelColor(Math.max(Theme.levelWarnAt, level), 0), Theme.warning, muted), mic)
     readonly property int spacing: Math.round(Theme.space.sm * zoom)
     readonly property font numberFont: Theme.font(Math.round(Theme.type.label.pixelSize * zoom), Theme.type.label.weight)
     // Ancho reservado para el número más largo: no corre la barra.
@@ -74,13 +85,26 @@ Item {
             Icon {
                 id: on
                 name: "volume"
-                opacity: 1 - root.muted
+                opacity: (1 - root.muted) * (1 - root.mic)
                 scale: root.zoom
                 transformOrigin: Item.TopLeft
             }
             Icon {
                 name: "volumeOff"
-                opacity: root.muted
+                opacity: root.muted * (1 - root.mic)
+                scale: root.zoom
+                transformOrigin: Item.TopLeft
+            }
+            Icon {
+                name: "mic"
+                opacity: (1 - root.muted) * root.mic
+                scale: root.zoom
+                transformOrigin: Item.TopLeft
+            }
+            Icon {
+                name: "micOff"
+                color: Theme.warning
+                opacity: root.muted * root.mic
                 scale: root.zoom
                 transformOrigin: Item.TopLeft
             }
