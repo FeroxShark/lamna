@@ -75,7 +75,7 @@ Scope {
             return Portapapeles.describe();
         }
         function esc(): string {
-            Portapapeles.escape();
+            Portapapeles.back();
             return Portapapeles.describe();
         }
         function spam(perSecond: real, seconds: real): string {

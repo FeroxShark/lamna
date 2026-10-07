@@ -221,7 +221,7 @@ Singleton {
     }
 
     // Esc: primero suelta la confirmación, después cierra.
-    function escape() {
+    function back() {
         if (confirmingWipe)
             cancelWipe();
         else

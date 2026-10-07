@@ -239,7 +239,7 @@ PanelWindow {
                         Portapapeles.enter();
                         break;
                     case Qt.Key_Escape:
-                        Portapapeles.escape();
+                        Portapapeles.back();
                         break;
                     case Qt.Key_Delete:
                         if (!(event.modifiers & Qt.ShiftModifier))
