@@ -22,6 +22,11 @@ Item {
     property real radius: Theme.radius.lg
     // false para un vidrio apoyado sobre otro: sin sombra.
     property bool elevated: true
+    // Contorno del tono contrario al tinte y brillo de arriba (la barra y su
+    // aviso de volumen: Theme.outline, Theme.sheen). Transparentes = el
+    // vidrio de siempre.
+    property color outline: "transparent"
+    property color sheen: "transparent"
 
     default property alias content: holder.data
 
@@ -36,6 +41,9 @@ Item {
         readonly property color edgeTop: Theme.edgeTop
         readonly property color edgeBottom: Theme.edgeBottom
         readonly property color shadowColor: root.elevated ? Theme.shadow : Theme.alpha(Theme.shadow, 0)
+        readonly property color outline: root.outline
+        readonly property real outlineWidth: root.outline.a > 0 ? Theme.outlineWidth : 0
+        readonly property color sheen: root.sheen
 
         x: -margin
         y: -margin
