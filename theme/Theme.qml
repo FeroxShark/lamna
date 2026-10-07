@@ -48,6 +48,25 @@ Singleton {
     // Relleno del workspace activo cuando tiene ventanas: el acento, pero
     // translúcido, así los íconos encima se leen.
     readonly property color activeFill: alpha(accent, tuning.feedback.active)
+    // El color del nivel de volumen (el aviso de volumen, Ferox 2026-10-07:
+    // "no veo que cambie de color según el nivel"). Continuo, por tramos
+    // (levelColor): bajo frío, a la mitad el acento, cerca de 100 % cálido,
+    // pasando 100 % la advertencia y a 150 % lo crítico; en mute, gris.
+    readonly property color levelLow: "#7fa9dc"
+    readonly property color levelHigh: "#e9b47f"
+    readonly property color levelMuted: "#8a8f99"
+    // Dónde cae cada color, en nivel (1 = 100 %).
+    readonly property var levelStops: [
+        { at: 0, color: levelLow },
+        { at: 0.5, color: accent },
+        { at: 1, color: levelHigh },
+        { at: 1.1, color: warning },
+        { at: 1.5, color: critical }
+    ]
+    // El aviso de volumen, mientras se ve, es el doble de la pastilla: crece
+    // hacia abajo y a los costados, sin mover lo que tapa (MaquetaA). Lo de
+    // adentro se dibuja a este tamaño y se achica, así llega nítido.
+    readonly property int osdScale: 2
 
     // --- Materiales (§6.1) ------------------------------------------------
 
@@ -182,6 +201,32 @@ Singleton {
 
     function alpha(c: color, a: real): color {
         return Qt.rgba(c.r, c.g, c.b, a);
+    }
+
+    // De `a` a `b` (t de 0 a 1), canal por canal.
+    function mix(a: color, b: color, t: real): color {
+        const k = Math.max(0, Math.min(1, t));
+        return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, a.a + (b.a - a.a) * k);
+    }
+
+    // El color de un nivel de volumen (levelStops), interpolado entre los
+    // dos tramos que lo rodean; `muted` (0..1, por resorte) lo lleva al gris.
+    function levelColor(level: real, muted: real): color {
+        const stops = levelStops;
+        let c = stops[stops.length - 1].color;
+        if (level <= stops[0].at) {
+            c = stops[0].color;
+        } else {
+            for (let i = 1; i < stops.length; i++) {
+                if (level <= stops[i].at) {
+                    const a = stops[i - 1];
+                    const b = stops[i];
+                    c = mix(a.color, b.color, (level - a.at) / (b.at - a.at));
+                    break;
+                }
+            }
+        }
+        return mix(c, levelMuted, muted);
     }
 
     function dense(px: real): int {
