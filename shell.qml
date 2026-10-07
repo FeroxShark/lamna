@@ -13,6 +13,7 @@ import qs.fondo
 import qs.portapapeles
 import qs.bloqueo
 import qs.colorpicker
+import qs.grabacion
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
@@ -44,7 +45,15 @@ ShellRoot {
     }
 
     // Fase 4: selector de capturas (ipc call captura iniciar).
-    Captura {}
+    Captura {
+        id: captura
+    }
+
+    // Grabación de pantalla (ipc call grabacion toggle | region | parar):
+    // gpu-screen-recorder; la región la elige el selector de captura.
+    GrabacionIpc {
+        captura: captura
+    }
 
     // Launcher (ipc call launcher toggle) y menú de apagado (ipc call power
     // toggle): las vistas viven en la pastilla de la maqueta A de cada
