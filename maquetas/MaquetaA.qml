@@ -595,10 +595,11 @@ MaquetaWindow {
         width: implicitWidth
         height: implicitHeight
     }
-    Timer {
-        interval: Motion.lingerMs
-        running: tray.open && !root.hovered && !root.pinned
-        onTriggered: tray.open = false
+    // Se pliega en el mismo tick en que la pastilla se cierra (el linger
+    // ya lo espera el reveal), no con un timer propio: un solo movimiento.
+    onRevealedChanged: {
+        if (!revealed)
+            tray.open = false;
     }
 
     // Los workspaces, pegados al reloj por la izquierda (en los laterales,
