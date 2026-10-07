@@ -126,8 +126,10 @@ Item {
             band.scheduleUpdate();
             stepTimer.restart();
         } else if (_step === 2) {
+            // Sin ventana (una instancia vieja, al recargar) grabToImage
+            // solo deja un warning.
             _step = 3;
-            if (!band.grabToImage(result => root._read(result), Qt.size(probeW, probeH)))
+            if (!band.Window.window || !band.grabToImage(result => root._read(result), Qt.size(probeW, probeH)))
                 _step = 0;
         }
     }
