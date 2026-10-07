@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
+import qs.debug
 
 // El audio real: las salidas (sinks) de PipeWire, cuál es la de defecto, y el
 // volumen y el mute de esa. La vista (VolumeControl, la ruedita de
@@ -82,6 +83,7 @@ Singleton {
         }
         out.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
         sinks = out;
+        rebuildMixer(all);
         if (configured)
             rememberLabels();
     }
@@ -99,7 +101,11 @@ Singleton {
         interval: 500
         onTriggered: root.rebuild()
     }
-    Component.onCompleted: rebuild()
+    Component.onCompleted: {
+        rebuild();
+        readDefault();
+        readDefaultSource();
+    }
 
     // Sin esto el volumen y el mute de los nodos no se actualizan.
     PwObjectTracker {
@@ -158,8 +164,10 @@ Singleton {
         running: true
         stdout: SplitParser {
             onRead: line => {
-                if (line.indexOf("on server") >= 0)
+                if (line.indexOf("on server") >= 0) {
                     root.readDefault();
+                    root.readDefaultSource();
+                }
             }
         }
         onExited: {
@@ -496,6 +504,215 @@ Singleton {
         }
         out.sort((a, b) => (a.label + " " + a.name).toLowerCase().localeCompare((b.label + " " + b.name).toLowerCase()));
         return out;
+    }
+
+    // --- Mixer: apps y micrófonos (audio-diseno.md §2 B) -----------------------
+
+    // Los streams de las apps que suenan (isStream && isSink), sin las sondas
+    // de Wine ni las patas de un combo, ORDENADOS POR NOMBRE: ordenados por
+    // volumen las filas saltaban de lugar al mover una barra (mixer viejo).
+    property list<PwNode> apps: []
+    // Los micrófonos de verdad: entradas ALSA o Bluetooth, sin monitores
+    // (los monitores de los sinks son streams de captura, no entradas).
+    property list<PwNode> mics: []
+    // Tope del volumen de una app (150 %) y de una placa (100 %).
+    readonly property real appMax: 1.5
+    readonly property real deviceMax: 1.0
+
+    function isMic(node: PwNode): bool {
+        return !node.isStream && !node.isSink && !!node.audio && !!node.name && (node.name.startsWith("alsa_input") || node.name.startsWith("bluez_input"));
+    }
+    function isApp(node: PwNode): bool {
+        if (!node.isStream || !node.isSink || !node.audio || !node.name)
+            return false;
+        const props = node.properties ?? {};
+        const name = node.name.toLowerCase();
+        return !isProbe(props) && !isComboLeg(props) && !name.startsWith("winepulse") && !name.includes("device refresh") && !name.startsWith("pata__") && !name.startsWith("output.combo_") && !name.startsWith("output.loopback-");
+    }
+
+    // El nombre de una app: lo que declara el stream, o la descripción.
+    function appLabel(node: PwNode): string {
+        const props = node.properties ?? {};
+        return props["application.name"] || node.description || node.name || "?";
+    }
+    function appKey(node: PwNode): string {
+        return (appLabel(node) + " " + node.name).toLowerCase();
+    }
+
+    // Ruta del ícono de una app: el que declara el stream, después el
+    // binario (Spotify no declara icon-name pero el tema tiene "spotify"),
+    // después el nombre en minúscula; si el tema no tiene ninguno, el
+    // .desktop que Applications le adivina al binario. Caché por candidatos:
+    // un ícono frío recorre el tema en disco (2 a 15 ms), se resuelve desde
+    // un handler, nunca desde un binding.
+    property var _appIcons: ({})
+    function appIcon(node: PwNode): string {
+        const props = node.properties ?? {};
+        const binary = props["application.process.binary"] ?? "";
+        const candidates = [props["application.icon-name"] ?? "", binary, appLabel(node).toLowerCase()].filter(c => c !== "");
+        const key = candidates.join("|");
+        if (_appIcons[key] === undefined) {
+            _appIcons[key] = Debug.mide("audio.iconoApp", () => {
+                for (const c of candidates) {
+                    const path = Quickshell.iconPath(c, true);
+                    if (path)
+                        return path;
+                }
+                return Applications.iconForClass(binary || appLabel(node));
+            });
+        }
+        return _appIcons[key];
+    }
+
+    function rebuildMixer(all: var) {
+        const a = [];
+        const m = [];
+        for (let i = 0; i < all.length; i++) {
+            const n = all[i];
+            if (isApp(n))
+                a.push(n);
+            else if (isMic(n))
+                m.push(n);
+        }
+        a.sort((x, y) => appKey(x).localeCompare(appKey(y)));
+        m.sort((x, y) => sortKey(x).localeCompare(sortKey(y)));
+        apps = a;
+        mics = m;
+    }
+
+    // Sin esto el volumen y el mute de las apps y los micrófonos no se
+    // actualizan. Se podría prender solo con el mixer abierto (mixerTracking)
+    // pero entonces al abrir los valores llegan un instante después y cada
+    // barra viaja desde 0: se rastrean siempre, son pocos nodos.
+    property bool mixerTracking: true
+    PwObjectTracker {
+        objects: root.mixerTracking ? [...root.apps, ...root.mics] : []
+    }
+
+    // Volumen de un nodo cualquiera (app o placa), 0..max. UI optimista: el
+    // nodo avisa después y la vista ya está ahí.
+    function volumeOf(node: PwNode): real {
+        return node?.audio ? Math.max(0, node.audio.volume) : 0;
+    }
+    function setNodeVolume(node: PwNode, v: real, max: real) {
+        if (!node?.audio)
+            return;
+        node.audio.volume = Math.max(0, Math.min(max, v));
+    }
+    function setNodeMuted(node: PwNode, on: bool) {
+        if (node?.audio)
+            node.audio.muted = on;
+    }
+    function toggleNodeMuted(node: PwNode) {
+        if (node?.audio)
+            node.audio.muted = !node.audio.muted;
+    }
+    // La ruedita sobre una barra: a la siguiente marca de la grilla de
+    // volumeStep (72 → 75 → 80), como nudgeVolume pero sobre cualquier nodo.
+    function nudgeNode(node: PwNode, steps: int, max: real) {
+        if (!node?.audio || steps === 0)
+            return;
+        const n = volumeOf(node) / volumeStep;
+        const target = steps > 0 ? (Math.floor(n + 1e-6) + steps) * volumeStep : (Math.ceil(n - 1e-6) + steps) * volumeStep;
+        setNodeVolume(node, Math.round(target * 100) / 100, max);
+    }
+
+    // --- Micrófono por defecto ------------------------------------------------
+
+    // Misma mecánica que la salida: pactl manda, optimista que vence.
+    property string pactlSource: ""
+    property string forcedSource: ""
+    property real forcedSourceAt: 0
+    readonly property string defaultSourceName: forcedSource || pactlSource || (Pipewire.defaultAudioSource?.name ?? "")
+    readonly property PwNode defaultSource: findMic(defaultSourceName)
+    property int sourceSets: 0
+
+    function findMic(name: string): PwNode {
+        for (let i = 0; i < mics.length; i++) {
+            if (mics[i].name === name)
+                return mics[i];
+        }
+        return null;
+    }
+
+    function readDefaultSource() {
+        if (sourceReader.running)
+            return;
+        sourceReader.startedAt = Date.now();
+        sourceReader.running = true;
+    }
+    Process {
+        id: sourceReader
+        property real startedAt: 0
+        command: ["pactl", "get-default-source"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const name = text.trim();
+                if (name)
+                    root.pactlSource = name;
+                if (root.forcedSource && (name === root.forcedSource || sourceReader.startedAt > root.forcedSourceAt + root.forcedTtlMs))
+                    root.forcedSource = "";
+            }
+        }
+    }
+    Connections {
+        target: Pipewire
+        function onDefaultAudioSourceChanged() {
+            root.readDefaultSource();
+        }
+    }
+
+    function setDefaultSource(name: string): bool {
+        if (!name || name === defaultSourceName && !forcedSource)
+            return false;
+        forcedSource = name;
+        forcedSourceAt = Date.now();
+        sourceSets += 1;
+        lastCommand = `pactl set-default-source ${name}`;
+        console.log(`Audio: ${lastCommand}`);
+        sourceSetter.running = false;
+        sourceSetter.command = ["pactl", "set-default-source", name];
+        sourceSetter.running = true;
+        expireSource.restart();
+        return true;
+    }
+    Process {
+        id: sourceSetter
+        onExited: code => {
+            if (code !== 0) {
+                console.warn(`Audio: ${command.join(" ")} falló (${code})`);
+                root.forcedSource = "";
+                return;
+            }
+            root.readDefaultSource();
+        }
+    }
+    Timer {
+        id: expireSource
+        interval: root.forcedTtlMs + 50
+        onTriggered: root.readDefaultSource()
+    }
+
+    // El siguiente de la lista (para los cicladores del mixer): entre las
+    // salidas fijadas y enchufadas, o entre los micrófonos.
+    function nextSink(): string {
+        const list = entries.filter(e => e.live && e.pinned && !e.hidden).map(e => e.name);
+        if (list.length === 0)
+            return "";
+        const i = list.indexOf(defaultName);
+        return list[(i + 1) % list.length];
+    }
+    function nextMic(): string {
+        if (mics.length === 0)
+            return "";
+        const i = mics.findIndex(m => m.name === defaultSourceName);
+        return mics[(i + 1) % mics.length].name;
+    }
+
+    function describeMixer(): string {
+        const a = apps.map(n => `${appLabel(n)}:${Math.round(volumeOf(n) * 100)}${n.audio.muted ? "m" : ""}`).join(" ");
+        const m = mics.map(n => `${n.name === defaultSourceName ? "*" : ""}${labelOf(n)}:${Math.round(volumeOf(n) * 100)}${n.audio.muted ? "m" : ""}`).join(" ");
+        return `apps=${apps.length} mics=${mics.length} mic=${defaultSourceName || "-"} pactlMic=${pactlSource || "-"} forzadoMic=${forcedSource || "-"} cambiosMic=${sourceSets} listaApps=[${a}] listaMics=[${m}]`;
     }
 
     function describe(): string {

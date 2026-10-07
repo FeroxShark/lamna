@@ -27,6 +27,9 @@ Item {
     // Por debajo de este valor se pinta como advertencia, y el límite queda
     // marcado en el riel. NaN = sin marca.
     property real warnBelow: NaN
+    // Por encima de este valor el tramo llenado que lo pasa se pinta de
+    // advertencia (el mixer: de 100 a 150 %). NaN = sin tramo.
+    property real warnAbove: NaN
 
     readonly property bool hovered: area.containsMouse
     readonly property bool pressed: _dragging
@@ -36,6 +39,8 @@ Item {
     readonly property real shownValue: _snap(from + pos.value * (to - from))
 
     signal moved(real value)
+    // Doble click sobre el riel (el mixer vuelve a 100 % con eso).
+    signal doubleClicked()
 
     property bool _dragging: false
     property real _dragFraction: 0
@@ -144,6 +149,7 @@ Item {
         }
         onReleased: root._dragging = false
         onCanceled: root._dragging = false
+        onDoubleClicked: root.doubleClicked()
     }
 
     // Riel. Va de punta a punta; el centro del thumb recorre `_travel`.
@@ -172,6 +178,17 @@ Item {
                 color: Theme.warning
                 opacity: warn.value
             }
+        }
+        // El tramo por encima de warnAbove, hasta el thumb.
+        Rectangle {
+            readonly property real start: root._thumbSize / 2 + root._toFraction(root.warnAbove) * root._travel
+
+            visible: root.warnAbove > root.from && root.warnAbove < root.to
+            x: start
+            width: Math.max(0, root._thumbCenter - start)
+            height: parent.height
+            radius: height / 2
+            color: Theme.warning
         }
         // Marca desde dónde empieza la advertencia.
         Rectangle {
