@@ -119,6 +119,10 @@ Singleton {
     // Modo "muesca" de la pastilla (maquetas/Barra): lo que la separa del
     // borde de arriba y de la primera ventana. Un píxel: pegada, no apoyada.
     readonly property int notchGap: 1
+    // Pastilla de los laterales (DP-1, DP-2): el hueco arriba y abajo de ella
+    // es esta fracción de gaps_out (Ferox 2026-10-07: con gaps_out entero
+    // "es demasiado", la mitad de cada lado).
+    readonly property real lateralGap: 0.5
     // Modo "flotante": alto de la rayita a la que se repliega la pastilla
     // cuando una ventana la cruza. Ferox la pidió más grande (2026-10-07; era
     // space.xs): impar, para quedar centrada al píxel en la franja de 11 px
