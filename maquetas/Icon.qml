@@ -16,7 +16,9 @@ Shape {
     // "speaker" y "monitor"; y los del mixer: "mic", "cycle" y "mixer"
     // ("micOff", el micrófono tachado, es del aviso de micrófono)
     // (el mute del mixer usa el mismo "volumeOff"); y el del portapapeles:
-    // "close" (borrar una entrada).
+    // "close" (borrar una entrada); y los de las notificaciones: "bell",
+    // "bellOff" (tachada: no molestar) y "history" (la flecha en círculo
+    // con el reloj adentro).
     property string name
     property color color: Theme.text
 
@@ -46,11 +48,20 @@ Shape {
         cycle: "M 2.5 6 H 13 L 10.5 3.5 M 13.5 10 H 3 L 5.5 12.5",
         mixer: "M 3 2.5 V 13.5 M 8 2.5 V 13.5 M 13 2.5 V 13.5 M 1.5 9.5 H 4.5 M 6.5 5 H 9.5 M 11.5 11 H 14.5",
         // El del portapapeles: una cruz.
-        close: "M 4.5 4.5 L 11.5 11.5 M 11.5 4.5 L 4.5 11.5"
+        close: "M 4.5 4.5 L 11.5 11.5 M 11.5 4.5 L 4.5 11.5",
+        // Los de las notificaciones.
+        bell: _bell(),
+        bellOff: _bell() + "M 2.75 2.75 L 13.25 13.25",
+        history: "M 2 8 A 6 6 0 1 0 8 2 A 6.5 6.5 0 0 0 3.51 3.83 L 2 5.33 M 2 2 V 5.33 H 5.33 M 8 4.67 V 8 L 10.67 9.33"
     })
 
     function _eye(): string {
         return "M 1.5 8 C 3.5 4.5 5.5 3.25 8 3.25 C 10.5 3.25 12.5 4.5 14.5 8 C 12.5 11.5 10.5 12.75 8 12.75 C 5.5 12.75 3.5 11.5 1.5 8 Z M 8 10.25 A 2.25 2.25 0 1 0 8 5.75 A 2.25 2.25 0 1 0 8 10.25 ";
+    }
+
+    // La campana: el cuerpo, el borde de abajo y el badajo.
+    function _bell(): string {
+        return "M 3.75 11 V 7.25 A 4.25 4.25 0 0 1 12.25 7.25 V 11 L 13.5 12.25 H 2.5 Z M 6.5 13.5 A 1.5 1.5 0 0 0 9.5 13.5 M 8 1.75 V 3 ";
     }
 
     // Cuadrado redondeado de la grilla de "apps".
