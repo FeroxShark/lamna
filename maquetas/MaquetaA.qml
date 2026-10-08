@@ -620,7 +620,7 @@ MaquetaWindow {
     readonly property real leftNeed: restPadTarget + wsBaseW + wsGap
     // Lado derecho, destino, en reposo y revelada.
     readonly property real rightRest: trayExtOf((bellPinned ? bellSlot : 0) + tray.targetWidth) + restPadTarget
-    readonly property real rightOpen: trayExtOf(bellSlot + tray.targetWidth) + gap + right.implicitWidth + pad
+    readonly property real rightOpen: trayExtOf((bellAny ? bellSlot : 0) + tray.targetWidth) + gap + right.implicitWidth + pad
     // Vacíos que agrega el equilibrador a la izquierda: los que entren
     // enteros en la diferencia, de los que haya.
     function fillFor(rightW: real): int {
@@ -662,10 +662,13 @@ MaquetaWindow {
     // "si hay vacío, que las cosas vayan a los bordes"): el aire que deja el
     // lado más chico queda junto al reloj, no en la punta. A la izquierda los
     // workspaces arrancan en el borde; a la derecha el grupo bandeja +
-    // controles termina en el borde (la flechita, en reposo, pegada a él).
+    // controles termina en el borde (la flechita, o la campanita si está,
+    // en reposo, pegada a él). La campanita va entre la bandeja y los
+    // controles (Ferox 2026-10-08), en su lugar animado `bellW`.
     readonly property real sidePad: lerp(restPad, pad, progress)
     readonly property real controlsExt: lerp(0, gap + sideW.value, progress)
-    readonly property real trayLeft: cx + pillHalf - sidePad - controlsExt - tray.implicitWidth
+    readonly property real groupRight: cx + pillHalf - sidePad - controlsExt
+    readonly property real trayLeft: groupRight - bellW.value - tray.implicitWidth
     // Aire de cada lado (lo que le falta para igualar al más ancho) y lo que
     // queda entre la flechita (o el último control) y el borde derecho: 0.
     readonly property real airLeft: pillHalf - leftAnim
@@ -791,14 +794,14 @@ MaquetaWindow {
         opacity: root.contentFade
         enabled: root.revealed
 
-        // Los controles van a la derecha de la bandeja, a `gap`: el vidrio
-        // los descubre al crecer hacia ese lado. Si en reposo el lado
-        // izquierdo es el ancho, la bandeja está contra el borde y los
-        // controles entran desde ahí corriéndola hacia el reloj.
+        // Los controles van a la derecha de la bandeja y la campanita, a
+        // `gap`: el vidrio los descubre al crecer hacia ese lado. Si en
+        // reposo el lado izquierdo es el ancho, la bandeja está contra el
+        // borde y los controles entran desde ahí corriéndola hacia el reloj.
         RightControls {
             id: right
 
-            x: Math.round(root.trayLeft + tray.implicitWidth + root.gap) - uncover.x
+            x: Math.round(root.groupRight + root.gap) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             // El menú de apagado se abre en esta misma pastilla.
             volumeHighlight: root.osd * (1 - osdMic.value)
@@ -911,17 +914,22 @@ MaquetaWindow {
             }
         }
     }
-    // La campanita (pedido de Ferox 2026-10-07): entre el reloj y la
-    // bandeja. Fantasma: sin nada que decir no está (no ocupa lugar). Sale
-    // con no leídas (Notifs.unread, la campana del acento), con no molestar
-    // (tachada) o con el panel abierto, y siempre con la pastilla revelada:
-    // ahí se abre el historial aunque esté todo leído. Entra y sale con
-    // snappy, su lugar crece al mismo ritmo (como el botón de la bandeja), y
-    // el acento y la tacha se cruzan. Se apaga con lo demás de la pastilla.
-    // Click: el panel (NotifPanel), en este monitor.
+    // La campanita (pedido de Ferox 2026-10-07): a la derecha de la flechita
+    // de la bandeja, contra el borde derecho de la pastilla (Ferox
+    // 2026-10-08; revelada, los controles van después). Fantasma: sin nada
+    // que decir no está (no ocupa lugar). Sale con no leídas (Notifs.unread,
+    // la campana del acento), con no molestar (tachada) o con el panel
+    // abierto; con la pastilla revelada, también si hay algo en el historial
+    // (ahí se abre aunque esté todo leído). Sin notificaciones no sale ni
+    // revelada. Entra y sale con snappy, su lugar crece al mismo ritmo (como
+    // el botón de la bandeja), y el acento y la tacha se cruzan. Se apaga
+    // con lo demás de la pastilla. Click: el panel (NotifPanel), en este
+    // monitor.
     readonly property int bellSlot: Theme.hitTarget
     readonly property bool bellPinned: Notifs.unread > 0 || Notifs.dnd || notifsOn
-    readonly property bool bellShown: bellPinned || revealed
+    // Lo que sale revelada.
+    readonly property bool bellAny: bellPinned || Notifs.kept > 0
+    readonly property bool bellShown: bellPinned || (revealed && bellAny)
     Spring {
         id: bellW
         objectName: "campanita"
@@ -954,7 +962,8 @@ MaquetaWindow {
         readonly property real off: Math.max(0, Math.min(1, bellDnd.value))
 
         objectName: "campanita"
-        x: root.px(root.trayLeft - bellW.value)
+        // Centrada en su lugar animado: crece desde ahí.
+        x: root.px(root.groupRight - (bellW.value + root.bellSlot) / 2)
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: root.bellSlot
         height: Theme.hitTarget

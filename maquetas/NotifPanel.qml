@@ -40,7 +40,7 @@ Popup {
     // Todo el historial (true) o solo las no leídas.
     property bool showAll: false
 
-    readonly property int panelW: Theme.space.xxl * 11
+    readonly property int panelW: Theme.space.xxl * 13
     readonly property int headerH: Theme.hitTarget
     readonly property int headerGap: Theme.space.xs
     readonly property int rowGap: Theme.space.xs

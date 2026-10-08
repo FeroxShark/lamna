@@ -7,7 +7,8 @@ import qs.ui
 import qs.notifs
 
 // Una notificación del historial en el panel (NotifPanel): el ícono de la
-// app, la app con la hora relativa, el título, el cuerpo, los botones de las
+// app (grande y centrado en el alto de la entrada, para saber de un vistazo
+// de dónde vino; Ferox 2026-10-08), la app con la hora relativa, el título, el cuerpo, los botones de las
 // acciones (mientras la notificación siga viva) y una cruz para descartarla.
 // Las sin leer llevan un punto del acento en el margen. Es un delegate del
 // Repeater del panel sobre Notifs.history.
@@ -48,7 +49,7 @@ Item {
     readonly property bool critical: urgency === 2
     readonly property var buttons: live ? JSON.parse(actions || "[]") : []
     readonly property int pad: Theme.space.sm
-    readonly property int art: Theme.space.xl
+    readonly property int art: Theme.space.xxl + Theme.space.sm
     readonly property real radius: Theme.innerRadius(Theme.radius.lg, Theme.space.sm)
     readonly property bool hasArt: appIcon.status === Image.Ready
     // Se ve algo (entrando, a la vista o saliendo).
@@ -154,11 +155,15 @@ Item {
             x: entry.pad
             y: entry.pad
             width: parent.width - entry.pad * 2
-            implicitHeight: Math.max(entry.hasArt ? entry.art : 0, text.implicitHeight) + (buttonRow.visible ? Theme.space.sm + buttonRow.height : 0)
+            // El texto y los botones, a la derecha del ícono.
+            readonly property real textH: text.implicitHeight + (buttonRow.visible ? Theme.space.sm + buttonRow.height : 0)
+
+            implicitHeight: Math.max(entry.hasArt ? entry.art : 0, textH)
 
             IconImage {
                 id: appIcon
 
+                y: Math.round((content.implicitHeight - entry.art) / 2)
                 implicitSize: entry.art
                 source: entry.icon
                 asynchronous: true
@@ -244,12 +249,13 @@ Item {
                 onClicked: entry.discard()
             }
 
-            // Los botones de las acciones, a lo ancho y repartidos.
+            // Los botones de las acciones, debajo del texto y repartidos.
             Row {
                 id: buttonRow
 
-                y: Math.max(entry.hasArt ? entry.art : 0, text.implicitHeight) + Theme.space.sm
-                width: parent.width
+                x: text.x
+                y: text.implicitHeight + Theme.space.sm
+                width: parent.width - x
                 height: Theme.hitTarget
                 spacing: Theme.space.xs
                 visible: entry.buttons.length > 0

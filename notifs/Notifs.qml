@@ -221,11 +221,12 @@ Singleton {
     }
 
     // Una de mentira, sin objeto ni acciones (para probar sin el bus:
-    // `notifs simular`). Entra como cualquier otra.
+    // `notifs simular`). Entra como cualquier otra; el ícono es el del tema
+    // con el nombre de la app en minúsculas, si lo hay ("Firefox").
     function simulate(appName: string, summary: string, body: string, critical: bool) {
         received += 1;
         const key = _nextKey++;
-        const data = { appName: appName, summary: summary, body: body, image: "", icon: "", urgency: critical ? 2 : 1, actions: "[]", hasDefault: false, timeout: critical ? 0 : -1 };
+        const data = { appName: appName, summary: summary, body: body, image: "", icon: _resolve(appName.toLowerCase()), urgency: critical ? 2 : 1, actions: "[]", hasDefault: false, timeout: critical ? 0 : -1 };
         history.insert(0, Object.assign({ key: key, nid: 0, time: Date.now(), read: false, live: false, gone: false }, _plain(data)));
         _trim();
         _recount();
