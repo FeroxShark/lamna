@@ -620,7 +620,7 @@ MaquetaWindow {
     readonly property real leftNeed: restPadTarget + wsBaseW + wsGap
     // Lado derecho, destino, en reposo y revelada.
     readonly property real rightRest: trayExtOf((bellPinned ? bellSlot : 0) + tray.targetWidth) + restPadTarget
-    readonly property real rightOpen: trayExtOf((bellAny ? bellSlot : 0) + tray.targetWidth) + gap + right.implicitWidth + pad
+    readonly property real rightOpen: trayExtOf(bellSlot + tray.targetWidth) + gap + right.implicitWidth + pad
     // Vacíos que agrega el equilibrador a la izquierda: los que entren
     // enteros en la diferencia, de los que haya.
     function fillFor(rightW: real): int {
@@ -919,17 +919,14 @@ MaquetaWindow {
     // 2026-10-08; revelada, los controles van después). Fantasma: sin nada
     // que decir no está (no ocupa lugar). Sale con no leídas (Notifs.unread,
     // la campana del acento), con no molestar (tachada) o con el panel
-    // abierto; con la pastilla revelada, también si hay algo en el historial
-    // (ahí se abre aunque esté todo leído). Sin notificaciones no sale ni
-    // revelada. Entra y sale con snappy, su lugar crece al mismo ritmo (como
+    // abierto; con la pastilla revelada sale siempre, aunque el historial
+    // esté vacío (Ferox 2026-10-08: el panel se abre igual y lo dice). Entra y sale con snappy, su lugar crece al mismo ritmo (como
     // el botón de la bandeja), y el acento y la tacha se cruzan. Se apaga
     // con lo demás de la pastilla. Click: el panel (NotifPanel), en este
     // monitor.
     readonly property int bellSlot: Theme.hitTarget
     readonly property bool bellPinned: Notifs.unread > 0 || Notifs.dnd || notifsOn
-    // Lo que sale revelada.
-    readonly property bool bellAny: bellPinned || Notifs.kept > 0
-    readonly property bool bellShown: bellPinned || (revealed && bellAny)
+    readonly property bool bellShown: bellPinned || revealed
     Spring {
         id: bellW
         objectName: "campanita"

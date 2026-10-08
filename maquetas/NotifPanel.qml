@@ -235,14 +235,27 @@ Popup {
                 onWheel: wheel => wheel.accepted = true
             }
 
-            Text {
+            // Estado vacío: la campana y qué falta. Sin nada en el historial
+            // (la campanita lo abre igual revelada), "Sin notificaciones".
+            Column {
                 anchors.centerIn: parent
-                text: root.showAll ? "El historial está vacío" : "Nada sin leer"
-                font: Theme.type.body
-                color: Theme.textMuted
-                renderType: Theme.textRenderType
+                spacing: Theme.space.xs
                 opacity: emptyOn.value
                 visible: opacity > 0
+
+                Icon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    name: "bell"
+                    color: Theme.textMuted
+                }
+                SwapText {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: implicitWidth
+                    height: implicitHeight
+                    text: Notifs.kept === 0 ? "Sin notificaciones" : root.showAll ? "El historial está vacío" : "Nada sin leer"
+                    font: Theme.type.body
+                    color: Theme.textMuted
+                }
             }
             Spring {
                 id: emptyOn
