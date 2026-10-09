@@ -195,21 +195,20 @@ Popup {
         height: root.headerH + root.weekdayH + root.gridH
 
         // La ruedita cambia de mes (y no llega al volumen de la pastilla).
-        // Acumula para el touchpad: un mes cada 120 de delta.
+        // Un mes por muesca, aunque llegue en pedacitos (ui/WheelNotches).
         MouseArea {
-            property real acc: 0
-
             anchors.fill: parent
             acceptedButtons: Qt.NoButton
             onWheel: wheel => {
-                acc += wheel.angleDelta.y;
-                const steps = acc > 0 ? Math.floor(acc / 120) : Math.ceil(acc / 120);
-                if (steps !== 0) {
-                    acc -= steps * 120;
-                    // Ruedita arriba = el mes anterior.
+                const steps = monthNotches.feed(wheel.angleDelta.y);
+                // Ruedita arriba = el mes anterior.
+                if (steps !== 0)
                     root.flip(-steps);
-                }
                 wheel.accepted = true;
+            }
+
+            WheelNotches {
+                id: monthNotches
             }
         }
 
