@@ -234,15 +234,18 @@ MaquetaWindow {
         token: Motion.smooth
         to: compactClock.implicitHeight
     }
-    // El reloj queda en el centro del monitor y los workspaces de su lado
-    // (`wsSide`): la compacta termina del otro lado del reloj y crece hacia
-    // el de los workspaces. Animada (lo que se ve) y destino (zonas y `Barra`).
+    // Centrada en el monitor como la pastilla: la hora y los workspaces de
+    // su lado (`wsSide`). Animada (lo que se ve) y destino (zonas y `Barra`).
     readonly property real compactW: compactPadH * 2 + workspaces.implicitWidth + wsGapAnim + compactClockW.value
     readonly property real compactH: Math.max(compactClockH.value, workspaces.fillH) + compactPadV * 2
-    readonly property real compactX: wsSide < 0 ? cx + compactClockW.value / 2 + compactPadH - compactW : cx - compactClockW.value / 2 - compactPadH
+    readonly property real compactX: cx - compactW / 2
     readonly property real compactTargetW: compactPadH * 2 + wsBaseW + (wsOn ? wsGap : 0) + compactClock.implicitWidth
     readonly property real compactTargetH: Math.max(compactClock.implicitHeight, workspaces.fillH) + compactPadV * 2
-    readonly property real compactTargetX: wsSide < 0 ? cx + compactClock.implicitWidth / 2 + compactPadH - compactTargetW : cx - compactClock.implicitWidth / 2 - compactPadH
+    readonly property real compactTargetX: cx - compactTargetW / 2
+    // El centro de la hora en la compacta, y el que se ve: entre el de la
+    // pastilla y este, con el repliegue (los dos relojes se cruzan ahí).
+    readonly property real compactClockCx: wsSide < 0 ? compactX + compactW - compactPadH - compactClockW.value / 2 : compactX + compactPadH + compactClockW.value / 2
+    readonly property real shownClockCx: lerp(clockCx, compactClockCx, cFade * compactOn)
     // Lo replegado que se ve: entre la compacta y la rayita.
     readonly property real collapsedW: lerp(compactW, restW, stripOn)
     readonly property real collapsedH: lerp(compactH, stripH, stripOn)
@@ -496,7 +499,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || bellW.running || bellFade.running || ghostMix.running || anchorL.running || anchorR.running || airLSpring.running || airRSpring.running || volW.running || powW.running
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -659,20 +662,17 @@ MaquetaWindow {
 
     // --- Geometría: todo alrededor del centro ----------------------------
     //
-    // El centro del reloj es el centro del monitor (decidido 2026-10-09: con
-    // el orden libre, la hora sigue ahí; es el ancla de todo y lo único que
-    // está siempre). Las piezas del perfil van en su orden: las de antes de
-    // la hora a su izquierda, las de después a su derecha. Cada lado tiene
-    // un ancho medido desde ese centro.
-    //
-    // Sin huecos (Ferox 2026-10-09): cada lado mide lo que tiene. El lado de
-    // los workspaces se equilibra con vacíos (el equilibrador, Ferox
-    // 2026-10-07: si el otro lado es más ancho, se agregan los vacíos de
-    // menor número que entren); si a un lado le falta menos de un workspace
-    // para el otro, se iguala y la pastilla queda simétrica, con ese poco de
-    // aire. Si no, queda ajustada: más ancha de un lado que del otro, con la
-    // hora en el centro del monitor igual. Sacar los workspaces o la bandeja
-    // la achica de ese lado en vez de dejar el vidrio vacío.
+    // La pastilla va centrada en el monitor (Ferox 2026-10-09: achicarse o
+    // crecer de un solo lado, no; simétrica). Las piezas del perfil van en
+    // su orden alrededor de la hora: las de antes a su izquierda, las de
+    // después a su derecha. Cada lado mide lo que tiene (sin huecos, Ferox
+    // 2026-10-09), medido desde el centro de la hora; la hora queda corrida
+    // del centro del monitor la mitad de lo que un lado le saca al otro
+    // (`clockCx`). El lado de los workspaces se equilibra con vacíos (el
+    // equilibrador, Ferox 2026-10-07: si el otro lado es más ancho, se
+    // agregan los vacíos de menor número que entren), así en reposo la
+    // corrida es de menos de medio workspace. Revelada muestra todos los
+    // vacíos del bloque (Ferox 2026-10-09).
     //
     // Los destinos (sin resortes) deciden las zonas de input, la reserva y
     // cuántos vacíos agrega el equilibrador; los resortes, lo que se ve.
@@ -688,14 +688,6 @@ MaquetaWindow {
     readonly property var rightPieces: order.slice(clockAt + 1)
     // De qué lado están los workspaces: -1 a la izquierda, 1 a la derecha.
     readonly property int wsSide: rightPieces.indexOf("workspaces") >= 0 ? 1 : -1
-    // El lado de los workspaces va contra su borde de la pastilla (el aire
-    // que le sobre queda junto a la hora, Ferox 2026-10-07: "si hay vacío,
-    // que las cosas vayan a los bordes"); el otro, anclado: en reposo
-    // termina en su borde y revelada no se corre (Ferox 2026-10-08: el
-    // mouse llegaba a la campanita y la pastilla, al crecer, la corría de
-    // abajo del puntero), lo que aparece crece hacia afuera.
-    readonly property bool packedL: wsOn && wsSide < 0
-    readonly property bool packedR: wsOn && wsSide > 0
 
     // Ancho de los workspaces que hay que mostrar (activo y ocupados), destino.
     readonly property real wsBaseW: {
@@ -780,50 +772,20 @@ MaquetaWindow {
     function fillFor(diff: real): int {
         return Math.min(wsSpare.length, Math.max(0, Math.floor(diff / workspaces.slot)));
     }
-    // Un lado que mide `own` junto a otro que mide `other`: si le falta
-    // menos de un workspace, se iguala (simétrica); si no, queda como es.
-    function balanced(own: real, other: real): real {
-        return other > own && other - own < workspaces.slot ? other : own;
-    }
-
     // --- En reposo (destino)
     readonly property var wsPieces: wsSide < 0 ? leftPieces : rightPieces
     readonly property var otherPieces: wsSide < 0 ? rightPieces : leftPieces
     readonly property int restFill: fillFor(restSpan(otherPieces, 0).total - restSpan(wsPieces, 0).total)
     readonly property real restTotL: restSpan(leftPieces, wsSide < 0 ? restFill : 0).total
     readonly property real restTotR: restSpan(rightPieces, wsSide > 0 ? restFill : 0).total
-    readonly property real restHalfL: balanced(clockHalf + restTotL + restPadTarget, clockHalf + restTotR + restPadTarget)
-    readonly property real restHalfR: balanced(clockHalf + restTotR + restPadTarget, clockHalf + restTotL + restPadTarget)
-    // Dónde empieza cada lado anclado, medido desde el centro: en reposo,
-    // lo que deja su contenido contra el borde. Revelada no cambia.
-    readonly property real anchorLTarget: restHalfL - restPadTarget - restTotL
-    readonly property real anchorRTarget: restHalfR - restPadTarget - restTotR
-    Spring {
-        id: anchorL
-        token: Motion.smooth
-        to: root.anchorLTarget
-    }
-    Spring {
-        id: anchorR
-        token: Motion.smooth
-        to: root.anchorRTarget
-    }
+    readonly property real restHalfL: clockHalf + restTotL + restPadTarget
+    readonly property real restHalfR: clockHalf + restTotR + restPadTarget
 
     // --- Revelada (destino)
-    // Sin volumen ni apagado, revelarla muestra todos los vacíos del
-    // bloque (Ferox 2026-10-09: si no, el hover no cambiaba nada); con
-    // ellos, los que equilibran.
-    readonly property bool controlsOff: !volumeOn && !powerButtonOn
-    function openOwn(left: bool, f: int): real {
-        const packed = left ? packedL : packedR;
-        const list = left ? leftPieces : rightPieces;
-        return (packed ? clockHalf : (left ? anchorLTarget : anchorRTarget)) + openSpan(list, f).total + pad;
-    }
-    readonly property int openFill: controlsOff ? wsSpare.length : fillFor(openOwn(wsSide > 0, 0) - openOwn(wsSide < 0, 0))
-    readonly property real openOwnL: openOwn(true, wsSide < 0 ? openFill : 0)
-    readonly property real openOwnR: openOwn(false, wsSide > 0 ? openFill : 0)
-    readonly property real openHalfL: balanced(openOwnL, openOwnR)
-    readonly property real openHalfR: balanced(openOwnR, openOwnL)
+    // Todos los vacíos del bloque, siempre (Ferox 2026-10-09).
+    readonly property int openFill: wsSpare.length
+    readonly property real openHalfL: clockHalf + openSpan(leftPieces, wsSide < 0 ? openFill : 0).total + pad
+    readonly property real openHalfR: clockHalf + openSpan(rightPieces, wsSide > 0 ? openFill : 0).total + pad
 
     // En la compacta no hay nada que equilibrar: solo los que hay que
     // mostrar.
@@ -847,49 +809,27 @@ MaquetaWindow {
     readonly property real restW: restHalfL + restHalfR
     readonly property real openW: openHalfL + openHalfR
     // Borde izquierdo de la píldora en reposo.
-    readonly property real restX: cx - restHalfL
+    readonly property real restX: cx - restW / 2
 
     // --- Lo que se ve (resortes)
     readonly property real sidePad: lerp(restPad, pad, progress)
     readonly property var spanL: span(leftPieces, n => animWidth(n), n => animOn(n))
     readonly property var spanR: span(rightPieces, n => animWidth(n), n => animOn(n))
-    readonly property real startL: packedL ? clockW.value / 2 : Math.max(clockW.value / 2, anchorL.value)
-    readonly property real startR: packedR ? clockW.value / 2 : Math.max(clockW.value / 2, anchorR.value)
-    readonly property real ownL: startL + spanL.total + sidePad
-    readonly property real ownR: startR + spanR.total + sidePad
-    // El aire que iguala un lado con el otro (cuando le falta menos de un
-    // workspace), por resorte.
-    readonly property real airLTarget: revealed ? openHalfL - openOwnL : restHalfL - (packedL ? clockHalf + restTotL + restPadTarget : restHalfL)
-    readonly property real airRTarget: revealed ? openHalfR - openOwnR : restHalfR - (packedR ? clockHalf + restTotR + restPadTarget : restHalfR)
-    Spring {
-        id: airLSpring
-        token: Motion.smooth
-        to: root.airLTarget
-    }
-    Spring {
-        id: airRSpring
-        token: Motion.smooth
-        to: root.airRTarget
-    }
-    readonly property real airLeft: Math.max(0, airLSpring.value)
-    readonly property real airRight: Math.max(0, airRSpring.value)
-    readonly property real halfL: ownL + airLeft
-    readonly property real halfR: ownR + airRight
+    // Cada lado, del centro de la hora a su borde.
+    readonly property real halfL: clockW.value / 2 + spanL.total + sidePad
+    readonly property real halfR: clockW.value / 2 + spanR.total + sidePad
     readonly property real pillW: halfL + halfR
-    // Dónde empieza (desde el centro) cada pieza que se ve: el lado anclado
-    // desde su ancla; el de los workspaces, contra su borde.
+    // El centro de la hora: la pastilla centrada en el monitor deja el
+    // borde izquierdo en `cx - pillW / 2` y la hora a `halfL` de ahí.
+    readonly property real clockCx: cx + (halfL - halfR) / 2
+    // Dónde empieza (desde el centro de la hora) cada pieza que se ve.
     function pieceAt(n: string): real {
-        const left = leftPieces.indexOf(n) >= 0;
-        const sp = left ? spanL : spanR;
-        const packed = left ? packedL : packedR;
-        const start = packed ? (left ? halfL : halfR) - sidePad - sp.total : (left ? startL : startR);
-        return start + (sp.at[n] ?? 0);
+        const sp = leftPieces.indexOf(n) >= 0 ? spanL : spanR;
+        return clockW.value / 2 + (sp.at[n] ?? 0);
     }
-    // El borde izquierdo de una pieza de ancho `w` (en el monitor), y el de
-    // una que se descubre con ancho entero `full` (los controles: quietos
-    // en su lugar, el vidrio los destapa).
+    // El borde izquierdo de una pieza de ancho `w` (en el monitor).
     function pieceX(n: string, w: real): real {
-        return leftPieces.indexOf(n) >= 0 ? cx - pieceAt(n) - w : cx + pieceAt(n);
+        return leftPieces.indexOf(n) >= 0 ? clockCx - pieceAt(n) - w : clockCx + pieceAt(n);
     }
     // Lo dibujado: del borde derecho del vidrio al de la bandeja (en reposo,
     // el padding y nada más) y del izquierdo a los workspaces.
@@ -902,6 +842,11 @@ MaquetaWindow {
     // Centro del reloj en coordenadas del monitor, lo que se dibuja: para
     // medir que no se mueve.
     readonly property real clockCenter: clock.x + clock.width / 2
+    // Centro del vidrio y cuánto mide de cada lado del centro del monitor:
+    // para medir que crece y se achica simétrico.
+    readonly property real pillCenter: bar.x + bar.width / 2
+    readonly property real pillLeftHalf: cx - bar.x
+    readonly property real pillRightHalf: bar.x + bar.width - cx
     // La bandeja desplegada (para `maqueta bandeja` y `status`).
     property alias trayOpen: tray.open
     readonly property alias trayOpens: tray.opens
@@ -918,7 +863,7 @@ MaquetaWindow {
     restExtent: Math.max(clock.implicitHeight + padVTarget * 2, Theme.hitTarget)
     openExtent: restExtent
     restZone: edgeRectAt(restX, restW, edgeGap + barH)
-    openZone: edgeRectAt(cx - openHalfL - slack, openW + slack * 2, edgeGap + barH + slack)
+    openZone: edgeRectAt(cx - openW / 2 - slack, openW + slack * 2, edgeGap + barH + slack)
 
     // De borde a borde: así la ventana no cambia de tamaño cada vez que
     // aparece o se va un workspace (eso es un reconfigure del compositor
@@ -936,12 +881,11 @@ MaquetaWindow {
     Surface {
         id: bar
 
-        // La pastilla (con la hora en el centro del monitor, aunque un lado
-        // sea más ancho) o el panel (centrado), y de ahí a lo replegado. Con
+        // La pastilla o el panel (centrados), y de ahí a lo replegado. Con
         // el aviso de volumen la pastilla y lo replegado crecen (`grow`)
         // desde su centro, con el borde de arriba quieto; los paneles no.
         readonly property real openW: root.lerp(root.lerp(root.pillW * root.grow, root.launcherW, root.lProgress), root.powerW, root.pProgress)
-        readonly property real pillX: root.cx - root.halfL - root.pillW * (root.grow - 1) / 2
+        readonly property real pillX: root.cx - root.pillW * root.grow / 2
         readonly property real openX: root.lerp(root.lerp(pillX, root.cx - root.launcherW / 2, root.lProgress), root.cx - root.powerW / 2, root.pProgress)
         readonly property real openH: root.lerp(root.lerp(root.barH * root.grow, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress)
         // El alto sin el aviso: lo que va adentro se centra en esto, así el
@@ -1158,13 +1102,13 @@ MaquetaWindow {
         // Siguen a la vista en la compacta, no en la rayita.
         opacity: root.restFade * (1 - root.cFade * (1 - root.compactOn)) * root.osdOut * wsShow.value
         enabled: root.wsOn && !root.holding && !(root.collapsed && root.rayitaHere)
-        x: root.px(root.lerp(root.pieceX("workspaces", width), root.wsSide < 0 ? root.compactX + root.compactPadH : root.cx + compactClockW.value / 2 + root.wsGapAnim, root.cFade * root.compactOn))
+        x: root.px(root.lerp(root.pieceX("workspaces", width), root.wsSide < 0 ? root.compactX + root.compactPadH : root.compactClockCx + compactClockW.value / 2 + root.wsGapAnim, root.cFade * root.compactOn))
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: implicitWidth
         height: implicitHeight
     }
 
-    // El reloj, en el centro exacto.
+    // El reloj, en el centro de lo que tiene a cada lado.
     Clock {
         id: clock
 
@@ -1172,7 +1116,7 @@ MaquetaWindow {
         opacity: root.restFade * (1 - root.cFade) * root.osdOut
         width: implicitWidth
         height: implicitHeight
-        x: root.px(root.cx - clockW.value / 2)
+        x: root.px(root.shownClockCx - clockW.value / 2)
         y: root.px(bar.y + (bar.baseH - height) / 2)
     }
     // Click en el reloj: el calendario. Hover y press como cualquier
@@ -1302,7 +1246,7 @@ MaquetaWindow {
         gap: Math.round(bar.y + bar.baseH - bell.y - bell.height) + Theme.space.sm
     }
     // El reloj de la pastilla compacta (hora y fecha corta), en el mismo
-    // centro: con el repliegue los dos se cruzan.
+    // lugar: con el repliegue los dos se cruzan.
     Clock {
         id: compactClock
 
@@ -1312,7 +1256,7 @@ MaquetaWindow {
         visible: opacity > 0
         width: implicitWidth
         height: implicitHeight
-        x: root.px(root.cx - compactClockW.value / 2)
+        x: root.px(root.shownClockCx - compactClockW.value / 2)
         y: root.px(bar.y + (bar.baseH - height) / 2)
     }
 

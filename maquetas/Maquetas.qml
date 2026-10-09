@@ -62,9 +62,9 @@ Scope {
     property var wsOverride: null
     property real maxStep: 0
     property real lastProgress: 0
-    // Desvío máximo del centro del reloj respecto del centro del monitor
+    // Desvío máximo del centro del vidrio respecto del centro del monitor
     // mientras algo se movía (ver describeA).
-    property real clockDrift: 0
+    property real pillDrift: 0
 
     function describe(): string {
         if (!current)
@@ -106,7 +106,7 @@ Scope {
         }
         function hover(): string {
             root.maxStep = 0;
-            root.clockDrift = 0;
+            root.pillDrift = 0;
             root.pinned = !root.pinned;
             return root.describe();
         }
@@ -114,7 +114,7 @@ Scope {
             if (perSecond <= 0 || seconds <= 0)
                 return "uso: spam <cambios por segundo> <segundos>";
             root.maxStep = 0;
-            root.clockDrift = 0;
+            root.pillDrift = 0;
             root.spamLeft = Math.round(perSecond * seconds);
             spammer.interval = Math.round(1000 / perSecond);
             spammer.restart();
@@ -143,7 +143,7 @@ Scope {
         function bandeja(): string {
             if (!root.loaded)
                 return "la maqueta A no está cargada";
-            root.clockDrift = 0;
+            root.pillDrift = 0;
             loader.item.toggleTray();
             return root.describe();
         }
@@ -154,7 +154,7 @@ Scope {
                 return "uso: bandejaspam <cambios por segundo> <segundos>";
             if (!root.loaded)
                 return "la maqueta A no está cargada";
-            root.clockDrift = 0;
+            root.pillDrift = 0;
             root.maxStep = 0;
             root.traySpamLeft = Math.round(perSecond * seconds);
             traySpammer.interval = Math.round(1000 / perSecond);
@@ -547,11 +547,13 @@ Scope {
             // La A del principal: dónde está el centro del reloj (y el del
             // monitor), cuántos vacíos agregó el equilibrador, la pastilla
             // que se ve y la bandeja.
-            // `horaDesvio` es lo más lejos que estuvo el centro del reloj del
-            // centro del monitor en cualquier frame animado desde el último
-            // `hover`, `spam` o `bandeja` (tiene que quedar en 0).
+            // `pastillaDesvio` es lo más lejos que estuvo el centro del vidrio
+            // del centro del monitor en cualquier frame animado desde el
+            // último `hover`, `spam` o `bandeja` (tiene que quedar en 0);
+            // `mitadIzq` / `mitadDer`, lo que mide el vidrio de cada lado
+            // del centro, y `horaCorrida`, cuánto se corre la hora.
             function describeA(): string {
-                return `horaCentro=${a.clockCenter.toFixed(1)} centro=${a.cx.toFixed(1)} horaDesvio=${root.clockDrift.toFixed(2)} relleno=${a.fill} aireIzq=${a.airLeft.toFixed(1)} aireDer=${a.airRight.toFixed(1)} bandejaBorde=${a.trayToEdge.toFixed(1)} wsBorde=${a.wsToEdge.toFixed(1)} pastilla=${a.pillW.toFixed(1)} bandejaX=${a.trayX.toFixed(1)} campanaX=${a.bellX.toFixed(1)} bandejaAbierta=${a.trayOpen} despliegues=${a.trayOpens}`;
+                return `horaCentro=${a.clockCenter.toFixed(1)} centro=${a.cx.toFixed(1)} horaCorrida=${(a.clockCenter - a.cx).toFixed(1)} pastillaDesvio=${root.pillDrift.toFixed(2)} mitadIzq=${a.pillLeftHalf.toFixed(1)} mitadDer=${a.pillRightHalf.toFixed(1)} relleno=${a.fill} bandejaBorde=${a.trayToEdge.toFixed(1)} wsBorde=${a.wsToEdge.toFixed(1)} pastilla=${a.pillW.toFixed(1)} bandejaX=${a.trayX.toFixed(1)} campanaX=${a.bellX.toFixed(1)} bandejaAbierta=${a.trayOpen} despliegues=${a.trayOpens}`;
             }
             function toggleTray() {
                 a.trayOpen = !a.trayOpen;
@@ -594,7 +596,7 @@ Scope {
             }
             FrameAnimation {
                 running: a?.animating ?? false
-                onTriggered: root.clockDrift = Math.max(root.clockDrift, Math.abs(a.clockCenter - a.cx))
+                onTriggered: root.pillDrift = Math.max(root.pillDrift, Math.abs(a.pillCenter - a.cx))
             }
             // Las pastillas de los otros monitores de la A, una por monitor:
             // lo reservado, el ancho de la pantalla, el hueco con cada
