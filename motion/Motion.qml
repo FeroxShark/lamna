@@ -142,6 +142,10 @@ Singleton {
     // inercia: ~/.config/smooth-scroll/rueda-cruda.conf) y el paso lo anima
     // él, con `snappy`.
     readonly property real wheelStep: 96
+    // La ruedita en pasos (ui/WheelNotches): sin rueda este tiempo, la
+    // próxima muesca empieza de cero (lo que sobró de la anterior no suma).
+    // Espera: no sigue a speedScale.
+    readonly property int wheelPauseMs: 200
     // Pulso del punto de grabación (grabacion/, en la pastilla): media vuelta
     // de opacidad, ida o vuelta, con una curva suave en los dos extremos. Es
     // el único loop permitido: indica actividad real (§3.5).
