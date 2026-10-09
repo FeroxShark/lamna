@@ -11,6 +11,8 @@ Icon 1.0 Icon.qml
 IconButton 1.0 IconButton.qml
 Workspaces 1.0 Workspaces.qml
 Tray 1.0 Tray.qml
+TrayMenu 1.0 TrayMenu.qml
+TrayMenuPanel 1.0 TrayMenuPanel.qml
 VolumeControl 1.0 VolumeControl.qml
 VolumeOsd 1.0 VolumeOsd.qml
 LeftControls 1.0 LeftControls.qml
