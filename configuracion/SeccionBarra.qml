@@ -127,10 +127,18 @@ Flickable {
                 id: stage
 
                 readonly property real cx: Math.round(width / 2)
+                readonly property real shift: pillShift.value
 
                 width: parent.width
                 height: Theme.hitTarget * 2 + Theme.space.lg
 
+                // La pastilla va centrada (Ferox 2026-10-09): la hora se corre
+                // la mitad de lo que un lado le saca al otro.
+                Spring {
+                    id: pillShift
+                    token: Motion.snappy
+                    to: -(root.sketch.left + root.sketch.right) / 2
+                }
                 Spring {
                     id: pillLeft
                     token: Motion.snappy
@@ -142,7 +150,7 @@ Flickable {
                     to: root.sketch.right + Theme.space.md
                 }
                 Rectangle {
-                    x: stage.cx + pillLeft.value
+                    x: stage.cx + stage.shift + pillLeft.value
                     y: Theme.space.sm
                     width: pillRight.value - pillLeft.value
                     height: Theme.hitTarget + Theme.space.xs
@@ -166,7 +174,7 @@ Flickable {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
-                    text: "La hora va en el centro del monitor · volumen y apagado aparecen al pasar el mouse"
+                    text: "La pastilla va centrada en el monitor · volumen y apagado aparecen al pasar el mouse"
                     font: Theme.type.caption
                     color: Theme.textDisabled
                     renderType: Theme.textRenderType
@@ -404,7 +412,7 @@ Flickable {
         // Del lado izquierdo de la hora, lo que se cierra es el borde de
         // afuera: el de adentro queda junto a la vecina.
         readonly property bool leftSide: root.order.indexOf(pz.piece) < root.order.indexOf("reloj")
-        x: stage.cx + slot.value + (leftSide ? pz.natural * (1 - shown.value) : 0)
+        x: stage.cx + stage.shift + slot.value + (leftSide ? pz.natural * (1 - shown.value) : 0)
         width: Math.max(0, pz.natural * shown.value)
         height: Theme.hitTarget
         clip: true
