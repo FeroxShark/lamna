@@ -8,7 +8,7 @@ import qs.services as Services
 //     qs -p ~/Proyectos/shell ipc call configuracion toggle    en el monitor enfocado
 //     ./run.sh ipc call configuracion abrir | cerrar
 //     ./run.sh ipc call configuracion en DP-2                  abre en ese monitor
-//     ./run.sh ipc call configuracion seccion colores          inicio | colores | barra
+//     ./run.sh ipc call configuracion seccion colores          inicio | colores | barra | sistema
 //     ./run.sh ipc call configuracion status
 //
 // Lo mismo que los clicks, para probar sin mouse:
@@ -19,6 +19,7 @@ import qs.services as Services
 //     ./run.sh ipc call configuracion pastilla bandeja false
 //     ./run.sh ipc call configuracion comportamiento superPeek false
 //     ./run.sh ipc call configuracion ajustes
+//     ./run.sh ipc call configuracion sistema                  la ficha del equipo
 //     ./run.sh ipc call configuracion spam 10 3                10 toggles por segundo, 3 s
 Scope {
     IpcHandler {
@@ -74,6 +75,9 @@ Scope {
         }
         function ajustes(): string {
             return Services.Ajustes.describe();
+        }
+        function sistema(): string {
+            return Services.Sistema.describe();
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
