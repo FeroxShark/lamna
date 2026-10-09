@@ -356,6 +356,14 @@ MaquetaWindow {
     readonly property var wsList: wsOn ? ws.shown : []
     // La separación entre los workspaces y el reloj, al ritmo de su ancho.
     readonly property real wsGapAnim: wsGap * Math.min(1, workspaces.implicitWidth / workspaces.slot)
+    // Sacados (Services.Ajustes), la marca del activo se va con un fade: sin
+    // workspaces no queda dónde dejarla.
+    Spring {
+        id: wsShow
+        token: root.wsOn ? Motion.snappy : Motion.snappyExit
+        to: root.wsOn ? 1 : 0
+        fade: true
+    }
 
     // --- Aviso de volumen ------------------------------------------------------
 
@@ -901,8 +909,8 @@ MaquetaWindow {
         onPicked: id => Services.Workspaces.goTo(id)
         onWindowPicked: address => Services.Workspaces.focusWindow(address)
         // Siguen a la vista en la compacta, no en la rayita.
-        opacity: root.restFade * (1 - root.cFade * (1 - root.compactOn)) * root.osdOut
-        enabled: !root.holding && !(root.collapsed && root.rayitaHere)
+        opacity: root.restFade * (1 - root.cFade * (1 - root.compactOn)) * root.osdOut * wsShow.value
+        enabled: root.wsOn && !root.holding && !(root.collapsed && root.rayitaHere)
         x: root.px(root.lerp(root.cx - root.pillHalf + root.restPad, root.compactX + root.compactPadH, root.cFade * root.compactOn))
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: implicitWidth
