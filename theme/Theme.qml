@@ -56,6 +56,12 @@ Singleton {
     // Relleno del workspace activo cuando tiene ventanas: el acento, pero
     // translúcido, así los íconos encima se leen.
     readonly property color activeFill: alpha(accent, tuning.feedback.active)
+    // Las tarjetas dentro de un panel (la Configuración): un velo apenas
+    // más claro que el vidrio, la línea que separa sus filas y el fondo de
+    // un ícono suelto (la baldosa de un símbolo).
+    readonly property color card: alpha("#ffffff", tuning.feedback.hover * 0.6)
+    readonly property color divider: alpha("#ffffff", tuning.feedback.hover * 0.8)
+    readonly property color tile: alpha("#ffffff", tuning.feedback.hover * 1.2)
     // El color del nivel de volumen (el aviso de volumen, Ferox 2026-10-07:
     // "no veo que cambie de color según el nivel"). Continuo, por tramos
     // (levelColor): bajo frío, a la mitad el acento, cerca de 100 % cálido,
