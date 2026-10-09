@@ -22,6 +22,8 @@ import Quickshell.Hyprland
 //           shown: [{ id: 15, windows: [{ class: "kitty", address }, ...] }, { id: 16, windows: [...] }],
 //           spare: [11, 12, 13, 14, 17, 18, 19, 20] }
 //     Workspaces.goTo(16)                  cambia a ese workspace
+//     Workspaces.focused                   "0x5585…", la ventana enfocada ("" ninguna)
+//     Workspaces.focusWindow(address)      le da el foco a esa ventana
 Singleton {
     id: root
 
@@ -47,7 +49,7 @@ Singleton {
             const klass = info.class || info.initialClass || tl.wayland?.appId || "";
             if (!out[ws])
                 out[ws] = [];
-            out[ws].push({ class: klass, address: tl.address });
+            out[ws].push({ class: klass, address: hex(tl.address) });
         }
         return out;
     }
@@ -144,6 +146,20 @@ Singleton {
     // Lo de un monitor, nunca undefined.
     function of(output: string): var {
         return byMonitor[output] ?? empty;
+    }
+
+    // La dirección de la ventana enfocada, con "0x" como la da hyprctl
+    // (Quickshell la da sin), o "" si no hay ninguna. Sale del evento
+    // activewindowv2: sin polling.
+    readonly property string focused: Hyprland.activeToplevel ? hex(Hyprland.activeToplevel.address) : ""
+
+    function hex(address: string): string {
+        return address.startsWith("0x") ? address : "0x" + address;
+    }
+
+    function focusWindow(address: string) {
+        if (address !== "")
+            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${hex(address)}" })`);
     }
 
     // Hyprland 0.56 recibe los dispatchers en Lua (hl.dsp.*): "workspace N"
