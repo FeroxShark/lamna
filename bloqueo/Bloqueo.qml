@@ -240,6 +240,24 @@ Singleton {
         }
     }
 
+    // Apagar o reiniciar desde el bloqueo (los botones de abajo a la
+    // derecha, después de confirmar en la vista). Solo esas dos: nunca
+    // suspender. Corre Services.Power (systemctl; logind lo deja a la sesión
+    // activa sin polkit), que con SHELL_POWER_DRY=1 solo lo loguea. En la
+    // demo no corre nunca: es una vista de prueba.
+    readonly property list<string> powerActions: ["apagar", "reiniciar"]
+    property int powerRequests: 0
+    function energia(action: string) {
+        if (!active || unlocking || !powerActions.includes(action))
+            return;
+        powerRequests += 1;
+        if (demo) {
+            console.log(`bloqueo (demo): ${action}, no se corre`);
+            return;
+        }
+        Services.Power.run(action);
+    }
+
     // El lock ya puede soltarse (la vista terminó la salida, o se cumplió la
     // espera de respaldo).
     function _finish() {
@@ -277,7 +295,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `bloqueo=${locked ? "on" : "off"} seguro=${secure} demo=${demo ? (demoLateral ? "lateral" : "on") : "off"} monitor=${fieldScreen || "-"} enfocado=${focusedOutput()} campo=${buffer.length} verificando=${busy} mayus=${capsLock} saliendo=${unlocking} mensaje=${message || "-"} bloqueos=${locks} fallos=${failures} ultimo=${lastResult || "-"} prueba=${testSeconds} pam=${pamDir} ${describeAutolock()}`;
+        return `bloqueo=${locked ? "on" : "off"} seguro=${secure} demo=${demo ? (demoLateral ? "lateral" : "on") : "off"} monitor=${fieldScreen || "-"} enfocado=${focusedOutput()} campo=${buffer.length} verificando=${busy} mayus=${capsLock} saliendo=${unlocking} mensaje=${message || "-"} bloqueos=${locks} fallos=${failures} ultimo=${lastResult || "-"} energia=${powerRequests} prueba=${testSeconds} pam=${pamDir} ${describeAutolock()}`;
     }
 
     property string _pending: ""
