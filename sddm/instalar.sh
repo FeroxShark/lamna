@@ -113,6 +113,8 @@ m() { jq -r "$1" "$motion"; }
     echo "textoPrimario=$(t '.text.primary')"
     echo "textoSecundario=$(t '.text.secondary')"
     echo "apagado=$(t '.feedback.muted')"
+    echo "hover=$(t '.feedback.hover')"
+    echo "presion=$(t '.feedback.press')"
     for k in snappy smooth gentle bouncy; do
         echo "${k}Response=$(m ".$k.response")"
         echo "${k}Amortiguacion=$(m ".$k.dampingRatio")"
@@ -122,8 +124,14 @@ m() { jq -r "$1" "$motion"; }
 chmod -R a+rX "$staging"
 echo "tema armado en $staging"
 
+# --probar abre una copia con `prueba=1`: los botones de apagado se ven
+# aunque el greeter de prueba no los ofrezca, y no llaman a sddm. El staging
+# (lo que se instala) queda sin eso.
 if [[ "${1:-}" == "--probar" ]]; then
-    exec sddm-greeter-qt6 --test-mode --theme "$staging"
+    prueba="$(mktemp -d)/ferox"
+    cp -r "$staging" "$prueba"
+    echo "prueba=1" >>"$prueba/theme.conf"
+    exec sddm-greeter-qt6 --test-mode --theme "$prueba"
 fi
 
 cat <<EOF
