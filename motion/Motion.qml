@@ -177,6 +177,10 @@ Singleton {
     // toque, y un aviso que entra y sale en un parpadeo es ruido. Espera:
     // no sigue a speedScale.
     readonly property int lockBusyDelayMs: 150
+    // Lo que un botón de apagado del bloqueo queda armado ("Tocá de nuevo
+    // para apagar") esperando el segundo click; después se desarma solo.
+    // Espera: no sigue a speedScale.
+    readonly property int powerArmMs: 4000
 
     // --- Helpers ----------------------------------------------------------
 
