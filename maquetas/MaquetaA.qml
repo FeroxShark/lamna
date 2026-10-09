@@ -456,7 +456,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || bellW.running || bellFade.running
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || bellW.running || bellFade.running || trayAnchor.running
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -615,12 +615,30 @@ MaquetaWindow {
     function trayExtOf(w: real): real {
         return w + wsGap * Math.min(1, w / Theme.hitTarget);
     }
-    readonly property real trayExt: trayExtOf(bellW.value + tray.implicitWidth)
     // Lado izquierdo sin equilibrar, destino: los workspaces con su aire.
     readonly property real leftNeed: restPadTarget + wsBaseW + wsGap
-    // Lado derecho, destino, en reposo y revelada.
+    // Lado derecho, destino, en reposo.
     readonly property real rightRest: trayExtOf((bellPinned ? bellSlot : 0) + tray.targetWidth) + restPadTarget
-    readonly property real rightOpen: trayExtOf(bellSlot + tray.targetWidth) + gap + right.implicitWidth + pad
+    // Dónde empieza la bandeja (la flechita), medido desde el centro: es el
+    // lugar que tiene en reposo, con la bandeja plegada, y no cambia al
+    // revelar (Ferox 2026-10-08: el mouse llegaba a la campanita y la
+    // pastilla, al crecer, la corría de abajo del puntero). Revelada, la
+    // campanita y los controles crecen desde ahí hacia la derecha; el
+    // vidrio se hace lo ancho que haga falta. Solo se mueve con lo que
+    // cambia el reposo (un workspace, la campanita fija, la hora).
+    readonly property real trayButtonW: tray.present ? tray.slot : 0
+    readonly property real bellRestW: bellPinned ? bellSlot : 0
+    readonly property real rightRestClosed: trayExtOf(bellRestW + trayButtonW) + restPadTarget
+    readonly property real restHalfClosed: clockHalf + Math.max(leftNeed + fillFor(rightRestClosed) * workspaces.slot, rightRestClosed)
+    readonly property real trayAnchorTarget: restHalfClosed - restPadTarget - bellRestW - trayButtonW
+    Spring {
+        id: trayAnchor
+        token: Motion.smooth
+        to: root.trayAnchorTarget
+    }
+    // Lado derecho revelada, destino: desde la flechita en su lugar, la
+    // bandeja, la campanita y los controles.
+    readonly property real rightOpen: Math.max(trayExtOf(bellSlot + tray.targetWidth), trayAnchorTarget - clockHalf + tray.targetWidth + bellSlot) + gap + right.implicitWidth + pad
     // Vacíos que agrega el equilibrador a la izquierda: los que entren
     // enteros en la diferencia, de los que haya.
     function fillFor(rightW: real): int {
@@ -655,20 +673,21 @@ MaquetaWindow {
     // Los lados animados: los resortes de cada pieza. La mitad que se ve es
     // el lado más ancho, así la pastilla queda centrada en el reloj.
     readonly property real leftAnim: clockW.value / 2 + wsGap + workspaces.implicitWidth + restPad
-    readonly property real rightAnim: clockW.value / 2 + trayExt + lerp(0, gap + sideW.value, progress) + lerp(restPad, pad, progress)
+    readonly property real rightAnim: Math.max(clockW.value / 2 + trayExtOf(bellW.value + tray.implicitWidth), trayAnchor.value + tray.implicitWidth + bellW.value) + controlsExt + sidePad
     readonly property real pillHalf: Math.max(leftAnim, rightAnim)
     readonly property real pillW: pillHalf * 2
     // Lo de cada lado va contra su borde de la pastilla (Ferox, 2026-10-07:
     // "si hay vacío, que las cosas vayan a los bordes"): el aire que deja el
     // lado más chico queda junto al reloj, no en la punta. A la izquierda los
-    // workspaces arrancan en el borde; a la derecha el grupo bandeja +
-    // controles termina en el borde (la flechita, o la campanita si está,
-    // en reposo, pegada a él). La campanita va entre la bandeja y los
-    // controles (Ferox 2026-10-08), en su lugar animado `bellW`.
+    // workspaces arrancan en el borde; a la derecha, en reposo, el grupo
+    // bandeja + campanita termina en el borde (la flechita, o la campanita
+    // si está, pegada a él). Revelada, la flechita se queda donde estaba
+    // (`trayAnchor`) y la campanita (Ferox 2026-10-08) y los controles se
+    // abren a su derecha: nada clickeable se corre de abajo del mouse.
     readonly property real sidePad: lerp(restPad, pad, progress)
     readonly property real controlsExt: lerp(0, gap + sideW.value, progress)
-    readonly property real groupRight: cx + pillHalf - sidePad - controlsExt
-    readonly property real trayLeft: groupRight - bellW.value - tray.implicitWidth
+    readonly property real trayLeft: cx + Math.max(clockW.value / 2 + wsGap * Math.min(1, (bellW.value + tray.implicitWidth) / Theme.hitTarget), trayAnchor.value)
+    readonly property real groupRight: trayLeft + tray.implicitWidth + bellW.value
     // Aire de cada lado (lo que le falta para igualar al más ancho) y lo que
     // queda entre la flechita (o el último control) y el borde derecho: 0.
     readonly property real airLeft: pillHalf - leftAnim
@@ -676,6 +695,10 @@ MaquetaWindow {
     // Lo dibujado: del borde derecho del vidrio al de la bandeja (en reposo,
     // el padding y nada más) y del izquierdo a los workspaces.
     readonly property real trayToEdge: bar.x + bar.width - (tray.x + tray.width)
+    // Dónde se dibujan la flechita y la campanita (para medir que no se
+    // corren al revelar).
+    readonly property real trayX: tray.x
+    readonly property real bellX: bell.x
     readonly property real wsToEdge: workspaces.x - bar.x
     // Centro del reloj en coordenadas del monitor, lo que se dibuja: para
     // medir que no se mueve.

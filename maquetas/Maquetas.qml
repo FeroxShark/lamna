@@ -463,7 +463,7 @@ Scope {
             // centro del monitor en cualquier frame animado desde el último
             // `hover`, `spam` o `bandeja` (tiene que quedar en 0).
             function describeA(): string {
-                return `horaCentro=${a.clockCenter.toFixed(1)} centro=${a.cx.toFixed(1)} horaDesvio=${root.clockDrift.toFixed(2)} relleno=${a.fill} aireIzq=${a.airLeft.toFixed(1)} aireDer=${a.airRight.toFixed(1)} bandejaBorde=${a.trayToEdge.toFixed(1)} wsBorde=${a.wsToEdge.toFixed(1)} pastilla=${a.pillW.toFixed(1)} bandejaAbierta=${a.trayOpen} despliegues=${a.trayOpens}`;
+                return `horaCentro=${a.clockCenter.toFixed(1)} centro=${a.cx.toFixed(1)} horaDesvio=${root.clockDrift.toFixed(2)} relleno=${a.fill} aireIzq=${a.airLeft.toFixed(1)} aireDer=${a.airRight.toFixed(1)} bandejaBorde=${a.trayToEdge.toFixed(1)} wsBorde=${a.wsToEdge.toFixed(1)} pastilla=${a.pillW.toFixed(1)} bandejaX=${a.trayX.toFixed(1)} campanaX=${a.bellX.toFixed(1)} bandejaAbierta=${a.trayOpen} despliegues=${a.trayOpens}`;
             }
             function toggleTray() {
                 a.trayOpen = !a.trayOpen;
