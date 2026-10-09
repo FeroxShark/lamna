@@ -322,6 +322,66 @@ Scope {
         }
     }
 
+    // El menú de la bandeja (TrayMenu), en la A del principal. Solo abre,
+    // recorre y cierra: Enter no está, así que por acá nunca se activa una
+    // entrada de una app (para probar sin tocarle nada a Ferox).
+    //
+    //     bandeja menu ID                    despliega la bandeja y abre el menú de ese ítem
+    //                                        (sin ID, lista los ítems)
+    //     bandeja tecla abajo                arriba, abajo, derecha (abre el submenú),
+    //                                        izquierda o esc
+    //     bandeja cerrar
+    //     bandeja spam 10 3                  10 aperturas/cierres por segundo, 3 s (el
+    //                                        primer ítem con menú)
+    //     bandeja status
+    IpcHandler {
+        target: "bandeja"
+
+        function menu(id: string): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            const items = SystemTray.items.values.filter(t => t.hasMenu).map(t => t.id);
+            if (items.indexOf(id) < 0)
+                return `uso: menu <id>; con menú: ${items.join(", ")}`;
+            loader.item.closeTrayMenus();
+            loader.item.setTray(true);
+            const m = loader.item.trayMenu();
+            const cell = m.tray.cellFor(id);
+            if (!cell)
+                return `sin celda para ${id}`;
+            m.show(cell);
+            return m.describe();
+        }
+        function tecla(name: string): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            if (["arriba", "abajo", "derecha", "izquierda", "esc"].indexOf(name) < 0)
+                return "uso: tecla arriba|abajo|derecha|izquierda|esc";
+            const m = loader.item.trayMenu();
+            m.key(name);
+            return m.describe();
+        }
+        function cerrar(): string {
+            if (root.loaded)
+                loader.item.closeTrayMenus();
+            return root.loaded ? loader.item.trayMenu().describe() : "cerrado";
+        }
+        function spam(perSecond: real, seconds: real): string {
+            if (perSecond <= 0 || seconds <= 0)
+                return "uso: spam <cambios por segundo> <segundos>";
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            loader.item.setTray(true);
+            return loader.item.trayMenu().spamTest(perSecond, seconds);
+        }
+        function status(): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            const m = loader.item.trayMenu();
+            return `${m.describe()} animando=${m.busy} saltoMax=${m.maxStep.toFixed(4)} spam=${m.spamLeft} aperturas=${m.opens} activadas=${m.triggers}`;
+        }
+    }
+
     IpcHandler {
         target: "barra"
 
@@ -522,6 +582,15 @@ Scope {
             }
             function setTray(open: bool) {
                 a.trayOpen = open;
+            }
+            // El menú de la bandeja abierto, si hay uno; si no, el del
+            // principal.
+            function trayMenu(): TrayMenu {
+                return (pastillas.instances.find(w => w.trayMenuOn) ?? a).trayMenu;
+            }
+            function closeTrayMenus() {
+                for (const w of pastillas.instances)
+                    w.trayMenu.close();
             }
             FrameAnimation {
                 running: a?.animating ?? false
