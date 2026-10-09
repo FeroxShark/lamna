@@ -8,7 +8,7 @@ import qs.services as Services
 //     qs -p ~/Proyectos/shell ipc call configuracion toggle    en el monitor enfocado
 //     ./run.sh ipc call configuracion abrir | cerrar
 //     ./run.sh ipc call configuracion en DP-2                  abre en ese monitor
-//     ./run.sh ipc call configuracion seccion colores          inicio | colores | barra | sistema
+//     ./run.sh ipc call configuracion seccion colores          inicio | colores | barra | comportamiento | sistema
 //     ./run.sh ipc call configuracion status
 //
 // Lo mismo que los clicks, para probar sin mouse:
@@ -18,6 +18,8 @@ import qs.services as Services
 //     ./run.sh ipc call configuracion acento "#8fb5f0"         "" = el por defecto
 //     ./run.sh ipc call configuracion pastilla bandeja false
 //     ./run.sh ipc call configuracion comportamiento superPeek false
+//     ./run.sh ipc call configuracion ajuste glance false      los de la sección Comportamiento
+//     ./run.sh ipc call configuracion ajuste autolockMinutes 15
 //     ./run.sh ipc call configuracion ajustes
 //     ./run.sh ipc call configuracion sistema                  la ficha del equipo
 //     ./run.sh ipc call configuracion spam 10 3                10 toggles por segundo, 3 s
@@ -71,6 +73,12 @@ Scope {
         }
         function comportamiento(name: string, on: bool): string {
             Services.Ajustes.setBehavior(name, on);
+            return Services.Ajustes.describe();
+        }
+        // `value`: true | false o un entero, según el ajuste.
+        function ajuste(name: string, value: string): string {
+            const v = value === "true" ? true : value === "false" ? false : /^-?\d+$/.test(value) ? parseInt(value) : value;
+            Services.Ajustes.setSetting(name, v);
             return Services.Ajustes.describe();
         }
         function ajustes(): string {

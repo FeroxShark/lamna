@@ -48,6 +48,12 @@ Singleton {
             detail: "Qué se ve en cada pastilla, en qué orden y cómo se despliega."
         },
         {
+            id: "comportamiento",
+            label: "Comportamiento",
+            icon: "tune",
+            detail: "Lo que el shell hace solo: vistazos, avisos, notificaciones y bloqueo."
+        },
+        {
             id: "sistema",
             label: "Sistema",
             icon: "info",

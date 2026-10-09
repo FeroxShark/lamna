@@ -11,3 +11,5 @@ SeccionBarra 1.0 SeccionBarra.qml
 Simbolo 1.0 Simbolo.qml
 Tarjeta 1.0 Tarjeta.qml
 SeccionSistema 1.0 SeccionSistema.qml
+Stepper 1.0 Stepper.qml
+SeccionComportamiento 1.0 SeccionComportamiento.qml

@@ -331,6 +331,13 @@ PanelWindow {
                     }
                 }
                 Pagina {
+                    section: "comportamiento"
+
+                    SeccionComportamiento {
+                        anchors.fill: parent
+                    }
+                }
+                Pagina {
                     section: "sistema"
 
                     SeccionSistema {
