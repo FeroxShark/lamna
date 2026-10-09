@@ -19,6 +19,10 @@ import Quickshell.Io
 //     ./run.sh ipc call bloqueo probar <contraseña>          la escribe y la envía
 //     ./run.sh ipc call bloqueo escribir <texto> | esc | enter
 //     ./run.sh ipc call bloqueo mayus true|false             finge Bloq Mayús (la próxima tecla lo corrige)
+//
+// Solo en la demo (ahí nunca se apaga nada, solo se loguea):
+//
+//     ./run.sh ipc call bloqueo energia apagar|reiniciar     toca ese botón: el primero lo arma, el segundo lo pide
 Scope {
     IpcHandler {
         target: "bloqueo"
@@ -76,6 +80,15 @@ Scope {
                 return refused();
             Bloqueo.enviar();
             return Bloqueo.describe();
+        }
+        function energia(action: string): string {
+            const view = Bloqueo.demoView;
+            if (!Bloqueo.demo || !view)
+                return "solo en la demo";
+            if (!Bloqueo.powerActions.includes(action))
+                return "energia apagar|reiniciar";
+            view.tocarEnergia(action);
+            return `armado=${view.armed || "-"} ${Bloqueo.describe()}`;
         }
         function foto(path: string): string {
             const view = Bloqueo.demoView;
