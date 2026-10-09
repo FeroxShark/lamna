@@ -135,6 +135,12 @@ else
 fi
 export SHELL_AUTOLOCK_SEG="${SHELL_AUTOLOCK_SEG:-0}"
 
+# Archivo de los ajustes de la Configuración (configuracion/, Super+I): el
+# acento y qué se ve en la pastilla (services/Ajustes). Vacío =
+# ~/.config/shell/ajustes.json. Una instancia de prueba lo apunta a /tmp
+# para no pisar lo que eligió Ferox.
+export SHELL_AJUSTES="${SHELL_AJUSTES:-}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 #   CLIPHIST_DB_PATH=/tmp/cliphist-prueba/db   la base de cliphist que usa el

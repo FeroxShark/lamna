@@ -15,6 +15,7 @@ import qs.bloqueo
 import qs.colorpicker
 import qs.grabacion
 import qs.notifs
+import qs.configuracion
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
@@ -113,6 +114,18 @@ ShellRoot {
         rightGap: HyprlandGaps.right
     }
     NotifsIpc {}
+
+    // Configuración (ipc call configuracion toggle, Super+I): una capa por
+    // monitor, mapeada desde el arranque, se abre en el enfocado.
+    Variants {
+        model: Quickshell.screens
+
+        ConfiguracionWindow {
+            required property ShellScreen modelData
+            screen: modelData
+        }
+    }
+    ConfiguracionIpc {}
 
     // Pantalla de bloqueo (ipc call bloqueo bloquear): un WlSessionLock, que
     // crea una superficie por monitor solo mientras está bloqueado. La demo
