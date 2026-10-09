@@ -1,7 +1,4 @@
-//@ pragma UseQApplication
 //@ pragma AppId shell-mixer
-// UseQApplication: el menú nativo de los ítems de la bandeja (QsMenuAnchor en
-// maquetas/Tray) no abre sin QApplication.
 // El app id del proceso es la clase de la ventana del mixer (mixer/MixerWindow),
 // la única toplevel del shell: Quickshell no tiene app id por ventana.
 import QtQuick
