@@ -15,7 +15,9 @@ import qs.theme
 // provisorio, hasta que salga del wallpaper). Las pastillas: cada pieza de
 // la pastilla A que se puede sacar; la hora y la fecha no (CLAUDE.md §4:
 // siempre visibles). Los comportamientos: lo que hace el shell y se puede
-// apagar (por ahora, Super asoma la pastilla).
+// apagar (por ahora, Super asoma la pastilla). El monitor principal y la
+// barra de cada perfil (principal y laterales): orden, piezas, modo y
+// repliegue.
 Singleton {
     id: root
 
@@ -36,7 +38,7 @@ Singleton {
             apagado: "Apagado"
         })
     readonly property var pillDetails: ({
-            workspaces: "Los escritorios y sus ventanas, a la izquierda de la hora",
+            workspaces: "Los escritorios y sus ventanas",
             bandeja: "La bandeja del sistema, con su flechita",
             campanita: "La campanita (sin ella, el panel se abre con ipc call notifs)",
             volumen: "El control de volumen, al pasar el mouse",
@@ -73,6 +75,143 @@ Singleton {
     }
     readonly property bool superPeek: behavior("superPeek")
 
+    // El monitor principal (decidido 2026-10-09: se elige en la
+    // Configuración): el de la rayita, las notificaciones y lo que vive en
+    // uno solo. "" = el de SHELL_MAIN_OUTPUT (run.sh, HDMI-A-1).
+    property string mainOutput: ""
+
+    // La barra por perfil (Ferox 2026-10-09): la pastilla del principal y la
+    // de los laterales se configuran por separado. Cada perfil tiene el
+    // orden de las piezas de izquierda a derecha (la hora va siempre en el
+    // centro del monitor: lo que está antes queda a su izquierda), cuáles se
+    // ven, el modo (flotante: no reserva y se repliega si una ventana la
+    // cruza; reservada: siempre a la vista, reserva su franja con la mitad
+    // de gaps_out; muesca: pegada arriba, reserva su alto) y a qué se
+    // repliega en flotante (la rayita, la compacta o nada). Lo que falta va
+    // como siempre: el principal flotante con la rayita (o SHELL_BARRA y
+    // SHELL_BARRA_REPLIEGUE), los laterales reservando. Una pieza sin valor
+    // en el perfil sigue a `pills` (lo de antes, para los dos).
+    readonly property var barProfiles: ["principal", "laterales"]
+    readonly property var barProfileLabels: ({
+            principal: "Principal",
+            laterales: "Laterales"
+        })
+    readonly property var barModes: ["flotante", "reservada", "muesca"]
+    readonly property var barCollapses: ["rayita", "compacta", "nada"]
+    readonly property var barOrderDefault: ["workspaces", "reloj", "bandeja", "campanita", "volumen", "apagado"]
+    readonly property var barDefaults: ({
+            principal: {
+                modo: barModes.indexOf(Quickshell.env("SHELL_BARRA") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA") : "flotante",
+                repliegue: barCollapses.indexOf(Quickshell.env("SHELL_BARRA_REPLIEGUE") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA_REPLIEGUE") : "rayita"
+            },
+            laterales: {
+                modo: "reservada",
+                repliegue: "rayita"
+            }
+        })
+    // perfil → { orden, piezas, modo, repliegue }, todo opcional.
+    property var bars: ({})
+    function barPiece(profile: string, name: string): bool {
+        if (name === "reloj")
+            return true;
+        const v = bars[profile]?.piezas?.[name];
+        return typeof v === "boolean" ? v : pill(name);
+    }
+    // El orden guardado, sin repetidos ni nombres raros; lo que falta entra
+    // en su lugar de siempre.
+    function barOrder(profile: string): var {
+        const saved = bars[profile]?.orden;
+        const out = Array.isArray(saved) ? saved.filter((n, i) => barOrderDefault.indexOf(n) >= 0 && saved.indexOf(n) === i) : [];
+        for (let i = 0; i < barOrderDefault.length; i++) {
+            const n = barOrderDefault[i];
+            if (out.indexOf(n) < 0)
+                out.splice(Math.min(i, out.length), 0, n);
+        }
+        return out;
+    }
+    function barMode(profile: string): string {
+        const v = bars[profile]?.modo;
+        return barModes.indexOf(v) >= 0 ? v : (barDefaults[profile]?.modo ?? "flotante");
+    }
+    function barCollapse(profile: string): string {
+        const v = bars[profile]?.repliegue;
+        return barCollapses.indexOf(v) >= 0 ? v : (barDefaults[profile]?.repliegue ?? "rayita");
+    }
+    function _setBar(profile: string, key: string, value: var): bool {
+        if (barProfiles.indexOf(profile) < 0) {
+            lastError = `no hay perfil ${profile} (${barProfiles.join(", ")})`;
+            return false;
+        }
+        lastError = "";
+        const next = Object.assign({}, bars);
+        next[profile] = Object.assign({}, next[profile] ?? {});
+        next[profile][key] = value;
+        bars = next;
+        save();
+        return true;
+    }
+    function setBarPiece(profile: string, name: string, on: bool): bool {
+        if (pillNames.indexOf(name) < 0) {
+            lastError = `no hay pieza ${name} (${pillNames.join(", ")})`;
+            return false;
+        }
+        const piezas = Object.assign({}, bars[profile]?.piezas ?? {});
+        piezas[name] = on;
+        return _setBar(profile, "piezas", piezas);
+    }
+    // Mueve una pieza `delta` lugares (-1 a la izquierda, 1 a la derecha);
+    // la hora no se mueve, se salta: pasar por ella es cambiar de lado.
+    function moveBarPiece(profile: string, name: string, delta: int): bool {
+        const order = barOrder(profile);
+        const from = order.indexOf(name);
+        if (from < 0 || name === "reloj") {
+            lastError = `no hay pieza ${name} para mover`;
+            return false;
+        }
+        const to = Math.max(0, Math.min(order.length - 1, from + delta));
+        if (to === from)
+            return true;
+        order.splice(from, 1);
+        order.splice(to, 0, name);
+        return _setBar(profile, "orden", order);
+    }
+    function setBarOrder(profile: string, order: var): bool {
+        return _setBar(profile, "orden", order);
+    }
+    function setBarMode(profile: string, mode: string): bool {
+        if (barModes.indexOf(mode) < 0) {
+            lastError = `no hay modo ${mode} (${barModes.join(", ")})`;
+            return false;
+        }
+        return _setBar(profile, "modo", mode);
+    }
+    function setBarCollapse(profile: string, collapse: string): bool {
+        if (barCollapses.indexOf(collapse) < 0) {
+            lastError = `no hay repliegue ${collapse} (${barCollapses.join(", ")})`;
+            return false;
+        }
+        return _setBar(profile, "repliegue", collapse);
+    }
+    // Vuelve el perfil a lo de siempre.
+    function resetBar(profile: string): bool {
+        if (barProfiles.indexOf(profile) < 0)
+            return false;
+        const next = Object.assign({}, bars);
+        delete next[profile];
+        bars = next;
+        save();
+        return true;
+    }
+    function setMainOutput(name: string): bool {
+        lastError = "";
+        mainOutput = name;
+        save();
+        return true;
+    }
+    function describeBars(): string {
+        return barProfiles.map(p => `${p}=[${barOrder(p).map(n => barPiece(p, n) ? n : `-${n}`).join(" ")}] modo=${barMode(p)} repliegue=${barCollapse(p)}`).join(" ") + ` principal=${mainOutput || "-"}`;
+    }
+
     property int saves: 0
     property string lastError: ""
 
@@ -98,6 +237,16 @@ Singleton {
         const next = Object.assign({}, pills);
         next[name] = on;
         pills = next;
+        // Lo de antes vale para los dos perfiles: se borra lo propio.
+        const bs = Object.assign({}, bars);
+        for (const p of barProfiles) {
+            if (bs[p]?.piezas?.[name] === undefined)
+                continue;
+            bs[p] = Object.assign({}, bs[p]);
+            bs[p].piezas = Object.assign({}, bs[p].piezas);
+            delete bs[p].piezas[name];
+        }
+        bars = bs;
         save();
         return true;
     }
@@ -116,7 +265,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `acento=${accent || "por defecto"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
+        return `acento=${accent || "por defecto"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
     }
 
     // El acento cambia con un fundido de color (Motion.standard), no de
@@ -156,9 +305,32 @@ Singleton {
                 if (typeof data.behaviors[n] === "boolean")
                     beh[n] = data.behaviors[n];
         behaviors = beh;
+        mainOutput = typeof data.mainOutput === "string" ? data.mainOutput : "";
+        const bs = {};
+        if (data.bars && typeof data.bars === "object")
+            for (const p of barProfiles) {
+                const b = data.bars[p];
+                if (!b || typeof b !== "object")
+                    continue;
+                const one = {};
+                if (Array.isArray(b.orden))
+                    one.orden = b.orden.filter(n => typeof n === "string");
+                if (b.piezas && typeof b.piezas === "object") {
+                    one.piezas = {};
+                    for (const n of pillNames)
+                        if (typeof b.piezas[n] === "boolean")
+                            one.piezas[n] = b.piezas[n];
+                }
+                if (barModes.indexOf(b.modo) >= 0)
+                    one.modo = b.modo;
+                if (barCollapses.indexOf(b.repliegue) >= 0)
+                    one.repliegue = b.repliegue;
+                bs[p] = one;
+            }
+        bars = bs;
     }
     function save() {
-        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors }, null, 2) + "\n");
+        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors, mainOutput: mainOutput, bars: bars }, null, 2) + "\n");
     }
 
     Process {
