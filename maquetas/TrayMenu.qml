@@ -26,13 +26,13 @@ import qs.theme
 // Cerrar (`close()`) lo decide la ventana: click afuera, otro popup, la
 // pastilla que se repliega. Se cierra solo si el ítem se va.
 //
-//     TrayMenu { anchors.fill: parent; top: ... }
+//     TrayMenu { anchors.fill: parent; under: ... }
 //     menu.toggle(cell)    // la celda (Pressable) de Tray, con su `item`
 Item {
     id: root
 
     // Donde arranca el primer nivel: debajo de la pastilla.
-    property real top: 0
+    property real under: 0
     // Mientras la pastilla o la bandeja se mueven, el primer nivel sigue al
     // ícono cuadro a cuadro.
     property bool tracking: false
@@ -95,7 +95,7 @@ Item {
             return;
         const r = originRect();
         p.anchorRect = r;
-        p.gap = Math.max(0, top - r.y - r.height);
+        p.gap = Math.max(0, under - r.y - r.height);
     }
 
     // Abre el menú de `cell` o, si ya es el abierto, lo cierra.
@@ -258,7 +258,7 @@ Item {
         if (lost)
             close();
     }
-    onTopChanged: {
+    onUnderChanged: {
         if (open)
             place();
     }
@@ -310,6 +310,7 @@ Item {
                 if (hoverTimer.level === level.index && hoverTimer.index === i)
                     hoverTimer.stop();
             }
+            onScrolled: root.truncate(level.index + 1)
             onRowClicked: i => {
                 hoverTimer.stop();
                 root.activate(level.index, i);
@@ -385,7 +386,7 @@ Item {
         for (let i = 0; i < depth; i++) {
             const p = panel(i);
             const e = p.entries[p.current];
-            parts.push(`${i}:${p.count} filas${e ? ` [${p.label(e.text)}]` : ""}`);
+            parts.push(`${i}:${p.count} filas ${p.targetW}x${p.targetH}${e ? ` [${p.label(e.text)}]` : ""}`);
         }
         return `${itemId} ${parts.join(" > ")}`;
     }
