@@ -293,8 +293,15 @@ Item {
         clip: true
         boundsBehavior: Flickable.DragOverBounds
         onContentYChanged: {
-            if (moving)
+            if (moving || wheel.spring.running)
                 root.scrolled();
+        }
+
+        // La ruedita cruda, una muesca = unas tres filas (con el flick de
+        // Qt avanzaba muy poco).
+        WheelScroll {
+            id: wheel
+            flickable: flick
         }
 
         Column {
