@@ -132,6 +132,11 @@ Singleton {
     // Más corto que el aviso de volumen: es un dato de un vistazo, no un
     // nivel que se está ajustando. Espera: no sigue a speedScale.
     readonly property int glanceHoldMs: 1000
+    // Lo que baja una lista por cada muesca de la ruedita (ui/WheelScroll):
+    // unas tres filas. El shell recibe la rueda cruda (±120 por muesca, sin
+    // inercia: ~/.config/smooth-scroll/rueda-cruda.conf) y el paso lo anima
+    // él, con `snappy`.
+    readonly property real wheelStep: 96
     // Pulso del punto de grabación (grabacion/, en la pastilla): media vuelta
     // de opacidad, ida o vuelta, con una curva suave en los dos extremos. Es
     // el único loop permitido: indica actividad real (§3.5).

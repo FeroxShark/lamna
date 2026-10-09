@@ -350,6 +350,12 @@ PanelWindow {
         readonly property var info: Configuracion.sections.find(s => s.id === section) ?? null
         readonly property bool active: Configuracion.section === section
         default property alias body: slot.data
+        // La sección, si es una lista que scrollea (todas menos las que
+        // entran enteras): la ruedita la maneja WheelScroll, acá abajo.
+        readonly property Flickable flick: {
+            const c = slot.children[0] ?? null;
+            return c && c.flickableDirection !== undefined ? c : null;
+        }
 
         anchors.fill: parent
         opacity: fade.value
@@ -409,6 +415,19 @@ PanelWindow {
             y: badge.height + Theme.space.xl
             width: parent.width
             height: parent.height - y
+        }
+
+        // La ruedita en toda la página (el encabezado incluido): cada muesca
+        // de la rueda cruda baja Motion.wheelStep con `snappy`. El Flickable
+        // la deja pasar (sin `interactive`: con el mouse no se arrastra).
+        Binding {
+            target: page.flick
+            property: "interactive"
+            value: false
+            when: page.flick !== null
+        }
+        WheelScroll {
+            flickable: page.flick
         }
     }
 }

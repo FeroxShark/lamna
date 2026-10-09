@@ -265,11 +265,18 @@ Popup {
             }
 
             Flickable {
+                id: listFlick
+
                 anchors.fill: parent
                 contentWidth: width
                 contentHeight: root.listTarget
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.DragOverBounds
+
+                // La ruedita cruda, una muesca = unas tres filas.
+                WheelScroll {
+                    flickable: listFlick
+                }
 
                 Repeater {
                     id: entries
