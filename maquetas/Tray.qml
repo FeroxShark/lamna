@@ -14,10 +14,11 @@ import qs.ui
 // `open`) los repliega. En cada ícono, click izquierdo: si la app tiene una
 // ventana abierta, la enfoca (Services.Bandeja.windowFor); si no, activate(),
 // salvo en los AppIndicator de Ayatana (Spotify, Handy, Fatal Lyrics), que
-// no lo implementan: ahí abre el menú. Derecho, siempre el menú (el nativo de
-// Quickshell, anclado debajo del ícono; pide `//@ pragma UseQApplication` en
-// shell.qml). Las apps hablan por D-Bus (StatusNotifierItem) con Quickshell,
-// que hace de watcher mientras el shell corre.
+// no lo implementan: ahí abre el menú. Derecho, siempre el menú. El menú no
+// lo dibuja la bandeja: pide `menuRequested(celda)` y la ventana abre el
+// suyo (TrayMenu, en vidrio, debajo del ícono). Las apps hablan por D-Bus
+// (StatusNotifierItem) con Quickshell, que hace de watcher mientras el shell
+// corre.
 //
 // El ícono que no carga (un nombre que el tema no tiene, como el
 // dialog-warning de Fatal Lyrics) se reemplaza por la inicial del nombre de
@@ -35,7 +36,7 @@ import qs.ui
 Item {
     id: root
 
-    // La ventana (QsWindow) donde vive, para anclar los menús.
+    // La ventana (QsWindow) donde vive.
     required property var window
     // Desplegada: los íconos a la vista.
     property bool open: false
@@ -61,6 +62,9 @@ Item {
     // pastilla, o se replegó a la rayita): se cierra y no se abre.
     property bool blocked: false
     readonly property bool animating: buttonW.running || iconsW.running
+    // Abrir (o cerrar, si es el abierto) el menú de la celda: un Pressable
+    // con `item`, el SystemTrayItem.
+    signal menuRequested(Item cell)
 
     // El ancho destino, sin resortes: el botón y, desplegada, los íconos.
     readonly property real targetWidth: (present ? slot : 0) + (open && present ? totalW : 0)
@@ -125,6 +129,16 @@ Item {
         for (let i = 0; i < list.length; i++) {
             if (list[i].id === id)
                 return list[i];
+        }
+        return null;
+    }
+
+    // La celda del ítem `id` (para el IPC), o null.
+    function cellFor(id: string): Item {
+        for (let i = 0; i < cells.count; i++) {
+            const c = cells.itemAt(i);
+            if (c && c.trayId === id && c.alive)
+                return c;
         }
         return null;
     }
@@ -252,6 +266,8 @@ Item {
         visible: opacity > 0
 
         Repeater {
+            id: cells
+
             model: rows
 
             Pressable {
@@ -285,14 +301,14 @@ Item {
                         return;
                     root.activations += 1;
                     if (item.onlyMenu && item.hasMenu) {
-                        menu.open();
+                        root.menuRequested(cell);
                         return;
                     }
                     const address = Services.Bandeja.windowFor(item);
                     if (address !== "")
                         Services.Workspaces.focusWindow(address);
                     else if (item.hasMenu && Services.Bandeja.isAyatana(item))
-                        menu.open();
+                        root.menuRequested(cell);
                     else
                         item.activate();
                 }
@@ -315,7 +331,7 @@ Item {
                         return;
                     root.menus += 1;
                     if (item.hasMenu)
-                        menu.open();
+                        root.menuRequested(cell);
                     else
                         item.secondaryActivate();
                 }
@@ -357,18 +373,6 @@ Item {
                     token: Motion.snappy
                     to: cell.fallback ? 1 : 0
                     fade: true
-                }
-
-                // El menú nativo, debajo del ícono.
-                QsMenuAnchor {
-                    id: menu
-
-                    menu: cell.item?.menu ?? null
-                    anchor.window: root.window
-                    anchor.item: cell
-                    anchor.edges: Edges.Bottom
-                    anchor.gravity: Edges.Bottom
-                    anchor.margins.top: Theme.space.xs
                 }
 
                 IconImage {
