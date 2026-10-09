@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=ferox
+Description=La pantalla de bloqueo del shell de Ferox, como login de SDDM
+Author=Ferox
+Type=sddm-theme
+Version=0.1
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=ferox
+Theme-API=2.0
+QtVersion=6
