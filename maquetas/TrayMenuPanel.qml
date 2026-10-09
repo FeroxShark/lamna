@@ -77,7 +77,7 @@ Item {
     }
 
     // Tamaño final (sin resortes): lo que hay, hasta lo que entra.
-    readonly property real targetW: Math.round(Math.max(minW, Math.min(maxW, naturalW)))
+    readonly property real targetW: Math.ceil(Math.max(minW, Math.min(maxW, naturalW)))
     readonly property real maxH: Math.max(rowH + padding * 2, (parent?.height ?? 0) - Theme.shadowMargin - margin - (vertical ? y : margin))
     readonly property real targetH: Math.round(Math.min(naturalH, maxH))
 
@@ -90,6 +90,9 @@ Item {
     signal rowHovered(int index)
     signal rowLeft(int index)
     signal rowClicked(int index)
+    // La lista se desplazó (la ruedita o arrastrando): los submenús abiertos
+    // quedarían colgando de una fila que ya no está ahí.
+    signal scrolled()
 
     // Posición final, alineada al píxel; la entrada va en `transform`.
     x: {
@@ -289,6 +292,10 @@ Item {
         interactive: contentHeight > height + 1
         clip: true
         boundsBehavior: Flickable.DragOverBounds
+        onContentYChanged: {
+            if (moving)
+                root.scrolled();
+        }
 
         Column {
             id: column
@@ -312,7 +319,7 @@ Item {
                     readonly property bool checked: entry.checkState !== Qt.Unchecked
                     readonly property real leftW: (root.hasToggles ? root.symbolSize + Theme.space.sm : 0) + (root.hasIcons ? root.iconSize + Theme.space.sm : 0)
                     readonly property real rightW: root.hasSubmenus ? root.symbolSize + Theme.space.xs : 0
-                    readonly property real naturalW: entry.isSeparator ? 0 : Theme.space.sm * 2 + leftW + label.implicitWidth + (rightW > 0 ? Theme.space.md + rightW : 0)
+                    readonly property real naturalW: entry.isSeparator ? 0 : Theme.space.sm * 2 + leftW + Math.ceil(label.implicitWidth) + (rightW > 0 ? Theme.space.md + rightW : 0)
 
                     width: column.width
                     height: entry.isSeparator ? root.separatorH : root.rowH
