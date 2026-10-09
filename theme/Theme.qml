@@ -87,7 +87,11 @@ Singleton {
     // El tono contrario al tinte del vidrio: claro si es oscuro, oscuro si es claro.
     readonly property color surfaceContrary: surfaceDark ? stripLight : stripDark
     // Contorno fino de la barra, del tono contrario, en el borde de afuera.
-    readonly property color outline: alpha(surfaceContrary, 0.3)
+    // Lleva el acento mezclado (outlineAccent): el elegido en la
+    // Configuración se ve en la pastilla (Ferox 2026-10-09: "no se ve
+    // reflejado en ningún lado"). Con el neutro de siempre casi no cambia.
+    readonly property real outlineAccent: 0.75
+    readonly property color outline: alpha(mix(surfaceContrary, accent, outlineAccent), 0.3)
     // Ancho del contorno de la barra (px).
     readonly property int outlineWidth: 1
     // Brillo arriba del vidrio de la barra, que se apaga hacia abajo: le da cuerpo.
@@ -235,6 +239,11 @@ Singleton {
         // El reloj grande de la pantalla de bloqueo (provisorio, lo ve Ferox).
         readonly property font hero: root.font(96, root.weight.medium)
     }
+
+    // Íconos de la Configuración (configuracion/Simbolo): Material Symbols
+    // Rounded, por nombre de ligadura ("palette", "memory"...). Más redonda
+    // que la Outlined, como el resto del shell.
+    readonly property string symbolFamily: "Material Symbols Rounded"
 
     // --- Helpers ----------------------------------------------------------
 
