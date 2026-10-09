@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.motion
 import qs.theme
+import qs.ui as Ui
 import qs.services as Services
 
 // Ventana de una maqueta del elemento siempre visible (CLAUDE.md §6, Fase 3).
@@ -260,11 +261,19 @@ PanelWindow {
             onTriggered: root.linger = false
         }
         // El gesto firma: la ruedita sobre el shell mueve el volumen (se
-        // apaga en la Configuración, Ajustes.wheelVolume).
+        // apaga en la Configuración, Ajustes.wheelVolume). Un paso por muesca
+        // aunque llegue en pedacitos (ui/WheelNotches).
         WheelHandler {
             enabled: !root.held && Services.Ajustes.wheelVolume
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: event => Services.Audio.nudgeVolume(event.angleDelta.y / 120)
+            onWheel: event => {
+                const steps = volumeNotches.feed(event.angleDelta.y);
+                if (steps !== 0)
+                    Services.Audio.nudgeVolume(steps);
+            }
+        }
+        Ui.WheelNotches {
+            id: volumeNotches
         }
 
         Item {
