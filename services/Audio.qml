@@ -415,14 +415,10 @@ Singleton {
 
     // La ruedita: cada paso lleva a la siguiente marca de la grilla de
     // volumeStep (como el mixer viejo), así 0,47 sube a 0,50 y no a 0,52.
-    // El touchpad manda fracciones: se acumulan hasta un paso entero.
-    property real _wheelAcc: 0
-    function nudgeVolume(steps: real) {
-        _wheelAcc += steps;
-        const whole = Math.trunc(_wheelAcc);
+    // Pasos enteros: las muescas las cuenta la vista (ui/WheelNotches).
+    function nudgeVolume(whole: int) {
         if (whole === 0)
             return;
-        _wheelAcc -= whole;
         const n = volume / volumeStep;
         const target = whole > 0 ? (Math.floor(n + 1e-6) + whole) * volumeStep : (Math.ceil(n - 1e-6) + whole) * volumeStep;
         setVolume(Math.round(target * 100) / 100);
