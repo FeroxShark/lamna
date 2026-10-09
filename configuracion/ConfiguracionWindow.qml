@@ -62,6 +62,13 @@ PanelWindow {
         if (on)
             keys.forceActiveFocus();
     }
+    Connections {
+        target: Configuracion
+
+        function onKeysBack() {
+            keys.forceActiveFocus();
+        }
+    }
 
     // La selección de la izquierda, en píxeles.
     Spring {
@@ -320,7 +327,7 @@ PanelWindow {
                     section: "colores"
 
                     SeccionColores {
-                        width: parent.width
+                        anchors.fill: parent
                     }
                 }
                 Pagina {

@@ -394,6 +394,8 @@ Singleton {
     // golpe: todo lo que lo usa se cruza junto.
     property color accentShown: validAccent(accent) ? accent : Theme.accentDefault
     Behavior on accentShown {
+        enabled: !root._snap
+
         ColorAnimation {
             duration: Motion.standard
             easing.type: Easing.BezierSpline
@@ -403,7 +405,23 @@ Singleton {
     Binding {
         target: Theme
         property: "accent"
-        value: root.accentShown
+        value: root.validAccent(root.preview) ? root.preview : root.accentShown
+    }
+
+    // `preview`: el color que se está arrastrando en la rueda de Colores.
+    // Se ve en todo el shell en vivo, sin fundido (sigue al mouse 1:1) y sin
+    // guardarse. commitPreview lo guarda sin fundido (ya se está viendo) y
+    // lo vacía.
+    property string preview: ""
+    property bool _snap: false
+    function commitPreview(): bool {
+        if (!validAccent(preview))
+            return false;
+        _snap = true;
+        const ok = setAccent(preview);
+        _snap = false;
+        preview = "";
+        return ok;
     }
 
     function parse(text: string) {
