@@ -483,7 +483,7 @@ Item {
         width: root.symbolSize
         horizontalAlignment: Text.AlignHCenter
         text: name
-        renderType: Text.QtRendering
+        renderType: Text.CurveRendering
         font.family: Theme.symbolFamily
         font.pixelSize: root.symbolSize
         font.variableAxes: ({

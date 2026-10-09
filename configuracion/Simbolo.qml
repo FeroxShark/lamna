@@ -43,7 +43,7 @@ Item {
         visible: opacity > 0
         text: root.name
         color: root.color
-        renderType: Text.QtRendering
+        renderType: Text.CurveRendering
         font.family: Theme.symbolFamily
         font.pixelSize: root.size
         font.variableAxes: ({

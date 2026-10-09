@@ -104,7 +104,14 @@ Singleton {
     readonly property string user: Quickshell.env("USER") || ""
     property string userName: user
     readonly property string userInitial: userName.charAt(0).toUpperCase()
-    readonly property string faceUrl: "file://" + Quickshell.env("HOME") + "/.face"
+    readonly property string facePath: Quickshell.env("HOME") + "/.face"
+    readonly property string faceUrl: "file://" + facePath
+    property bool hasFace: false
+    property Process face: Process {
+        running: true
+        command: ["test", "-r", root.facePath]
+        onExited: code => root.hasFace = code === 0
+    }
     property Process passwd: Process {
         running: root.user !== ""
         command: ["getent", "passwd", root.user]

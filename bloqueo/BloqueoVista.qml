@@ -366,7 +366,7 @@ Item {
                 id: face
 
                 anchors.fill: parent
-                source: Bloqueo.faceUrl
+                source: Bloqueo.hasFace ? Bloqueo.faceUrl : ""
                 fillMode: Image.PreserveAspectCrop
                 sourceSize: Qt.size(root.avatarSize * 2, root.avatarSize * 2)
                 asynchronous: true
@@ -628,6 +628,8 @@ Item {
     // Un botón de la música: el tamaño de click de la barra, sin tomar el
     // foco (Tab y Espacio escriben la contraseña, no tocan la música).
     component MusicButton: Pressable {
+        id: button
+
         property string symbol: ""
 
         width: Theme.hitTarget + Theme.space.xs
@@ -638,8 +640,8 @@ Item {
 
         Simbolo {
             anchors.centerIn: parent
-            visible: parent.symbol !== ""
-            name: parent.symbol
+            visible: button.symbol !== ""
+            name: button.symbol
             filled: true
         }
     }
