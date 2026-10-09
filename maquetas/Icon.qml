@@ -18,7 +18,9 @@ Shape {
     // (el mute del mixer usa el mismo "volumeOff"); y el del portapapeles:
     // "close" (borrar una entrada); y los de las notificaciones: "bell",
     // "bellOff" (tachada: no molestar) y "history" (la flecha en círculo
-    // con el reloj adentro).
+    // con el reloj adentro); y los de la Configuración: "startup" (apps de
+    // inicio: play en un círculo), "palette" (colores), "barra" (una
+    // ventana con su franja de arriba) y "picker" (el gotero).
     property string name
     property color color: Theme.text
 
@@ -52,7 +54,12 @@ Shape {
         // Los de las notificaciones.
         bell: _bell(),
         bellOff: _bell() + "M 2.75 2.75 L 13.25 13.25",
-        history: "M 2 8 A 6 6 0 1 0 8 2 A 6.5 6.5 0 0 0 3.51 3.83 L 2 5.33 M 2 2 V 5.33 H 5.33 M 8 4.67 V 8 L 10.67 9.33"
+        history: "M 2 8 A 6 6 0 1 0 8 2 A 6.5 6.5 0 0 0 3.51 3.83 L 2 5.33 M 2 2 V 5.33 H 5.33 M 8 4.67 V 8 L 10.67 9.33",
+        // Los de la Configuración.
+        startup: "M 8 1.75 A 6.25 6.25 0 1 0 8 14.25 A 6.25 6.25 0 1 0 8 1.75 Z M 6.75 5.5 L 10.5 8 L 6.75 10.5 Z",
+        palette: "M 8 1.75 A 6.25 6.25 0 0 0 8 14.25 C 9.1 14.25 9.6 13.4 9.1 12.5 C 8.6 11.6 9.1 10.5 10.3 10.5 H 11.75 A 2.5 2.5 0 0 0 14.25 8 A 6.25 6.25 0 0 0 8 1.75 Z M 5.25 6.4 A 0.6 0.6 0 1 0 5.25 7.6 A 0.6 0.6 0 1 0 5.25 6.4 M 8 4.15 A 0.6 0.6 0 1 0 8 5.35 A 0.6 0.6 0 1 0 8 4.15 M 10.75 6.4 A 0.6 0.6 0 1 0 10.75 7.6 A 0.6 0.6 0 1 0 10.75 6.4",
+        barra: "M 3.5 2.75 H 12.5 A 1.5 1.5 0 0 1 14 4.25 V 11.75 A 1.5 1.5 0 0 1 12.5 13.25 H 3.5 A 1.5 1.5 0 0 1 2 11.75 V 4.25 A 1.5 1.5 0 0 1 3.5 2.75 Z M 5 5.5 H 11",
+        picker: "M 10.25 2.5 L 13.5 5.75 L 11.75 7.5 L 8.5 4.25 Z M 9.75 5.5 L 3.75 11.5 L 3.25 14 L 5.75 13.5 L 11.75 7.5"
     })
 
     function _eye(): string {
