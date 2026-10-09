@@ -118,6 +118,11 @@ Singleton {
     // antes de esconderse (la pastilla flotante antes de replegarse). No
     // sigue a speedScale: es espera, no movimiento.
     readonly property int lingerMs: 400
+    // Lo que el mouse tiene que quedarse sobre una fila con submenú del menú
+    // de la bandeja (maquetas/TrayMenu) para que se abra, y sobre otra fila
+    // para que el abierto se cierre: cruzar en diagonal hacia el submenú no
+    // lo cambia. Espera: no sigue a speedScale.
+    readonly property int submenuDelayMs: 150
     // Cada cuánto la pastilla replegada mira qué tiene detrás para elegir el
     // color de la rayita (maquetas/StripTone). Lento a propósito: es
     // muestreo, no movimiento, y tampoco sigue a speedScale.
