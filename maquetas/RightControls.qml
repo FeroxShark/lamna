@@ -15,6 +15,11 @@ Row {
     // El resalte del aviso de volumen (ver VolumeControl).
     property real volumeHighlight: 0
 
+    // Qué se ve (la Configuración, Services.Ajustes). Sin ninguno, la fila
+    // no ocupa nada y la pastilla no abre lugar para ella.
+    property bool showVolume: true
+    property bool showPower: true
+
     signal power()
     signal outputs()
 
@@ -23,6 +28,7 @@ Row {
     VolumeControl {
         id: volume
 
+        visible: root.showVolume
         value: Services.Audio.volume
         max: Services.Audio.volumeMax
         muted: Services.Audio.muted
@@ -33,6 +39,7 @@ Row {
     }
     IconButton {
         icon: "power"
+        visible: root.showPower
         objectName: "apagado"
         onClicked: root.power()
     }

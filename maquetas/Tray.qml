@@ -36,8 +36,10 @@ Item {
     // Ítems a la vista (los que se están yendo no cuentan).
     property int alive: 0
     property real totalW: 0
+    // Sacada de la pastilla (la Configuración): no está aunque haya apps.
+    property bool hidden: false
     // Hay botón: algún ítem vivo.
-    readonly property bool present: alive > 0
+    readonly property bool present: alive > 0 && !hidden
     // Clicks recibidos (izquierdo y derecho) y veces que se desplegó, para
     // verificar sin mirar.
     property int activations: 0

@@ -212,10 +212,10 @@ MaquetaWindow {
     // El reloj queda en el centro del monitor y los workspaces a su
     // izquierda: la compacta termina a la derecha del reloj y crece hacia
     // la izquierda. Animada (lo que se ve) y destino (zonas y `Barra`).
-    readonly property real compactW: compactPadH * 2 + workspaces.implicitWidth + wsGap + compactClockW.value
+    readonly property real compactW: compactPadH * 2 + workspaces.implicitWidth + wsGapAnim + compactClockW.value
     readonly property real compactH: Math.max(compactClockH.value, workspaces.fillH) + compactPadV * 2
     readonly property real compactX: cx + compactClockW.value / 2 + compactPadH - compactW
-    readonly property real compactTargetW: compactPadH * 2 + wsBaseW + wsGap + compactClock.implicitWidth
+    readonly property real compactTargetW: compactPadH * 2 + wsBaseW + (wsOn ? wsGap : 0) + compactClock.implicitWidth
     readonly property real compactTargetH: Math.max(compactClock.implicitHeight, workspaces.fillH) + compactPadV * 2
     readonly property real compactTargetX: cx + compactClock.implicitWidth / 2 + compactPadH - compactTargetW
     // Lo replegado que se ve: entre la compacta y la rayita.
@@ -348,7 +348,14 @@ MaquetaWindow {
     // wsspam de Maquetas); null = los de Hyprland.
     property var wsOverride: null
     readonly property var ws: wsOverride ?? Services.Workspaces.of(root.screen.name)
-    readonly property var wsSpare: ws.spare ?? []
+    readonly property var wsSpare: wsOn ? (ws.spare ?? []) : []
+    // Las piezas que se pueden sacar de la pastilla (la Configuración,
+    // Services.Ajustes): sin una, no ocupa lugar y su separación se va con
+    // ella. La hora y la fecha están siempre.
+    readonly property bool wsOn: Services.Ajustes.workspaces
+    readonly property var wsList: wsOn ? ws.shown : []
+    // La separación entre los workspaces y el reloj, al ritmo de su ancho.
+    readonly property real wsGapAnim: wsGap * Math.min(1, workspaces.implicitWidth / workspaces.slot)
 
     // --- Aviso de volumen ------------------------------------------------------
 
@@ -604,7 +611,7 @@ MaquetaWindow {
     // Ancho de los workspaces que hay que mostrar (activo y ocupados), destino.
     readonly property real wsBaseW: {
         let w = 0;
-        const list = ws.shown;
+        const list = wsList;
         for (let i = 0; i < list.length; i++)
             w += workspaces.slotWidth(list[i].windows.length);
         return w;
@@ -616,7 +623,7 @@ MaquetaWindow {
         return w + wsGap * Math.min(1, w / Theme.hitTarget);
     }
     // Lado izquierdo sin equilibrar, destino: los workspaces con su aire.
-    readonly property real leftNeed: restPadTarget + wsBaseW + wsGap
+    readonly property real leftNeed: restPadTarget + wsBaseW + (wsOn ? wsGap : 0)
     // Lado derecho, destino, en reposo.
     readonly property real rightRest: trayExtOf((bellPinned ? bellSlot : 0) + tray.targetWidth) + restPadTarget
     // Dónde empieza la bandeja (la flechita), medido desde el centro: es el
@@ -638,7 +645,8 @@ MaquetaWindow {
     }
     // Lado derecho revelada, destino: desde la flechita en su lugar, la
     // bandeja, la campanita y los controles.
-    readonly property real rightOpen: Math.max(trayExtOf(bellSlot + tray.targetWidth), trayAnchorTarget - clockHalf + tray.targetWidth + bellSlot) + gap + right.implicitWidth + pad
+    readonly property real rightOpen: Math.max(trayExtOf(bellOpenW + tray.targetWidth), trayAnchorTarget - clockHalf + tray.targetWidth + bellOpenW) + (right.implicitWidth > 0 ? gap : 0) + right.implicitWidth + pad
+    readonly property real bellOpenW: bellOn ? bellSlot : 0
     // Vacíos que agrega el equilibrador a la izquierda: los que entren
     // enteros en la diferencia, de los que haya.
     function fillFor(rightW: real): int {
@@ -652,7 +660,7 @@ MaquetaWindow {
     // Lo que ve la vista de workspaces: los que hay que mostrar más los
     // vacíos del equilibrador, en orden numérico.
     readonly property var wsItems: {
-        const list = ws.shown;
+        const list = wsList;
         if (fill <= 0)
             return list;
         const out = list.slice();
@@ -672,7 +680,7 @@ MaquetaWindow {
     readonly property real openW: openHalf * 2
     // Los lados animados: los resortes de cada pieza. La mitad que se ve es
     // el lado más ancho, así la pastilla queda centrada en el reloj.
-    readonly property real leftAnim: clockW.value / 2 + wsGap + workspaces.implicitWidth + restPad
+    readonly property real leftAnim: clockW.value / 2 + wsGapAnim + workspaces.implicitWidth + restPad
     readonly property real rightAnim: Math.max(clockW.value / 2 + trayExtOf(bellW.value + tray.implicitWidth), trayAnchor.value + tray.implicitWidth + bellW.value) + controlsExt + sidePad
     readonly property real pillHalf: Math.max(leftAnim, rightAnim)
     readonly property real pillW: pillHalf * 2
@@ -685,7 +693,7 @@ MaquetaWindow {
     // (`trayAnchor`) y la campanita (Ferox 2026-10-08) y los controles se
     // abren a su derecha: nada clickeable se corre de abajo del mouse.
     readonly property real sidePad: lerp(restPad, pad, progress)
-    readonly property real controlsExt: lerp(0, gap + sideW.value, progress)
+    readonly property real controlsExt: lerp(0, gap * Math.min(1, sideW.value / Theme.hitTarget) + sideW.value, progress)
     readonly property real trayLeft: cx + Math.max(clockW.value / 2 + wsGap * Math.min(1, (bellW.value + tray.implicitWidth) / Theme.hitTarget), trayAnchor.value)
     readonly property real groupRight: trayLeft + tray.implicitWidth + bellW.value
     // Aire de cada lado (lo que le falta para igualar al más ancho) y lo que
@@ -824,6 +832,8 @@ MaquetaWindow {
         RightControls {
             id: right
 
+            showVolume: Services.Ajustes.volumen
+            showPower: Services.Ajustes.apagado
             x: Math.round(root.groupRight + root.gap) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             // El menú de apagado se abre en esta misma pastilla.
@@ -863,6 +873,7 @@ MaquetaWindow {
         id: tray
 
         window: root
+        hidden: !Services.Ajustes.bandeja
         opacity: root.restFade * (1 - root.cFade) * root.osdOut
         enabled: !root.holding && !root.collapsed
         blocked: root.holding || root.collapsed
@@ -950,8 +961,9 @@ MaquetaWindow {
     // con lo demás de la pastilla. Click: el panel (NotifPanel), en este
     // monitor.
     readonly property int bellSlot: Theme.hitTarget
-    readonly property bool bellPinned: Notifs.unread > 0 || Notifs.dnd || notifsOn
-    readonly property bool bellShown: bellPinned || revealed
+    readonly property bool bellOn: Services.Ajustes.campanita
+    readonly property bool bellPinned: bellOn && (Notifs.unread > 0 || Notifs.dnd || notifsOn)
+    readonly property bool bellShown: bellPinned || (bellOn && revealed)
     Spring {
         id: bellW
         objectName: "campanita"
