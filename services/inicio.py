@@ -16,10 +16,20 @@ Tres listas:
   /etc/xdg/autostart), que systemd convierte en app-*@autostart.service. Solo
   lectura.
 
+Cada entrada sale además con su grupo ("apps" si es una aplicación con su
+.desktop visible, como Spotify o Handy; "sistema" si es un servicio del
+escritorio), su ícono ya resuelto en disco ("icono", ruta o "") y un
+Material Symbol de respaldo ("simbolo"). El ícono se busca acá, en otro
+proceso: en el hilo de UI cada búsqueda en el tema cuesta milisegundos.
+
+Lo de hyprland.lua incluye los archivos que carga con dofile (Fatal Lyrics
+pone su autostart en ~/cartelitos/packaging/hyprland.lua).
+
 Solo lee: habilitar y deshabilitar lo hace Inicio.qml con
 `systemctl --user enable|disable`.
 """
 import configparser
+import glob
 import json
 import os
 import re
@@ -80,6 +90,161 @@ def pretty_unit(unit: str) -> str:
     return name[:1].upper() + name[1:]
 
 
+DATA_HOME = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+DATA_DIRS = [DATA_HOME] + [d for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
+# Lo que va adelante del programa de verdad en un Exec o un ExecStart.
+WRAPPERS = {"env", "uwsm", "app", "--", "sh", "bash", "exec", "nice", "sleep", "flatpak", "run"}
+INTERPRETERS = {"python", "python3", "node", "qs", "quickshell", "bun", "deno", "perl", "ruby"}
+
+
+def desktop_apps() -> dict:
+    """Las apps instaladas: id (en minúsculas) y programa → entrada."""
+    by_id: dict[str, dict] = {}
+    by_exec: dict[str, dict] = {}
+    for d in DATA_DIRS:
+        for path in sorted(glob.glob(os.path.join(d, "applications", "*.desktop"))):
+            ident = os.path.basename(path)[:-len(".desktop")].lower()
+            if ident in by_id:
+                continue
+            cp = configparser.ConfigParser(interpolation=None, strict=False)
+            try:
+                cp.read(path, encoding="utf-8")
+                e = cp["Desktop Entry"]
+            except (configparser.Error, KeyError, UnicodeDecodeError):
+                continue
+            entry = {
+                "nombre": e.get("Name", ident),
+                "icono": e.get("Icon", ""),
+                "visible": e.get("NoDisplay", "false").lower() != "true" and e.get("Hidden", "false").lower() != "true",
+            }
+            by_id[ident] = entry
+            prog = program(e.get("Exec", ""))
+            if prog and entry["visible"]:
+                by_exec.setdefault(prog, entry)
+    return {"id": by_id, "exec": by_exec}
+
+
+def program(cmd: str) -> str:
+    """El programa que corre un comando, sin ruta ni envoltorios:
+    "sh -c 'sleep 6 && /x/fatal restart'" → "fatal"."""
+    try:
+        words = shlex.split(cmd)
+    except ValueError:
+        words = cmd.split()
+    if len(words) >= 3 and os.path.basename(words[0]) in ("sh", "bash") and words[1] == "-c":
+        # El último comando de la cadena.
+        inner = re.split(r"&&|;|\|\|", words[2])[-1]
+        return program(inner)
+    for w in words:
+        base = os.path.basename(w)
+        if base in WRAPPERS or "=" in w or w.startswith("-") or re.fullmatch(r"[\d.]+", w):
+            continue
+        return base.lower()
+    return ""
+
+
+def match_app(apps: dict, ids: list[str], progs: list[str]) -> dict | None:
+    for i in ids:
+        e = apps["id"].get(i.lower())
+        if e:
+            return e
+    for p in progs:
+        if p and p not in INTERPRETERS:
+            e = apps["exec"].get(p)
+            if e:
+                return e
+    return None
+
+
+def icon_themes() -> list[str]:
+    names = []
+    for path, key in ((os.path.expanduser("~/.config/gtk-3.0/settings.ini"), "gtk-icon-theme-name"),
+                      (os.path.expanduser("~/.config/kdeglobals"), "Theme")):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    k, _, v = line.strip().partition("=")
+                    if k.strip() == key and v.strip():
+                        names.append(v.strip())
+        except OSError:
+            pass
+    return names + ["hicolor"]
+
+
+def icon_index(wanted: set[str]) -> dict[str, str]:
+    """Nombre de ícono → archivo: el del tema primero, después hicolor y
+    pixmaps; svg o el png más grande."""
+    found: dict[str, tuple[int, str]] = {}
+    bases = [os.path.expanduser("~/.icons")] + [os.path.join(d, "icons") for d in DATA_DIRS]
+    for rank, theme in enumerate(icon_themes()):
+        for base in bases:
+            root = os.path.join(base, theme)
+            if not os.path.isdir(root):
+                continue
+            for dirpath, _, files in os.walk(root):
+                if "/apps" not in dirpath:
+                    continue
+                for f in files:
+                    stem, ext = os.path.splitext(f)
+                    if stem not in wanted or ext not in (".svg", ".png"):
+                        continue
+                    m = re.search(r"/(\d+)x\d+", dirpath)
+                    size = 512 if ext == ".svg" else int(m.group(1)) if m else 32
+                    score = (len(icon_themes()) - rank) * 10000 + min(size, 512)
+                    if stem not in found or found[stem][0] < score:
+                        found[stem] = (score, os.path.join(dirpath, f))
+    out = {k: v[1] for k, v in found.items()}
+    for name in wanted - set(out):
+        for ext in (".svg", ".png"):
+            for d in DATA_DIRS:
+                p = os.path.join(d, "pixmaps", name + ext)
+                if os.path.isfile(p):
+                    out[name] = p
+                    break
+            if name in out:
+                break
+    return out
+
+
+# Material Symbols de respaldo para lo que no tiene ícono, por palabra
+# (en el nombre de la unit, la descripción o el comando). La primera que
+# aparece gana.
+SYMBOLS = [
+    (("shark", "asistente", "assistant"), "smart_toy"),
+    (("tts", "stt", "voz", "audio", "mic", "duck", "whisper", "wake"), "graphic_eq"),
+    (("polkit",), "admin_panel_settings"),
+    (("cliphist", "portapapeles", "clipboard"), "content_paste"),
+    (("fondo", "wallpaper"), "wallpaper"),
+    (("scroll",), "mouse"),
+    (("vaultwarden", "respaldo", "backup"), "shield"),
+    (("overlay", "status", "avisos", "aviso", "widgets", "cartelitos"), "widgets"),
+    (("lifeos", "actividad"), "monitoring"),
+    (("shell",), "dashboard"),
+    (("folder", "user-dirs", "carpetas"), "folder"),
+    (("snapper", "limine", "snapshot"), "history"),
+    (("kdeconnect", "connect"), "devices"),
+    (("at-spi", "accessib"), "accessibility_new"),
+]
+
+
+def symbol_for(text: str, app: bool) -> str:
+    t = text.lower()
+    for words, sym in SYMBOLS:
+        if any(w in t for w in words):
+            return sym
+    return "apps" if app else "settings"
+
+
+def decorate(entry: dict, app: dict | None, text: str):
+    """Grupo, ícono (nombre, se resuelve a ruta al final) y símbolo."""
+    is_app = bool(app and app["visible"])
+    entry["grupo"] = "apps" if is_app else "sistema"
+    entry["icono"] = (app or {}).get("icono", "") or entry.get("icono", "")
+    if is_app and app["nombre"]:
+        entry["app"] = app["nombre"]
+    entry["simbolo"] = symbol_for(text, is_app)
+
+
 def units() -> list[dict]:
     d = user_dir()
     found: dict[str, str] = {}
@@ -109,7 +274,7 @@ def units() -> list[dict]:
     props = {}
     try:
         res = subprocess.run(
-            ["systemctl", "--user", "show", "-p", "Id,Description,UnitFileState,ActiveState", "--", *found],
+            ["systemctl", "--user", "show", "-p", "Id,Description,UnitFileState,ActiveState,ExecStart", "--", *found],
             capture_output=True, text=True, timeout=10)
         block: dict[str, str] = {}
         for line in res.stdout.split("\n") + [""]:
@@ -119,7 +284,7 @@ def units() -> list[dict]:
                 block = {}
                 continue
             k, _, v = line.partition("=")
-            block[k] = v
+            block.setdefault(k, v)
     except (OSError, subprocess.SubprocessError):
         pass
     out = []
@@ -138,46 +303,134 @@ def units() -> list[dict]:
             "habilitada": state in ("enabled", "enabled-runtime", "linked", "linked-runtime", "alias"),
             "activa": p.get("ActiveState", "") in ("active", "activating", "reloading"),
             "protegida": unit in PROTECTED,
+            "_exec": exec_program(p.get("ExecStart", "")),
         })
     # La sesión gráfica primero, después el usuario; adentro, por nombre.
     out.sort(key=lambda u: (TARGETS.index(u["target"]), u["nombre"].lower()))
     return out
 
 
-def hyprland() -> list[dict]:
+def exec_program(prop: str) -> str:
+    """El programa de un ExecStart de `systemctl show`
+    ("{ path=/usr/bin/handy ; argv[]=/usr/bin/handy ; ... }")."""
+    m = re.search(r"argv\[\]=([^;]*)", prop)
+    return program(m.group(1)) if m else ""
+
+
+def lua_strings(text: str) -> dict[str, str]:
+    """Las variables locales de texto de un lua (`local X = "..." .. Y`),
+    la primera asignación de cada una."""
+    env: dict[str, str] = {}
+    for m in re.finditer(r"^\s*local\s+(\w+)\s*=\s*(.+?)\s*$", text, re.M):
+        if m.group(1) in env:
+            continue
+        v = lua_eval(m.group(2), env)
+        if v is not None:
+            env[m.group(1)] = v
+    return env
+
+
+def lua_eval(expr: str, env: dict[str, str]) -> str | None:
+    """Una concatenación de textos de lua: "a" .. X .. os.getenv("HOME")."""
+    out = ""
+    for part in re.split(r"\s*\.\.\s*", expr.strip()):
+        s = re.fullmatch(r'"((?:[^"\\]|\\.)*)"|\'((?:[^\'\\]|\\.)*)\'', part)
+        if s:
+            out += (s.group(1) if s.group(1) is not None else s.group(2)).replace('\\"', '"')
+            continue
+        g = re.fullmatch(r'os\.getenv\(\s*"(\w+)"\s*\)', part)
+        if g:
+            out += os.environ.get(g.group(1), "")
+            continue
+        if part in env:
+            out += env[part]
+            continue
+        return None
+    return out
+
+
+def lua_args(text: str, start: int) -> str:
+    """Lo que hay entre los paréntesis que abren en `start`, respetando
+    comillas y paréntesis anidados."""
+    depth, i, quote = 0, start, ""
+    while i < len(text):
+        c = text[i]
+        if quote:
+            if c == "\\":
+                i += 1
+            elif c == quote:
+                quote = ""
+        elif c in "\"'":
+            quote = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start + 1:i]
+        i += 1
+    return ""
+
+
+def hyprland_file(path: str, seen: set[str]) -> list[dict]:
+    if path in seen:
+        return []
+    seen.add(path)
     try:
-        with open(lua_path(), encoding="utf-8", errors="replace") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read()
     except OSError:
         return []
-    m = re.search(r'hl\.on\(\s*"hyprland\.start"\s*,\s*function\s*\(\s*\)(.*?)\nend\)', text, re.S)
-    if not m:
-        return []
+    env = lua_strings(text)
     out = []
-    for line in m.group(1).split("\n"):
-        line = line.strip()
-        if line.startswith("--"):
-            continue
-        c = re.match(r'hl\.exec_cmd\(\s*"((?:[^"\\]|\\.)*)"', line)
-        if not c:
-            continue
-        cmd = c.group(1).replace('\\"', '"')
-        try:
-            words = shlex.split(cmd)
-        except ValueError:
-            words = cmd.split()
-        if words[:3] == ["uwsm", "app", "--"]:
-            words = words[3:]
-        if words[:3] == ["systemctl", "--user", "start"] and len(words) > 3:
-            name = pretty_unit(words[3])
-        elif words[:1] == ["wl-paste"] and "cliphist" in words:
-            kind = words[words.index("--type") + 1] if "--type" in words[:-1] else ""
-            name = "Historial del portapapeles" + (f" ({'imágenes' if kind == 'image' else 'texto'})" if kind else "")
-        else:
-            name = os.path.basename(words[0]) if words else cmd
-            name = name[:1].upper() + name[1:]
-        out.append({"nombre": name, "comando": cmd})
+    for m in re.finditer(r'hl\.on\(\s*"hyprland\.start"\s*,\s*function\s*\(\s*\)(.*?)\n\s*end\)', text, re.S):
+        for line in m.group(1).split("\n"):
+            line = line.strip()
+            if line.startswith("--"):
+                continue
+            c = re.match(r"hl\.exec_cmd\(", line)
+            if not c:
+                continue
+            args = lua_args(line, c.end() - 1)
+            # El primer argumento: hasta la primera coma fuera de comillas.
+            first, quote = "", ""
+            for ch in args:
+                if quote:
+                    quote = "" if ch == quote else quote
+                elif ch in "\"'":
+                    quote = ch
+                elif ch == ",":
+                    break
+                first += ch
+            cmd = lua_eval(first, env)
+            if cmd:
+                out.append(cmd)
+    # Lo que carga con dofile(X), si X se puede resolver.
+    for m in re.finditer(r"dofile\(\s*([^)]*?)\s*\)", text):
+        sub = lua_eval(m.group(1), env)
+        if sub:
+            out += hyprland_file(sub, seen)
     return out
+
+
+def hyprland_name(cmd: str) -> str:
+    try:
+        words = shlex.split(cmd)
+    except ValueError:
+        words = cmd.split()
+    if words[:3] == ["uwsm", "app", "--"]:
+        words = words[3:]
+    if words[:3] == ["systemctl", "--user", "start"] and len(words) > 3:
+        return pretty_unit(words[3])
+    if words[:1] == ["wl-paste"] and "cliphist" in words:
+        kind = words[words.index("--type") + 1] if "--type" in words[:-1] else ""
+        return "Historial del portapapeles" + (f" ({'imágenes' if kind == 'image' else 'texto'})" if kind else "")
+    name = program(cmd) or cmd
+    return name[:1].upper() + name[1:]
+
+
+def hyprland() -> list[dict]:
+    return [{"nombre": hyprland_name(cmd), "comando": cmd} for cmd in hyprland_file(lua_path(), set())]
 
 
 def xdg() -> list[dict]:
@@ -212,10 +465,39 @@ def xdg() -> list[dict]:
                 "detalle": e.get("Comment", ""),
                 "arranca": runs,
                 "usuario": d == dirs[0],
+                "icono": e.get("Icon", ""),
+                "_exec": program(e.get("Exec", "")),
             }
     return sorted(seen.values(), key=lambda x: x["nombre"].lower())
 
 
+def main() -> dict:
+    apps = desktop_apps()
+    us, hs, xs = units(), hyprland(), xdg()
+    for u in us:
+        stem = u["unit"].rsplit(".", 1)[0]
+        decorate(u, match_app(apps, [stem], [u.pop("_exec"), stem]), " ".join((u["unit"], u["descripcion"])))
+    for h in hs:
+        prog = program(h["comando"])
+        decorate(h, match_app(apps, [prog], [prog]), " ".join((h["nombre"], h["comando"])))
+        if "app" in h:
+            h["nombre"] = h["app"]
+    for x in xs:
+        stem = x["archivo"].rsplit(".", 1)[0]
+        # Solo por nombre de archivo: por programa, un aviso de fondo
+        # (limine-restore-notify) se confundiría con la app que avisa.
+        x.pop("_exec")
+        decorate(x, match_app(apps, [stem], []), " ".join((x["archivo"], x["nombre"])))
+    # Los íconos, de nombre a archivo (una sola recorrida por el tema).
+    every = us + hs + xs
+    names = {e["icono"] for e in every if e["icono"] and not e["icono"].startswith("/")}
+    paths = icon_index(names)
+    for e in every:
+        name = e["icono"]
+        e["icono"] = name if name.startswith("/") and os.path.isfile(name) else paths.get(name, "")
+    return {"units": us, "hyprland": hs, "xdg": xs}
+
+
 if __name__ == "__main__":
-    json.dump({"units": units(), "hyprland": hyprland(), "xdg": xdg()}, sys.stdout, ensure_ascii=False)
+    json.dump(main(), sys.stdout, ensure_ascii=False)
     sys.stdout.write("\n")
