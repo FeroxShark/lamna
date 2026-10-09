@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Services.Pam
 import Quickshell.Wayland
 import qs.motion
@@ -51,6 +52,9 @@ Singleton {
     // La vista de prueba (BloqueoDemo): la misma UI en una ventana normal,
     // sin tomar el lock. Verifica con PAM igual; si está bien, se cierra.
     property bool demo: false
+    // La demo muestra un lateral (sin campo, el reloj chico): `ipc call
+    // bloqueo demolateral`.
+    property bool demoLateral: false
     readonly property bool active: locked || demo
     // La vista de la demo, para `ipc call bloqueo foto` (la escribe ella).
     property Item demoView: null
@@ -66,6 +70,52 @@ Singleton {
     property bool messageIsError: false
     // La vista sacude el campo.
     signal rejected()
+
+    // Bloq Mayús prendido: el aviso debajo del campo. Qt no da el estado de
+    // las luces, así que se le pregunta a Hyprland (`hyprctl devices`, el
+    // teclado principal, asíncrono) al bloquear y cada vez que la vista ve
+    // pasar la tecla (revisarMayus).
+    property bool capsLock: false
+    function revisarMayus() {
+        if (active)
+            caps.running = true;
+    }
+    property Process caps: Process {
+        command: ["hyprctl", "devices", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const kbs = JSON.parse(text).keyboards ?? [];
+                    const main = kbs.find(k => k.main) ?? kbs.find(k => k.capsLock);
+                    root.capsLock = !!main?.capsLock;
+                } catch (e) {
+                    root.capsLock = false;
+                }
+            }
+        }
+    }
+    onActiveChanged: {
+        if (active)
+            revisarMayus();
+    }
+
+    // Quién está bloqueado: el nombre de la cuenta (GECOS de getent, una
+    // vez al arrancar; si no, el usuario) y la imagen de ~/.face, si hay.
+    readonly property string user: Quickshell.env("USER") || ""
+    property string userName: user
+    readonly property string userInitial: userName.charAt(0).toUpperCase()
+    readonly property string faceUrl: "file://" + Quickshell.env("HOME") + "/.face"
+    property Process passwd: Process {
+        running: root.user !== ""
+        command: ["getent", "passwd", root.user]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const gecos = (text.split(":")[4] ?? "").split(",")[0].trim();
+                if (gecos !== "")
+                    root.userName = gecos;
+            }
+        }
+    }
 
     // Para `status`.
     property int locks: 0
@@ -131,10 +181,11 @@ Singleton {
         console.log(`bloqueo: bloqueado, campo en ${fieldScreen}${testSeconds > 0 ? `, se desbloquea solo en ${testSeconds} s (SHELL_BLOQUEO_PRUEBA)` : ""}`);
     }
 
-    function abrirDemo(screen: string) {
+    function abrirDemo(screen: string, lateral: bool) {
         if (locked || demo)
             return;
         _reset();
+        demoLateral = lateral;
         screenName = screen || focusedOutput();
         unlocking = false;
         demo = true;
@@ -219,7 +270,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `bloqueo=${locked ? "on" : "off"} seguro=${secure} demo=${demo} monitor=${fieldScreen || "-"} enfocado=${focusedOutput()} campo=${buffer.length} verificando=${busy} saliendo=${unlocking} mensaje=${message || "-"} bloqueos=${locks} fallos=${failures} ultimo=${lastResult || "-"} prueba=${testSeconds} pam=${pamDir} ${describeAutolock()}`;
+        return `bloqueo=${locked ? "on" : "off"} seguro=${secure} demo=${demo ? (demoLateral ? "lateral" : "on") : "off"} monitor=${fieldScreen || "-"} enfocado=${focusedOutput()} campo=${buffer.length} verificando=${busy} mayus=${capsLock} saliendo=${unlocking} mensaje=${message || "-"} bloqueos=${locks} fallos=${failures} ultimo=${lastResult || "-"} prueba=${testSeconds} pam=${pamDir} ${describeAutolock()}`;
     }
 
     property string _pending: ""

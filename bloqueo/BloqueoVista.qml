@@ -2,45 +2,64 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Widgets
 import qs.motion
 import qs.theme
 import qs.ui
 import qs.fondo
 import qs.maquetas
+import qs.notifs
+import qs.configuracion
 import qs.services as Services
 
-// Lo que se ve en un monitor bloqueado: el fondo de escritorio de ese
-// monitor (Fondo.pathOf), un velo (Theme.lockDim), el reloj grande con la
-// fecha y, solo en el monitor del campo (Bloqueo.fieldScreen), el campo de
-// contraseña: una pastilla de vidrio con puntos y un mensaje debajo. La usan
+// Lo que se ve en un monitor bloqueado. En todos, el fondo de escritorio de
+// ese monitor (Fondo.pathOf) desenfocado y con un velo (Theme.lockBlur,
+// Theme.lockDim). En el monitor del campo (Bloqueo.fieldScreen), el reloj
+// grande con la fecha larga; el campo de contraseña, una pastilla de vidrio
+// con la inicial (o ~/.face) de quien bloqueó y los puntos; debajo, el
+// estado (contraseña incorrecta, verificando, Bloq Mayús); arriba, cuántas
+// notificaciones llegaron sin leer (sin su contenido); abajo, la música que
+// suena con sus tres botones. En los otros, solo el reloj chico. La usan
 // BloqueoLock (una por superficie del lock) y BloqueoDemo.
 //
 // Entra cuando el fondo terminó de decodificarse: el fondo llega
-// acercándose desde negro (Motion.zoomAt, `gentle`) y el resto con él
-// (fade + scaleAt + offsetAt). Al desbloquear sale todo menos el fondo
-// (`smoothExit`), que es el mismo del escritorio, y recién ahí se suelta el
-// lock (Bloqueo._finish). Un rechazo sacude el campo (Motion.shakeSteps
-// sobre un `snappy`); con reducedMotion no hay sacudida, queda el mensaje.
+// acercándose desde el tinte (Motion.zoomAt, `gentle`) mientras se
+// desenfoca, y el resto con él (fade + scaleAt + offsetAt, cada cosa desde
+// su lado). Al desbloquear sale todo (`smoothExit`) y el fondo vuelve a
+// estar nítido, como en el escritorio; recién ahí se suelta el lock
+// (Bloqueo._finish). Un rechazo sacude el campo (Motion.shakeSteps sobre un
+// `snappy`) y le enciende el contorno en `critical`; con reducedMotion no hay
+// sacudida ni desplazamientos, quedan los fades y el mensaje.
 //
 // Teclado: cualquier monitor que tenga el foco escribe en Bloqueo.buffer.
 // Enter verifica, Esc vacía el campo, Backspace borra (Ctrl+Backspace, todo).
-// El vidrio desenfoca el fondo en QML (MultiEffect, una vez por imagen):
-// Hyprland no le pone blur a las superficies del lock.
+// Bloq Mayús le pide a Bloqueo que mire el estado del teclado.
+// El blur se hace en QML (MultiEffect, una vez por imagen; entrar y salir
+// solo cambia cuánto): Hyprland no le pone blur a las superficies del lock.
 Item {
     id: root
 
     required property ShellScreen screen
+    // Mostrar lo de un monitor sin campo aunque este sea el del campo (la
+    // demo de un lateral).
+    property bool lateral: false
     // `screen` vuelve null cuando el compositor suelta la superficie del
     // lock: los ?. evitan los TypeError del desarmado.
-    readonly property bool withField: screen?.name === Bloqueo.fieldScreen
+    readonly property bool withField: !lateral && screen?.name === Bloqueo.fieldScreen
     readonly property string wallpaper: screen ? Fondo.pathOf(screen.name) : ""
     // Fondo listo para entrar (o no hay: entra el tinte solo).
     readonly property bool loaded: wallpaper === "" || wall.status === Image.Ready || wall.status === Image.Error
 
-    readonly property int fieldW: Theme.space.xxl * 10
+    readonly property int fieldW: Theme.lockFieldWidth
     readonly property int fieldH: Theme.hitTarget + Theme.space.lg
     readonly property int fieldPad: Theme.space.xl
-    readonly property int maxDots: Math.floor((fieldW - fieldPad * 2 + Theme.lockDotGap) / (Theme.lockDot + Theme.lockDotGap))
+    // La inicial va adentro de la pastilla, concéntrica.
+    readonly property int avatarInset: Theme.space.sm
+    readonly property int avatarSize: fieldH - avatarInset * 2
+    // Los puntos se centran en lo que queda a la derecha de la inicial.
+    readonly property int dotsLeft: avatarInset + avatarSize + Theme.space.md
+    readonly property real dotsCenter: (dotsLeft + fieldW - fieldPad) / 2
+    readonly property int maxDots: Math.floor((fieldW - fieldPad - dotsLeft + Theme.lockDotGap) / (Theme.lockDot + Theme.lockDotGap))
     // Puntos prendidos. Uno nuevo entra con un pop (Theme.lockDotFrom → 1,
     // `bouncy`) y el borrado sale al revés (`snappyExit`); el grupo se
     // recentra con `smooth`. Si se van varios juntos (rechazo, Esc) salen en
@@ -56,7 +75,27 @@ Item {
         _dotsOn = n;
     }
 
-    // Entrada del fondo y del resto; el resto también sale al desbloquear.
+    // Lo que dice debajo del campo, de más a menos importante: el error, que
+    // PAM está tardando, Bloq Mayús. Vacío = nada.
+    readonly property string status: Bloqueo.message !== "" ? "error" : busyShown ? "busy" : Bloqueo.capsLock ? "caps" : ""
+    // "Verificando…" solo si PAM tarda (Motion.lockBusyDelayMs).
+    property bool busyShown: false
+    Timer {
+        interval: Motion.lockBusyDelayMs
+        running: Bloqueo.busy
+        onTriggered: root.busyShown = true
+    }
+    Connections {
+        target: Bloqueo
+
+        function onBusyChanged() {
+            if (!Bloqueo.busy)
+                root.busyShown = false;
+        }
+    }
+
+    // Entrada del fondo y del resto; el resto (y el blur) también sale al
+    // desbloquear.
     Spring {
         id: bgIn
         objectName: "bloqueo.fondo"
@@ -75,6 +114,7 @@ Item {
                 Bloqueo._finish();
         }
     }
+    readonly property real uiShown: Math.max(0, Math.min(1, ui.value))
     // Sacudida del campo, en píxeles.
     Spring {
         id: shake
@@ -92,6 +132,13 @@ Item {
             if (step >= Motion.shakeSteps.length)
                 stop();
         }
+    }
+    // El contorno del campo en `critical` mientras está el error.
+    Spring {
+        id: errorTint
+        token: Bloqueo.messageIsError && Bloqueo.message !== "" ? Motion.snappy : Motion.smoothExit
+        fade: true
+        to: Bloqueo.messageIsError && Bloqueo.message !== "" ? 1 : 0
     }
     Connections {
         target: Bloqueo
@@ -124,12 +171,21 @@ Item {
             else
                 Bloqueo.borrar();
             return;
+        case Qt.Key_CapsLock:
+            return;
         }
         // Lo imprimible, sin atajos de Ctrl ni Alt.
         if (event.text !== "" && event.text.charCodeAt(0) >= 32 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier)))
             Bloqueo.escribir(event.text);
         else
             event.accepted = false;
+    }
+    // Al soltarla el teclado ya cambió de estado.
+    Keys.onReleased: event => {
+        if (event.key === Qt.Key_CapsLock) {
+            event.accepted = true;
+            Bloqueo.revisarMayus();
+        }
     }
 
     // --- Fondo -----------------------------------------------------------
@@ -150,6 +206,7 @@ Item {
             id: wall
 
             anchors.fill: parent
+            visible: false
             source: root.wallpaper === "" ? "" : "file://" + root.wallpaper
             fillMode: Image.PreserveAspectCrop
             // El mismo tamaño que FondoWindow: con el fondo del shell la
@@ -158,72 +215,103 @@ Item {
             asynchronous: true
             cache: true
         }
+        // El desenfoque sigue a la vista: entra con ella y se va al
+        // desbloquear, así lo último que se ve es el fondo del escritorio.
+        MultiEffect {
+            anchors.fill: parent
+            source: wall
+            visible: wall.status === Image.Ready
+            blurEnabled: true
+            blur: Theme.lockBlur * root.uiShown
+            blurMax: Theme.lockBlurMax
+            autoPaddingEnabled: false
+        }
     }
 
     Rectangle {
         anchors.fill: parent
         color: Theme.lockDim
-        opacity: ui.value
-    }
-
-    // El fondo desenfocado, recortado a la forma del campo: el blur que en
-    // las capas pone Hyprland. Se calcula una vez; la sacudida y la entrada
-    // solo mueven la máscara.
-    MultiEffect {
-        anchors.fill: parent
-        source: wall
-        visible: root.withField && root.wallpaper !== "" && wall.status === Image.Ready
-        opacity: ui.value
-        blurEnabled: true
-        blur: Theme.lockBlur
-        blurMax: Theme.lockBlurMax
-        autoPaddingEnabled: false
-        maskEnabled: true
-        maskSource: fieldMask
-        maskThresholdMin: 0.5
-        maskSpreadAtMin: 1.0
-    }
-    Item {
-        id: fieldMask
-
-        anchors.fill: parent
-        layer.enabled: true
-        visible: false
-
-        Rectangle {
-            x: field.x
-            y: field.y
-            width: field.width
-            height: field.height
-            scale: field.scale
-            radius: height / 2
-            antialiasing: true
-        }
+        opacity: root.uiShown
     }
 
     // --- Reloj -----------------------------------------------------------
 
+    // En el monitor del campo, grande y arriba del centro; en los otros,
+    // chico y en el centro.
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.verticalCenter
-        anchors.bottomMargin: Theme.space.xxl
-        spacing: Theme.space.xs
-        opacity: ui.value
-        scale: Motion.scaleAt(ui.value)
+        y: root.withField ? Math.round(root.height / 2) - Theme.space.xxl * 2 - height : Math.round((root.height - height) / 2)
+        spacing: root.withField ? Theme.space.xs : 0
+        opacity: root.uiShown
+        scale: Motion.scaleAt(root.uiShown)
         transform: Translate {
-            y: -Motion.offsetAt(ui.value)
+            y: -Motion.offsetAt(root.uiShown)
         }
 
         SwapText {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Services.Time.time
-            font: Theme.type.hero
+            font: root.withField ? Theme.type.hero : Theme.type.heroSmall
         }
         SwapText {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Services.Time.date
-            font: Theme.type.title
+            text: root.withField ? Services.Time.longDate : Services.Time.date
+            font: root.withField ? Theme.type.title : Theme.type.body
             color: Theme.textMuted
+        }
+    }
+
+    // --- Notificaciones sin leer -----------------------------------------
+
+    // Arriba, donde vive la pastilla: cuántas, nunca de quién ni qué dicen.
+    Spring {
+        id: notifIn
+        token: Notifs.unread > 0 ? Motion.smooth : Motion.smoothExit
+        fade: true
+        to: Notifs.unread > 0 ? 1 : 0
+    }
+    Surface {
+        id: notifChip
+
+        // El último número que hubo, para que la salida no lo cambie a 0.
+        property int count: 0
+
+        visible: root.withField && opacity > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Theme.space.xxl - Motion.offsetAt(root.uiShown * Math.max(0, notifIn.value))
+        width: notifRow.implicitWidth + Theme.space.lg * 2
+        height: Theme.hitTarget
+        radius: height / 2
+        material: Theme.material.regular
+        outline: Theme.outline
+        sheen: Theme.sheen
+        opacity: root.uiShown * Math.max(0, Math.min(1, notifIn.value))
+        scale: Motion.scaleAt(root.uiShown * Math.max(0, Math.min(1, notifIn.value)))
+
+        Binding on count {
+            when: Notifs.unread > 0
+            restoreMode: Binding.RestoreNone
+            value: Notifs.unread
+        }
+
+        Row {
+            id: notifRow
+
+            anchors.centerIn: parent
+            spacing: Theme.space.sm
+
+            Simbolo {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "notifications"
+                size: Theme.space.lg + Theme.space.xs
+                filled: true
+                color: Theme.accent
+            }
+            SwapText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: notifChip.count === 1 ? "1 notificación" : `${notifChip.count} notificaciones`
+                font: Theme.type.body
+            }
         }
     }
 
@@ -234,13 +322,15 @@ Item {
 
         visible: root.withField
         x: Math.round((root.width - width) / 2) + shake.value
-        y: Math.round(root.height / 2) + Theme.space.xl + Motion.offsetAt(ui.value)
+        y: Math.round(root.height / 2) + Theme.space.xl + Motion.offsetAt(root.uiShown)
         width: root.fieldW
         height: root.fieldH
-        opacity: ui.value
-        scale: Motion.scaleAt(ui.value)
+        opacity: root.uiShown
+        scale: Motion.scaleAt(root.uiShown)
         material: Theme.material.thick
-        radius: Theme.radius.xl
+        radius: height / 2
+        outline: Theme.mix(Theme.outline, Theme.criticalOutline, errorTint.value)
+        sheen: Theme.sheen
 
         Spring {
             id: placeholder
@@ -255,19 +345,47 @@ Item {
             to: Bloqueo.busy ? 1 : 0
         }
 
-        Text {
-            x: root.fieldPad
+        // Quién bloqueó: ~/.face si hay, si no la inicial sobre el acento.
+        ClippingRectangle {
+            x: root.avatarInset
             anchors.verticalCenter: parent.verticalCenter
-            text: "Contraseña"
+            width: root.avatarSize
+            height: root.avatarSize
+            radius: width / 2
+            color: Theme.accent
+
+            Text {
+                anchors.centerIn: parent
+                visible: face.status !== Image.Ready
+                text: Bloqueo.userInitial
+                font: Theme.type.title
+                color: Theme.accentText
+                renderType: Theme.textRenderType
+            }
+            Image {
+                id: face
+
+                anchors.fill: parent
+                source: Bloqueo.faceUrl
+                fillMode: Image.PreserveAspectCrop
+                sourceSize: Qt.size(root.avatarSize * 2, root.avatarSize * 2)
+                asynchronous: true
+            }
+        }
+
+        Text {
+            x: root.dotsLeft
+            anchors.verticalCenter: parent.verticalCenter
+            text: Bloqueo.userName !== "" ? `Contraseña de ${Bloqueo.userName}` : "Contraseña"
             font: Theme.type.body
             color: Theme.textMuted
             renderType: Theme.textRenderType
             opacity: placeholder.value
         }
 
-        // Los puntos: uno por letra, centrados en el campo. Están creados
-        // desde el arranque (uno por lugar) y se prenden y apagan: así el
-        // que se borra puede salir animado. Ver dotCount.
+        // Los puntos: uno por letra, centrados a la derecha de la inicial.
+        // Están creados desde el arranque (uno por lugar) y se prenden y
+        // apagan: así el que se borra puede salir animado. Ver dotCount.
         Spring {
             id: dotGroup
             objectName: "bloqueo.puntos"
@@ -294,7 +412,7 @@ Item {
                     }
                 }
 
-                x: root.fieldW / 2 + (index - (dotGroup.value - 1) / 2) * (Theme.lockDot + Theme.lockDotGap) - width / 2
+                x: root.dotsCenter + (index - (dotGroup.value - 1) / 2) * (Theme.lockDot + Theme.lockDotGap) - width / 2
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.lockDot
                 height: Theme.lockDot
@@ -320,34 +438,247 @@ Item {
         }
     }
 
-    // Mensaje: se desvanece con el último texto puesto.
-    Text {
-        id: message
+    // --- Estado ----------------------------------------------------------
 
-        property string shown: ""
+    // Una línea por estado, en el mismo lugar: al cambiar se cruzan.
+    Item {
+        id: statusLine
 
+        visible: root.withField
         anchors.horizontalCenter: parent.horizontalCenter
         y: field.y + field.height + Theme.space.md
-        visible: root.withField
-        text: shown
-        font: Theme.type.body
-        color: Bloqueo.messageIsError ? Theme.critical : Theme.textMuted
-        renderType: Theme.textRenderType
-        opacity: messageIn.value * ui.value
+        width: root.fieldW
+        height: Theme.hitTarget
+        opacity: root.uiShown
+
+        StatusRow {
+            id: errorRow
+
+            kind: "error"
+            symbol: "error"
+            label: _message
+            tone: Bloqueo.messageIsError ? Theme.critical : Theme.textMuted
+
+            // El último mensaje: la salida lo deja quieto.
+            property string _message: ""
+            Connections {
+                target: Bloqueo
+
+                function onMessageChanged() {
+                    if (Bloqueo.message !== "")
+                        errorRow._message = Bloqueo.message;
+                }
+            }
+        }
+        StatusRow {
+            kind: "busy"
+            symbol: "key"
+            label: "Verificando…"
+            tone: Theme.textMuted
+        }
+        StatusRow {
+            kind: "caps"
+            symbol: "keyboard_capslock"
+            label: "Bloq Mayús activado"
+            tone: Theme.warning
+        }
+    }
+
+    // --- Música ----------------------------------------------------------
+
+    // Lo que suena, abajo: tapa, título, artista y los tres botones. Solo en
+    // el monitor del campo y solo si hay un tema.
+    Spring {
+        id: musicIn
+        token: Services.Musica.hasTrack ? Motion.smooth : Motion.smoothExit
+        fade: true
+        to: Services.Musica.hasTrack ? 1 : 0
+    }
+    Surface {
+        id: music
+
+        readonly property real shown: root.uiShown * Math.max(0, Math.min(1, musicIn.value))
+        readonly property int artSize: Theme.hitTarget + Theme.space.lg
+        readonly property int pad: Theme.space.sm
+        // El reproductor mientras está; al irse, la salida usa el último.
+        property var player: null
+
+        visible: root.withField && opacity > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height - Theme.space.xxl * 2 - height + Motion.offsetAt(shown)
+        width: root.fieldW
+        height: artSize + pad * 2
+        radius: Theme.radius.xl
+        material: Theme.material.regular
+        outline: Theme.outline
+        sheen: Theme.sheen
+        opacity: shown
+        scale: Motion.scaleAt(shown)
+
+        Binding on player {
+            when: Services.Musica.hasTrack
+            restoreMode: Binding.RestoreNone
+            value: Services.Musica.player
+        }
+
+        ClippingRectangle {
+            id: art
+
+            x: music.pad
+            anchors.verticalCenter: parent.verticalCenter
+            width: music.artSize
+            height: music.artSize
+            radius: music.radius - music.pad
+            color: Theme.tile
+
+            Simbolo {
+                anchors.centerIn: parent
+                visible: cover.status !== Image.Ready
+                name: "music_note"
+                color: Theme.textMuted
+            }
+            Image {
+                id: cover
+
+                anchors.fill: parent
+                source: music.player?.trackArtUrl ?? ""
+                fillMode: Image.PreserveAspectCrop
+                sourceSize: Qt.size(music.artSize * 2, music.artSize * 2)
+                asynchronous: true
+                cache: true
+                opacity: coverIn.value
+
+                Spring {
+                    id: coverIn
+                    token: Motion.smooth
+                    fade: true
+                    to: cover.status === Image.Ready ? 1 : 0
+                }
+            }
+        }
+
+        Column {
+            anchors.left: art.right
+            anchors.leftMargin: Theme.space.md
+            anchors.right: controls.left
+            anchors.rightMargin: Theme.space.sm
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.xs / 2
+
+            SwapText {
+                width: parent.width
+                elide: Text.ElideRight
+                text: music.player?.trackTitle ?? ""
+                font: Theme.type.label
+            }
+            SwapText {
+                width: parent.width
+                elide: Text.ElideRight
+                text: music.player?.trackArtist ?? ""
+                font: Theme.type.caption
+                color: Theme.textMuted
+            }
+        }
+
+        Row {
+            id: controls
+
+            anchors.right: parent.right
+            anchors.rightMargin: music.pad
+            anchors.verticalCenter: parent.verticalCenter
+
+            MusicButton {
+                symbol: "skip_previous"
+                enabled: music.player?.canGoPrevious ?? false
+                onClicked: Services.Musica.anterior()
+            }
+            MusicButton {
+                id: playPause
+
+                enabled: music.player?.canTogglePlaying ?? false
+                onClicked: Services.Musica.alternar()
+
+                Spring {
+                    id: playing
+                    token: Motion.snappy
+                    fade: true
+                    to: music.player?.isPlaying ? 1 : 0
+                }
+                Simbolo {
+                    anchors.centerIn: parent
+                    name: "play_arrow"
+                    filled: true
+                    opacity: 1 - Math.max(0, Math.min(1, playing.value))
+                }
+                Simbolo {
+                    anchors.centerIn: parent
+                    name: "pause"
+                    filled: true
+                    opacity: Math.max(0, Math.min(1, playing.value))
+                }
+            }
+            MusicButton {
+                symbol: "skip_next"
+                enabled: music.player?.canGoNext ?? false
+                onClicked: Services.Musica.siguiente()
+            }
+        }
+    }
+
+    // Un botón de la música: el tamaño de click de la barra, sin tomar el
+    // foco (Tab y Espacio escriben la contraseña, no tocan la música).
+    component MusicButton: Pressable {
+        property string symbol: ""
+
+        width: Theme.hitTarget + Theme.space.xs
+        height: Theme.hitTarget + Theme.space.xs
+        radius: width / 2
+        activeFocusOnTab: false
+        opacity: enabled ? 1 : Theme.mutedOpacity
+
+        Simbolo {
+            anchors.centerIn: parent
+            visible: parent.symbol !== ""
+            name: parent.symbol
+            filled: true
+        }
+    }
+
+    // Una línea del estado debajo del campo: símbolo y texto de un color,
+    // que se ve mientras root.status es la suya.
+    component StatusRow: Row {
+        id: row
+
+        property string kind
+        property string symbol
+        property string label
+        property color tone
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Theme.space.xs
+        opacity: Math.max(0, Math.min(1, rowIn.value))
+        visible: opacity > 0
 
         Spring {
-            id: messageIn
-            token: Bloqueo.message !== "" ? Motion.snappy : Motion.snappyExit
+            id: rowIn
+            token: root.status === row.kind ? Motion.snappy : Motion.snappyExit
             fade: true
-            to: Bloqueo.message !== "" ? 1 : 0
+            to: root.status === row.kind ? 1 : 0
         }
-        Connections {
-            target: Bloqueo
-
-            function onMessageChanged() {
-                if (Bloqueo.message !== "")
-                    message.shown = Bloqueo.message;
-            }
+        Simbolo {
+            anchors.verticalCenter: parent.verticalCenter
+            name: row.symbol
+            size: Theme.space.lg + Theme.space.xs
+            filled: true
+            color: row.tone
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: row.label
+            font: Theme.type.body
+            color: row.tone
+            renderType: Theme.textRenderType
         }
     }
 }

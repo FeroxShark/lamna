@@ -12,6 +12,8 @@ Item {
     property string text
     property font font: Theme.type.body
     property color color: Theme.text
+    // Con elide, el ancho lo pone el dueño (`width`) y el texto se corta.
+    property int elide: Text.ElideNone
 
     implicitWidth: Math.ceil(_onB ? b.implicitWidth : a.implicitWidth)
     implicitHeight: Math.ceil(a.implicitHeight)
@@ -47,6 +49,8 @@ Item {
     Text {
         id: a
 
+        width: root.elide === Text.ElideNone ? implicitWidth : root.width
+        elide: root.elide
         font: root.font
         color: root.color
         renderType: Theme.textRenderType
@@ -55,6 +59,8 @@ Item {
     Text {
         id: b
 
+        width: root.elide === Text.ElideNone ? implicitWidth : root.width
+        elide: root.elide
         font: root.font
         color: root.color
         renderType: Theme.textRenderType

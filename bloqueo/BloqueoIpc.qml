@@ -7,6 +7,7 @@ import Quickshell.Io
 //     qs -p ~/Proyectos/shell ipc call bloqueo bloquear     bloquea (campo en el monitor enfocado)
 //     ./run.sh ipc call bloqueo en DP-2                      bloquea con el campo en ese monitor
 //     ./run.sh ipc call bloqueo demo                         abre o cierra la UI en una ventana, sin lock
+//     ./run.sh ipc call bloqueo demolateral                  lo mismo, como se ve un monitor sin el campo
 //     ./run.sh ipc call bloqueo status
 //     ./run.sh ipc call bloqueo foto /tmp/bloqueo.png        guarda lo que dibuja la demo
 //     ./run.sh ipc call bloqueo autolock true|false|status   reanuda, pausa o muestra el autolock
@@ -17,6 +18,7 @@ import Quickshell.Io
 //
 //     ./run.sh ipc call bloqueo probar <contraseña>          la escribe y la envía
 //     ./run.sh ipc call bloqueo escribir <texto> | esc | enter
+//     ./run.sh ipc call bloqueo mayus true|false             finge Bloq Mayús (la próxima tecla lo corrige)
 Scope {
     IpcHandler {
         target: "bloqueo"
@@ -33,7 +35,20 @@ Scope {
             if (Bloqueo.demo)
                 Bloqueo.cerrarDemo();
             else
-                Bloqueo.abrirDemo("");
+                Bloqueo.abrirDemo("", false);
+            return Bloqueo.describe();
+        }
+        function demolateral(): string {
+            if (Bloqueo.demo)
+                Bloqueo.cerrarDemo();
+            else
+                Bloqueo.abrirDemo("", true);
+            return Bloqueo.describe();
+        }
+        function mayus(on: bool): string {
+            if (!testable())
+                return refused();
+            Bloqueo.capsLock = on;
             return Bloqueo.describe();
         }
         function probar(password: string): string {

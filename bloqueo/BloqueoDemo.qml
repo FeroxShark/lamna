@@ -3,7 +3,7 @@ import Quickshell
 
 // La pantalla de bloqueo en una ventana normal, sin tomar el lock: para ver
 // y probar la UI sin bloquear la sesión (ipc call bloqueo demo). Muestra lo
-// del monitor del campo. La contraseña se verifica con PAM igual; si está
+// del monitor del campo, o la de un lateral (demolateral). La contraseña se verifica con PAM igual; si está
 // bien, la ventana se cierra. Es una toplevel: tiene la clase del proceso
 // (shell-mixer, ver shell.qml).
 FloatingWindow {
@@ -21,6 +21,7 @@ FloatingWindow {
 
         anchors.fill: parent
         screen: win.target
+        lateral: Bloqueo.demoLateral
         Component.onCompleted: {
             forceActiveFocus();
             Bloqueo.demoView = view;

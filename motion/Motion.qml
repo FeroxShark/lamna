@@ -168,6 +168,11 @@ Singleton {
     readonly property list<real> shakeSteps: [1, -0.8, 0.5, -0.25, 0]
     property int shakeStepMs: 45
     readonly property int shakeStep: scaled(shakeStepMs)
+    // Lo que PAM tiene que tardar para que debajo del campo diga
+    // "Verificando…" (bloqueo/): pam_unix con nodelay contesta casi al
+    // toque, y un aviso que entra y sale en un parpadeo es ruido. Espera:
+    // no sigue a speedScale.
+    readonly property int lockBusyDelayMs: 150
 
     // --- Helpers ----------------------------------------------------------
 

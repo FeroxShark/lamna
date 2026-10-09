@@ -185,13 +185,15 @@ Singleton {
 
     // Pantalla de bloqueo (bloqueo/BloqueoVista), provisorio hasta que lo
     // vea Ferox. Hyprland no desenfoca las superficies del lock (no son
-    // capas: no hay layerrule), así que el vidrio del campo desenfoca el
-    // fondo en QML, una sola vez por imagen: lockBlur (0..1) de lockBlurMax
-    // px. lockDim oscurece el fondo entero para que el reloj se lea sobre un
-    // fondo claro.
+    // capas: no hay layerrule), así que el fondo entero se desenfoca en QML:
+    // lockBlur (0..1) de lockBlurMax px, y lockDim lo oscurece para que el
+    // reloj se lea sobre un fondo claro. Los dos entran con la vista y se
+    // van al desbloquear: queda el fondo nítido, el mismo del escritorio.
     readonly property real lockBlur: 1.0
     readonly property int lockBlurMax: 48
-    readonly property color lockDim: alpha("#000000", 0.25)
+    readonly property color lockDim: alpha("#000000", 0.3)
+    // Ancho del campo y de la tarjeta de la música, que van en columna.
+    readonly property int lockFieldWidth: space.xxl * 11
     // Puntos del campo de contraseña: diámetro y separación.
     readonly property int lockDot: space.sm
     readonly property int lockDotGap: space.sm
@@ -244,6 +246,8 @@ Singleton {
         readonly property font display: root.font(32, root.weight.semibold)
         // El reloj grande de la pantalla de bloqueo (provisorio, lo ve Ferox).
         readonly property font hero: root.font(96, root.weight.medium)
+        // El de los monitores sin campo: chico, ahí lo que se ve es el fondo.
+        readonly property font heroSmall: root.font(48, root.weight.medium)
     }
 
     // Íconos de la Configuración (configuracion/Simbolo): Material Symbols
