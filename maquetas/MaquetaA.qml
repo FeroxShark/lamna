@@ -1090,6 +1090,7 @@ MaquetaWindow {
         width: implicitWidth
         height: implicitHeight
         onMenuRequested: cell => trayMenu.toggle(cell)
+        onActivated: trayMenu.close()
         // Plegada, los íconos no están: su menú tampoco.
         onOpenChanged: {
             if (!open)
@@ -1407,7 +1408,7 @@ MaquetaWindow {
         id: trayMenu
 
         anchors.fill: parent
-        top: Math.round(bar.y + bar.baseH) + Theme.space.sm
+        under: Math.round(bar.y + bar.baseH) + Theme.space.sm
         tracking: root.animating
         spammable: root.main
         tray: tray
