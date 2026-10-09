@@ -152,13 +152,16 @@ Item {
 
         WheelHandler {
             onWheel: event => {
-                const steps = Math.sign(event.angleDelta.y);
+                const steps = notches.feed(event.angleDelta.y);
                 if (steps === 0)
                     return;
                 const n = root.volume / Services.Audio.volumeStep;
                 const target = steps > 0 ? (Math.floor(n + 1e-6) + steps) * Services.Audio.volumeStep : (Math.ceil(n - 1e-6) + steps) * Services.Audio.volumeStep;
                 root.set(Math.max(0, Math.min(Services.Audio.appMax, Math.round(target * 100) / 100)));
             }
+        }
+        WheelNotches {
+            id: notches
         }
     }
 

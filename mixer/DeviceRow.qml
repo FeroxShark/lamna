@@ -111,7 +111,14 @@ Item {
         onMoved: v => root.emit(v)
 
         WheelHandler {
-            onWheel: event => root.wheel(Math.sign(event.angleDelta.y))
+            onWheel: event => {
+                const steps = notches.feed(event.angleDelta.y);
+                if (steps !== 0)
+                    root.wheel(steps);
+            }
+        }
+        WheelNotches {
+            id: notches
         }
     }
 
