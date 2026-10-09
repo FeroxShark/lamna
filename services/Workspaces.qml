@@ -150,8 +150,26 @@ Singleton {
 
     // La dirección de la ventana enfocada, con "0x" como la da hyprctl
     // (Quickshell la da sin), o "" si no hay ninguna. Sale del evento
-    // activewindowv2: sin polling.
-    readonly property string focused: Hyprland.activeToplevel ? hex(Hyprland.activeToplevel.address) : ""
+    // activewindowv2: sin polling. Quickshell 0.3.1 deja `activeToplevel` en
+    // null hasta el primer evento (medido 2026-10-08); mientras tanto vale
+    // lo que dijo `hyprctl activewindow` al arrancar.
+    readonly property string focused: Hyprland.activeToplevel ? hex(Hyprland.activeToplevel.address) : focusEvented ? "" : initialFocused
+    property string initialFocused: ""
+    property bool focusEvented: false
+
+    Process {
+        command: ["hyprctl", "-j", "activewindow"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.initialFocused = JSON.parse(text).address ?? "";
+                } catch (e) {
+                    // Sin ventana enfocada hyprctl da "{}" o nada: queda "".
+                }
+            }
+        }
+    }
 
     function hex(address: string): string {
         return address.startsWith("0x") ? address : "0x" + address;
@@ -218,6 +236,8 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event: HyprlandEvent) {
+            if (event.name === "activewindowv2")
+                root.focusEvented = true;
             if (event.name === "configreloaded")
                 rules.reload();
             if (event.name === "configreloaded" || event.name === "monitoradded")
