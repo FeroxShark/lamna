@@ -9,6 +9,7 @@ import qs.motion
 //
 //     Applications.search("fire", 8)   → [{ id, name, generic, icon, ... }, ...]
 //     Applications.launch(app)         → uwsm app -- <id>.desktop
+//     Applications.launchId(id)        lo mismo por id de .desktop (sin ".desktop")
 //
 // La lista sale de DesktopEntries de Quickshell (XDG_DATA_DIRS y
 // ~/.local/share/applications, sin NoDisplay ni Hidden) y se indexa al
@@ -58,7 +59,10 @@ Singleton {
                 const exec = cmd.split("/").pop();
                 rows.push({
                     entry: e,
-                    id: e.id.endsWith(".desktop") ? e.id.slice(0, -".desktop".length) : e.id,
+                    // Tal cual lo da DesktopEntries: el nombre del archivo sin
+                    // el ".desktop" (org.telegram.desktop.desktop da
+                    // "org.telegram.desktop"). No se le saca nada más.
+                    id: e.id,
                     name: e.name,
                     generic: e.genericName,
                     comment: e.comment,
@@ -201,13 +205,27 @@ Singleton {
         return scored.slice(0, limit).map(x => x.row);
     }
 
-    // El comando exacto con el que se lanza una app.
+    // El comando exacto con el que se lanza una app por su id de .desktop
+    // (el de DesktopEntries, sin ".desktop"). Único lugar del shell que arma
+    // un `uwsm app`: uwsm toma un argumento que termina en ".desktop" como
+    // nombre de archivo, así que el sufijo se agrega siempre, aunque el id
+    // ya termine en ".desktop" (Telegram: org.telegram.desktop.desktop;
+    // pasarle "org.telegram.desktop" daba "Desktop entry not found").
+    function commandFor(id: string): var {
+        return ["uwsm", "app", "--", id + ".desktop"];
+    }
     function launchCommand(app: var): var {
-        return ["uwsm", "app", "--", app.id + ".desktop"];
+        return commandFor(app.id);
     }
 
     // Lanza la app como unidad de uwsm (Exec y Terminal= los resuelve uwsm).
     function launch(app: var) {
-        Quickshell.execDetached(launchCommand(app));
+        launchId(app.id);
+    }
+    // Lo mismo, por id de .desktop (el hint desktop-entry de una
+    // notificación, una unit de inicio): "" no hace nada.
+    function launchId(id: string) {
+        if (id !== "")
+            Quickshell.execDetached(commandFor(id));
     }
 }
