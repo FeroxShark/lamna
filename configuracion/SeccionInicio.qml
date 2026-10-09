@@ -3,11 +3,16 @@ import QtQuick
 import qs.theme
 import qs.services as Services
 
-// "Apps de inicio": las units de usuario que arrancan con la sesión (con su
-// interruptor: systemctl --user enable|disable), y de solo lectura lo que
-// arranca Hyprland y el autostart de XDG. Las filas son por índice (el
-// Repeater solo se rehace si cambia cuántas hay): releer la lista
-// actualiza los textos, no crea filas.
+// "Apps de inicio", en dos tarjetas como las ve Ferox (Services.Inicio):
+// Aplicaciones (Spotify, Vesktop, Handy…) y Sistema (el shell, widgets,
+// audio, daemons). Cada fila con el ícono de la app (o un símbolo).
+//
+// Las units de usuario llevan su interruptor (systemctl --user enable|
+// disable, sin --now: apagada no arranca la próxima sesión, pero lo que
+// corre sigue corriendo) y toda la fila es la zona de click. Lo de
+// hyprland.lua y el autostart de XDG es de solo lectura: dice de dónde
+// sale. Las filas son por índice (el Repeater solo se rehace si cambia
+// cuántas hay): releer la lista actualiza los textos, no crea filas.
 Flickable {
     id: root
 
@@ -20,105 +25,85 @@ Flickable {
         id: column
 
         width: root.width
+        spacing: Theme.space.xl
 
         Text {
             width: parent.width
             text: Services.Inicio.lastError
             visible: text !== ""
-            bottomPadding: Theme.space.sm
             font: Theme.type.caption
             color: Theme.critical
             renderType: Theme.textRenderType
             wrapMode: Text.Wrap
         }
 
-        Encabezado {
-            text: "Con la sesión gráfica"
+        Grupo {
+            title: "Aplicaciones"
+            entries: Services.Inicio.apps
         }
-        Repeater {
-            model: Services.Inicio.sessionUnits.length
-
-            UnitRow {
-                required property int index
-                unit: Services.Inicio.sessionUnits[index] ?? null
-            }
-        }
-
-        Encabezado {
-            text: "Con el usuario"
-            visible: Services.Inicio.userUnits.length > 0
-        }
-        Repeater {
-            model: Services.Inicio.userUnits.length
-
-            UnitRow {
-                required property int index
-                unit: Services.Inicio.userUnits[index] ?? null
-            }
-        }
-
-        Encabezado {
-            text: "Al arrancar Hyprland (hyprland.lua)"
-            visible: Services.Inicio.hyprland.length > 0
-        }
-        Repeater {
-            model: Services.Inicio.hyprland.length
-
-            Fila {
-                required property int index
-                readonly property var entry: Services.Inicio.hyprland[index] ?? null
-
-                width: column.width
-                name: entry?.nombre ?? ""
-                detail: entry?.comando ?? ""
-                status: "Solo lectura"
-            }
-        }
-
-        Encabezado {
-            text: "Autostart de XDG"
-            visible: Services.Inicio.xdg.length > 0
-        }
-        Repeater {
-            model: Services.Inicio.xdg.length
-
-            Fila {
-                required property int index
-                readonly property var entry: Services.Inicio.xdg[index] ?? null
-
-                width: column.width
-                name: entry?.nombre ?? ""
-                detail: [entry?.detalle ?? "", entry?.archivo ?? ""].filter(t => t !== "").join(" · ")
-                status: entry?.arranca ? "Arranca" : "No arranca"
-            }
+        Grupo {
+            title: "Sistema"
+            entries: Services.Inicio.sistema
         }
     }
 
-    component Encabezado: Text {
+    component Grupo: Tarjeta {
+        id: group
+
+        property var entries: []
+        readonly property int on: entries.filter(e => e.tipo === "unit" ? Services.Inicio.enabled(e.unit) : e.tipo === "hyprland" || e.arranca).length
+
         width: column.width
-        topPadding: Theme.space.lg
-        bottomPadding: Theme.space.xs
-        font: Theme.type.label
-        color: Theme.textMuted
-        renderType: Theme.textRenderType
+        visible: entries.length > 0
+        note: `${on} de ${entries.length} arrancan`
+
+        Repeater {
+            model: group.entries.length
+
+            Entrada {
+                required property int index
+
+                entry: group.entries[index] ?? null
+                divider: index > 0
+            }
+        }
     }
 
-    component UnitRow: Fila {
+    component Entrada: Fila {
         id: row
 
-        property var unit: null
-        readonly property string id_: unit?.unit ?? ""
+        property var entry: null
+        readonly property string tipo: entry?.tipo ?? ""
+        readonly property string unit: entry?.unit ?? ""
+        readonly property bool switchable: tipo === "unit" && !(entry?.protegida ?? true)
 
         width: column.width
-        name: unit?.nombre ?? ""
-        detail: [unit?.detalle ?? "", id_, unit?.activa ? "corriendo" : ""].filter(t => t !== "").join(" · ")
-        status: unit?.protegida ? "Siempre" : ""
+        name: entry?.nombre ?? ""
+        icon: entry?.icono ?? ""
+        symbol: entry?.simbolo ?? ""
+        running: entry?.activa ?? false
+        detail: {
+            if (tipo === "unit")
+                return [entry?.detalle ?? "", unit].filter(t => t !== "").join(" · ");
+            if (tipo === "hyprland")
+                return `hyprland.lua · ${entry?.comando ?? ""}`;
+            return [entry?.detalle ?? "", `autostart · ${entry?.archivo ?? ""}`].filter(t => t !== "").join(" · ");
+        }
+        status: {
+            if (tipo === "unit")
+                return entry?.protegida ? "Siempre" : "";
+            if (tipo === "xdg" && !entry?.arranca)
+                return "No arranca";
+            return "Solo lectura";
+        }
+        interactive: switchable
+        onActivated: Services.Inicio.setEnabled(row.unit, !Services.Inicio.enabled(row.unit))
 
         Interruptor {
-            objectName: `inicio.${row.id_}`
-            visible: !(row.unit?.protegida ?? true)
-            checked: Services.Inicio.pending[row.id_] ?? (row.unit?.habilitada ?? false)
-            onToggled: on => Services.Inicio.setEnabled(row.id_, on)
+            objectName: `inicio.${row.unit}`
+            visible: row.switchable
+            checked: Services.Inicio.pending[row.unit] ?? (row.entry?.habilitada ?? false)
+            onToggled: on => Services.Inicio.setEnabled(row.unit, on)
         }
     }
 }
