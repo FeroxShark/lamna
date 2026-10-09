@@ -44,6 +44,8 @@ QtObject {
     readonly property color edgeBottom: alpha("#ffffff", num("bordeAbajo", 0.12))
     readonly property color shadow: alpha("#000000", num("sombra", 0.16))
     readonly property real mutedOpacity: num("apagado", 0.4)
+    readonly property color hoverTint: alpha("#ffffff", num("hover", 0.08))
+    readonly property color pressTint: alpha("#ffffff", num("presion", 0.08))
     // El tinte del vidrio es oscuro: el contrario es el claro.
     readonly property color surfaceContrary: stripLight
     readonly property color outline: alpha(mix(surfaceContrary, accent, 0.75), 0.3)
@@ -64,6 +66,7 @@ QtObject {
     }
     readonly property int hitTarget: 32
     readonly property int edgeWidth: 1
+    readonly property int focusWidth: 2
     readonly property int shadowBlur: 32
     readonly property int shadowOffset: 8
     readonly property int shadowMargin: shadowBlur / 2
@@ -117,6 +120,10 @@ QtObject {
     readonly property var shakeSteps: [1, -0.8, 0.5, -0.25, 0]
     readonly property int shakeStepMs: 45
     readonly property int lockBusyDelayMs: 150
+    // Lo que un botón de apagado queda armado esperando el segundo click.
+    readonly property int powerArmMs: 4000
+    readonly property real pressScale: 0.97
+    readonly property var hoverLeave: ({ response: smooth.response, dampingRatio: 1 })
 
     function scaleAt(p: real): real {
         return enterScale + (1 - enterScale) * p;
@@ -126,6 +133,9 @@ QtObject {
     }
     function zoomAt(p: real): real {
         return 2 - scaleAt(p);
+    }
+    function pressAt(p: real): real {
+        return 1 - (1 - pressScale) * p;
     }
     function stagger(i: int): int {
         return Math.min(Math.max(i, 0), staggerMax) * staggerMs;
