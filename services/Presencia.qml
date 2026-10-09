@@ -10,7 +10,8 @@ import Quickshell.Io
 // SHELL_PRESENCIA_CONFIG apunta a otro archivo: una instancia de prueba no
 // pisa lo de Ferox.
 //
-// Se cambia solo esa clave y se escribe atómico (tmp + rename), con el resto
+// Se cambia solo esa clave y se escribe atómico (tmp + rename, en un python3
+// aparte que relee el archivo justo antes: no pisa lo que presencia cambió), con el resto
 // del archivo intacto. Sin archivo se muestra 45 y no se crea hasta que se
 // cambia el valor (entonces, solo con esa clave). Si el archivo está roto o
 // no se puede leer, no se escribe: se perderían las otras claves.
@@ -28,7 +29,6 @@ Singleton {
     // El archivo existe y es un JSON que se puede reescribir.
     property bool _loaded: false
     property bool _missing: true
-    property var _data: ({})
     property string lastError: ""
 
     function setAusente(value: int): bool {
@@ -41,15 +41,12 @@ Singleton {
             return false;
         }
         lastError = "";
-        const next = Object.assign({}, _loaded ? _data : {});
-        next.ausente_min = value;
-        _data = next;
         ausenteMin = value;
-        _pending = JSON.stringify(next, null, 2) + "\n";
-        if (_missing)
-            mkdir.running = true;
-        else
-            file.setText(_pending);
+        // Se relee al escribir (en otro proceso): lo que presencia cambió
+        // recién no se pisa. Cambios seguidos se encolan: va el último.
+        _pending = value;
+        if (!writer.running)
+            _write();
         return true;
     }
     function step(dir: int): bool {
@@ -58,7 +55,12 @@ Singleton {
         return list.length > 0 && setAusente(list[0]);
     }
 
-    property string _pending: ""
+    property int _pending: 0
+    property int _written: 0
+    function _write() {
+        _written = _pending;
+        writer.exec(["python3", "-c", writer.script, path, String(_written)]);
+    }
 
     function parse(text: string) {
         let data = null;
@@ -74,26 +76,38 @@ Singleton {
             ausenteMin = def;
             return;
         }
-        _data = data;
         _loaded = true;
         _missing = false;
         const v = data.ausente_min;
         ausenteMin = Number.isInteger(v) && v >= min && v <= max ? v : def;
     }
 
-    // La carpeta puede no existir todavía: se crea antes del primer guardado.
     Process {
-        id: mkdir
+        id: writer
 
-        command: ["mkdir", "-p", root.path.slice(0, root.path.lastIndexOf("/")) || "/"]
-        onExited: file.setText(root._pending)
+        readonly property string script: "import json,os,sys,tempfile\n" + "p,v=sys.argv[1],int(sys.argv[2])\n" + "try:\n d=json.load(open(p))\nexcept FileNotFoundError:\n d={}\n" + "if not isinstance(d,dict): sys.exit('no es un objeto JSON')\n" + "d['ausente_min']=v\n" + "os.makedirs(os.path.dirname(p) or '/',exist_ok=True)\n" + "f,t=tempfile.mkstemp(dir=os.path.dirname(p) or '/',prefix='.config.')\n" + "with os.fdopen(f,'w') as o: json.dump(d,o,indent=2,ensure_ascii=False); o.write('\\n')\n" + "try: os.chmod(t,os.stat(p).st_mode&0o777)\nexcept FileNotFoundError: os.chmod(t,0o644)\n" + "os.replace(t,p)\n"
+
+        stderr: StdioCollector {
+            id: writerErr
+        }
+        onExited: code => {
+            if (code !== 0) {
+                root.lastError = writerErr.text.trim() || `python3 salió con ${code}`;
+                console.warn("Presencia: no se pudo guardar", root.path, root.lastError);
+                file.reload();
+                return;
+            }
+            if (root._pending !== root._written)
+                root._write();
+            else
+                file.reload();
+        }
     }
     FileView {
         id: file
 
         path: root.path
         watchChanges: true
-        atomicWrites: true
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.parse(text())
@@ -103,14 +117,6 @@ Singleton {
             root.ausenteMin = root.def;
             if (!root._missing)
                 console.warn("Presencia: no se pudo leer", root.path, FileViewError.toString(error));
-        }
-        onSaved: {
-            root._missing = false;
-            root._loaded = true;
-        }
-        onSaveFailed: error => {
-            root.lastError = FileViewError.toString(error);
-            console.warn("Presencia: no se pudo guardar", root.path, root.lastError);
         }
     }
 }
