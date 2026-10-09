@@ -9,10 +9,12 @@ import QtQuick.Window
 // línea de estado (contraseña incorrecta, verificando, Bloq Mayús). SDDM
 // carga este archivo una vez por monitor; el campo va en el principal
 // (theme.conf `salidas`, si no el primario de SDDM) y en el que tenga el
-// teclado; los otros, solo el fondo y el reloj chico.
+// teclado; los otros, solo el fondo y el reloj chico. Abajo a la derecha,
+// apagar y reiniciar con la confirmación del bloqueo (ver "Apagado").
 //
-// Lo que da SDDM: sddm.login, userModel, sessionModel, keyboard.capsLock,
-// config (theme.conf), primaryScreen. Nada más: sin Quickshell ni ~.
+// Lo que da SDDM: sddm.login, sddm.powerOff, sddm.reboot (y canPowerOff,
+// canReboot), userModel, sessionModel, keyboard.capsLock, config
+// (theme.conf), primaryScreen. Nada más: sin Quickshell ni ~.
 //
 // Entrada como el bloqueo: el fondo llega acercándose desde el tinte
 // (`gentle`) y el resto entra con él (fade + escala + desplazamiento). Al
@@ -171,16 +173,27 @@ Rectangle {
     // --- Teclado ---------------------------------------------------------
 
     // La contraseña vive en un TextInput invisible: los puntos son la vista.
+    // Transparente y no `visible: false`: así entra en la vuelta de Tab (el
+    // campo, apagar, reiniciar y otra vez el campo).
     TextInput {
         id: pw
 
-        visible: false
+        width: 1
+        height: 1
+        opacity: 0
         focus: true
+        activeFocusOnTab: true
         echoMode: TextInput.Password
         maximumLength: 256
         readOnly: root.busy || root.accepted
-        onTextChanged: if (text !== "") root.message = ""
+        onTextChanged: {
+            root.armed = "";
+            if (text !== "")
+                root.message = "";
+        }
         Keys.onPressed: event => {
+            if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab)
+                root.armed = "";
             switch (event.key) {
             case Qt.Key_Return:
             case Qt.Key_Enter:
@@ -201,10 +214,34 @@ Rectangle {
             }
         }
     }
-    // Un click en cualquier lado devuelve el teclado al campo.
+    // Un click en cualquier lado devuelve el teclado al campo y desarma el
+    // botón de apagado.
     MouseArea {
         anchors.fill: parent
-        onPressed: pw.forceActiveFocus()
+        onPressed: {
+            root.armed = "";
+            pw.forceActiveFocus();
+        }
+    }
+    // Las teclas que no toma un botón de apagado (todas menos Espacio y
+    // Enter, y Tab, que sigue la vuelta) vuelven al campo y desarman.
+    function fromButton(event) {
+        if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)
+            return;
+        const printable = event.text !== "" && event.text.charCodeAt(0) >= 32 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier));
+        if (event.key !== Qt.Key_Escape && event.key !== Qt.Key_Backspace && !printable)
+            return;
+        event.accepted = true;
+        armed = "";
+        pw.forceActiveFocus();
+        if (pw.readOnly)
+            return;
+        if (event.key === Qt.Key_Escape || (event.key === Qt.Key_Backspace && event.modifiers & Qt.ControlModifier))
+            pw.text = "";
+        else if (event.key === Qt.Key_Backspace)
+            pw.remove(pw.length - 1, pw.length);
+        else
+            pw.insert(pw.length, event.text);
     }
     Component.onCompleted: pw.forceActiveFocus()
 
@@ -475,6 +512,230 @@ Rectangle {
             label: "Bloq Mayús activado"
             tone: tema.warning
         }
+    }
+
+    // --- Apagado ----------------------------------------------------------
+
+    // Lo del bloqueo (bloqueo/BloqueoVista.qml): abajo a la derecha, apagar
+    // y reiniciar, nunca suspender, cada uno solo si SDDM dice que se puede.
+    // El primer click (o Espacio / Enter con el foco de Tab) arma el botón:
+    // se tiñe de `critical` y la pastilla crece hacia la izquierda con "Tocá
+    // de nuevo para apagar"; el segundo llama a sddm.powerOff() o
+    // sddm.reboot(). Se desarma solo a los powerArmMs, al escribir o al
+    // tocar otra cosa. `prueba` en theme.conf (solo `instalar.sh --probar`)
+    // los muestra aunque SDDM no los ofrezca y no llama a nada.
+    readonly property bool testing: tema.str("prueba", "") === "1"
+    readonly property bool canPowerOff: testing || sddm.canPowerOff
+    readonly property bool canReboot: testing || sddm.canReboot
+    property string armed: ""
+    property string _armedLast: "apagar"
+    onArmedChanged: if (armed !== "") _armedLast = armed
+    function tocarEnergia(action: string) {
+        if (accepted)
+            return;
+        if (armed !== action) {
+            armed = action;
+            disarm.restart();
+            return;
+        }
+        armed = "";
+        disarm.stop();
+        if (testing)
+            console.log(`ferox: ${action} (prueba, no se llama a sddm)`);
+        else if (action === "apagar")
+            sddm.powerOff();
+        else if (action === "reiniciar")
+            sddm.reboot();
+    }
+    onAcceptedChanged: armed = ""
+    Timer {
+        id: disarm
+        interval: tema.powerArmMs
+        onTriggered: root.armed = ""
+    }
+    Spring {
+        id: armedIn
+        token: root.armed !== "" ? tema.smooth : tema.smoothExit
+        to: root.armed !== "" ? 1 : 0
+    }
+
+    Glass {
+        id: power
+
+        readonly property int pad: tema.space.xs
+        readonly property real armedShown: Math.max(0, armedIn.value)
+
+        tema: tema
+        visible: root.withField && (root.canPowerOff || root.canReboot)
+        anchors.right: parent.right
+        anchors.rightMargin: tema.space.xxl
+        y: root.height - tema.space.xxl - height + tema.offsetAt(root.uiShown)
+        width: powerButtons.width + pad * 2 + (armedLabel.implicitWidth + tema.space.md) * armedShown
+        height: tema.hitTarget + pad * 2
+        material: tema.materialRegular
+        outline: tema.mix(tema.outline, tema.criticalOutline, armedShown)
+        sheen: tema.sheen
+        opacity: root.uiShown
+        scale: tema.scaleAt(root.uiShown)
+
+        Item {
+            anchors.left: parent.left
+            anchors.leftMargin: tema.space.md
+            anchors.right: powerButtons.left
+            anchors.verticalCenter: parent.verticalCenter
+            height: armedLabel.implicitHeight
+            clip: true
+
+            Text {
+                id: armedLabel
+
+                text: root._armedLast === "reiniciar" ? "Tocá de nuevo para reiniciar" : "Tocá de nuevo para apagar"
+                font: tema.body
+                color: tema.critical
+                renderType: tema.textRenderType
+                opacity: Math.min(1, power.armedShown)
+            }
+        }
+
+        Row {
+            id: powerButtons
+
+            anchors.right: parent.right
+            anchors.rightMargin: power.pad
+            anchors.verticalCenter: parent.verticalCenter
+
+            PowerButton {
+                visible: root.canPowerOff
+                action: "apagar"
+                symbol: "power_settings_new"
+            }
+            PowerButton {
+                visible: root.canReboot
+                action: "reiniciar"
+                symbol: "restart_alt"
+            }
+        }
+    }
+
+    // Un botón de apagado, como ui/Pressable: hover y press en el frame
+    // siguiente, la acción al soltar, el anillo del acento con el foco de
+    // Tab, y Espacio / Enter lo tocan como un click.
+    component PowerButton: Item {
+        id: button
+
+        property string action
+        property string symbol
+        property bool keyDown: false
+        readonly property bool armedHere: root.armed === action
+        readonly property bool pressed: area.containsPress || keyDown
+
+        width: tema.hitTarget
+        height: tema.hitTarget
+        activeFocusOnTab: true
+        enabled: !root.accepted
+
+        function isActionKey(key: int): bool {
+            return key === Qt.Key_Space || key === Qt.Key_Return || key === Qt.Key_Enter;
+        }
+        Keys.onPressed: event => {
+            if (!isActionKey(event.key)) {
+                root.fromButton(event);
+                return;
+            }
+            if (!event.isAutoRepeat)
+                keyDown = true;
+            event.accepted = true;
+        }
+        Keys.onReleased: event => {
+            if (!keyDown || event.isAutoRepeat || !isActionKey(event.key))
+                return;
+            keyDown = false;
+            event.accepted = true;
+            root.tocarEnergia(action);
+        }
+        onActiveFocusChanged: if (!activeFocus) keyDown = false
+
+        Spring {
+            id: hover
+            token: area.containsMouse ? tema.snappy : tema.hoverLeave
+            to: area.containsMouse ? 1 : 0
+        }
+        Spring {
+            id: press
+            token: button.pressed ? tema.snappy : tema.snappyExit
+            to: button.pressed ? 1 : 0
+        }
+        Spring {
+            id: ring
+            token: tema.snappy
+            to: button.activeFocus ? 1 : 0
+        }
+        Spring {
+            id: armedTint
+            token: button.armedHere ? tema.snappy : tema.snappyExit
+            to: button.armedHere ? 1 : 0
+        }
+
+        MouseArea {
+            id: area
+
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: root.tocarEnergia(button.action)
+        }
+
+        Item {
+            anchors.fill: parent
+            scale: tema.pressAt(Math.max(0, press.value))
+
+            // El relleno cruza con un fade, como Simbolo en el shell.
+            PowerGlyph {
+                symbol: button.symbol
+                tint: armedTint.value
+                fill: 0
+                opacity: 1 - Math.max(0, Math.min(1, armedTint.value))
+            }
+            PowerGlyph {
+                symbol: button.symbol
+                tint: armedTint.value
+                fill: 1
+                opacity: Math.max(0, Math.min(1, armedTint.value))
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: tema.hoverTint
+                opacity: Math.max(0, Math.min(1, hover.value))
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: tema.pressTint
+                opacity: Math.max(0, Math.min(1, press.value))
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: "transparent"
+                border.width: tema.focusWidth
+                border.color: tema.accent
+                opacity: Math.max(0, Math.min(1, ring.value))
+            }
+        }
+    }
+
+    component PowerGlyph: Text {
+        property string symbol
+        property real tint
+        property int fill
+
+        anchors.centerIn: parent
+        text: symbol
+        color: tema.mix(tema.textMuted, tema.critical, tint)
+        renderType: Text.CurveRendering
+        font.family: tema.symbolFamily
+        font.pixelSize: tema.space.lg + tema.space.xs
+        font.variableAxes: ({ "FILL": fill, "wght": 400, "opsz": 20 })
     }
 
     component StatusRow: Row {
