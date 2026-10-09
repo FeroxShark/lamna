@@ -65,6 +65,9 @@ Item {
     // Abrir (o cerrar, si es el abierto) el menú de la celda: un Pressable
     // con `item`, el SystemTrayItem.
     signal menuRequested(Item cell)
+    // Un click fue a la app (su ventana o activate), no a un menú: el menú
+    // abierto se cierra.
+    signal activated()
 
     // El ancho destino, sin resortes: el botón y, desplegada, los íconos.
     readonly property real targetWidth: (present ? slot : 0) + (open && present ? totalW : 0)
@@ -305,12 +308,15 @@ Item {
                         return;
                     }
                     const address = Services.Bandeja.windowFor(item);
-                    if (address !== "")
+                    if (address !== "") {
+                        root.activated();
                         Services.Workspaces.focusWindow(address);
-                    else if (item.hasMenu && Services.Bandeja.isAyatana(item))
+                    } else if (item.hasMenu && Services.Bandeja.isAyatana(item)) {
                         root.menuRequested(cell);
-                    else
+                    } else {
+                        root.activated();
                         item.activate();
+                    }
                 }
                 onHoveredChanged: {
                     if (hovered) {
@@ -330,10 +336,12 @@ Item {
                     if (!item)
                         return;
                     root.menus += 1;
-                    if (item.hasMenu)
+                    if (item.hasMenu) {
                         root.menuRequested(cell);
-                    else
+                    } else {
+                        root.activated();
                         item.secondaryActivate();
+                    }
                 }
 
                 Component.onCompleted: presence.jump(0)
