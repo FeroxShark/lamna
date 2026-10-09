@@ -1,27 +1,29 @@
 import QtQuick
 import qs.theme
 import qs.ui
-import qs.maquetas
 
-// Un botón de texto, con un ícono opcional adelante.
+// Un botón de texto, con un símbolo opcional adelante (Material Symbols).
+// `primary`: lleno con el acento (la acción principal de una tarjeta).
 //
-//     BotonTexto { icon: "picker"; label: "Elegir de la pantalla"; onClicked: ... }
+//     BotonTexto { symbol: "colorize"; label: "Elegir de la pantalla"; onClicked: ... }
 Pressable {
     id: root
 
-    property string icon
+    property string symbol
     property string label
-    property color tone: enabled ? Theme.text : Theme.textDisabled
+    property bool primary: false
+    property color tone: !enabled ? Theme.textDisabled : primary ? Theme.accentText : Theme.text
 
-    width: content.implicitWidth + Theme.space.md * 2
-    height: Theme.hitTarget
+    width: content.implicitWidth + Theme.space.lg * 2
+    height: Theme.hitTarget + Theme.space.xs
     radius: height / 2
     padding: 0
+    opacity: enabled ? 1 : Theme.mutedOpacity
 
     Rectangle {
         anchors.fill: parent
         radius: root.radius
-        color: Theme.hoverTint
+        color: root.primary ? Theme.accent : Theme.tile
     }
     Row {
         id: content
@@ -29,11 +31,12 @@ Pressable {
         anchors.centerIn: parent
         spacing: Theme.space.sm
 
-        Icon {
+        Simbolo {
             anchors.verticalCenter: parent.verticalCenter
-            name: root.icon
+            name: root.symbol
+            size: Theme.space.lg + Theme.space.xs
             color: root.tone
-            visible: root.icon !== ""
+            visible: root.symbol !== ""
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
