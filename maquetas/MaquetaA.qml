@@ -12,23 +12,27 @@ import qs.services as Services
 // Maqueta A: píldora arriba que crece a barra, la misma en cada monitor
 // (pedido de Ferox 2026-10-07: antes los laterales tenían solo workspaces).
 //
-// En reposo, una píldora de vidrio fino pegada al borde de arriba, al
-// centro. La hora y la fecha van en el centro exacto del monitor (y de la
-// pastilla), siempre: a su izquierda los workspaces de ese monitor (el
+// En reposo, una píldora de vidrio fino pegada al borde de arriba. La hora
+// y la fecha van en el centro exacto del monitor, siempre (es el ancla: con
+// el orden libre, Ferox 2026-10-09, la hora no se mueve). Las demás piezas
+// siguen el orden y las piezas del perfil (Services.Ajustes, "principal" o
+// "laterales"): las de antes de la hora a su izquierda, las de después a su
+// derecha. Por defecto, a la izquierda los workspaces de ese monitor (el
 // activo y los ocupados, con los íconos de las ventanas de cada uno; ver
-// services/Workspaces y Workspaces.qml) y a su derecha la bandeja del
+// services/Workspaces y Workspaces.qml) y a la derecha la bandeja del
 // sistema replegada en un botón (Tray, una vista por monitor del mismo
-// servicio). Al pasar el mouse el mismo vidrio crece hacia los dos lados
-// por igual y se espesa: a la derecha descubre los controles (volumen y
-// apagado), que ya están en su lugar, y a la izquierda hace el mismo lugar.
-// Los workspaces vacíos del bloque del monitor son el equilibrador (pedido
-// de Ferox 2026-10-07): si el lado derecho es más ancho (la bandeja, o los
-// controles revelados), se agregan a la izquierda los vacíos de menor
-// número que entren, en orden, y lo que no llena una ranura entera queda
-// como aire; así la hora no se mueve. El alto es el mismo en todas, así la
-// reserva es igual y las ventanas quedan alineadas entre pantallas. `main`
-// es solo la del monitor principal: la que escribe el estado en `Barra` y
-// se anota en el checklist, y la única que tiene modo (abajo).
+// servicio), la campanita y, revelada, el volumen y el apagado. Al pasar el
+// mouse el mismo vidrio crece y se espesa, y descubre los controles, que ya
+// están en su lugar.
+// Cada lado mide lo que tiene (sin huecos, Ferox 2026-10-09): los
+// workspaces vacíos del bloque del monitor son el equilibrador (Ferox
+// 2026-10-07): si el otro lado es más ancho, se agregan los vacíos de menor
+// número que entren, y si a un lado le falta menos de un workspace para el
+// otro, se iguala con aire. Si no, la pastilla queda más ancha de un lado.
+// Sin volumen ni apagado, revelarla muestra todos los vacíos del bloque. El
+// alto es el mismo en todas, así la reserva es igual y las ventanas quedan
+// alineadas entre pantallas. `main` es solo la del monitor principal: la
+// que escribe el estado en `Barra` y se anota en el checklist.
 //
 // En cualquier monitor, la pastilla es el launcher: al abrirlo
 // (Launcher.open, en el monitor que diga Launcher.screenName) el mismo
@@ -39,20 +43,21 @@ import qs.services as Services
 // ya tiene el alto del panel más alto desde el arranque, así que abrir es
 // solo mover resortes. Los dos no conviven: abrir uno cierra el otro.
 //
-// En los laterales la pastilla siempre está a la vista y reserva su franja,
-// con la mitad de gaps_out arriba y abajo: las ventanas empiezan debajo, nunca la cruzan
-// (Ferox, 2026-10-07). Sin repliegue ni vistazo; el hover y Super la revelan
-// igual. En el principal convive con las ventanas según el modo de `Barra`:
+// Cada perfil tiene su modo (Ferox 2026-10-09). Por defecto los laterales
+// reservan (la pastilla siempre a la vista, con la mitad de gaps_out arriba y
+// abajo, Ferox 2026-10-07; sin repliegue ni vistazo; el hover y Super la
+// revelan igual) y el principal flota:
 //
 // - flotante: no reserva nada, las ventanas suben hasta arriba. Si alguna
 //   del workspace activo cruza la pastilla (Services.Clients, por eventos),
-//   la pastilla se repliega según Barra.collapseMode: a la rayita, el mismo
+//   la pastilla se repliega según el repliegue del perfil: a la rayita, el mismo
 //   vidrio de la pastilla hecho una línea, con su contorno suave, centrada
 //   entre el borde de arriba y las ventanas (`stripY`, por defecto), o a la
 //   pastilla compacta: el mismo vidrio, chico, con los
 //   workspaces del monitor y la hora con la fecha corta ("05:08 mié 7"); la
-//   hora sigue en el centro del monitor y los workspaces a su izquierda,
-//   así que la compacta no es simétrica. Vuelve con el mouse
+//   hora sigue en el centro del monitor y los workspaces de su lado, así
+//   que la compacta no es simétrica; o a nada: la rayita sin vidrio (la
+//   zona de input queda). Vuelve con el mouse
 //   encima (la zona de input es solo eso), al abrir el launcher o cuando
 //   nada la cruza: expandirse es el reveal y la vuelta del repliegue a la
 //   vez, un solo movimiento. Al irse el mouse sigue revelada
@@ -81,6 +86,8 @@ import qs.services as Services
 // hover: mismo contenido, tamaño y resortes), saliendo de lo replegado si
 // hacía falta; al soltar vuelve, como al irse el mouse (Ferox, 2026-10-07).
 //
+// - reservada: a la vista siempre y reserva su franja (lo de los laterales).
+//
 // - muesca: pegada arriba a Theme.notchGap, con menos aire adentro (el
 //   texto y los íconos miden lo mismo) y reserva exactamente su alto +
 //   notchGap, sin descontar gaps_out: ese se pone en 1 para este monitor en
@@ -93,15 +100,23 @@ MaquetaWindow {
     // el checklist. Lo que muestra es lo mismo en todas.
     property bool main: true
 
-    // --- Modo (solo el principal) --------------------------------------------
+    // --- Perfil y modo --------------------------------------------------------
 
-    // Los laterales no tienen modo (Ferox, 2026-10-07): la pastilla siempre a
-    // la vista, reservando su franja, con la mitad de gaps_out arriba y abajo
-    // (Theme.lateralGap: el gaps_out entero era demasiado). No se repliegan.
-    readonly property bool flotante: main && Barra.flotante
-    readonly property bool muesca: main && Barra.muesca
+    // Cada pastilla sigue a su perfil de la Configuración (Ferox 2026-10-09):
+    // la del principal o la de los laterales, cada una con su orden, sus
+    // piezas, su modo y su repliegue (Services.Ajustes). Por defecto, el
+    // principal flotante con la rayita y los laterales reservando: la
+    // pastilla siempre a la vista, con la mitad de gaps_out arriba y abajo
+    // (Theme.lateralGap: el gaps_out entero era demasiado, Ferox 2026-10-07).
+    readonly property string profile: main ? "principal" : "laterales"
+    readonly property string mode: Services.Ajustes.barMode(profile)
+    readonly property bool flotante: mode === "flotante"
+    readonly property bool muesca: mode === "muesca"
+    // A qué se repliega en flotante: "rayita", "compacta" o "nada" (la
+    // rayita que se apaga: misma geometría y misma zona de input).
+    readonly property string collapseKind: Services.Ajustes.barCollapse(profile)
 
-    edgeGap: !main ? Math.round(HyprlandGaps.at(edge) * Theme.lateralGap) : muesca ? Theme.notchGap : Theme.space.xs
+    edgeGap: flotante ? Theme.space.xs : muesca ? Theme.notchGap : Math.round(HyprlandGaps.at(edge) * Theme.lateralGap)
     windowGap: muesca ? 0 : edgeGap
     subtractGaps: !muesca
     reservable: !flotante
@@ -144,7 +159,7 @@ MaquetaWindow {
     // La pastilla en reposo, en coordenadas del monitor (la ventana va de
     // borde a borde y está pegada arriba). Es el destino, no lo que se ve:
     // si usara lo dibujado, replegarse la descubriría y volvería a salir.
-    readonly property rect restRect: Qt.rect((width - restW) / 2, edgeGap, restW, barH)
+    readonly property rect restRect: Qt.rect(restX, edgeGap, restW, barH)
     // Alguna ventana del workspace activo cruza la pastilla (con el hueco
     // que debería quedar entre las dos).
     // `Barra.coveredOverride` lo fuerza por IPC, para probar el repliegue y
@@ -181,10 +196,10 @@ MaquetaWindow {
     }
     readonly property real cProgress: collapseSpring.value
     readonly property real cFade: Math.max(0, Math.min(1, Motion.reducedMotion ? collapseFade.value : cProgress))
-    // A qué se repliega: 0 = la pastilla compacta, 1 = la rayita (solo el
-    // según Barra.collapseMode, en los tres monitores). Cambiarlo en vivo es
+    // A qué se repliega: 0 = la pastilla compacta, 1 = la rayita (o nada,
+    // que es la rayita sin vidrio), según el perfil. Cambiarlo en vivo es
     // una transición, no un salto.
-    readonly property bool rayitaHere: main && Barra.rayita
+    readonly property bool rayitaHere: collapseKind !== "compacta"
     Spring {
         id: stripMix
         objectName: "rayitaMix"
@@ -193,6 +208,13 @@ MaquetaWindow {
         fade: true
     }
     readonly property real stripOn: stripMix.value
+    // "nada": el vidrio de la rayita se apaga.
+    Spring {
+        id: ghostMix
+        token: Motion.smooth
+        to: root.collapseKind === "nada" ? 1 : 0
+        fade: true
+    }
     // Cuánto de lo replegado es la compacta (no la rayita).
     readonly property real compactOn: 1 - stripOn
     // La pastilla compacta: los workspaces y el reloj chico con su aire. El
@@ -209,23 +231,23 @@ MaquetaWindow {
         token: Motion.smooth
         to: compactClock.implicitHeight
     }
-    // El reloj queda en el centro del monitor y los workspaces a su
-    // izquierda: la compacta termina a la derecha del reloj y crece hacia
-    // la izquierda. Animada (lo que se ve) y destino (zonas y `Barra`).
+    // El reloj queda en el centro del monitor y los workspaces de su lado
+    // (`wsSide`): la compacta termina del otro lado del reloj y crece hacia
+    // el de los workspaces. Animada (lo que se ve) y destino (zonas y `Barra`).
     readonly property real compactW: compactPadH * 2 + workspaces.implicitWidth + wsGapAnim + compactClockW.value
     readonly property real compactH: Math.max(compactClockH.value, workspaces.fillH) + compactPadV * 2
-    readonly property real compactX: cx + compactClockW.value / 2 + compactPadH - compactW
+    readonly property real compactX: wsSide < 0 ? cx + compactClockW.value / 2 + compactPadH - compactW : cx - compactClockW.value / 2 - compactPadH
     readonly property real compactTargetW: compactPadH * 2 + wsBaseW + (wsOn ? wsGap : 0) + compactClock.implicitWidth
     readonly property real compactTargetH: Math.max(compactClock.implicitHeight, workspaces.fillH) + compactPadV * 2
-    readonly property real compactTargetX: cx + compactClock.implicitWidth / 2 + compactPadH - compactTargetW
+    readonly property real compactTargetX: wsSide < 0 ? cx + compactClock.implicitWidth / 2 + compactPadH - compactTargetW : cx - compactClock.implicitWidth / 2 - compactPadH
     // Lo replegado que se ve: entre la compacta y la rayita.
     readonly property real collapsedW: lerp(compactW, restW, stripOn)
     readonly property real collapsedH: lerp(compactH, stripH, stripOn)
-    readonly property real collapsedX: lerp(compactX, cx - restW / 2, stripOn)
+    readonly property real collapsedX: lerp(compactX, restX, stripOn)
     readonly property real collapsedY: lerp(fromEdge(edgeGapSpring.value, compactH), stripY, stripOn)
     // Cuánto de la compacta se ve (0 con la rayita).
     readonly property real compactFade: cFade * compactOn
-    collapsedZone: rayitaHere ? edgeRect(restW, Math.max(stripY + stripH, HyprlandGaps.windowsAt(edge))) : edgeRectAt(compactTargetX, compactTargetW, edgeGap + compactTargetH)
+    collapsedZone: rayitaHere ? edgeRectAt(restX, restW, Math.max(stripY + stripH, HyprlandGaps.windowsAt(edge))) : edgeRectAt(compactTargetX, compactTargetW, edgeGap + compactTargetH)
 
     Binding {
         target: Barra
@@ -292,10 +314,10 @@ MaquetaWindow {
     property bool glanceShown: false
     // Veces que salió el vistazo (una racha de cambios cuenta una).
     property int glances: 0
-    readonly property bool glancing: rayitaHere && (glanceShown || Barra.volumeShown)
+    readonly property bool glancing: flotante && rayitaHere && (glanceShown || Barra.volumeShown)
 
     function glance() {
-        if (!rayitaHere)
+        if (!flotante || !rayitaHere)
             return;
         if (!glanceShown)
             glances += 1;
@@ -352,7 +374,7 @@ MaquetaWindow {
     // Las piezas que se pueden sacar de la pastilla (la Configuración,
     // Services.Ajustes): sin una, no ocupa lugar y su separación se va con
     // ella. La hora y la fecha están siempre.
-    readonly property bool wsOn: Services.Ajustes.workspaces
+    readonly property bool wsOn: Services.Ajustes.barPiece(profile, "workspaces")
     readonly property var wsList: wsOn ? ws.shown : []
     // La separación entre los workspaces y el reloj, al ritmo de su ancho.
     readonly property real wsGapAnim: wsGap * Math.min(1, workspaces.implicitWidth / workspaces.slot)
@@ -471,7 +493,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || bellW.running || bellFade.running || trayAnchor.running
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || bellW.running || bellFade.running || ghostMix.running || anchorL.running || anchorR.running || airLSpring.running || airRSpring.running || volW.running || powW.running
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -600,22 +622,61 @@ MaquetaWindow {
         token: Motion.smooth
         to: clock.implicitHeight
     }
+    // Lo revelado: el volumen y el apagado, cada uno con su ancho entero
+    // (el vidrio los descubre al crecer; `progress` dice cuánto).
+    readonly property bool volumeOn: Services.Ajustes.barPiece(profile, "volumen")
+    readonly property bool powerButtonOn: Services.Ajustes.barPiece(profile, "apagado")
     Spring {
-        id: sideW
+        id: volW
         token: Motion.smooth
-        to: right.implicitWidth
+        to: root.volumeOn ? volume.implicitWidth : 0
+    }
+    Spring {
+        id: powW
+        token: Motion.smooth
+        to: root.powerButtonOn ? Theme.hitTarget : 0
     }
 
     // --- Geometría: todo alrededor del centro ----------------------------
     //
-    // El centro del reloj es el centro del monitor. Cada lado tiene un ancho
-    // (medido desde ese centro) y la pastilla es simétrica: su mitad es el
-    // lado más ancho. Los destinos (sin resortes) deciden las zonas de
-    // input, la reserva y cuántos vacíos agrega el equilibrador; los
-    // resortes, lo que se ve.
+    // El centro del reloj es el centro del monitor (decidido 2026-10-09: con
+    // el orden libre, la hora sigue ahí; es el ancla de todo y lo único que
+    // está siempre). Las piezas del perfil van en su orden: las de antes de
+    // la hora a su izquierda, las de después a su derecha. Cada lado tiene
+    // un ancho medido desde ese centro.
+    //
+    // Sin huecos (Ferox 2026-10-09): cada lado mide lo que tiene. El lado de
+    // los workspaces se equilibra con vacíos (el equilibrador, Ferox
+    // 2026-10-07: si el otro lado es más ancho, se agregan los vacíos de
+    // menor número que entren); si a un lado le falta menos de un workspace
+    // para el otro, se iguala y la pastilla queda simétrica, con ese poco de
+    // aire. Si no, queda ajustada: más ancha de un lado que del otro, con la
+    // hora en el centro del monitor igual. Sacar los workspaces o la bandeja
+    // la achica de ese lado en vez de dejar el vidrio vacío.
+    //
+    // Los destinos (sin resortes) deciden las zonas de input, la reserva y
+    // cuántos vacíos agrega el equilibrador; los resortes, lo que se ve.
 
     readonly property real cx: width / 2
     readonly property real clockHalf: clock.implicitWidth / 2
+
+    // El orden del perfil, de izquierda a derecha; cada lado, de adentro
+    // (junto a la hora) hacia afuera.
+    readonly property var order: Services.Ajustes.barOrder(profile)
+    readonly property int clockAt: Math.max(0, order.indexOf("reloj"))
+    readonly property var leftPieces: order.slice(0, clockAt).reverse()
+    readonly property var rightPieces: order.slice(clockAt + 1)
+    // De qué lado están los workspaces: -1 a la izquierda, 1 a la derecha.
+    readonly property int wsSide: rightPieces.indexOf("workspaces") >= 0 ? 1 : -1
+    // El lado de los workspaces va contra su borde de la pastilla (el aire
+    // que le sobre queda junto a la hora, Ferox 2026-10-07: "si hay vacío,
+    // que las cosas vayan a los bordes"); el otro, anclado: en reposo
+    // termina en su borde y revelada no se corre (Ferox 2026-10-08: el
+    // mouse llegaba a la campanita y la pastilla, al crecer, la corría de
+    // abajo del puntero), lo que aparece crece hacia afuera.
+    readonly property bool packedL: wsOn && wsSide < 0
+    readonly property bool packedR: wsOn && wsSide > 0
+
     // Ancho de los workspaces que hay que mostrar (activo y ocupados), destino.
     readonly property real wsBaseW: {
         let w = 0;
@@ -624,44 +685,126 @@ MaquetaWindow {
             w += workspaces.slotWidth(list[i].windows.length);
         return w;
     }
-    // La campanita y la bandeja con su separación (destino y animada). Sin
-    // ninguna de las dos no ocupan nada: la separación entra con el primer
-    // botón, al ritmo de su ancho.
-    function trayExtOf(w: real): real {
-        return w + wsGap * Math.min(1, w / Theme.hitTarget);
-    }
-    // Lado izquierdo sin equilibrar, destino: los workspaces con su aire.
-    readonly property real leftNeed: restPadTarget + wsBaseW + (wsOn ? wsGap : 0)
-    // Lado derecho, destino, en reposo.
-    readonly property real rightRest: trayExtOf((bellPinned ? bellSlot : 0) + tray.targetWidth) + restPadTarget
-    // Dónde empieza la bandeja (la flechita), medido desde el centro: es el
-    // lugar que tiene en reposo, con la bandeja plegada, y no cambia al
-    // revelar (Ferox 2026-10-08: el mouse llegaba a la campanita y la
-    // pastilla, al crecer, la corría de abajo del puntero). Revelada, la
-    // campanita y los controles crecen desde ahí hacia la derecha; el
-    // vidrio se hace lo ancho que haga falta. Solo se mueve con lo que
-    // cambia el reposo (un workspace, la campanita fija, la hora).
     readonly property real trayButtonW: tray.present ? tray.slot : 0
     readonly property real bellRestW: bellPinned ? bellSlot : 0
-    readonly property real rightRestClosed: trayExtOf(bellRestW + trayButtonW) + restPadTarget
-    readonly property real restHalfClosed: clockHalf + Math.max(leftNeed + fillFor(rightRestClosed) * workspaces.slot, rightRestClosed)
-    readonly property real trayAnchorTarget: restHalfClosed - restPadTarget - bellRestW - trayButtonW
-    Spring {
-        id: trayAnchor
-        token: Motion.smooth
-        to: root.trayAnchorTarget
-    }
-    // Lado derecho revelada, destino: desde la flechita en su lugar, la
-    // bandeja, la campanita y los controles.
-    readonly property real rightOpen: Math.max(trayExtOf(bellOpenW + tray.targetWidth), trayAnchorTarget - clockHalf + tray.targetWidth + bellOpenW) + (right.implicitWidth > 0 ? gap : 0) + right.implicitWidth + pad
     readonly property real bellOpenW: bellOn ? bellSlot : 0
-    // Vacíos que agrega el equilibrador a la izquierda: los que entren
-    // enteros en la diferencia, de los que haya.
-    function fillFor(rightW: real): int {
-        return Math.min(wsSpare.length, Math.max(0, Math.floor((rightW - leftNeed) / workspaces.slot)));
+
+    function isControl(n: string): bool {
+        return n === "volumen" || n === "apagado";
     }
-    readonly property int restFill: fillFor(rightRest)
-    readonly property int openFill: fillFor(rightOpen)
+    // La separación entre una pieza y la anterior (la más cerca de la
+    // hora): la de los workspaces y la bandeja con la hora, nada entre la
+    // bandeja y la campanita (ya tienen aire adentro), `gap` antes y
+    // después de los controles y poco entre los dos controles.
+    function gapBetween(prev: string, n: string): real {
+        const a = isControl(prev);
+        const b = isControl(n);
+        if (a && b)
+            return Theme.space.xs;
+        if (a || b)
+            return gap;
+        if (prev === "reloj" || prev === "workspaces" || n === "workspaces")
+            return wsGap;
+        return 0;
+    }
+    // Lo que ocupa un lado: sus piezas (`list`, de adentro hacia afuera)
+    // con sus separaciones, medido desde donde empieza (el borde del reloj
+    // o el ancla). `w(n)` es el ancho de cada una y `k(n)` cuánto está
+    // (0..1): la separación entra con ella. Devuelve el total y dónde
+    // empieza cada pieza.
+    function span(list: var, w: var, k: var): var {
+        let x = 0;
+        let prev = "reloj";
+        const at = {};
+        for (let i = 0; i < list.length; i++) {
+            const n = list[i];
+            const width = w(n);
+            const on = k(n);
+            if (on > 0)
+                x += gapBetween(prev, n) * on;
+            at[n] = x;
+            x += width;
+            if (on > 0)
+                prev = n;
+        }
+        return { total: x, at: at };
+    }
+    function shown(width: real): real {
+        return width > 0 ? 1 : 0;
+    }
+    // Anchos de destino: en reposo (la bandeja plegada, la campanita solo
+    // si está fija) y revelada. `f` = vacíos del equilibrador.
+    function restWidth(n: string, f: int): real {
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : 0;
+    }
+    function openWidth(n: string, f: int): real {
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : 0;
+    }
+    // Anchos animados (lo que se ve).
+    function animWidth(n: string): real {
+        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "volumen" ? volW.value * progress : n === "apagado" ? powW.value * progress : 0;
+    }
+    function animOn(n: string): real {
+        const ref = n === "workspaces" ? workspaces.slot : Theme.hitTarget;
+        const base = isControl(n) ? (n === "volumen" ? volW.value : powW.value) : animWidth(n);
+        return Math.max(0, Math.min(1, base / ref)) * (isControl(n) ? Math.max(0, Math.min(1, progress)) : 1);
+    }
+    function restSpan(list: var, f: int): var {
+        return span(list, n => restWidth(n, f), n => shown(restWidth(n, f)));
+    }
+    function openSpan(list: var, f: int): var {
+        return span(list, n => openWidth(n, f), n => shown(openWidth(n, f)));
+    }
+    // Vacíos que entran enteros en lo que le falta al lado de los
+    // workspaces (`diff`), de los que haya.
+    function fillFor(diff: real): int {
+        return Math.min(wsSpare.length, Math.max(0, Math.floor(diff / workspaces.slot)));
+    }
+    // Un lado que mide `own` junto a otro que mide `other`: si le falta
+    // menos de un workspace, se iguala (simétrica); si no, queda como es.
+    function balanced(own: real, other: real): real {
+        return other > own && other - own < workspaces.slot ? other : own;
+    }
+
+    // --- En reposo (destino)
+    readonly property var wsPieces: wsSide < 0 ? leftPieces : rightPieces
+    readonly property var otherPieces: wsSide < 0 ? rightPieces : leftPieces
+    readonly property int restFill: fillFor(restSpan(otherPieces, 0).total - restSpan(wsPieces, 0).total)
+    readonly property real restTotL: restSpan(leftPieces, wsSide < 0 ? restFill : 0).total
+    readonly property real restTotR: restSpan(rightPieces, wsSide > 0 ? restFill : 0).total
+    readonly property real restHalfL: balanced(clockHalf + restTotL + restPadTarget, clockHalf + restTotR + restPadTarget)
+    readonly property real restHalfR: balanced(clockHalf + restTotR + restPadTarget, clockHalf + restTotL + restPadTarget)
+    // Dónde empieza cada lado anclado, medido desde el centro: en reposo,
+    // lo que deja su contenido contra el borde. Revelada no cambia.
+    readonly property real anchorLTarget: restHalfL - restPadTarget - restTotL
+    readonly property real anchorRTarget: restHalfR - restPadTarget - restTotR
+    Spring {
+        id: anchorL
+        token: Motion.smooth
+        to: root.anchorLTarget
+    }
+    Spring {
+        id: anchorR
+        token: Motion.smooth
+        to: root.anchorRTarget
+    }
+
+    // --- Revelada (destino)
+    // Sin volumen ni apagado, revelarla muestra todos los vacíos del
+    // bloque (Ferox 2026-10-09: si no, el hover no cambiaba nada); con
+    // ellos, los que equilibran.
+    readonly property bool controlsOff: !volumeOn && !powerButtonOn
+    function openOwn(left: bool, f: int): real {
+        const packed = left ? packedL : packedR;
+        const list = left ? leftPieces : rightPieces;
+        return (packed ? clockHalf : (left ? anchorLTarget : anchorRTarget)) + openSpan(list, f).total + pad;
+    }
+    readonly property int openFill: controlsOff ? wsSpare.length : fillFor(openOwn(wsSide > 0, 0) - openOwn(wsSide < 0, 0))
+    readonly property real openOwnL: openOwn(true, wsSide < 0 ? openFill : 0)
+    readonly property real openOwnR: openOwn(false, wsSide > 0 ? openFill : 0)
+    readonly property real openHalfL: balanced(openOwnL, openOwnR)
+    readonly property real openHalfR: balanced(openOwnR, openOwnL)
+
     // En la compacta no hay nada que equilibrar: solo los que hay que
     // mostrar.
     readonly property int fill: collapsed && !rayitaHere ? 0 : revealed ? openFill : restFill
@@ -681,33 +824,53 @@ MaquetaWindow {
         }
         return out.sort((a, b) => a.id - b.id);
     }
-    // Mitad de la pastilla, destino, en reposo y revelada.
-    readonly property real restHalf: clockHalf + Math.max(leftNeed + restFill * workspaces.slot, rightRest)
-    readonly property real openHalf: clockHalf + Math.max(leftNeed + openFill * workspaces.slot, rightOpen)
-    readonly property real restW: restHalf * 2
-    readonly property real openW: openHalf * 2
-    // Los lados animados: los resortes de cada pieza. La mitad que se ve es
-    // el lado más ancho, así la pastilla queda centrada en el reloj.
-    readonly property real leftAnim: clockW.value / 2 + wsGapAnim + workspaces.implicitWidth + restPad
-    readonly property real rightAnim: Math.max(clockW.value / 2 + trayExtOf(bellW.value + tray.implicitWidth), trayAnchor.value + tray.implicitWidth + bellW.value) + controlsExt + sidePad
-    readonly property real pillHalf: Math.max(leftAnim, rightAnim)
-    readonly property real pillW: pillHalf * 2
-    // Lo de cada lado va contra su borde de la pastilla (Ferox, 2026-10-07:
-    // "si hay vacío, que las cosas vayan a los bordes"): el aire que deja el
-    // lado más chico queda junto al reloj, no en la punta. A la izquierda los
-    // workspaces arrancan en el borde; a la derecha, en reposo, el grupo
-    // bandeja + campanita termina en el borde (la flechita, o la campanita
-    // si está, pegada a él). Revelada, la flechita se queda donde estaba
-    // (`trayAnchor`) y la campanita (Ferox 2026-10-08) y los controles se
-    // abren a su derecha: nada clickeable se corre de abajo del mouse.
+    readonly property real restW: restHalfL + restHalfR
+    readonly property real openW: openHalfL + openHalfR
+    // Borde izquierdo de la píldora en reposo.
+    readonly property real restX: cx - restHalfL
+
+    // --- Lo que se ve (resortes)
     readonly property real sidePad: lerp(restPad, pad, progress)
-    readonly property real controlsExt: lerp(0, gap * Math.min(1, sideW.value / Theme.hitTarget) + sideW.value, progress)
-    readonly property real trayLeft: cx + Math.max(clockW.value / 2 + wsGap * Math.min(1, (bellW.value + tray.implicitWidth) / Theme.hitTarget), trayAnchor.value)
-    readonly property real groupRight: trayLeft + tray.implicitWidth + bellW.value
-    // Aire de cada lado (lo que le falta para igualar al más ancho) y lo que
-    // queda entre la flechita (o el último control) y el borde derecho: 0.
-    readonly property real airLeft: pillHalf - leftAnim
-    readonly property real airRight: pillHalf - rightAnim
+    readonly property var spanL: span(leftPieces, n => animWidth(n), n => animOn(n))
+    readonly property var spanR: span(rightPieces, n => animWidth(n), n => animOn(n))
+    readonly property real startL: packedL ? clockW.value / 2 : Math.max(clockW.value / 2, anchorL.value)
+    readonly property real startR: packedR ? clockW.value / 2 : Math.max(clockW.value / 2, anchorR.value)
+    readonly property real ownL: startL + spanL.total + sidePad
+    readonly property real ownR: startR + spanR.total + sidePad
+    // El aire que iguala un lado con el otro (cuando le falta menos de un
+    // workspace), por resorte.
+    readonly property real airLTarget: revealed ? openHalfL - openOwnL : restHalfL - (packedL ? clockHalf + restTotL + restPadTarget : restHalfL)
+    readonly property real airRTarget: revealed ? openHalfR - openOwnR : restHalfR - (packedR ? clockHalf + restTotR + restPadTarget : restHalfR)
+    Spring {
+        id: airLSpring
+        token: Motion.smooth
+        to: root.airLTarget
+    }
+    Spring {
+        id: airRSpring
+        token: Motion.smooth
+        to: root.airRTarget
+    }
+    readonly property real airLeft: Math.max(0, airLSpring.value)
+    readonly property real airRight: Math.max(0, airRSpring.value)
+    readonly property real halfL: ownL + airLeft
+    readonly property real halfR: ownR + airRight
+    readonly property real pillW: halfL + halfR
+    // Dónde empieza (desde el centro) cada pieza que se ve: el lado anclado
+    // desde su ancla; el de los workspaces, contra su borde.
+    function pieceAt(n: string): real {
+        const left = leftPieces.indexOf(n) >= 0;
+        const sp = left ? spanL : spanR;
+        const packed = left ? packedL : packedR;
+        const start = packed ? (left ? halfL : halfR) - sidePad - sp.total : (left ? startL : startR);
+        return start + (sp.at[n] ?? 0);
+    }
+    // El borde izquierdo de una pieza de ancho `w` (en el monitor), y el de
+    // una que se descubre con ancho entero `full` (los controles: quietos
+    // en su lugar, el vidrio los destapa).
+    function pieceX(n: string, w: real): real {
+        return leftPieces.indexOf(n) >= 0 ? cx - pieceAt(n) - w : cx + pieceAt(n);
+    }
     // Lo dibujado: del borde derecho del vidrio al de la bandeja (en reposo,
     // el padding y nada más) y del izquierdo a los workspaces.
     readonly property real trayToEdge: bar.x + bar.width - (tray.x + tray.width)
@@ -725,8 +888,6 @@ MaquetaWindow {
     // Un solo alto, en reposo y revelada, en todos los monitores: el del
     // reloj con su aire, y nunca menos que un control.
     readonly property real barH: Math.max(clockH.value + padV * 2, Theme.hitTarget)
-    // Borde izquierdo de la píldora en reposo.
-    readonly property real restX: cx - restHalf
     // El alto de la rayita (Barra.rayita) y su distancia al borde: centrada
     // en la franja entre el borde y las ventanas (sin reserva, empiezan a
     // gaps_out + border_size).
@@ -736,8 +897,8 @@ MaquetaWindow {
     // Lo reservado sale de los destinos, no de los resortes.
     restExtent: Math.max(clock.implicitHeight + padVTarget * 2, Theme.hitTarget)
     openExtent: restExtent
-    restZone: edgeRect(restW, edgeGap + barH)
-    openZone: edgeRect(openW + slack * 2, edgeGap + barH + slack)
+    restZone: edgeRectAt(restX, restW, edgeGap + barH)
+    openZone: edgeRectAt(cx - openHalfL - slack, openW + slack * 2, edgeGap + barH + slack)
 
     // De borde a borde: así la ventana no cambia de tamaño cada vez que
     // aparece o se va un workspace (eso es un reconfigure del compositor
@@ -755,17 +916,20 @@ MaquetaWindow {
     Surface {
         id: bar
 
-        // La pastilla o el panel (centrados), y de ahí a lo replegado. Con el
-        // aviso de volumen la pastilla y lo replegado crecen (`grow`) desde
-        // su centro, con el borde de arriba quieto; los paneles no.
+        // La pastilla (con la hora en el centro del monitor, aunque un lado
+        // sea más ancho) o el panel (centrado), y de ahí a lo replegado. Con
+        // el aviso de volumen la pastilla y lo replegado crecen (`grow`)
+        // desde su centro, con el borde de arriba quieto; los paneles no.
         readonly property real openW: root.lerp(root.lerp(root.pillW * root.grow, root.launcherW, root.lProgress), root.powerW, root.pProgress)
+        readonly property real pillX: root.cx - root.halfL - root.pillW * (root.grow - 1) / 2
+        readonly property real openX: root.lerp(root.lerp(pillX, root.cx - root.launcherW / 2, root.lProgress), root.cx - root.powerW / 2, root.pProgress)
         readonly property real openH: root.lerp(root.lerp(root.barH * root.grow, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress)
         // El alto sin el aviso: lo que va adentro se centra en esto, así el
         // crecimiento no lo mueve.
         readonly property real baseH: root.px(root.lerp(root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress), root.collapsedH, root.cProgress))
         width: root.lerp(openW, root.collapsedW * root.grow, root.cProgress)
         height: root.px(root.lerp(openH, root.collapsedH * root.grow, root.cProgress))
-        x: root.px(root.lerp(root.cx - openW / 2, root.collapsedX - root.collapsedW * (root.grow - 1) / 2, root.cProgress))
+        x: root.px(root.lerp(openX, root.collapsedX - root.collapsedW * (root.grow - 1) / 2, root.cProgress))
         y: root.px(root.lerp(root.fromEdge(edgeGapSpring.value, openH), root.collapsedY, root.cProgress))
         // Pastilla: redonda. Paneles: el radio grande.
         radius: root.lerp(height / 2, Theme.radius.xl, root.panelFade)
@@ -777,6 +941,9 @@ MaquetaWindow {
         // rayita son este mismo vidrio: llevan lo mismo.
         outline: Theme.outline
         sheen: Theme.sheen
+        // Replegada a "nada": la rayita se apaga (sigue ahí para el input).
+        opacity: 1 - root.cFade * ghostMix.value
+        visible: opacity > 0
     }
     // El launcher, centrado en el vidrio y recortado a él: el vidrio lo
     // descubre al crecer.
@@ -833,24 +1000,36 @@ MaquetaWindow {
         opacity: root.contentFade
         enabled: root.revealed
 
-        // Los controles van a la derecha de la bandeja y la campanita, a
-        // `gap`: el vidrio los descubre al crecer hacia ese lado. Si en
-        // reposo el lado izquierdo es el ancho, la bandeja está contra el
-        // borde y los controles entran desde ahí corriéndola hacia el reloj.
-        RightControls {
-            id: right
+        // Cada control en su lugar del orden, con el borde de adentro (el
+        // del lado de la hora) quieto: el vidrio, al crecer hacia afuera,
+        // lo descubre.
+        VolumeControl {
+            id: volume
 
-            showVolume: Services.Ajustes.volumen
-            showPower: Services.Ajustes.apagado
-            x: Math.round(root.groupRight + root.gap) - uncover.x
+            visible: root.volumeOn
+            x: Math.round(root.pieceX("volumen", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
-            // El menú de apagado se abre en esta misma pastilla.
-            volumeHighlight: root.osd * (1 - osdMic.value)
-            onPower: Power.show(root.screen.name)
-            // Click derecho en el slider: el selector de salida.
-            onOutputs: picker.toggle()
+            width: implicitWidth
+            height: implicitHeight
+            value: Services.Audio.volume
+            max: Services.Audio.volumeMax
+            muted: Services.Audio.muted
+            highlight: root.osd * (1 - osdMic.value)
+            onMoved: value => Services.Audio.setVolume(value)
+            // Click derecho: el selector de salida.
+            onSecondary: picker.toggle()
+            onMute: Services.Audio.toggleMuted()
             // El slider se mueve con la pastilla: el popup lo sigue.
             onXChanged: picker.place()
+        }
+        // El menú de apagado se abre en esta misma pastilla.
+        IconButton {
+            icon: "power"
+            objectName: "apagado"
+            visible: root.powerButtonOn
+            x: Math.round(root.pieceX("apagado", width)) - uncover.x
+            y: Math.round((bar.baseH - height) / 2)
+            onClicked: Power.show(root.screen.name)
         }
         onXChanged: picker.place()
     }
@@ -860,7 +1039,7 @@ MaquetaWindow {
     OutputPicker {
         id: picker
 
-        origin: right.slider
+        origin: volume.sliderItem
         register: root.main
         onOpenChanged: {
             if (open) {
@@ -881,11 +1060,11 @@ MaquetaWindow {
         id: tray
 
         window: root
-        hidden: !Services.Ajustes.bandeja
+        hidden: !Services.Ajustes.barPiece(root.profile, "bandeja")
         opacity: root.restFade * (1 - root.cFade) * root.osdOut
         enabled: !root.holding && !root.collapsed
         blocked: root.holding || root.collapsed
-        x: root.px(root.trayLeft)
+        x: root.px(root.pieceX("bandeja", width))
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: implicitWidth
         height: implicitHeight
@@ -951,7 +1130,7 @@ MaquetaWindow {
         // Siguen a la vista en la compacta, no en la rayita.
         opacity: root.restFade * (1 - root.cFade * (1 - root.compactOn)) * root.osdOut * wsShow.value
         enabled: root.wsOn && !root.holding && !(root.collapsed && root.rayitaHere)
-        x: root.px(root.lerp(root.cx - root.pillHalf + root.restPad, root.compactX + root.compactPadH, root.cFade * root.compactOn))
+        x: root.px(root.lerp(root.pieceX("workspaces", width), root.wsSide < 0 ? root.compactX + root.compactPadH : root.cx + compactClockW.value / 2 + root.wsGapAnim, root.cFade * root.compactOn))
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: implicitWidth
         height: implicitHeight
@@ -1009,7 +1188,7 @@ MaquetaWindow {
     // con lo demás de la pastilla. Click: el panel (NotifPanel), en este
     // monitor.
     readonly property int bellSlot: Theme.hitTarget
-    readonly property bool bellOn: Services.Ajustes.campanita
+    readonly property bool bellOn: Services.Ajustes.barPiece(profile, "campanita")
     readonly property bool bellPinned: bellOn && (Notifs.unread > 0 || Notifs.dnd || notifsOn)
     readonly property bool bellShown: bellPinned || (bellOn && revealed)
     Spring {
@@ -1045,7 +1224,7 @@ MaquetaWindow {
 
         objectName: "campanita"
         // Centrada en su lugar animado: crece desde ahí.
-        x: root.px(root.groupRight - (bellW.value + root.bellSlot) / 2)
+        x: root.px(root.pieceX("campanita", bellW.value) + (bellW.value - root.bellSlot) / 2)
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: root.bellSlot
         height: Theme.hitTarget
