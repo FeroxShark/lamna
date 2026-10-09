@@ -149,9 +149,14 @@ Singleton {
     readonly property int recordingPulse: scaled(recordingPulseMs)
     readonly property int pulseEasing: Easing.InOutSine
     // Lo que una notificación (notifs/) queda a la vista si la app no pide
-    // otro tiempo, sin contar el rato con el mouse encima (lo pausa). Las
-    // críticas no expiran. Espera: no sigue a speedScale.
+    // otro tiempo, sin contar el rato con el mouse encima (lo pausa). Lo
+    // pisa Ajustes.notifSeconds (Configuración). Espera: no sigue a
+    // speedScale.
     readonly property int notifHoldMs: 5000
+    // Las críticas se quedan esto por el tiempo de las demás (Ferox
+    // 2026-10-09: una de uwsm quedó "casi indefinida"), salvo que la app
+    // pida otro.
+    readonly property int notifCriticalFactor: 2
     // Cada cuánto se rehace la hora relativa ("hace 3 min") del panel de
     // notificaciones mientras está abierto. Espera: no sigue a speedScale.
     readonly property int notifAgeMs: 30000

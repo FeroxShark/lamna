@@ -1,13 +1,12 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell.Widgets
 import qs.motion
 import qs.theme
 import qs.ui
-import qs.services as Services
 
-// Una notificación a la vista: vidrio con la imagen (o el ícono de la app),
-// la app, el título, el cuerpo (hasta tres líneas) y los botones de las
+// Una notificación a la vista: vidrio con el logo (NotifArt: la imagen, el
+// ícono de la app o el del sistema), la app, el título, el cuerpo (hasta
+// tres líneas) y los botones de las
 // acciones. Es un delegate del Repeater de NotifsWindow sobre Notifs.popups.
 //
 // Entra desde el borde derecho: `smooth` de 0 a 1 en escala (enterScale),
@@ -19,7 +18,7 @@ import qs.services as Services
 //
 // Click en la tarjeta: corre la acción "default" si la app la ofrece, y la
 // descarta. Con el mouse encima no expira (al irse, vuelve a contar). Las
-// críticas no expiran y llevan el borde del lado crítico.
+// críticas duran el doble y llevan el borde del lado crítico.
 Item {
     id: card
 
@@ -30,6 +29,7 @@ Item {
     required property string body
     required property string image
     required property string icon
+    required property bool system
     required property int urgency
     required property string actions
     required property bool hasDefault
@@ -43,7 +43,6 @@ Item {
     readonly property var buttons: JSON.parse(actions || "[]")
     readonly property int pad: Theme.space.md
     readonly property int art: Theme.space.xxl + Theme.space.sm
-    readonly property bool hasArt: picture.status === Image.Ready || appIcon.status === Image.Ready
     readonly property bool animating: presence.running || presenceFade.running || ySpring.running
 
     implicitHeight: content.implicitHeight + pad * 2
@@ -79,9 +78,9 @@ Item {
             Notifs._drop(key);
     }
 
-    // Tiempo a la vista. -1 = el de la Configuración (Ajustes.notifSeconds,
-    // de entrada Motion.notifHoldMs); 0 = no expira.
-    readonly property int holdMs: timeout < 0 ? Services.Ajustes.notifSeconds * 1000 : timeout
+    // Tiempo a la vista: el que pidió la app o el de la Configuración
+    // (Ajustes.notifSeconds; las críticas, el doble). Notifs.holdMs.
+    readonly property int holdMs: Notifs.holdMs(timeout, urgency)
     Timer {
         id: hold
         interval: Math.max(1, card.holdMs)
@@ -139,52 +138,25 @@ Item {
                 x: card.pad
                 y: card.pad
                 width: parent.width - card.pad * 2
-                implicitHeight: Math.max(card.hasArt ? card.art : 0, text.implicitHeight) + (buttonRow.visible ? Theme.space.sm + buttonRow.height : 0)
+                implicitHeight: Math.max(card.art, text.implicitHeight) + (buttonRow.visible ? Theme.space.sm + buttonRow.height : 0)
 
-                // La imagen de la notificación o, si no trae, el ícono de la app.
-                ClippingRectangle {
-                    id: artBox
+                // La imagen, el ícono de la app o el logo del sistema.
+                NotifArt {
+                    id: art
 
-                    width: card.art
-                    height: card.art
+                    size: card.art
                     radius: Theme.innerRadius(Theme.radius.lg, card.pad)
-                    color: "transparent"
-                    visible: card.hasArt
-                    opacity: artFade.value
-
-                    Image {
-                        id: picture
-
-                        anchors.fill: parent
-                        source: card.image
-                        sourceSize.width: card.art
-                        sourceSize.height: card.art
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: false
-                        visible: card.image !== ""
-                    }
-                    IconImage {
-                        id: appIcon
-
-                        anchors.centerIn: parent
-                        implicitSize: card.art - Theme.space.sm
-                        source: card.image === "" ? card.icon : ""
-                        asynchronous: true
-                        visible: card.image === ""
-                    }
-                }
-                Spring {
-                    id: artFade
-                    token: Motion.snappy
-                    to: card.hasArt ? 1 : 0
-                    fade: true
+                    image: card.image
+                    icon: card.icon
+                    system: card.system
+                    critical: card.critical
+                    appName: card.appName
                 }
 
                 Column {
                     id: text
 
-                    x: card.hasArt ? card.art + card.pad : 0
+                    x: card.art + card.pad
                     width: parent.width - x
                     spacing: Theme.space.xs
 
@@ -227,7 +199,7 @@ Item {
                 Row {
                     id: buttonRow
 
-                    y: Math.max(card.hasArt ? card.art : 0, text.implicitHeight) + Theme.space.sm
+                    y: Math.max(card.art, text.implicitHeight) + Theme.space.sm
                     width: parent.width
                     height: Theme.hitTarget
                     spacing: Theme.space.xs

@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
 import qs.debug
+import qs.motion
 import qs.services as Services
 
 // Servidor de notificaciones del shell (org.freedesktop.Notifications). La
@@ -50,11 +51,11 @@ Singleton {
 
     property bool dnd: false
 
-    // { key, appName, summary, body, image, icon, urgency, actions (JSON),
-    //   hasDefault, timeout (ms, 0 = no expira), serial, leaving }
+    // { key, appName, summary, body, image, icon, system, urgency, actions
+    //   (JSON), hasDefault, timeout (ms, -1 = holdMs), serial, leaving }
     readonly property ListModel popups: ListModel {}
-    // { key, nid, time, appName, summary, body, icon, urgency, actions (JSON),
-    //   hasDefault, read, live, gone }
+    // { key, nid, time, appName, summary, body, icon, system, urgency,
+    //   actions (JSON), hasDefault, read, live, gone }
     readonly property ListModel history: ListModel {}
     property int unread: 0
     // En el historial, sin contar lo que está saliendo.
@@ -222,12 +223,12 @@ Singleton {
     }
 
     // Una de mentira, sin objeto ni acciones (para probar sin el bus:
-    // `notifs simular`). Entra como cualquier otra; el ícono es el del tema
-    // con el nombre de la app en minúsculas, si lo hay ("Firefox").
+    // `notifs simular`). Entra como cualquier otra; el ícono, el de la app
+    // por su nombre, si lo hay ("Firefox", "Telegram").
     function simulate(appName: string, summary: string, body: string, critical: bool) {
         received += 1;
         const key = _nextKey++;
-        const data = { appName: appName, summary: summary, body: body, image: "", icon: _resolve(appName.toLowerCase()), urgency: critical ? 2 : 1, actions: "[]", hasDefault: false, timeout: critical ? 0 : -1 };
+        const data = { appName: _appLabel(appName, _isSystem(appName, "")), summary: summary, body: body, image: "", icon: _appIcon("", "", appName), system: _isSystem(appName, ""), urgency: critical ? 2 : 1, actions: "[]", hasDefault: false, timeout: -1 };
         history.insert(0, Object.assign({ key: key, nid: 0, time: Date.now(), read: false, live: false, gone: false }, _plain(data)));
         _trim();
         _recount();
@@ -267,25 +268,27 @@ Singleton {
     function _snapshot(n: Notification): var {
         const critical = n.urgency === NotificationUrgency.Critical;
         const acts = _actionsOf(n);
+        const system = _isSystem(n.appName || "", n.desktopEntry || "");
         return {
-            appName: n.appName || "",
+            appName: _appLabel(n.appName || "", system),
             summary: n.summary || "",
             body: n.body || "",
             image: _imageOf(n),
             icon: _iconOf(n),
+            system: system,
             urgency: critical ? 2 : n.urgency === NotificationUrgency.Low ? 0 : 1,
             // "default" es el click en la tarjeta, no un botón.
             actions: JSON.stringify(acts.filter(a => a.identifier !== "default").map(a => ({ id: a.identifier, text: a.text }))),
             hasDefault: acts.some(a => a.identifier === "default"),
             // expireTimeout viene en ms (medido: notify-send -t 2000 da 2000);
-            // -1 o 0 = lo que diga el servidor.
-            timeout: critical ? 0 : n.expireTimeout > 0 ? Math.round(n.expireTimeout) : -1
+            // -1 o 0 = lo que diga el servidor (holdMs), también las críticas.
+            timeout: n.expireTimeout > 0 ? Math.round(n.expireTimeout) : -1
         };
     }
     // Lo que va al historial: sin imagen y el cuerpo sin marcado. Las
     // acciones valen mientras el objeto viva (`live`).
     function _plain(data: var): var {
-        return { appName: data.appName, summary: data.summary, body: _stripMarkup(data.body), icon: data.icon, urgency: data.urgency, actions: data.actions, hasDefault: data.hasDefault };
+        return { appName: data.appName, summary: data.summary, body: _stripMarkup(data.body), icon: data.icon, system: data.system, urgency: data.urgency, actions: data.actions, hasDefault: data.hasDefault };
     }
     function _stripMarkup(s: string): string {
         return s.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&amp;/g, "&");
@@ -306,15 +309,50 @@ Singleton {
         const image = n.image || "";
         return image.startsWith("image://icon/") ? _resolve(image.slice(13)) : image;
     }
-    // El ícono de la app (app_icon, o el de su .desktop).
+    // El ícono de la app: app_icon (nombre del tema, ruta o URL), el de su
+    // .desktop (el hint desktop-entry, o el que DesktopEntries le adivina al
+    // nombre de la app) o el del tema con el nombre de la app en minúsculas.
+    // "" si nada se encuentra (la vista dibuja la baldosa con la inicial).
     function _iconOf(n: Notification): string {
-        let name = n.appIcon || "";
-        if (name === "" && n.desktopEntry) {
-            const entry = DesktopEntries.heuristicLookup(n.desktopEntry);
-            name = entry ? entry.icon : "";
-        }
-        return _resolve(name);
+        return _appIcon(n.appIcon || "", n.desktopEntry || "", n.appName || "");
     }
+    function _appIcon(appIcon: string, desktopEntry: string, appName: string): string {
+        const tries = [appIcon];
+        for (const id of [desktopEntry, appName]) {
+            const entry = id !== "" ? DesktopEntries.heuristicLookup(id) : null;
+            if (entry)
+                tries.push(entry.icon);
+        }
+        tries.push(desktopEntry, appName.toLowerCase());
+        for (const name of tries) {
+            const path = _resolve(name || "");
+            if (path !== "")
+                return path;
+        }
+        return "";
+    }
+    // Del sistema: sin app (notify-send pelado), uwsm, systemd o el propio
+    // shell. Van con el logo del sistema en vez del ícono que manden (uwsm
+    // manda applications-system).
+    readonly property var systemApps: ["", "notify-send", "uwsm", "systemd", "shell", "quickshell", "sistema", "grabacion", "captura", "colorpicker"]
+    function _isSystem(appName: string, desktopEntry: string): bool {
+        return desktopEntry === "" && systemApps.indexOf(appName.trim().toLowerCase()) >= 0;
+    }
+    // Lo que se lee como app: "Sistema" si no dijo quién es (notify-send
+    // pelado da "notify-send").
+    function _appLabel(appName: string, system: bool): string {
+        const name = appName.trim();
+        return system && (name === "" || name === "notify-send") ? "Sistema" : name;
+    }
+    // Cuánto queda a la vista una tarjeta: lo que pidió la app o los
+    // segundos de la Configuración (Ajustes.notifSeconds); las críticas, el
+    // doble (Motion.notifCriticalFactor).
+    function holdMs(timeout: int, urgency: int): int {
+        if (timeout > 0)
+            return timeout;
+        return Services.Ajustes.notifSeconds * 1000 * (urgency === 2 ? Motion.notifCriticalFactor : 1);
+    }
+
     // Un nombre del tema, una ruta o una URL, a algo que Image pueda cargar.
     function _resolve(name: string): string {
         if (name === "")

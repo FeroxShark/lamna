@@ -1,16 +1,17 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell.Widgets
 import qs.motion
 import qs.theme
 import qs.ui
 import qs.notifs
 
-// Una notificación del historial en el panel (NotifPanel): el ícono de la
-// app (grande y centrado en el alto de la entrada, para saber de un vistazo
-// de dónde vino; Ferox 2026-10-08), la app con la hora relativa, el título, el cuerpo, los botones de las
-// acciones (mientras la notificación siga viva) y una cruz para descartarla.
-// Las sin leer llevan un punto del acento en el margen. Es un delegate del
+// Una notificación del historial en el panel (NotifPanel): el logo de la
+// app (NotifArt, como en la tarjeta: el ícono o el del sistema; grande y
+// centrado en el alto de la entrada, para saber de un vistazo de dónde
+// vino; Ferox 2026-10-08), la app con la hora relativa, el título, el
+// cuerpo, los botones de las acciones (mientras la notificación siga viva)
+// y una cruz para descartarla. Las sin leer llevan un punto del acento en
+// el margen. Es un delegate del
 // Repeater del panel sobre Notifs.history.
 //
 // `inView` lo decide el panel (no leídas o todo el historial). Entra con
@@ -31,6 +32,7 @@ Item {
     required property string summary
     required property string body
     required property string icon
+    required property bool system
     required property int urgency
     required property string actions
     required property bool hasDefault
@@ -51,7 +53,6 @@ Item {
     readonly property int pad: Theme.space.sm
     readonly property int art: Theme.space.xxl + Theme.space.sm
     readonly property real radius: Theme.innerRadius(Theme.radius.lg, Theme.space.sm)
-    readonly property bool hasArt: appIcon.status === Image.Ready
     // Se ve algo (entrando, a la vista o saliendo).
     readonly property bool showing: visual.visible
     readonly property bool animating: presence.running || presenceFade.running || ySpring.running
@@ -158,29 +159,22 @@ Item {
             // El texto y los botones, a la derecha del ícono.
             readonly property real textH: text.implicitHeight + (buttonRow.visible ? Theme.space.sm + buttonRow.height : 0)
 
-            implicitHeight: Math.max(entry.hasArt ? entry.art : 0, textH)
+            implicitHeight: Math.max(entry.art, textH)
 
-            IconImage {
-                id: appIcon
-
+            NotifArt {
                 y: Math.round((content.implicitHeight - entry.art) / 2)
-                implicitSize: entry.art
-                source: entry.icon
-                asynchronous: true
-                opacity: artFade.value
-                visible: opacity > 0
-            }
-            Spring {
-                id: artFade
-                token: Motion.snappy
-                to: entry.hasArt ? 1 : 0
-                fade: true
+                size: entry.art
+                radius: Theme.innerRadius(entry.radius, entry.pad)
+                icon: entry.icon
+                system: entry.system
+                critical: entry.critical
+                appName: entry.appName
             }
 
             Column {
                 id: text
 
-                x: entry.hasArt ? entry.art + entry.pad : 0
+                x: entry.art + entry.pad
                 // La cruz va arriba a la derecha, fuera de la columna.
                 width: parent.width - x - close.width
                 spacing: Theme.space.xs
