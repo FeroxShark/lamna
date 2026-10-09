@@ -20,7 +20,9 @@ import qs.notifs
 // marca nada como leído.
 //
 // Descartar en "sin leer" la deja leída (y la cierra); en el historial, la
-// saca. "Borrar todo", lo mismo con todas.
+// saca. "Borrar todo" (sin leer) descarta las no leídas, que quedan en el
+// historial (Ferox 2026-10-09: no tiene que vaciarlo); el historial se vacía
+// solo con "Vaciar historial", en su vista y con confirmación.
 //
 // Cierra con Esc, click afuera, otro click en la campanita, `notifs panel`
 // o al abrir el launcher, el apagado, el calendario o el selector. Irse con
@@ -84,7 +86,10 @@ Popup {
         listTarget = Math.max(0, y - rowGap);
         inViewCount = n;
     }
-    onShowAllChanged: Qt.callLater(root.relayout)
+    onShowAllChanged: {
+        confirmingClear = false;
+        Qt.callLater(root.relayout);
+    }
 
     function discard(key: int) {
         if (showAll)
@@ -92,18 +97,16 @@ Popup {
         else
             Notifs.dismiss(key);
     }
-    function clearAll() {
-        if (showAll)
-            Notifs.clearHistory();
-        else
-            Notifs.dismissUnread();
-    }
+    // "Vaciar historial" pide confirmación (como "Vaciar todo" del
+    // portapapeles); cambiar de vista, Esc o cerrar la sueltan.
+    property bool confirmingClear: false
 
     onOpenChanged: {
         if (open) {
             resetSoon.stop();
             forceActiveFocus();
         } else {
+            confirmingClear = false;
             resetSoon.restart();
         }
     }
@@ -127,7 +130,10 @@ Popup {
     Keys.onPressed: event => {
         if (event.key !== Qt.Key_Escape)
             return;
-        Notifs.hidePanel();
+        if (confirmingClear)
+            confirmingClear = false;
+        else
+            Notifs.hidePanel();
         event.accepted = true;
     }
 
@@ -162,8 +168,8 @@ Popup {
         width: root.panelW - root.padding * 2
         height: root.headerH + root.headerGap + listH.value
 
-        // Cabecera: el título, y a la derecha historial, no molestar y
-        // borrar todo.
+        // Cabecera: el título, y a la derecha borrar todo (o vaciar el
+        // historial), historial y no molestar.
         SwapText {
             x: Theme.space.sm
             y: Math.round((root.headerH - height) / 2)
@@ -172,37 +178,41 @@ Popup {
             text: root.showAll ? "Historial" : "Sin leer"
             font: Theme.type.label
         }
+        // Los botones y la pregunta de "Vaciar historial" ocupan el mismo
+        // lugar, en crossfade.
         Row {
             x: content.width - width
             height: root.headerH
             spacing: Theme.space.xs
+            opacity: 1 - confirmFade.value
+            visible: opacity > 0
+            enabled: !root.confirmingClear
 
-            Pressable {
-                id: clear
-
-                objectName: "notifs.panel.borrarTodo"
-                width: clearText.implicitWidth + Theme.space.md * 2
+            // "Borrar todo" (sin leer) y "Vaciar historial" (historial), en
+            // el mismo lugar: el ancho es el del más largo.
+            Item {
+                width: Math.max(clear.width, wipe.width)
                 height: Theme.hitTarget
-                radius: height / 2
-                padding: 0
-                enabled: root.inViewCount > 0
-                opacity: clearOn.value * (1 - Theme.mutedOpacity) + Theme.mutedOpacity
-                onClicked: root.clearAll()
 
-                Spring {
-                    id: clearOn
-                    token: Motion.snappy
-                    to: clear.enabled ? 1 : 0
-                    fade: true
+                TextChip {
+                    id: clear
+
+                    objectName: "notifs.panel.borrarTodo"
+                    anchors.right: parent.right
+                    label: "Borrar todo"
+                    shown: 1 - viewFade.value
+                    enabled: !root.showAll && Notifs.unread > 0
+                    onClicked: Notifs.dismissUnread()
                 }
-                Text {
-                    id: clearText
+                TextChip {
+                    id: wipe
 
-                    anchors.centerIn: parent
-                    text: "Borrar todo"
-                    font: Theme.type.label
-                    color: Theme.text
-                    renderType: Theme.textRenderType
+                    objectName: "notifs.panel.vaciar"
+                    anchors.right: parent.right
+                    label: "Vaciar historial"
+                    shown: viewFade.value
+                    enabled: root.showAll && Notifs.kept > 0
+                    onClicked: root.confirmingClear = true
                 }
             }
             IconButton {
@@ -217,6 +227,50 @@ Popup {
                 checked: Notifs.dnd
                 onClicked: Notifs.setDnd(!Notifs.dnd)
             }
+        }
+        Row {
+            x: content.width - width
+            height: root.headerH
+            spacing: Theme.space.xs
+            opacity: confirmFade.value
+            visible: opacity > 0
+            enabled: root.confirmingClear
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                rightPadding: Theme.space.xs
+                text: "¿Vaciar el historial?"
+                font: Theme.type.label
+                color: Theme.text
+                renderType: Theme.textRenderType
+            }
+            TextChip {
+                objectName: "notifs.panel.confirmar"
+                label: "Vaciar"
+                tone: Theme.critical
+                onClicked: {
+                    root.confirmingClear = false;
+                    Notifs.clearHistory();
+                }
+            }
+            TextChip {
+                objectName: "notifs.panel.cancelar"
+                label: "Cancelar"
+                tone: Theme.textMuted
+                onClicked: root.confirmingClear = false
+            }
+        }
+        Spring {
+            id: viewFade
+            token: Motion.snappy
+            to: root.showAll ? 1 : 0
+            fade: true
+        }
+        Spring {
+            id: confirmFade
+            token: root.confirmingClear ? Motion.snappy : Motion.snappyExit
+            to: root.confirmingClear ? 1 : 0
+            fade: true
         }
 
         Item {
@@ -297,6 +351,39 @@ Popup {
                     }
                 }
             }
+        }
+    }
+
+    // Un botón de texto: la pastilla de hover de Pressable con la etiqueta.
+    // `shown` lo cruza con otro en el mismo lugar.
+    component TextChip: Pressable {
+        id: chip
+
+        property string label
+        property color tone: Theme.text
+        property real shown: 1
+
+        width: chipText.implicitWidth + Theme.space.md * 2
+        height: Theme.hitTarget
+        radius: height / 2
+        padding: 0
+        opacity: shown * (chipOn.value * (1 - Theme.mutedOpacity) + Theme.mutedOpacity)
+        visible: opacity > 0
+
+        Spring {
+            id: chipOn
+            token: Motion.snappy
+            to: chip.enabled ? 1 : 0
+            fade: true
+        }
+        Text {
+            id: chipText
+
+            anchors.centerIn: parent
+            text: chip.label
+            font: Theme.type.label
+            color: chip.tone
+            renderType: Theme.textRenderType
         }
     }
 }
