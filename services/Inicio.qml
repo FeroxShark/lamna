@@ -48,6 +48,10 @@ Singleton {
     }
     property bool _again: false
 
+    // Las de cada target, en el orden del script.
+    readonly property var sessionUnits: units.filter(u => u.target === "graphical-session.target")
+    readonly property var userUnits: units.filter(u => u.target === "default.target")
+
     function find(unit: string): var {
         return units.find(u => u.unit === unit) ?? null;
     }
@@ -176,4 +180,7 @@ Singleton {
             }
         }
     }
+
+    // Se lee al arrancar, en otro proceso: abrir la Configuración no espera.
+    Component.onCompleted: refresh()
 }
