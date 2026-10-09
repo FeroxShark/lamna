@@ -225,7 +225,7 @@ Singleton {
             kind: "bool",
             def: true,
             label: "Vistazo al cambiar de workspace",
-            detail: "La rayita del principal sale a pastilla un momento al cambiar de workspace o de monitor"
+            detail: "La rayita del principal sale a pastilla un momento, también al cambiar de monitor"
         },
         {
             name: "volumeOsd",
@@ -257,7 +257,7 @@ Singleton {
             steps: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 60],
             unit: "s",
             label: "Duración de cada notificación",
-            detail: "Lo que queda a la vista si la app no pide otro tiempo; el mouse encima la pausa"
+            detail: "Si la app no pide otro tiempo; el mouse encima la pausa"
         },
         {
             name: "dndAtStart",
@@ -275,7 +275,7 @@ Singleton {
             steps: [0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 240],
             unit: "min",
             label: "Bloqueo automático",
-            detail: "Minutos sin actividad hasta bloquear (nunca suspende ni apaga pantallas)"
+            detail: "Sin actividad; nunca suspende ni apaga pantallas"
         }
     ]
     readonly property var generalNames: generalSpec.map(g => g.name)
