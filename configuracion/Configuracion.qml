@@ -45,7 +45,7 @@ Singleton {
             id: "barra",
             label: "Barra",
             icon: "toolbar",
-            detail: "Qué se ve en la pastilla y cómo se despliega, en los tres monitores."
+            detail: "Qué se ve en cada pastilla, en qué orden y cómo se despliega."
         },
         {
             id: "sistema",
