@@ -1,0 +1,10 @@
+module qs.configuracion
+singleton Configuracion 1.0 Configuracion.qml
+ConfiguracionIpc 1.0 ConfiguracionIpc.qml
+ConfiguracionWindow 1.0 ConfiguracionWindow.qml
+Fila 1.0 Fila.qml
+Interruptor 1.0 Interruptor.qml
+BotonTexto 1.0 BotonTexto.qml
+SeccionInicio 1.0 SeccionInicio.qml
+SeccionColores 1.0 SeccionColores.qml
+SeccionBarra 1.0 SeccionBarra.qml

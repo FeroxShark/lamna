@@ -1,0 +1,80 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.services as Services
+
+// IPC de la Configuración. Lo llama el bind de Super+I:
+//
+//     qs -p ~/Proyectos/shell ipc call configuracion toggle    en el monitor enfocado
+//     ./run.sh ipc call configuracion abrir | cerrar
+//     ./run.sh ipc call configuracion en DP-2                  abre en ese monitor
+//     ./run.sh ipc call configuracion seccion colores          inicio | colores | barra
+//     ./run.sh ipc call configuracion status
+//
+// Lo mismo que los clicks, para probar sin mouse:
+//
+//     ./run.sh ipc call configuracion inicio                   la lista, con su estado
+//     ./run.sh ipc call configuracion unidad prueba.service false
+//     ./run.sh ipc call configuracion acento "#8fb5f0"         "" = el por defecto
+//     ./run.sh ipc call configuracion pastilla bandeja false
+//     ./run.sh ipc call configuracion ajustes
+//     ./run.sh ipc call configuracion spam 10 3                10 toggles por segundo, 3 s
+Scope {
+    IpcHandler {
+        target: "configuracion"
+
+        function toggle(): string {
+            Configuracion.toggle("");
+            return Configuracion.describe();
+        }
+        function abrir(): string {
+            Configuracion.show("");
+            return Configuracion.describe();
+        }
+        function en(screen: string): string {
+            Configuracion.hide();
+            Configuracion.show(screen);
+            return Configuracion.describe();
+        }
+        function cerrar(): string {
+            Configuracion.hide();
+            return Configuracion.describe();
+        }
+        function seccion(name: string): string {
+            if (!Configuracion.go(name))
+                return `no hay sección ${name} (${Configuracion.sections.map(s => s.id).join(", ")})`;
+            return Configuracion.describe();
+        }
+        function status(): string {
+            return `${Configuracion.describe()}\n${Services.Inicio.describe()}\n${Services.Ajustes.describe()}`;
+        }
+        function inicio(): string {
+            return Services.Inicio.list();
+        }
+        function unidad(unit: string, on: bool): string {
+            Services.Inicio.setEnabled(unit, on);
+            return Services.Inicio.describe();
+        }
+        function releer(): string {
+            Services.Inicio.refresh();
+            return Services.Inicio.describe();
+        }
+        function acento(hex: string): string {
+            Services.Ajustes.setAccent(hex);
+            return Services.Ajustes.describe();
+        }
+        function pastilla(name: string, on: bool): string {
+            Services.Ajustes.setPill(name, on);
+            return Services.Ajustes.describe();
+        }
+        function ajustes(): string {
+            return Services.Ajustes.describe();
+        }
+        function spam(perSecond: real, seconds: real): string {
+            if (perSecond <= 0 || seconds <= 0)
+                return "uso: spam <cambios por segundo> <segundos>";
+            Configuracion.spamTest(perSecond, seconds);
+            return Configuracion.describe();
+        }
+    }
+}
