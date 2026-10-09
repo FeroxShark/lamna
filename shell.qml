@@ -27,6 +27,10 @@ ShellRoot {
     readonly property string chosenOutput: Services.Ajustes.mainOutput
     readonly property string mainOutput: chosenOutput !== "" && Quickshell.screens.some(s => s.name === chosenOutput) ? chosenOutput : (Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1")
     readonly property ShellScreen mainScreen: Quickshell.screens.find(s => s.name === mainOutput) ?? Quickshell.screens[0]
+    // Las notificaciones: en el principal, salvo que la Configuración
+    // (Comportamiento) elija otro monitor conectado.
+    readonly property string notifOutput: Services.Ajustes.notifOutput
+    readonly property ShellScreen notifScreen: Quickshell.screens.find(s => s.name === notifOutput) ?? mainScreen
 
     DebugOverlay {
         id: debugOverlay
@@ -110,9 +114,10 @@ ShellRoot {
 
     // Notificaciones (notifs/): el servidor de org.freedesktop.Notifications
     // vive en el singleton Notifs; las tarjetas, en una capa arriba a la
-    // derecha del principal, mapeada desde el arranque. IPC: ipc call notifs.
+    // derecha del principal (o del que diga la Configuración), mapeada desde
+    // el arranque. IPC: ipc call notifs.
     NotifsWindow {
-        screen: root.mainScreen
+        screen: root.notifScreen
         topGap: HyprlandGaps.top
         rightGap: HyprlandGaps.right
     }

@@ -15,8 +15,8 @@ import qs.theme
 // provisorio, hasta que salga del wallpaper). Las pastillas: cada pieza de
 // la pastilla A que se puede sacar; la hora y la fecha no (CLAUDE.md §4:
 // siempre visibles). Los comportamientos: lo que hace el shell y se puede
-// apagar (por ahora, Super asoma la pastilla). El monitor principal y la
-// barra de cada perfil (principal y laterales): orden, piezas, modo y
+// apagar (por ahora, Super asoma la pastilla). El monitor principal, el de
+// las notificaciones y la barra de cada perfil (principal y laterales): orden, piezas, modo y
 // repliegue. Y los de la sección Comportamiento (`generalSpec`): vistazo,
 // aviso de volumen, ruedita, hover, notificaciones, no molestar y autolock.
 Singleton {
@@ -77,9 +77,12 @@ Singleton {
     readonly property bool superPeek: behavior("superPeek")
 
     // El monitor principal (decidido 2026-10-09: se elige en la
-    // Configuración): el de la rayita, las notificaciones y lo que vive en
-    // uno solo. "" = el de SHELL_MAIN_OUTPUT (run.sh, HDMI-A-1).
+    // Configuración): el de la rayita y lo que vive en uno solo. "" = el de
+    // SHELL_MAIN_OUTPUT (run.sh, HDMI-A-1).
     property string mainOutput: ""
+    // Dónde salen las notificaciones (Ferox 2026-10-09: aparte del
+    // principal). "" = en el principal, lo siga a donde vaya.
+    property string notifOutput: ""
 
     // La barra por perfil (Ferox 2026-10-09): la pastilla del principal y la
     // de los laterales se configuran por separado. Cada perfil tiene el
@@ -206,6 +209,12 @@ Singleton {
     function setMainOutput(name: string): bool {
         lastError = "";
         mainOutput = name;
+        save();
+        return true;
+    }
+    function setNotifOutput(name: string): bool {
+        lastError = "";
+        notifOutput = name;
         save();
         return true;
     }
@@ -446,6 +455,7 @@ Singleton {
                     beh[n] = data.behaviors[n];
         behaviors = beh;
         mainOutput = typeof data.mainOutput === "string" ? data.mainOutput : "";
+        notifOutput = typeof data.notifOutput === "string" ? data.notifOutput : "";
         const bs = {};
         if (data.bars && typeof data.bars === "object")
             for (const p of barProfiles) {
@@ -476,7 +486,7 @@ Singleton {
         general = gen;
     }
     function save() {
-        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars }, null, 2) + "\n");
+        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars, notifOutput: notifOutput }, null, 2) + "\n");
     }
 
     Process {

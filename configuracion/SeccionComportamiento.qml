@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import qs.theme
 import qs.services as Services
 
@@ -7,7 +8,8 @@ import qs.services as Services
 // en tres tarjetas: la barra, las notificaciones y el bloqueo. Los de sí o
 // no van con un Interruptor (toda la fila es la zona de click); los números,
 // con un Stepper por los `steps` del ajuste. Todo se aplica en vivo y se
-// guarda en "comportamiento" de ajustes.json.
+// guarda en "comportamiento" de ajustes.json. En las notificaciones, además,
+// en qué monitor salen (Ajustes.notifOutput, aparte del principal).
 Flickable {
     id: root
 
@@ -93,6 +95,29 @@ Flickable {
                             atMax: !row.isBool && row.current >= Math.max(...row.spec.steps)
                             onStepped: dir => Services.Ajustes.stepSetting(row.modelData, dir)
                         }
+                    }
+                }
+
+                // En qué monitor salen (Ferox 2026-10-09: aparte del
+                // principal de la Barra); de entrada, siguen al principal.
+                Fila {
+                    readonly property string chosen: Services.Ajustes.notifOutput
+                    readonly property bool connected: Quickshell.screens.some(s => s.name === chosen)
+                    readonly property string mainName: Services.Ajustes.mainOutput !== "" && Quickshell.screens.some(s => s.name === Services.Ajustes.mainOutput) ? Services.Ajustes.mainOutput : (Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1")
+
+                    visible: card.modelData.title === "Notificaciones"
+                    width: column.width
+                    divider: true
+                    symbol: "desktop_windows"
+                    name: "Notificaciones en"
+                    detail: chosen === "" ? `Siguen al principal: ${mainName}` : connected ? chosen : `${chosen} no está conectado: van al principal`
+
+                    Opciones {
+                        objectName: "comportamiento.notifOutput"
+                        options: [""].concat(Quickshell.screens.map(s => s.name))
+                        labels: ({ "": "El principal" })
+                        current: Services.Ajustes.notifOutput
+                        onPicked: name => Services.Ajustes.setNotifOutput(name)
                     }
                 }
             }
