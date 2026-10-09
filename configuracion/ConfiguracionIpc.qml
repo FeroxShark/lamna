@@ -9,6 +9,7 @@ import qs.services as Services
 //     ./run.sh ipc call configuracion abrir | cerrar
 //     ./run.sh ipc call configuracion en DP-2                  abre en ese monitor
 //     ./run.sh ipc call configuracion seccion colores          inicio | colores | barra | comportamiento | sistema
+//     ./run.sh ipc call configuracion perfil laterales          la pastilla que se edita en Barra
 //     ./run.sh ipc call configuracion status
 //
 // Lo mismo que los clicks, para probar sin mouse:
@@ -47,6 +48,13 @@ Scope {
         function seccion(name: string): string {
             if (!Configuracion.go(name))
                 return `no hay sección ${name} (${Configuracion.sections.map(s => s.id).join(", ")})`;
+            return Configuracion.describe();
+        }
+        // La pastilla que se edita en Barra: principal o laterales.
+        function perfil(name: string): string {
+            if (Services.Ajustes.barProfiles.indexOf(name) < 0)
+                return `no hay perfil ${name} (${Services.Ajustes.barProfiles.join(", ")})`;
+            Configuracion.barProfile = name;
             return Configuracion.describe();
         }
         function status(): string {

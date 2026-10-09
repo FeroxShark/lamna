@@ -27,6 +27,9 @@ Singleton {
     // la salida se vea ahí.
     property string screenName: ""
     property string section: sections[0].id
+    // La pastilla que se edita en Barra ("principal" o "laterales"): una
+    // para todas las ventanas, así abrir en otro monitor sigue en la misma.
+    property string barProfile: "principal"
 
     readonly property var sections: [
         {
@@ -154,7 +157,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `configuracion=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} seccion=${section} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} eligiendoAcento=${pickingAccent}`;
+        return `configuracion=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} seccion=${section} perfil=${barProfile} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} eligiendoAcento=${pickingAccent}`;
     }
 
     property Timer spammer: Timer {

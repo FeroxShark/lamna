@@ -6,9 +6,11 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// "Barra": arriba qué pastilla se edita (la del monitor principal o la de
-// los laterales, Ferox 2026-10-09: cada una con lo suyo) y un esquema de
-// ella, con la hora en el centro y cada pieza en su lugar (al prenderla,
+// "Barra": arriba qué pastilla se edita, en dos pestañas con sus monitores
+// (la del principal o las de los laterales, Ferox 2026-10-09: cada una con
+// lo suyo; Configuracion.barProfile) y el botón de copiar las piezas y el
+// orden del principal a las laterales; después la vista previa de esa
+// pastilla, con la hora en el centro y cada pieza en su lugar (al prenderla,
 // apagarla o moverla, se corre con `snappy`; la fila con el mouse encima se
 // marca en el esquema). Debajo las piezas en su orden, de izquierda a
 // derecha, con flechas para moverlas (la hora no se mueve: es el ancla, va
@@ -50,8 +52,16 @@ Flickable {
             nada: "Se va; el mouse arriba la trae"
         })
 
-    // La pastilla que se edita.
-    property string profile: "principal"
+    // La pastilla que se edita (la misma en todas las ventanas).
+    readonly property string profile: Configuracion.barProfile
+    readonly property bool lateral: profile === "laterales"
+    readonly property var laterals: Services.Ajustes.lateralScreenNames
+    // Los monitores de cada perfil, para las pestañas y la vista previa.
+    function screensOf(p: string): string {
+        if (p === "principal")
+            return Services.Ajustes.mainScreenName;
+        return laterals.length > 0 ? laterals.join(" · ") : "Ninguno conectado";
+    }
     readonly property var order: Services.Ajustes.barOrder(profile)
     // La fila con el mouse encima: su pieza se marca en el esquema.
     property string hoveredPiece: ""
@@ -108,19 +118,38 @@ Flickable {
 
         // --- Qué pastilla ------------------------------------------------
 
-        Opciones {
-            anchors.horizontalCenter: parent.horizontalCenter
-            objectName: "barra.perfil"
-            options: Services.Ajustes.barProfiles
-            labels: Services.Ajustes.barProfileLabels
-            current: root.profile
-            onPicked: name => root.profile = name
+        Tarjeta {
+            width: column.width
+            title: "Qué pastilla editás"
+            note: "Cada una con sus piezas, su orden y su forma"
+            inset: Theme.space.xs
+
+            Pestanas {
+                width: parent.width
+            }
+            Fila {
+                width: parent.width
+                divider: true
+                symbol: "content_copy"
+                name: root.lateral ? "Copiar del principal" : "Copiar a las laterales"
+                detail: root.laterals.length === 0 ? "No hay otros monitores conectados" : root.lateral ? "Las piezas y el orden de la principal; la forma queda" : "Que las laterales tengan estas piezas y este orden"
+
+                BotonTexto {
+                    objectName: "barra.copiar"
+                    symbol: "content_copy"
+                    label: "Copiar"
+                    enabled: root.laterals.length > 0
+                    onClicked: Services.Ajustes.copyBar("principal", "laterales")
+                }
+            }
         }
 
         // --- El esquema -------------------------------------------------
 
         Tarjeta {
             width: column.width
+            title: root.lateral ? "Vista previa · Laterales" : "Vista previa · Principal"
+            note: root.screensOf(root.profile)
             inset: Theme.space.lg
 
             Item {
@@ -462,6 +491,88 @@ Flickable {
                 size: Theme.space.lg + Theme.space.xs
                 color: pz.piece === "campanita" ? Theme.accent : Theme.text
                 visible: pz.piece !== "workspaces" && pz.piece !== "reloj"
+            }
+        }
+    }
+
+    // Las pestañas de los perfiles: el nombre y sus monitores; la elegida,
+    // llena del acento, que viaja de una a otra con `snappy`.
+    component Pestanas: Item {
+        id: tabs
+
+        readonly property var names: Services.Ajustes.barProfiles
+        readonly property real tabW: width / Math.max(1, names.length)
+
+        height: Theme.hitTarget * 2
+
+        Spring {
+            id: tabX
+            token: Motion.snappy
+            to: Math.max(0, tabs.names.indexOf(root.profile)) * tabs.tabW
+        }
+        Rectangle {
+            x: tabX.value
+            width: tabs.tabW
+            height: tabs.height
+            radius: Theme.radius.md - Theme.space.xs
+            color: Theme.accent
+        }
+
+        Repeater {
+            model: tabs.names
+
+            Pressable {
+                id: tab
+
+                required property string modelData
+                required property int index
+                readonly property bool selected: root.profile === modelData
+
+                Spring {
+                    id: sel
+                    token: Motion.snappy
+                    to: tab.selected ? 1 : 0
+                    fade: true
+                }
+
+                objectName: `barra.perfil.${modelData}`
+                x: index * tabs.tabW
+                width: tabs.tabW
+                height: tabs.height
+                radius: Theme.radius.md - Theme.space.xs
+                padding: 0
+                onClicked: Configuracion.barProfile = modelData
+
+                Column {
+                    anchors.centerIn: parent
+                    spacing: Theme.space.xs / 2
+
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: Theme.space.sm
+
+                        Simbolo {
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: tab.modelData === "principal" ? "desktop_windows" : "view_week"
+                            size: Theme.space.lg + Theme.space.xs
+                            color: Theme.mix(Theme.text, Theme.accentText, sel.value)
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Services.Ajustes.barProfileLabels[tab.modelData] ?? tab.modelData
+                            font: Theme.type.label
+                            color: Theme.mix(Theme.text, Theme.accentText, sel.value)
+                            renderType: Theme.textRenderType
+                        }
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: root.screensOf(tab.modelData)
+                        font: Theme.type.caption
+                        color: Theme.mix(Theme.textMuted, Theme.accentText, sel.value)
+                        renderType: Theme.textRenderType
+                    }
+                }
             }
         }
     }
