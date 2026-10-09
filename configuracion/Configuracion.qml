@@ -81,6 +81,8 @@ Singleton {
         if (open)
             return;
         screenName = screen || focusedOutput();
+        // Un error de la vez anterior no queda colgado al volver.
+        Services.Inicio.lastError = "";
         opens += 1;
         open = true;
     }
