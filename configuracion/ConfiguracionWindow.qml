@@ -35,22 +35,26 @@ PanelWindow {
     readonly property bool on: Configuracion.open && here
 
     readonly property int pad: Theme.space.lg
-    readonly property int panelW: Theme.space.xxl * 24
-    readonly property int panelH: Theme.space.xxl * 17
-    readonly property int sideW: Theme.space.xxl * 6
-    readonly property int navH: Theme.hitTarget + Theme.space.sm
+    readonly property int panelW: Theme.space.xxl * 26
+    readonly property int panelH: Theme.space.xxl * 19
+    readonly property int sideW: Theme.space.xxl * 7
+    readonly property int navH: Theme.hitTarget + Theme.space.md
+    readonly property int navGap: Theme.space.xs
     readonly property real navRadius: Theme.innerRadius(Theme.radius.xl, win.pad)
+    readonly property string user: Services.Sistema.info.equipo?.usuario || Quickshell.env("USER") || ""
 
     Spring {
         id: reveal
         objectName: "configuracion.reveal"
         token: win.on ? Motion.smooth : Motion.smoothExit
         to: win.on ? 1 : 0
-        // Ya abierta, se relee lo que arranca con la sesión (en otro
-        // proceso): nada de trabajo en la entrada.
+        // Ya abierta, se relee lo que arranca con la sesión y la ficha del
+        // equipo (en otro proceso): nada de trabajo en la entrada.
         onSettled: {
-            if (win.on)
+            if (win.on) {
                 Services.Inicio.refresh();
+                Services.Sistema.refresh();
+            }
         }
     }
     readonly property real shown: Math.max(0, Math.min(1, reveal.value))
@@ -63,7 +67,7 @@ PanelWindow {
     Spring {
         id: navY
         token: Motion.snappy
-        to: Configuracion.sectionIndex * win.navH
+        to: Configuracion.sectionIndex * (win.navH + win.navGap)
     }
 
     Binding {
@@ -160,29 +164,74 @@ PanelWindow {
             width: win.sideW
             height: parent.height - win.pad * 2
 
-            Text {
-                id: title
+            // Quién: la inicial en un círculo del acento, el usuario y el
+            // equipo (Services.Sistema).
+            Row {
+                id: who
 
-                x: Theme.space.md
-                text: "Configuración"
-                font: Theme.type.title
-                color: Theme.text
-                renderType: Theme.textRenderType
+                x: Theme.space.sm
+                spacing: Theme.space.md
+
+                Rectangle {
+                    width: Theme.hitTarget + Theme.space.sm
+                    height: width
+                    radius: width / 2
+                    color: Theme.accent
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: win.user.charAt(0).toUpperCase()
+                        font: Theme.type.title
+                        color: Theme.accentText
+                        renderType: Theme.textRenderType
+                    }
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.space.xs / 2
+
+                    Text {
+                        text: win.user.charAt(0).toUpperCase() + win.user.slice(1)
+                        font: Theme.type.body
+                        color: Theme.text
+                        renderType: Theme.textRenderType
+                    }
+                    Text {
+                        text: Services.Sistema.info.equipo?.nombre ?? "Configuración"
+                        font: Theme.type.caption
+                        color: Theme.textMuted
+                        renderType: Theme.textRenderType
+                    }
+                }
             }
 
             Item {
                 id: nav
 
-                y: title.height + Theme.space.lg
+                y: who.height + Theme.space.xl
                 width: parent.width
-                height: Configuracion.sections.length * win.navH
+                height: Configuracion.sections.length * (win.navH + win.navGap)
 
-                Rectangle {
+                // La selección: el acento translúcido y una rayita llena a
+                // la izquierda, que viajan juntas con `snappy`.
+                Item {
                     y: navY.running ? navY.value : Math.round(navY.value)
                     width: parent.width
                     height: win.navH
-                    radius: win.navRadius
-                    color: Theme.hoverTint
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: win.navRadius
+                        color: Theme.activeFill
+                    }
+                    Rectangle {
+                        x: Theme.space.xs
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Theme.space.xs - 1
+                        height: Theme.space.lg
+                        radius: width / 2
+                        color: Theme.accent
+                    }
                 }
 
                 Repeater {
@@ -196,7 +245,7 @@ PanelWindow {
                         readonly property bool active: Configuracion.section === modelData.id
 
                         objectName: `configuracion.${modelData.id}`
-                        y: index * win.navH
+                        y: index * (win.navH + win.navGap)
                         width: nav.width
                         height: win.navH
                         radius: win.navRadius
@@ -204,19 +253,20 @@ PanelWindow {
                         onClicked: Configuracion.go(item.modelData.id)
 
                         Row {
-                            x: Theme.space.md
+                            x: Theme.space.lg
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Theme.space.md
 
-                            Icon {
+                            Simbolo {
                                 anchors.verticalCenter: parent.verticalCenter
                                 name: item.modelData.icon
-                                color: item.active ? Theme.text : Theme.textMuted
+                                filled: item.active
+                                color: item.active ? Theme.accent : Theme.textMuted
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: item.modelData.label
-                                font: Theme.type.label
+                                font: Theme.type.body
                                 color: item.active ? Theme.text : Theme.textMuted
                                 renderType: Theme.textRenderType
                             }
@@ -224,6 +274,24 @@ PanelWindow {
                     }
                 }
             }
+
+            Text {
+                x: Theme.space.sm
+                anchors.bottom: parent.bottom
+                text: "↑ ↓ secciones · Esc cierra"
+                font: Theme.type.caption
+                color: Theme.textDisabled
+                renderType: Theme.textRenderType
+            }
+        }
+
+        // Entre la barra lateral y la sección.
+        Rectangle {
+            x: side.x + side.width + win.pad
+            y: win.pad
+            width: 1
+            height: parent.height - win.pad * 2
+            color: Theme.divider
         }
 
         // --- La sección elegida -------------------------------------------
@@ -259,7 +327,14 @@ PanelWindow {
                     section: "barra"
 
                     SeccionBarra {
-                        width: parent.width
+                        anchors.fill: parent
+                    }
+                }
+                Pagina {
+                    section: "sistema"
+
+                    SeccionSistema {
+                        anchors.fill: parent
                     }
                 }
             }
@@ -288,29 +363,50 @@ PanelWindow {
             fade: true
         }
 
-        Text {
-            id: heading
+        // El encabezado: el símbolo de la sección en una baldosa del
+        // acento, el título y qué hay acá.
+        Rectangle {
+            id: badge
 
-            text: page.info?.label ?? ""
-            font: Theme.type.title
-            color: Theme.text
-            renderType: Theme.textRenderType
+            width: Theme.hitTarget + Theme.space.md
+            height: width
+            radius: Theme.radius.md
+            color: Theme.activeFill
+
+            Simbolo {
+                anchors.centerIn: parent
+                name: page.info?.icon ?? ""
+                size: Theme.space.xl
+                filled: true
+                color: Theme.accent
+            }
         }
-        Text {
-            id: lead
+        Column {
+            anchors.left: badge.right
+            anchors.leftMargin: Theme.space.md
+            anchors.right: parent.right
+            anchors.verticalCenter: badge.verticalCenter
+            spacing: Theme.space.xs / 2
 
-            y: heading.height + Theme.space.xs
-            width: parent.width
-            text: page.info?.detail ?? ""
-            font: Theme.type.caption
-            color: Theme.textMuted
-            renderType: Theme.textRenderType
-            wrapMode: Text.Wrap
+            Text {
+                text: page.info?.label ?? ""
+                font: Theme.type.title
+                color: Theme.text
+                renderType: Theme.textRenderType
+            }
+            Text {
+                width: parent.width
+                text: page.info?.detail ?? ""
+                font: Theme.type.caption
+                color: Theme.textMuted
+                renderType: Theme.textRenderType
+                elide: Text.ElideRight
+            }
         }
         Item {
             id: slot
 
-            y: lead.y + lead.height + Theme.space.lg
+            y: badge.height + Theme.space.xl
             width: parent.width
             height: parent.height - y
         }

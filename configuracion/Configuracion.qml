@@ -16,8 +16,8 @@ import qs.services as Services
 //     Configuracion.pickAccent()      cierra, elige el acento de la pantalla
 //                                     (hyprpicker) y vuelve a abrir
 //
-// Las secciones están en `sections`: una nueva es una entrada acá y su
-// vista en ConfiguracionWindow. Lo que se elige lo guardan los servicios
+// Las secciones están en `sections` (`icon`: un nombre de Material
+// Symbols): una nueva es una entrada acá y su vista en ConfiguracionWindow. Lo que se elige lo guardan los servicios
 // (Services.Ajustes, Services.Inicio): la vista no corre comandos.
 Singleton {
     id: root
@@ -32,7 +32,7 @@ Singleton {
         {
             id: "inicio",
             label: "Apps de inicio",
-            icon: "startup",
+            icon: "rocket_launch",
             detail: "Lo que arranca con la sesión. Los cambios valen desde el próximo inicio."
         },
         {
@@ -44,8 +44,14 @@ Singleton {
         {
             id: "barra",
             label: "Barra",
-            icon: "barra",
-            detail: "Qué se ve en la pastilla. La hora y la fecha están siempre."
+            icon: "toolbar",
+            detail: "Qué se ve en la pastilla y cómo se despliega, en los tres monitores."
+        },
+        {
+            id: "sistema",
+            label: "Sistema",
+            icon: "info",
+            detail: "Este equipo, como lo ve el shell. Solo lectura."
         }
     ]
     readonly property int sectionIndex: Math.max(0, sections.findIndex(s => s.id === section))
