@@ -8,6 +8,9 @@ import Quickshell.Io
 //
 //     ColorPicker.pick()          lanza hyprpicker; al elegir, copia y avisa
 //     ColorPicker.notify("#hex")  solo el aviso (para probar sin elegir)
+//     ColorPicker.pickQuiet()     lanza hyprpicker sin copiar ni avisar: el
+//                                 color sale solo por `picked` (el acento de
+//                                 la Configuración)
 //
 // `hyprpicker -a -f hex` congela la pantalla, deja elegir un píxel, copia el
 // hex al portapapeles (él mismo llama a wl-copy) y lo imprime. Todo corre en
@@ -23,6 +26,11 @@ Singleton {
     property string lastColor: ""
     property string lastError: ""
     property int picks: 0
+    // La elección en curso no copia ni avisa.
+    property bool quiet: false
+
+    // Cada color elegido, copiado o no.
+    signal picked(string hex)
 
     readonly property string tmpDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/shell-colorpicker"
 
@@ -30,6 +38,15 @@ Singleton {
         if (picker.running)
             return false;
         lastError = "";
+        quiet = false;
+        picker.running = true;
+        return true;
+    }
+    function pickQuiet(): bool {
+        if (picker.running)
+            return false;
+        lastError = "";
+        quiet = true;
         picker.running = true;
         return true;
     }
@@ -58,7 +75,7 @@ Singleton {
     Process {
         id: picker
 
-        command: ["hyprpicker", "-a", "-f", "hex", "-q"]
+        command: root.quiet ? ["hyprpicker", "-f", "hex", "-q"] : ["hyprpicker", "-a", "-f", "hex", "-q"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const hex = text.trim().split("\n").pop() ?? "";
@@ -66,7 +83,9 @@ Singleton {
                     return;
                 root.lastColor = hex.toUpperCase();
                 root.picks++;
-                root.notify(hex);
+                if (!root.quiet)
+                    root.notify(hex);
+                root.picked(root.lastColor);
             }
         }
         onExited: code => {
