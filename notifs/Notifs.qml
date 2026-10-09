@@ -311,8 +311,9 @@ Singleton {
     }
     // El ícono de la app: app_icon (nombre del tema, ruta o URL), el de su
     // .desktop (el hint desktop-entry, o el que DesktopEntries le adivina al
-    // nombre de la app) o el del tema con el nombre de la app en minúsculas.
-    // "" si nada se encuentra (la vista dibuja la baldosa con la inicial).
+    // nombre de la app), el del tema con el nombre de la app normalizado
+    // (_nameVariants) y por último el de iconAliases. "" si nada se
+    // encuentra (la vista dibuja la baldosa con la inicial).
     function _iconOf(n: Notification): string {
         return _appIcon(n.appIcon || "", n.desktopEntry || "", n.appName || "");
     }
@@ -323,7 +324,13 @@ Singleton {
             if (entry)
                 tries.push(entry.icon);
         }
-        tries.push(desktopEntry, appName.toLowerCase());
+        tries.push(desktopEntry);
+        const variants = _nameVariants(appName);
+        for (const v of variants)
+            tries.push(v);
+        for (const v of variants)
+            for (const alias of iconAliases[v] ?? [])
+                tries.push(alias);
         for (const name of tries) {
             const path = _resolve(name || "");
             if (path !== "")
@@ -331,6 +338,29 @@ Singleton {
         }
         return "";
     }
+    // El nombre de la app como nombre de ícono: en minúsculas, con guiones
+    // en vez de espacios, junto y la primera palabra ("CachyOS Update" →
+    // cachyos update, cachyos-update, cachyosupdate, cachyos).
+    function _nameVariants(appName: string): var {
+        const lower = appName.trim().toLowerCase();
+        if (lower === "")
+            return [];
+        const words = lower.split(/[\s_]+/);
+        const out = [];
+        for (const v of [lower, words.join("-"), words.join(""), words[0]])
+            if (out.indexOf(v) < 0)
+                out.push(v);
+        return out;
+    }
+    // Apps que no mandan un ícono que el tema tenga, por nombre normalizado:
+    // nombres del tema o rutas, en orden. El aviso de reinicio de CachyOS
+    // (cachyos-hooks) llega como "CachyOS Update" con system-reboot, que
+    // Adwaita no tiene.
+    readonly property var iconAliases: ({
+            "cachyos": ["distributor-logo-cachyos", "/usr/share/icons/cachyos.svg", "cachyos-pi"],
+            "arch": ["distributor-logo-archlinux", "archlinux-logo"],
+            "archlinux": ["distributor-logo-archlinux", "archlinux-logo"]
+        })
     // Del sistema: sin app (notify-send pelado), uwsm, systemd o el propio
     // shell. Van con el logo del sistema en vez del ícono que manden (uwsm
     // manda applications-system).
