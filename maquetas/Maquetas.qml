@@ -325,17 +325,45 @@ Scope {
     IpcHandler {
         target: "barra"
 
-        // Cambia el modo en vivo: flotante o muesca.
+        // Cambia el modo del principal en vivo: flotante, reservada o muesca.
         function modo(name: string): string {
             if (!Barra.set(name))
                 return `uso: modo <${Barra.modes.join("|")}>  (actual: ${Barra.mode})`;
             return root.describeBarra();
         }
-        // A qué se repliega la pastilla cubierta: compacta o rayita.
+        // A qué se repliega la pastilla cubierta: rayita, compacta o nada.
         function repliegue(name: string): string {
             if (!Barra.setCollapse(name))
                 return `uso: repliegue <${Barra.collapseModes.join("|")}>  (actual: ${Barra.collapseMode})`;
             return root.describeBarra();
+        }
+        // Lo mismo para un perfil (principal o laterales): `modo`,
+        // `repliegue` o `reiniciar` (vuelve a lo de siempre; el valor no
+        // importa).
+        function perfil(profile: string, key: string, value: string): string {
+            const A = Services.Ajustes;
+            const ok = key === "modo" ? A.setBarMode(profile, value) : key === "repliegue" ? A.setBarCollapse(profile, value) : key === "reiniciar" ? A.resetBar(profile) : false;
+            if (!ok)
+                return `uso: perfil <${A.barProfiles.join("|")}> <modo ${A.barModes.join("|")}|repliegue ${A.barCollapses.join("|")}|reiniciar -> ${A.lastError}`;
+            return `${A.describeBars()}\n${root.describeBarra()}`;
+        }
+        // Prende o apaga una pieza en un perfil.
+        function pieza(profile: string, name: string, on: bool): string {
+            if (!Services.Ajustes.setBarPiece(profile, name, on))
+                return Services.Ajustes.lastError;
+            return Services.Ajustes.describeBars();
+        }
+        // Mueve una pieza de un perfil (-1 a la izquierda, 1 a la derecha;
+        // la hora no se mueve).
+        function mover(profile: string, name: string, delta: int): string {
+            if (!Services.Ajustes.moveBarPiece(profile, name, delta))
+                return Services.Ajustes.lastError;
+            return Services.Ajustes.describeBars();
+        }
+        // El monitor principal ("" = el de SHELL_MAIN_OUTPUT).
+        function principal(name: string): string {
+            Services.Ajustes.setMainOutput(name === "-" ? "" : name);
+            return Services.Ajustes.describeBars();
         }
         // Fuerza que "una ventana cruza la pastilla" (si, no o auto).
         function cubierta(name: string): string {
