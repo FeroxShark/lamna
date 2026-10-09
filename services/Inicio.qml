@@ -24,7 +24,8 @@ Singleton {
     id: root
 
     // Cada una: { unit, nombre, detalle, descripcion, target, estado,
-    // habilitada, activa, protegida }, y en las tres: grupo (apps o
+    // habilitada, activa, protegida, tambien (de dónde más arranca la
+    // misma app, si arranca de dos lados) }, y en las tres: grupo (apps o
     // sistema), icono (ruta en disco o ""), simbolo (Material Symbols, el
     // respaldo sin ícono).
     property var units: []

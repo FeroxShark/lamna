@@ -83,8 +83,10 @@ Flickable {
         symbol: entry?.simbolo ?? ""
         running: entry?.activa ?? false
         detail: {
+            // Una app con unit que además arranca desde hyprland.lua o XDG
+            // (inicio.py, `tambien`): apagar la unit no la saca de ahí.
             if (tipo === "unit")
-                return [entry?.detalle ?? "", unit].filter(t => t !== "").join(" · ");
+                return [entry?.detalle ?? "", unit, ...(entry?.tambien ?? []).map(w => `también en ${w}`)].filter(t => t !== "").join(" · ");
             if (tipo === "hyprland")
                 return `hyprland.lua · ${entry?.comando ?? ""}`;
             return [entry?.detalle ?? "", `autostart · ${entry?.archivo ?? ""}`].filter(t => t !== "").join(" · ");

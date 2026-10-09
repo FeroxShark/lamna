@@ -16,11 +16,31 @@ Tres listas:
   /etc/xdg/autostart), que systemd convierte en app-*@autostart.service. Solo
   lectura.
 
-Cada entrada sale además con su grupo ("apps" si es una aplicación con su
-.desktop visible, como Spotify o Handy; "sistema" si es un servicio del
-escritorio), su ícono ya resuelto en disco ("icono", ruta o "") y un
-Material Symbol de respaldo ("simbolo"). El ícono se busca acá, en otro
+Cada entrada sale además con su grupo, su ícono ya resuelto en disco
+("icono", ruta o "") y un Material Symbol de respaldo ("simbolo"). El ícono se busca acá, en otro
 proceso: en el hilo de UI cada búsqueda en el tema cuesta milisegundos.
+
+El grupo ("apps" o "sistema"), con esta regla y en este orden:
+
+1. Una unit de APP_UNITS es "apps" siempre, con el nombre y el ícono del
+   .desktop que dice la tabla (aunque el .desktop no esté: sale con el
+   símbolo de respaldo). Son las apps que se pasaron de hyprland.lua y XDG
+   a units de usuario (2026-10-09).
+2. Una unit `app-<id>.service` (la convención de uwsm) cuyo <id> es un
+   .desktop instalado (sin distinguir mayúsculas) es "apps", con su nombre.
+3. Cualquier entrada cuyo nombre (unit o archivo de XDG) o programa
+   (ExecStart, el comando de hyprland.lua) coincide con un .desktop visible
+   es "apps" (Handy). Los de XDG, solo por el nombre del archivo.
+4. El resto es "sistema": el shell, widgets, audio, daemons.
+
+Si una app tiene unit y además arranca desde hyprland.lua o XDG (la mudanza
+a medias), sale una sola vez, la unit, con "tambien" diciendo de dónde más
+arranca: apagar la unit no la saca de ahí.
+
+Una unit sin archivo (un symlink de .wants roto) no sale: no hay qué
+prender. Una con archivo que systemd todavía no cargó (falta un
+daemon-reload) sí sale, deshabilitada: `systemctl --user enable` la encuentra
+igual por la ruta.
 
 Lo de hyprland.lua incluye los archivos que carga con dofile (Fatal Lyrics
 pone su autostart en ~/cartelitos/packaging/hyprland.lua).
@@ -41,6 +61,15 @@ TARGETS = ("graphical-session.target", "default.target")
 # El shell no se puede apagar desde el shell: sin él no hay cómo volver a
 # prenderlo desde acá.
 PROTECTED = {"shell.service"}
+# Units de apps → el id de su .desktop (regla 1 del grupo). Las que arrancaban
+# desde hyprland.lua o XDG y pasaron a units de usuario (2026-10-09): las de
+# los dotfiles (app-*.service) y la de cartelitos (Fatal Lyrics).
+APP_UNITS = {
+    "app-spotify.service": "spotify",
+    "app-telegram.service": "org.telegram.desktop",
+    "app-vesktop.service": "vesktop",
+    "fatal-lyrics.service": "fatal",
+}
 
 
 def user_dir() -> str:
@@ -48,6 +77,15 @@ def user_dir() -> str:
         return sys.argv[1]
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
     return os.path.join(base, "systemd", "user")
+
+
+def unit_dirs() -> list[str]:
+    """Donde se buscan units: la de config (la de los .wants) y, sin carpeta
+    pasada, ~/.local/share/systemd/user (donde un `make install` deja las
+    suyas). Siempre de usuario."""
+    if len(sys.argv) > 1 and sys.argv[1]:
+        return [sys.argv[1]]
+    return [user_dir(), os.path.join(DATA_HOME, "systemd", "user")]
 
 
 def lua_path() -> str:
@@ -235,37 +273,42 @@ def symbol_for(text: str, app: bool) -> str:
     return "apps" if app else "settings"
 
 
-def decorate(entry: dict, app: dict | None, text: str):
-    """Grupo, ícono (nombre, se resuelve a ruta al final) y símbolo."""
-    is_app = bool(app and app["visible"])
+def decorate(entry: dict, app: dict | None, text: str, forced: bool = False):
+    """Grupo, ícono (nombre, se resuelve a ruta al final) y símbolo.
+    `forced`: es app aunque el .desktop no esté o no se vea (reglas 1 y 2)."""
+    is_app = forced or bool(app and app["visible"])
     entry["grupo"] = "apps" if is_app else "sistema"
     entry["icono"] = (app or {}).get("icono", "") or entry.get("icono", "")
-    if is_app and app["nombre"]:
+    if is_app and app and app["nombre"]:
         entry["app"] = app["nombre"]
     entry["simbolo"] = symbol_for(text, is_app)
+    entry["_app"] = app if is_app else None
 
 
 def units() -> list[dict]:
     d = user_dir()
     found: dict[str, str] = {}
-    try:
-        names = sorted(os.listdir(d))
-    except OSError:
-        names = []
-    for name in names:
-        if not name.endswith(".service") or "@" in name:
-            continue
-        path = os.path.join(d, name)
-        if not os.path.isfile(path):
-            continue
-        for t in wanted_by(path):
-            if t in TARGETS:
-                found.setdefault(name, t)
+    for ud in unit_dirs():
+        try:
+            names = sorted(os.listdir(ud))
+        except OSError:
+            names = []
+        for name in names:
+            if not name.endswith(".service") or "@" in name:
+                continue
+            path = os.path.join(ud, name)
+            if not os.path.isfile(path):
+                continue
+            for t in wanted_by(path):
+                if t in TARGETS:
+                    found.setdefault(name, t)
     # Las que están colgadas de los targets sin declararlo en su archivo.
     for t in TARGETS:
         try:
-            for name in os.listdir(os.path.join(d, t + ".wants")):
-                if name.endswith(".service") and "@" not in name:
+            wants = os.path.join(d, t + ".wants")
+            for name in os.listdir(wants):
+                # exists sigue el symlink: uno roto no cuenta.
+                if name.endswith(".service") and "@" not in name and os.path.exists(os.path.join(wants, name)):
                     found.setdefault(name, t)
         except OSError:
             pass
@@ -476,7 +519,20 @@ def main() -> dict:
     us, hs, xs = units(), hyprland(), xdg()
     for u in us:
         stem = u["unit"].rsplit(".", 1)[0]
-        decorate(u, match_app(apps, [stem], [u.pop("_exec"), stem]), " ".join((u["unit"], u["descripcion"])))
+        text = " ".join((u["unit"], u["descripcion"]))
+        exe = u.pop("_exec")
+        # Reglas 1 y 2: la tabla, o app-<id>.service con <id> instalado.
+        named = APP_UNITS.get(u["unit"]) or (stem[len("app-"):] if stem.startswith("app-") else "")
+        app = apps["id"].get(named.lower()) if named else None
+        if u["unit"] in APP_UNITS or app:
+            decorate(u, app, text, forced=True)
+            if app and app["nombre"]:
+                # El nombre de la app; lo de Description queda de detalle.
+                if u["detalle"] == "" and u["nombre"] != app["nombre"]:
+                    u["detalle"] = u["nombre"]
+                u["nombre"] = app["nombre"]
+        else:
+            decorate(u, match_app(apps, [stem], [exe, stem]), text)
     for h in hs:
         prog = program(h["comando"])
         decorate(h, match_app(apps, [prog], [prog]), " ".join((h["nombre"], h["comando"])))
@@ -488,6 +544,22 @@ def main() -> dict:
         # (limine-restore-notify) se confundiría con la app que avisa.
         x.pop("_exec")
         decorate(x, match_app(apps, [stem], []), " ".join((x["archivo"], x["nombre"])))
+    # Una app con unit que además arranca desde hyprland.lua o XDG sale una
+    # vez, la unit, diciendo de dónde más arranca.
+    by_app = {id(u["_app"]): u for u in us if u["_app"]}
+    def dedupe(entries: list[dict], where) -> list[dict]:
+        kept = []
+        for e in entries:
+            u = by_app.get(id(e["_app"])) if e["_app"] else None
+            if u is None:
+                kept.append(e)
+            elif where(e) not in u.setdefault("tambien", []):
+                u["tambien"].append(where(e))
+        return kept
+    hs = dedupe(hs, lambda e: "hyprland.lua")
+    xs = dedupe(xs, lambda e: f"autostart · {e['archivo']}")
+    for e in us + hs + xs:
+        e.pop("_app", None)
     # Los íconos, de nombre a archivo (una sola recorrida por el tema).
     every = us + hs + xs
     names = {e["icono"] for e in every if e["icono"] and not e["icono"].startswith("/")}
