@@ -496,7 +496,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || bellW.running || bellFade.running || ghostMix.running || anchorL.running || anchorR.running || airLSpring.running || airRSpring.running || volW.running || powW.running
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || bellW.running || bellFade.running || ghostMix.running || anchorL.running || anchorR.running || airLSpring.running || airRSpring.running || volW.running || powW.running
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -520,8 +520,14 @@ MaquetaWindow {
     // con los otros dos, ni se cierra al irse el mouse.
     readonly property bool notifsHere: Notifs.panelScreen === screen.name
     readonly property bool notifsOn: shown && Notifs.panelOpen && notifsHere
-    picking: pickerOn || calendarOn || notifsOn
-    pickZone: notifsOn ? Qt.rect(notifPanel.x, notifPanel.y, notifPanel.width, notifPanel.height) : calendarOn ? Qt.rect(calendar.x, calendar.y, calendar.width, calendar.height) : Qt.rect(picker.x, picker.y, picker.width, picker.height)
+    // El menú de la bandeja (TrayMenu) nace del ícono, con la misma mecánica
+    // y sin convivir con los otros; sus submenús suman rectángulos a la
+    // máscara (`pickExtra`). Irse con el mouse no lo cierra.
+    readonly property alias trayMenu: trayMenu
+    readonly property bool trayMenuOn: shown && trayMenu.open
+    picking: pickerOn || calendarOn || notifsOn || trayMenuOn
+    pickExtra: trayMenuOn ? trayMenu.extraZones : []
+    pickZone: trayMenuOn ? trayMenu.zone : notifsOn ? Qt.rect(notifPanel.x, notifPanel.y, notifPanel.width, notifPanel.height) : calendarOn ? Qt.rect(calendar.x, calendar.y, calendar.width, calendar.height) : Qt.rect(picker.x, picker.y, picker.width, picker.height)
     function hideNotifs() {
         if (notifsHere)
             Notifs.hidePanel();
@@ -530,11 +536,20 @@ MaquetaWindow {
         if (notifsOn) {
             picker.open = false;
             calendar.open = false;
+            trayMenu.close();
+        }
+    }
+    onTrayMenuOnChanged: {
+        if (trayMenuOn) {
+            picker.open = false;
+            calendar.open = false;
+            hideNotifs();
         }
     }
     onPressedOutsidePick: {
         picker.open = false;
         calendar.open = false;
+        trayMenu.close();
         hideNotifs();
     }
     // El mouse se fue de la pastilla y del popup (con la gracia de lingerMs).
@@ -543,6 +558,7 @@ MaquetaWindow {
         if (holding) {
             picker.open = false;
             calendar.open = false;
+            trayMenu.close();
             hideNotifs();
         }
     }
@@ -560,9 +576,9 @@ MaquetaWindow {
         id: grab
         windows: [root]
         active: root.holding || root.picking
-        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn})`)
+        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn} menuBandeja=${trayMenu.open})`)
         onCleared: {
-            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn})`);
+            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn} menuBandeja=${trayMenu.open})`);
             if (Launcher.open)
                 Launcher.outsideClicks += 1;
             if (Power.open)
@@ -573,6 +589,7 @@ MaquetaWindow {
             Power.hide();
             picker.open = false;
             calendar.open = false;
+            trayMenu.close();
             root.hideNotifs();
         }
     }
@@ -1047,6 +1064,7 @@ MaquetaWindow {
         onOpenChanged: {
             if (open) {
                 calendar.open = false;
+                trayMenu.close();
                 root.hideNotifs();
             }
         }
@@ -1071,6 +1089,12 @@ MaquetaWindow {
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: implicitWidth
         height: implicitHeight
+        onMenuRequested: cell => trayMenu.toggle(cell)
+        // Plegada, los íconos no están: su menú tampoco.
+        onOpenChanged: {
+            if (!open)
+                trayMenu.close();
+        }
     }
     // Se pliega en el mismo tick en que la pastilla se cierra (el linger
     // ya lo espera el reveal), no con un timer propio: un solo movimiento.
@@ -1176,6 +1200,7 @@ MaquetaWindow {
         onOpenChanged: {
             if (open) {
                 picker.open = false;
+                trayMenu.close();
                 root.hideNotifs();
             }
         }
@@ -1373,5 +1398,18 @@ MaquetaWindow {
                 }
             }
         }
+    }
+
+    // El menú de la bandeja, encima de todo: cuelga del ícono, debajo de la
+    // pastilla, con los submenús al costado. Siempre en la escena (cerrado
+    // es opacidad 0).
+    TrayMenu {
+        id: trayMenu
+
+        anchors.fill: parent
+        top: Math.round(bar.y + bar.baseH) + Theme.space.sm
+        tracking: root.animating
+        spammable: root.main
+        tray: tray
     }
 }
