@@ -79,6 +79,9 @@ PanelWindow {
     // `pressedOutsidePick`: la variante cierra el popup.
     property bool picking: false
     property rect pickZone
+    // Más rectángulos del popup (hasta tres, sueltos: los submenús del menú
+    // de la bandeja), que cuentan igual que `pickZone`.
+    property var pickExtra: []
     signal pressedOutsidePick()
     // El mouse se fue de la pastilla y del popup hace Motion.lingerMs (la
     // gracia para cruzar el hueco entre los dos): la variante lo cierra.
@@ -88,7 +91,7 @@ PanelWindow {
     // el foco del puntero y `hovered` puede quedar en true con el cursor
     // lejos (ver Tray en MaquetaA).
     signal pickLeft()
-    readonly property bool pointerInPick: picking && hover.hovered && (inRect(hover.point.position, openZone) || inRect(hover.point.position, pickZone))
+    readonly property bool pointerInPick: picking && hover.hovered && (inRect(hover.point.position, openZone) || inPick(hover.point.position))
     property bool _pickArmed: false
     onPickingChanged: _pickArmed = picking && pointerInPick
     onPointerInPickChanged: {
@@ -159,6 +162,16 @@ PanelWindow {
     function inRect(p: point, r: rect): bool {
         return p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
     }
+    // Dentro del popup: `pickZone` o alguno de `pickExtra`.
+    function inPick(p: point): bool {
+        if (inRect(p, pickZone))
+            return true;
+        for (let i = 0; i < pickExtra.length; i++) {
+            if (inRect(p, pickExtra[i]))
+                return true;
+        }
+        return false;
+    }
     function lerp(a: real, b: real, t: real): real {
         return a + (b - a) * t;
     }
@@ -185,6 +198,15 @@ PanelWindow {
         regions: [
             Region {
                 item: root.shown && root.picking ? pickItem : null
+            },
+            Region {
+                item: root.shown && root.picking && root.pickExtra.length > 0 ? pickExtra0 : null
+            },
+            Region {
+                item: root.shown && root.picking && root.pickExtra.length > 1 ? pickExtra1 : null
+            },
+            Region {
+                item: root.shown && root.picking && root.pickExtra.length > 2 ? pickExtra2 : null
             }
         ]
     }
@@ -264,6 +286,18 @@ PanelWindow {
             width: root.pickZone.width
             height: root.pickZone.height
         }
+        PickRect {
+            id: pickExtra0
+            index: 0
+        }
+        PickRect {
+            id: pickExtra1
+            index: 1
+        }
+        PickRect {
+            id: pickExtra2
+            index: 2
+        }
         // Debajo de todo el contenido: un press que ningún control tomó
         // (reloj, vidrio) con el popup abierto. Dentro del popup no cuenta.
         MouseArea {
@@ -271,7 +305,7 @@ PanelWindow {
             enabled: root.picking
             acceptedButtons: Qt.AllButtons
             onPressed: mouse => {
-                if (root.inRect(Qt.point(mouse.x, mouse.y), root.pickZone)) {
+                if (root.inPick(Qt.point(mouse.x, mouse.y))) {
                     mouse.accepted = false;
                     return;
                 }
@@ -295,5 +329,16 @@ PanelWindow {
                 y: (root.top ? -1 : 1) * Motion.offsetAt(root.presence)
             }
         }
+    }
+
+    // Uno de `pickExtra`, para la máscara.
+    component PickRect: Item {
+        property int index
+        readonly property rect r: root.pickExtra[index] ?? Qt.rect(0, 0, 0, 0)
+
+        x: r.x
+        y: r.y
+        width: r.width
+        height: r.height
     }
 }
