@@ -34,6 +34,11 @@ Item {
     // Click derecho (solo si `acceptedButtons` lo incluye): el menú de algo.
     signal secondaryClicked()
     property int acceptedButtons: Qt.LeftButton
+    // Zona de click: por defecto nunca menos de Theme.hitTarget. Una fila de
+    // botones pegados que no llegan a eso (los íconos de las ventanas en
+    // Workspaces) la achica al paso entre ellos, para no pisarse.
+    property real hitWidth: Math.max(width, Theme.hitTarget)
+    property real hitHeight: Math.max(height, Theme.hitTarget)
 
     property bool _keyDown: false
 
@@ -115,8 +120,8 @@ Item {
         id: area
 
         anchors.centerIn: parent
-        width: Math.max(parent.width, Theme.hitTarget)
-        height: Math.max(parent.height, Theme.hitTarget)
+        width: root.hitWidth
+        height: root.hitHeight
         hoverEnabled: true
         acceptedButtons: root.acceptedButtons
         onClicked: mouse => {
