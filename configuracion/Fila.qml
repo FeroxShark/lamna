@@ -19,6 +19,8 @@ Item {
 
     property string name
     property string detail
+    // Theme.warning para una advertencia en el detalle.
+    property color detailColor: Theme.textMuted
     // Texto a la derecha cuando no hay control (solo lectura).
     property string status
     property string icon
@@ -161,7 +163,7 @@ Item {
             text: root.detail
             visible: text !== ""
             font: Theme.type.caption
-            color: Theme.textMuted
+            color: root.detailColor
             renderType: Theme.textRenderType
             elide: Text.ElideRight
         }

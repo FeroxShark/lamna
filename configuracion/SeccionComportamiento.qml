@@ -9,7 +9,9 @@ import qs.services as Services
 // no van con un Interruptor (toda la fila es la zona de click); los números,
 // con un Stepper por los `steps` del ajuste. Todo se aplica en vivo y se
 // guarda en "comportamiento" de ajustes.json. En las notificaciones, además,
-// en qué monitor salen (Ajustes.notifOutput, aparte del principal).
+// en qué monitor salen (Ajustes.notifOutput, aparte del principal). En el
+// bloqueo, el modo ausente del proyecto presencia (Services.Presencia: su
+// propio archivo, no ajustes.json).
 Flickable {
     id: root
 
@@ -95,6 +97,31 @@ Flickable {
                             atMax: !row.isBool && row.current >= Math.max(...row.spec.steps)
                             onStepped: dir => Services.Ajustes.stepSetting(row.modelData, dir)
                         }
+                    }
+                }
+
+                // Modo ausente (Ferox 2026-10-09): lo cumple presencia, no
+                // el shell. Por debajo del bloqueo automático se avisa, pero
+                // se deja.
+                Fila {
+                    readonly property int autolock: Services.Ajustes.autolockMinutes
+                    readonly property bool early: autolock > 0 && Services.Presencia.ausenteMin < autolock
+
+                    visible: card.modelData.title === "Bloqueo"
+                    width: column.width
+                    divider: true
+                    symbol: "bedtime"
+                    name: "Modo ausente"
+                    detail: early ? "Se apagan las pantallas antes de que aparezca el bloqueo" : "Apaga las pantallas y libera la GPU. Conviene después del bloqueo automático."
+                    detailColor: early ? Theme.warning : Theme.textMuted
+
+                    Stepper {
+                        objectName: "comportamiento.ausenteMin"
+                        value: Services.Presencia.ausenteMin
+                        unit: "min"
+                        atMin: Services.Presencia.ausenteMin <= Services.Presencia.steps[0]
+                        atMax: Services.Presencia.ausenteMin >= Services.Presencia.steps[Services.Presencia.steps.length - 1]
+                        onStepped: dir => Services.Presencia.step(dir)
                     }
                 }
 

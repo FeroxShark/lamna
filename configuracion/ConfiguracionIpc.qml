@@ -21,6 +21,7 @@ import qs.services as Services
 //     ./run.sh ipc call configuracion comportamiento superPeek false
 //     ./run.sh ipc call configuracion ajuste glance false      los de la sección Comportamiento
 //     ./run.sh ipc call configuracion ajuste autolockMinutes 15
+//     ./run.sh ipc call configuracion ausente 60               el modo ausente de presencia (5 a 240)
 //     ./run.sh ipc call configuracion ajustes
 //     ./run.sh ipc call configuracion sistema                  la ficha del equipo
 //     ./run.sh ipc call configuracion spam 10 3                10 toggles por segundo, 3 s
@@ -88,6 +89,11 @@ Scope {
             const v = value === "true" ? true : value === "false" ? false : /^-?\d+$/.test(value) ? parseInt(value) : value;
             Services.Ajustes.setSetting(name, v);
             return Services.Ajustes.describe();
+        }
+        function ausente(value: string): string {
+            if (value !== "" && !Services.Presencia.setAusente(/^-?\d+$/.test(value) ? parseInt(value) : -1))
+                return `error: ${Services.Presencia.lastError}`;
+            return `ausente_min=${Services.Presencia.ausenteMin} archivo=${Services.Presencia.path}`;
         }
         function ajustes(): string {
             return Services.Ajustes.describe();

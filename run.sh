@@ -143,6 +143,12 @@ export SHELL_AUTOLOCK_SEG="${SHELL_AUTOLOCK_SEG:-0}"
 # para no pisar lo que eligió Ferox.
 export SHELL_AJUSTES="${SHELL_AJUSTES:-}"
 
+# Archivo de config del proyecto presencia, del que la Configuración
+# (Comportamiento → Modo ausente) cambia solo "ausente_min"
+# (services/Presencia). Vacío = ~/.config/presencia/config. Una instancia de
+# prueba lo apunta a /tmp para no pisar lo de Ferox.
+export SHELL_PRESENCIA_CONFIG="${SHELL_PRESENCIA_CONFIG:-}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 #   CLIPHIST_DB_PATH=/tmp/cliphist-prueba/db   la base de cliphist que usa el
