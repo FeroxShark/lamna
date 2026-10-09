@@ -6,3 +6,5 @@ singleton Power 1.0 Power.qml
 singleton Time 1.0 Time.qml
 singleton Applications 1.0 Applications.qml
 singleton Clients 1.0 Clients.qml
+singleton Ajustes 1.0 Ajustes.qml
+singleton Inicio 1.0 Inicio.qml
