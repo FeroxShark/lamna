@@ -24,7 +24,9 @@ Singleton {
     id: root
 
     // Cada una: { unit, nombre, detalle, descripcion, target, estado,
-    // habilitada, activa, protegida }.
+    // habilitada, activa, protegida }, y en las tres: grupo (apps o
+    // sistema), icono (ruta en disco o ""), simbolo (Material Symbols, el
+    // respaldo sin ícono).
     property var units: []
     property var hyprland: []
     property var xdg: []
@@ -51,6 +53,19 @@ Singleton {
     // Las de cada target, en el orden del script.
     readonly property var sessionUnits: units.filter(u => u.target === "graphical-session.target")
     readonly property var userUnits: units.filter(u => u.target === "default.target")
+
+    // Lo mismo agrupado como lo ve Ferox: "apps" (Spotify, Vesktop, Handy…)
+    // y "sistema" (el shell, widgets, audio, daemons), según `grupo` de
+    // inicio.py. Cada entrada lleva `tipo` (unit, hyprland o xdg); primero
+    // las que se pueden apagar, después las de solo lectura, cada tanda por
+    // nombre.
+    readonly property var apps: _group("apps")
+    readonly property var sistema: _group("sistema")
+    function _group(grupo: string): var {
+        const byName = (a, b) => a.nombre.localeCompare(b.nombre, "es");
+        const tag = (list, tipo) => list.filter(e => e.grupo === grupo).map(e => Object.assign({ tipo: tipo }, e));
+        return tag(units, "unit").sort(byName).concat(tag(hyprland, "hyprland").concat(tag(xdg, "xdg")).sort(byName));
+    }
 
     function find(unit: string): var {
         return units.find(u => u.unit === unit) ?? null;
@@ -107,7 +122,7 @@ Singleton {
 
     function describe(): string {
         const on = units.filter(u => enabled(u.unit)).length;
-        return `units=${units.length} habilitadas=${on} hyprland=${hyprland.length} xdg=${xdg.length} leyendo=${loading} lecturas=${reads} cambios=${toggles} pendientes=${Object.keys(pending).length} error=${lastError || "-"}`;
+        return `units=${units.length} habilitadas=${on} apps=${apps.length} sistema=${sistema.length} hyprland=${hyprland.length} xdg=${xdg.length} leyendo=${loading} lecturas=${reads} cambios=${toggles} pendientes=${Object.keys(pending).length} error=${lastError || "-"}`;
     }
     function list(): string {
         const lines = [];
