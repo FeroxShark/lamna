@@ -25,9 +25,17 @@ Singleton {
     readonly property color text: alpha("#ffffff", tuning.text.primary)
     readonly property color textMuted: alpha("#ffffff", tuning.text.secondary)
     readonly property color textDisabled: alpha("#ffffff", tuning.text.disabled)
-    // Provisorio y neutro: el acento definitivo sale del wallpaper.
-    property color accent: "#d3d7de"
-    readonly property color accentText: "#101217"
+    // Provisorio y neutro: el acento definitivo sale del wallpaper. Lo
+    // pisa el que se elige en la Configuración (services/Ajustes).
+    readonly property color accentDefault: "#d3d7de"
+    property color accent: accentDefault
+    // El texto sobre el acento: oscuro, salvo que el acento elegido sea
+    // oscuro (uno sacado de la pantalla puede serlo).
+    readonly property color accentText: luma(accent) < 0.45 ? stripLight : surface
+    // Los acentos para elegir en la Configuración, además del de la
+    // pantalla (provisorios, hasta que los vea Ferox): el neutro y tonos
+    // claros que se leen con texto oscuro encima.
+    readonly property list<color> accentSwatches: [accentDefault, "#8fb5f0", "#7fd1c7", "#9ad48a", "#f0c27a", "#f0a08a", "#eaa0c8", "#b9a3f0"]
     readonly property color warning: "#f2c35a"
     readonly property color critical: "#f26d6d"
     readonly property color success: "#7ad69b"
