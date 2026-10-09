@@ -14,7 +14,8 @@ import qs.theme
 // El acento se aplica a Theme.accent; vacío es el de Theme (el neutro
 // provisorio, hasta que salga del wallpaper). Las pastillas: cada pieza de
 // la pastilla A que se puede sacar; la hora y la fecha no (CLAUDE.md §4:
-// siempre visibles).
+// siempre visibles). Los comportamientos: lo que hace el shell y se puede
+// apagar (por ahora, Super asoma la pastilla).
 Singleton {
     id: root
 
@@ -52,6 +53,26 @@ Singleton {
     readonly property bool volumen: pill("volumen")
     readonly property bool apagado: pill("apagado")
 
+    // Comportamientos que se pueden apagar (Ferox 2026-10-09: cada uno se le
+    // pregunta antes de agregarlo). nombre → prendido; lo que falta va con
+    // su valor de siempre (behaviorDefaults).
+    readonly property var behaviorNames: ["superPeek"]
+    readonly property var behaviorDefaults: ({
+            superPeek: true
+        })
+    readonly property var behaviorLabels: ({
+            superPeek: "Mantener Super despliega la pastilla"
+        })
+    readonly property var behaviorDetails: ({
+            superPeek: "Con Super apretada se ve como con el mouse encima, en los tres monitores"
+        })
+    property var behaviors: ({})
+    function behavior(name: string): bool {
+        const v = behaviors[name];
+        return typeof v === "boolean" ? v : (behaviorDefaults[name] ?? false);
+    }
+    readonly property bool superPeek: behavior("superPeek")
+
     property int saves: 0
     property string lastError: ""
 
@@ -81,8 +102,21 @@ Singleton {
         return true;
     }
 
+    function setBehavior(name: string, on: bool): bool {
+        if (behaviorNames.indexOf(name) < 0) {
+            lastError = `no hay comportamiento ${name} (${behaviorNames.join(", ")})`;
+            return false;
+        }
+        lastError = "";
+        const next = Object.assign({}, behaviors);
+        next[name] = on;
+        behaviors = next;
+        save();
+        return true;
+    }
+
     function describe(): string {
-        return `acento=${accent || "por defecto"} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
+        return `acento=${accent || "por defecto"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
     }
 
     // El acento cambia con un fundido de color (Motion.standard), no de
@@ -116,9 +150,15 @@ Singleton {
                 if (typeof data.pills[n] === "boolean")
                     next[n] = data.pills[n];
         pills = next;
+        const beh = {};
+        if (data.behaviors && typeof data.behaviors === "object")
+            for (const n of behaviorNames)
+                if (typeof data.behaviors[n] === "boolean")
+                    beh[n] = data.behaviors[n];
+        behaviors = beh;
     }
     function save() {
-        file.setText(JSON.stringify({ accent: accent, pills: pills }, null, 2) + "\n");
+        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors }, null, 2) + "\n");
     }
 
     Process {

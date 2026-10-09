@@ -17,6 +17,7 @@ import qs.services as Services
 //     ./run.sh ipc call configuracion unidad prueba.service false
 //     ./run.sh ipc call configuracion acento "#8fb5f0"         "" = el por defecto
 //     ./run.sh ipc call configuracion pastilla bandeja false
+//     ./run.sh ipc call configuracion comportamiento superPeek false
 //     ./run.sh ipc call configuracion ajustes
 //     ./run.sh ipc call configuracion spam 10 3                10 toggles por segundo, 3 s
 Scope {
@@ -65,6 +66,10 @@ Scope {
         }
         function pastilla(name: string, on: bool): string {
             Services.Ajustes.setPill(name, on);
+            return Services.Ajustes.describe();
+        }
+        function comportamiento(name: string, on: bool): string {
+            Services.Ajustes.setBehavior(name, on);
             return Services.Ajustes.describe();
         }
         function ajustes(): string {

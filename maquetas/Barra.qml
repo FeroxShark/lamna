@@ -147,16 +147,19 @@ Singleton {
     // llegar antes que el del press y dejarlas asomadas. El global viaja
     // por Wayland, en orden, y Hyprland manda el release aunque en el medio
     // se haya usado Super+tecla (un global no se "sombrea").
+    //
+    // Se puede apagar en la Configuración (Barra, "Mantener Super despliega
+    // la pastilla"; Services.Ajustes.superPeek, Ferox 2026-10-09): apagado,
+    // Super sigue llegando (peekHeld) pero no asoma nada.
     property bool peekHeld: false
-    property bool peeking: false
+    readonly property bool peeking: peekHeld && Services.Ajustes.superPeek
     // Veces que se asomaron.
     property int peeks: 0
 
     function peek(on: bool) {
-        peekHeld = on;
-        if (on && !peeking)
+        if (on && !peekHeld && Services.Ajustes.superPeek)
             peeks += 1;
-        peeking = on;
+        peekHeld = on;
     }
     // Un appid:nombre solo lo puede registrar un cliente (el segundo es un
     // error de protocolo): la instancia de prueba va con SHELL_ATAJOS=0.
