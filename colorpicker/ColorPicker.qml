@@ -12,7 +12,7 @@ import Quickshell.Io
 //                                 color sale solo por `picked` (el acento de
 //                                 la Configuración)
 //
-// `hyprpicker -a -f hex` congela la pantalla, deja elegir un píxel, copia el
+// `hyprpicker -a -b -f hex` congela la pantalla, deja elegir un píxel, copia el
 // hex al portapapeles (él mismo llama a wl-copy) y lo imprime. Todo corre en
 // procesos aparte: el shell no espera. Esc en hyprpicker no imprime nada y no
 // avisa. El aviso es notify-send con una muestra del color (un SVG en
@@ -75,10 +75,16 @@ Singleton {
     Process {
         id: picker
 
-        command: root.quiet ? ["hyprpicker", "-f", "hex", "-q"] : ["hyprpicker", "-a", "-f", "hex", "-q"]
+        // Sin -q: hyprpicker imprime el color con el mismo log que -q apaga
+        // (Debug::log(NONE)), así que con -q no salía nada y el acento de la
+        // Configuración nunca llegaba. -b: sin colores ANSI alrededor del hex.
+        command: root.quiet ? ["hyprpicker", "-b", "-f", "hex"] : ["hyprpicker", "-a", "-b", "-f", "hex"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const hex = text.trim().split("\n").pop() ?? "";
+                // Además del color salen líneas de log ([LOG] ...): vale la
+                // última que sea un hex.
+                const lines = text.split("\n").map(l => l.trim()).filter(l => /^#[0-9a-fA-F]{6}$/.test(l));
+                const hex = lines.pop() ?? "";
                 if (hex === "")
                     return;
                 root.lastColor = hex.toUpperCase();
