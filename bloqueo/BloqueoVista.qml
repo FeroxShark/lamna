@@ -247,6 +247,16 @@ Item {
         transform: Translate {
             y: -Motion.offsetAt(root.uiShown)
         }
+        // Una sombra suave detrás de los números: sobre un fondo claro el
+        // velo solo no alcanza. Se rehace al cambiar la hora, no por frame.
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: Theme.shadow
+            shadowBlur: 1.0
+            shadowVerticalOffset: Theme.shadowOffset / 2
+            autoPaddingEnabled: true
+        }
 
         SwapText {
             anchors.horizontalCenter: parent.horizontalCenter
