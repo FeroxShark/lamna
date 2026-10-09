@@ -896,6 +896,46 @@ MaquetaWindow {
         if (!revealed)
             tray.open = false;
     }
+    // El nombre de la app del ícono de la bandeja que tiene el mouse
+    // encima, en un cartelito de vidrio que cuelga debajo de la pastilla.
+    // Sale después de Motion.lingerMs quieto sobre un ícono; pasar a otro
+    // con el cartelito abierto lo mueve sin esperar. Solo se ve: no suma
+    // nada a la máscara de input.
+    property bool trayTipReady: false
+    Timer {
+        id: trayTipDelay
+        interval: Motion.scaled(Motion.lingerMs)
+        onTriggered: root.trayTipReady = true
+    }
+    Connections {
+        target: tray
+        function onHintChanged() {
+            if (tray.hint === null) {
+                trayTipDelay.stop();
+                root.trayTipReady = false;
+            } else if (!root.trayTipReady) {
+                trayTipDelay.restart();
+            }
+        }
+    }
+    Popup {
+        id: trayTip
+
+        objectName: "bandeja.nombre"
+        origin: tray.hint ?? tray
+        open: root.trayTipReady && tray.hint !== null && tray.open && !root.picking
+        edge: Qt.BottomEdge
+        material: Theme.material.regular
+        radius: Theme.radius.md
+        padding: Theme.space.sm
+        gap: Math.round(bar.y + bar.baseH - tray.y - tray.height) + Theme.space.sm
+        onOriginChanged: place()
+
+        SwapText {
+            text: tray.hintText
+            font: Theme.type.label
+        }
+    }
 
     // Los workspaces, contra el borde izquierdo de la pastilla. Si este lado
     // es el ancho, eso es pegados al reloj a `wsGap`; si no, el aire queda

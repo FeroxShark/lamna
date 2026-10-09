@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import qs.motion
+import qs.services as Services
 import qs.theme
 import qs.ui
 
@@ -10,10 +11,18 @@ import qs.ui
 // con una flechita (como el "^" de Windows) y, al clickearlo, los íconos de
 // las apps en segundo plano (Discord, Steam...) se despliegan a su derecha
 // por resorte; otro click (o un click afuera, que lo decide la ventana con
-// `open`) los repliega. En cada ícono, click izquierdo activa la app;
-// derecho abre su menú (el nativo de Quickshell, anclado debajo del ícono).
-// Las apps hablan por D-Bus (StatusNotifierItem) con Quickshell, que hace de
-// watcher mientras el shell corre.
+// `open`) los repliega. En cada ícono, click izquierdo: si la app tiene una
+// ventana abierta, la enfoca (Services.Bandeja.windowFor); si no, activate(),
+// salvo en los AppIndicator de Ayatana (Spotify, Handy, Fatal Lyrics), que
+// no lo implementan: ahí abre el menú. Derecho, siempre el menú (el nativo de
+// Quickshell, anclado debajo del ícono; pide `//@ pragma UseQApplication` en
+// shell.qml). Las apps hablan por D-Bus (StatusNotifierItem) con Quickshell,
+// que hace de watcher mientras el shell corre.
+//
+// El ícono que no carga (un nombre que el tema no tiene, como el
+// dialog-warning de Fatal Lyrics) se reemplaza por la inicial del nombre de
+// la app: nunca un hueco. Con el mouse encima, `hint` es la celda y
+// `hintText` el nombre, para el cartelito que dibuja la ventana (MaquetaA).
 //
 // Sin ítems no hay botón: entra con el primero y se va con el último, por
 // resorte. Cuando un ícono llega o se va, entra o sale con un fade y los
@@ -45,6 +54,9 @@ Item {
     property int activations: 0
     property int menus: 0
     property int opens: 0
+    // La celda con el mouse encima (o null) y el nombre de su app.
+    property Item hint: null
+    property string hintText: ""
     // Replegada por la ventana (el launcher o el menú de apagado tomaron la
     // pastilla, o se replegó a la rayita): se cierra y no se abre.
     property bool blocked: false
@@ -117,6 +129,28 @@ Item {
         return null;
     }
 
+    function unhint(cell: Item) {
+        if (hint === cell && !cell.hovered)
+            hint = null;
+    }
+
+    // El nombre de la app: el del tooltip, el título o el id.
+    function label(it: SystemTrayItem): string {
+        return it.tooltipTitle || it.title || it.id;
+    }
+
+    // Si el ícono va a tener algo que dibujar. Un nombre del tema sin ruta
+    // propia (`image://icon/<nombre>` sin `?path=`) se busca en el tema:
+    // Quickshell carga uno que no existe como imagen vacía, sin error.
+    function resolves(icon: string): bool {
+        if (icon === "")
+            return false;
+        const prefix = "image://icon/";
+        if (!icon.startsWith(prefix) || icon.includes("?path="))
+            return true;
+        return Quickshell.iconPath(decodeURIComponent(icon.slice(prefix.length)), true) !== "";
+    }
+
     function sync() {
         const list = SystemTray.items.values;
         const seen = new Set();
@@ -128,12 +162,14 @@ Item {
                 if (rows.get(i).trayId === it.id) {
                     rows.setProperty(i, "alive", true);
                     rows.setProperty(i, "icon", it.icon);
+                    rows.setProperty(i, "name", label(it));
+                    rows.setProperty(i, "broken", !resolves(it.icon));
                     found = true;
                     break;
                 }
             }
             if (!found)
-                rows.append({ trayId: it.id, icon: it.icon, targetX: 0, alive: true });
+                rows.append({ trayId: it.id, icon: it.icon, name: label(it), broken: !resolves(it.icon), targetX: 0, alive: true });
         }
         for (let i = 0; i < rows.count; i++) {
             if (!seen.has(rows.get(i).trayId))
@@ -220,6 +256,8 @@ Item {
                 required property int index
                 required property string trayId
                 required property string icon
+                required property string name
+                required property bool broken
                 required property real targetX
                 required property bool alive
 
@@ -235,14 +273,38 @@ Item {
                 opacity: presence.value
                 scale: Motion.scaleAt(presence.value)
                 enabled: alive
+                // Sin ícono que cargue, la inicial.
+                readonly property bool fallback: broken || image.status === Image.Error
+
                 onClicked: {
                     if (!item)
                         return;
                     root.activations += 1;
-                    if (item.onlyMenu && item.hasMenu)
+                    if (item.onlyMenu && item.hasMenu) {
+                        menu.open();
+                        return;
+                    }
+                    const address = Services.Bandeja.windowFor(item);
+                    if (address !== "")
+                        Services.Workspaces.focusWindow(address);
+                    else if (item.hasMenu && Services.Bandeja.isAyatana(item))
                         menu.open();
                     else
                         item.activate();
+                }
+                onHoveredChanged: {
+                    if (hovered) {
+                        root.hint = cell;
+                        root.hintText = name;
+                    } else {
+                        // Después de que el vecino tome el mouse: pasar de
+                        // un ícono a otro no apaga el cartelito.
+                        Qt.callLater(root.unhint, cell);
+                    }
+                }
+                Component.onDestruction: {
+                    if (root.hint === cell)
+                        root.hint = null;
                 }
                 onSecondaryClicked: {
                     if (!item)
@@ -261,6 +323,7 @@ Item {
                     target: cell.item
                     function onIconChanged() {
                         rows.setProperty(cell.index, "icon", cell.item.icon);
+                        rows.setProperty(cell.index, "broken", !root.resolves(cell.item.icon));
                     }
                 }
 
@@ -282,7 +345,13 @@ Item {
                 Spring {
                     id: loaded
                     token: Motion.snappy
-                    to: image.status === Image.Ready ? 1 : 0
+                    to: image.status === Image.Ready && !cell.fallback ? 1 : 0
+                    fade: true
+                }
+                Spring {
+                    id: initial
+                    token: Motion.snappy
+                    to: cell.fallback ? 1 : 0
                     fade: true
                 }
 
@@ -306,6 +375,15 @@ Item {
                     asynchronous: true
                     source: cell.icon
                     opacity: loaded.value
+                }
+                Text {
+                    anchors.centerIn: parent
+                    text: cell.name.charAt(0).toUpperCase()
+                    font: Theme.type.title
+                    color: Theme.text
+                    renderType: Theme.textRenderType
+                    opacity: initial.value
+                    visible: opacity > 0
                 }
             }
         }
