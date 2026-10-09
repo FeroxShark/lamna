@@ -19,7 +19,8 @@ import qs.services as Services
 // con la inicial (o ~/.face) de quien bloqueó y los puntos; debajo, el
 // estado (contraseña incorrecta, verificando, Bloq Mayús); arriba, cuántas
 // notificaciones llegaron sin leer (sin su contenido); abajo, la música que
-// suena con sus tres botones. En los otros, solo el reloj chico. La usan
+// suena con sus tres botones; abajo a la derecha, apagar y reiniciar (con
+// confirmación: ver "Apagado"). En los otros, solo el reloj chico. La usan
 // BloqueoLock (una por superficie del lock) y BloqueoDemo.
 //
 // Entra cuando el fondo terminó de decodificarse: el fondo llega
@@ -33,7 +34,8 @@ import qs.services as Services
 //
 // Teclado: cualquier monitor que tenga el foco escribe en Bloqueo.buffer.
 // Enter verifica, Esc vacía el campo, Backspace borra (Ctrl+Backspace, todo).
-// Bloq Mayús le pide a Bloqueo que mire el estado del teclado.
+// Bloq Mayús le pide a Bloqueo que mire el estado del teclado. Tab lleva a
+// los botones de apagado; escribir con el foco ahí lo devuelve al campo.
 // El blur se hace en QML (MultiEffect, una vez por imagen; entrar y salir
 // solo cambia cuánto): Hyprland no le pone blur a las superficies del lock.
 Item {
@@ -91,6 +93,12 @@ Item {
         function onBusyChanged() {
             if (!Bloqueo.busy)
                 root.busyShown = false;
+        }
+        function onBufferChanged() {
+            root.armed = "";
+        }
+        function onUnlockingChanged() {
+            root.armed = "";
         }
     }
 
@@ -155,17 +163,29 @@ Item {
     // --- Teclado ---------------------------------------------------------
 
     focus: true
+    // Tab da la vuelta: el campo, apagar, reiniciar y otra vez el campo.
+    activeFocusOnTab: true
+    // Las teclas que no toma un botón de apagado (todas menos Espacio y
+    // Enter) suben hasta acá: el foco vuelve al campo y el botón se desarma.
+    function _toField() {
+        armed = "";
+        if (!activeFocus)
+            forceActiveFocus();
+    }
     Keys.onPressed: event => {
         event.accepted = true;
         switch (event.key) {
         case Qt.Key_Escape:
+            _toField();
             Bloqueo.limpiar();
             return;
         case Qt.Key_Return:
         case Qt.Key_Enter:
+            _toField();
             Bloqueo.enviar();
             return;
         case Qt.Key_Backspace:
+            _toField();
             if (event.modifiers & Qt.ControlModifier)
                 Bloqueo.limpiar();
             else
@@ -175,10 +195,12 @@ Item {
             return;
         }
         // Lo imprimible, sin atajos de Ctrl ni Alt.
-        if (event.text !== "" && event.text.charCodeAt(0) >= 32 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier)))
+        if (event.text !== "" && event.text.charCodeAt(0) >= 32 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
+            _toField();
             Bloqueo.escribir(event.text);
-        else
+        } else {
             event.accepted = false;
+        }
     }
     // Al soltarla el teclado ya cambió de estado.
     Keys.onReleased: event => {
@@ -193,6 +215,11 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: Theme.surface
+    }
+    // Tocar cualquier otra cosa desarma el botón de apagado.
+    MouseArea {
+        anchors.fill: parent
+        onPressed: root.armed = ""
     }
 
     Item {
@@ -632,6 +659,134 @@ Item {
                 enabled: music.player?.canGoNext ?? false
                 onClicked: Services.Musica.siguiente()
             }
+        }
+    }
+
+    // --- Apagado ----------------------------------------------------------
+
+    // Abajo a la derecha, chico: apagar y reiniciar, nunca suspender. El
+    // primer click (o Espacio / Enter con el foco de Tab) arma el botón: se
+    // tiñe de `critical` y la pastilla crece hacia la izquierda con "Tocá de
+    // nuevo para apagar"; el segundo lo pide (Bloqueo.energia). Se desarma
+    // solo a los Motion.powerArmMs, al escribir, al tocar otra cosa o al
+    // desbloquear. Solo en el monitor del campo.
+    property string armed: ""
+    // El último armado: la salida deja quieto el texto.
+    property string _armedLast: "apagar"
+    onArmedChanged: {
+        if (armed !== "")
+            _armedLast = armed;
+    }
+    function tocarEnergia(action: string) {
+        if (Bloqueo.unlocking)
+            return;
+        if (armed === action) {
+            armed = "";
+            disarm.stop();
+            Bloqueo.energia(action);
+            return;
+        }
+        armed = action;
+        disarm.restart();
+    }
+    Timer {
+        id: disarm
+        interval: Motion.powerArmMs
+        onTriggered: root.armed = ""
+    }
+    Spring {
+        id: armedIn
+        objectName: "bloqueo.apagado"
+        token: root.armed !== "" ? Motion.smooth : Motion.smoothExit
+        fade: true
+        to: root.armed !== "" ? 1 : 0
+    }
+
+    Surface {
+        id: power
+
+        readonly property int pad: Theme.space.xs
+        readonly property real armedShown: Math.max(0, armedIn.value)
+
+        visible: root.withField
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.space.xxl
+        y: root.height - Theme.space.xxl - height + Motion.offsetAt(root.uiShown)
+        // Crece hacia la izquierda con el aviso: un ancho explícito, fuera
+        // de cualquier Layout, y el aviso recortado adentro.
+        width: powerButtons.width + pad * 2 + (armedLabel.implicitWidth + Theme.space.md) * armedShown
+        height: Theme.hitTarget + pad * 2
+        radius: height / 2
+        material: Theme.material.regular
+        outline: Theme.mix(Theme.outline, Theme.criticalOutline, armedShown)
+        sheen: Theme.sheen
+        opacity: root.uiShown
+        scale: Motion.scaleAt(root.uiShown)
+
+        Item {
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.space.md
+            anchors.right: powerButtons.left
+            anchors.verticalCenter: parent.verticalCenter
+            height: armedLabel.implicitHeight
+            clip: true
+
+            Text {
+                id: armedLabel
+
+                text: root._armedLast === "reiniciar" ? "Tocá de nuevo para reiniciar" : "Tocá de nuevo para apagar"
+                font: Theme.type.body
+                color: Theme.critical
+                renderType: Theme.textRenderType
+                opacity: Math.min(1, power.armedShown)
+            }
+        }
+
+        Row {
+            id: powerButtons
+
+            anchors.right: parent.right
+            anchors.rightMargin: power.pad
+            anchors.verticalCenter: parent.verticalCenter
+
+            PowerButton {
+                action: "apagar"
+                symbol: "power_settings_new"
+            }
+            PowerButton {
+                action: "reiniciar"
+                symbol: "restart_alt"
+            }
+        }
+    }
+
+    // Un botón de apagado: con foco de Tab (el anillo del acento), y
+    // Espacio / Enter lo tocan como un click.
+    component PowerButton: Pressable {
+        id: powerButton
+
+        property string action
+        property string symbol
+
+        objectName: "bloqueo." + action
+        width: Theme.hitTarget
+        height: Theme.hitTarget
+        radius: width / 2
+        enabled: !Bloqueo.unlocking
+        onClicked: root.tocarEnergia(action)
+
+        Spring {
+            id: buttonArmed
+            token: root.armed === powerButton.action ? Motion.snappy : Motion.snappyExit
+            fade: true
+            to: root.armed === powerButton.action ? 1 : 0
+        }
+        Simbolo {
+            anchors.centerIn: parent
+            name: powerButton.symbol
+            size: Theme.space.lg + Theme.space.xs
+            filled: root.armed === powerButton.action
+            color: Theme.mix(Theme.textMuted, Theme.critical, buttonArmed.value)
         }
     }
 
