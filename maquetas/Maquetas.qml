@@ -398,13 +398,14 @@ Scope {
             return root.describeBarra();
         }
         // Lo mismo para un perfil (principal o laterales): `modo`,
-        // `repliegue` o `reiniciar` (vuelve a lo de siempre; el valor no
-        // importa).
+        // `repliegue`, `reiniciar` (vuelve a lo de siempre) o `copiar`
+        // (piezas y orden del perfil `value`; el botón "Copiar del
+        // principal"). Con `reiniciar` el valor no importa.
         function perfil(profile: string, key: string, value: string): string {
             const A = Services.Ajustes;
-            const ok = key === "modo" ? A.setBarMode(profile, value) : key === "repliegue" ? A.setBarCollapse(profile, value) : key === "reiniciar" ? A.resetBar(profile) : false;
+            const ok = key === "modo" ? A.setBarMode(profile, value) : key === "repliegue" ? A.setBarCollapse(profile, value) : key === "reiniciar" ? A.resetBar(profile) : key === "copiar" ? A.copyBar(value, profile) : false;
             if (!ok)
-                return `uso: perfil <${A.barProfiles.join("|")}> <modo ${A.barModes.join("|")}|repliegue ${A.barCollapses.join("|")}|reiniciar -> ${A.lastError}`;
+                return `uso: perfil <${A.barProfiles.join("|")}> <modo ${A.barModes.join("|")}|repliegue ${A.barCollapses.join("|")}|reiniciar -|copiar PERFIL> -> ${A.lastError}`;
             return `${A.describeBars()}\n${root.describeBarra()}`;
         }
         // Prende o apaga una pieza en un perfil.

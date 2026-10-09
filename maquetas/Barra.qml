@@ -29,6 +29,9 @@ import qs.services as Services
 //     ./run.sh ipc call barra perfil laterales modo flotante   lo mismo para
 //                                             otro perfil (modo, repliegue o
 //                                             reiniciar)
+//     ./run.sh ipc call barra perfil laterales copiar principal   piezas y
+//                                             orden del principal (la forma
+//                                             queda)
 //     ./run.sh ipc call barra pieza laterales bandeja false   una pieza de
 //                                             un perfil
 //     ./run.sh ipc call barra mover principal bandeja -1      la corre un
