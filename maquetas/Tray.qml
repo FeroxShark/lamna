@@ -202,7 +202,11 @@ Item {
         }
     }
 
-    Component.onCompleted: sync()
+    Component.onCompleted: {
+        sync();
+        // Que Bandeja lea el watcher ya, no recién en el primer click.
+        Services.Bandeja.refresh();
+    }
     Connections {
         target: SystemTray.items
         function onValuesChanged() {
