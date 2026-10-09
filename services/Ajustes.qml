@@ -83,6 +83,15 @@ Singleton {
     // Dónde salen las notificaciones (Ferox 2026-10-09: aparte del
     // principal). "" = en el principal, lo siga a donde vaya.
     property string notifOutput: ""
+    // El principal en uso: el elegido si está conectado; si no, el de
+    // SHELL_MAIN_OUTPUT; si tampoco está, el primero. Los demás, los
+    // laterales (los del perfil "laterales").
+    readonly property string mainScreenName: {
+        const names = Quickshell.screens.map(s => s.name);
+        const env = Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1";
+        return names.indexOf(mainOutput) >= 0 ? mainOutput : names.indexOf(env) >= 0 ? env : (names[0] ?? env);
+    }
+    readonly property var lateralScreenNames: Quickshell.screens.map(s => s.name).filter(n => n !== mainScreenName)
 
     // La barra por perfil (Ferox 2026-10-09): la pastilla del principal y la
     // de los laterales se configuran por separado. Cada perfil tiene el
@@ -196,6 +205,27 @@ Singleton {
         }
         return _setBar(profile, "repliegue", collapse);
     }
+    // Copia las piezas y el orden de un perfil a otro (Ferox 2026-10-09:
+    // "Copiar del principal"), tal como se ven ahora; la forma (modo y
+    // repliegue) queda la de cada uno.
+    function copyBar(from: string, to: string): bool {
+        if (barProfiles.indexOf(from) < 0 || barProfiles.indexOf(to) < 0) {
+            lastError = `no hay perfil ${barProfiles.indexOf(from) < 0 ? from : to} (${barProfiles.join(", ")})`;
+            return false;
+        }
+        lastError = "";
+        const piezas = {};
+        for (const n of pillNames)
+            piezas[n] = barPiece(from, n);
+        const next = Object.assign({}, bars);
+        next[to] = Object.assign({}, next[to] ?? {}, {
+            orden: barOrder(from),
+            piezas: piezas
+        });
+        bars = next;
+        save();
+        return true;
+    }
     // Vuelve el perfil a lo de siempre.
     function resetBar(profile: string): bool {
         if (barProfiles.indexOf(profile) < 0)
@@ -219,7 +249,7 @@ Singleton {
         return true;
     }
     function describeBars(): string {
-        return barProfiles.map(p => `${p}=[${barOrder(p).map(n => barPiece(p, n) ? n : `-${n}`).join(" ")}] modo=${barMode(p)} repliegue=${barCollapse(p)}`).join(" ") + ` principal=${mainOutput || "-"}`;
+        return barProfiles.map(p => `${p}=[${barOrder(p).map(n => barPiece(p, n) ? n : `-${n}`).join(" ")}] modo=${barMode(p)} repliegue=${barCollapse(p)}`).join(" ") + ` principal=${mainOutput || "-"} enUso=${mainScreenName} laterales=${lateralScreenNames.join(",") || "-"}`;
     }
 
     // La sección "Comportamiento" (Ferox 2026-10-09): cómo se porta el
