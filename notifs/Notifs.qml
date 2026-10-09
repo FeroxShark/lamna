@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
 import qs.debug
+import qs.services as Services
 
 // Servidor de notificaciones del shell (org.freedesktop.Notifications). La
 // vista es NotifsWindow (una capa arriba a la derecha del monitor principal,
@@ -475,4 +476,24 @@ Singleton {
             onNotification: n => Debug.mide("notifs.llegada", () => root._received(n))
         }
     }
+
+    // "Arrancar en No molestar" (Configuración, Ajustes.dndAtStart): una sola
+    // vez, cuando se terminó de leer ajustes.json. Cambiarlo después no toca
+    // el no molestar de ahora.
+    property bool _dndStartApplied: false
+    function _applyDndAtStart() {
+        if (_dndStartApplied || !Services.Ajustes.ready)
+            return;
+        _dndStartApplied = true;
+        if (Services.Ajustes.dndAtStart)
+            setDnd(true);
+    }
+    property Connections _ajustes: Connections {
+        target: Services.Ajustes
+
+        function onReadyChanged() {
+            root._applyDndAtStart();
+        }
+    }
+    Component.onCompleted: _applyDndAtStart()
 }

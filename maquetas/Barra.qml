@@ -145,11 +145,15 @@ Singleton {
     Connections {
         target: Services.Audio
 
+        // Con el aviso apagado en la Configuración (Ajustes.volumeOsd), el
+        // cambio no lo saca; el IPC (`barra volumen`) sí, para probar.
         function onAdjusted() {
-            root.showVolume();
+            if (Services.Ajustes.volumeOsd)
+                root.showVolume();
         }
         function onMicAdjusted() {
-            root.showMic();
+            if (Services.Ajustes.volumeOsd)
+                root.showMic();
         }
     }
 

@@ -6,6 +6,7 @@ import Quickshell.Hyprland
 import Quickshell.Services.Pam
 import Quickshell.Wayland
 import qs.motion
+import qs.services as Services
 
 // Estado de la pantalla de bloqueo. El lock es BloqueoLock (WlSessionLock,
 // protocolo ext-session-lock-v1: una superficie por monitor, que pone el
@@ -22,8 +23,9 @@ import qs.motion
 // autodesbloqueo de una instancia de prueba, ver run.sh). Bloquear no
 // suspende ni apaga pantallas: la PC nunca se suspende (Ferox).
 //
-// Autolock: después de SHELL_AUTOLOCK_MIN minutos sin actividad (30; 0 =
-// apagado) bloquea solo, salvo que haya un inhibidor de idle (fullscreen con
+// Autolock: después de los minutos de la Configuración sin actividad
+// (Ajustes.autolockMinutes, 30; SHELL_AUTOLOCK_MIN los pisa; 0 = apagado)
+// bloquea solo, salvo que haya un inhibidor de idle (fullscreen con
 // idle_inhibit, un video, un IdleInhibitor). Solo bloquea: no suspende ni
 // apaga pantallas. `ipc call bloqueo autolock false` lo pausa en vivo.
 //
@@ -78,14 +80,17 @@ Singleton {
     // probar el desbloqueo sin la contraseña de Ferox. Vacía = la del repo.
     readonly property string pamDir: Quickshell.env("SHELL_BLOQUEO_PAM") || Quickshell.shellPath("bloqueo/pam")
 
-    // Autolock por inactividad. SHELL_AUTOLOCK_SEG (segundos, solo para
-    // probar) pisa a SHELL_AUTOLOCK_MIN. 0 = apagado.
+    // Autolock por inactividad: los minutos de la Configuración
+    // (Ajustes.autolockMinutes, 30 de entrada). SHELL_AUTOLOCK_MIN, si
+    // viene, los pisa (run.sh lo pone en 0 en una instancia de prueba), y
+    // SHELL_AUTOLOCK_SEG (segundos, solo para probar) pisa a los dos.
+    // 0 = apagado.
     readonly property int autolockSeconds: {
         const seg = parseInt(Quickshell.env("SHELL_AUTOLOCK_SEG") || "0") || 0;
         if (seg > 0)
             return seg;
-        const min = parseInt(Quickshell.env("SHELL_AUTOLOCK_MIN") ?? "30");
-        return isNaN(min) ? 30 * 60 : Math.max(0, min) * 60;
+        const min = parseInt(Quickshell.env("SHELL_AUTOLOCK_MIN") || "");
+        return (isNaN(min) ? Services.Ajustes.autolockMinutes : Math.max(0, min)) * 60;
     }
     // Pausa en vivo (ipc call bloqueo autolock false). No se guarda.
     property bool autolockPaused: false

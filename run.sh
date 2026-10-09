@@ -120,18 +120,20 @@ export SHELL_BLOQUEO_PRUEBA="${SHELL_BLOQUEO_PRUEBA:-0}"
 export SHELL_BLOQUEO_PAM="${SHELL_BLOQUEO_PAM:-}"
 
 # Autolock (bloqueo/): minutos sin actividad hasta bloquear solo (decisión de
-# Ferox 2026-10-07). 0 = apagado. Respeta los inhibidores de idle (fullscreen
+# Ferox 2026-10-07). Se eligen en la Configuración (Comportamiento, 30 de
+# entrada); SHELL_AUTOLOCK_MIN=N, si viene, la pisa. 0 = apagado. Respeta los inhibidores de idle (fullscreen
 # con idle_inhibit, video) y nunca suspende ni apaga pantallas. Se pausa en
 # vivo con `./run.sh ipc call bloqueo autolock false` (true lo reanuda).
 #   SHELL_AUTOLOCK_SEG=N   solo para una instancia de prueba: N segundos,
 #                pisa a SHELL_AUTOLOCK_MIN. Siempre con SHELL_BLOQUEO_PRUEBA.
 #   Una instancia de prueba (SHELL_ATAJOS=0 o SHELL_POWER_DRY=1) arranca con
 #   el autolock apagado si no se le pasa SHELL_AUTOLOCK_MIN: si no, bloquea la
-#   sesión real de Ferox por inactividad. La real (shell.service) sigue en 30.
+#   sesión real de Ferox por inactividad. La real (shell.service) lo deja
+#   vacío: manda la Configuración.
 if [ "$SHELL_ATAJOS" = 0 ] || [ "$SHELL_POWER_DRY" = 1 ]; then
     export SHELL_AUTOLOCK_MIN="${SHELL_AUTOLOCK_MIN:-0}"
 else
-    export SHELL_AUTOLOCK_MIN="${SHELL_AUTOLOCK_MIN:-30}"
+    export SHELL_AUTOLOCK_MIN="${SHELL_AUTOLOCK_MIN:-}"
 fi
 export SHELL_AUTOLOCK_SEG="${SHELL_AUTOLOCK_SEG:-0}"
 

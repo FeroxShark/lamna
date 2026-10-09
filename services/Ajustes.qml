@@ -17,7 +17,8 @@ import qs.theme
 // siempre visibles). Los comportamientos: lo que hace el shell y se puede
 // apagar (por ahora, Super asoma la pastilla). El monitor principal y la
 // barra de cada perfil (principal y laterales): orden, piezas, modo y
-// repliegue.
+// repliegue. Y los de la sección Comportamiento (`generalSpec`): vistazo,
+// aviso de volumen, ruedita, hover, notificaciones, no molestar y autolock.
 Singleton {
     id: root
 
@@ -212,6 +213,99 @@ Singleton {
         return barProfiles.map(p => `${p}=[${barOrder(p).map(n => barPiece(p, n) ? n : `-${n}`).join(" ")}] modo=${barMode(p)} repliegue=${barCollapse(p)}`).join(" ") + ` principal=${mainOutput || "-"}`;
     }
 
+    // La sección "Comportamiento" (Ferox 2026-10-09): cómo se porta el
+    // shell, cada uno con su valor de siempre. Aparte de `behaviors` (los de
+    // la sección Barra). Se guardan en "comportamiento" de ajustes.json; lo
+    // que falta va con su `def`. `kind` "bool" es un interruptor; "int", un
+    // paso a paso por `steps` entre `min` y `max` (el IPC acepta cualquier
+    // entero del rango).
+    readonly property var generalSpec: [
+        {
+            name: "glance",
+            kind: "bool",
+            def: true,
+            label: "Vistazo al cambiar de workspace",
+            detail: "La rayita del principal sale a pastilla un momento al cambiar de workspace o de monitor"
+        },
+        {
+            name: "volumeOsd",
+            kind: "bool",
+            def: true,
+            label: "Aviso de volumen",
+            detail: "La barra muestra el nivel al cambiar el volumen o el mute del micrófono"
+        },
+        {
+            name: "wheelVolume",
+            kind: "bool",
+            def: true,
+            label: "La ruedita sobre la barra cambia el volumen",
+            detail: "En los tres monitores, con el mouse encima de la pastilla"
+        },
+        {
+            name: "hoverReveal",
+            kind: "bool",
+            def: true,
+            label: "Pasar el mouse despliega la pastilla",
+            detail: "En el monitor principal. Apagado, se despliega con Super"
+        },
+        {
+            name: "notifSeconds",
+            kind: "int",
+            def: Motion.notifHoldMs / 1000,
+            min: 2,
+            max: 60,
+            steps: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 60],
+            unit: "s",
+            label: "Duración de cada notificación",
+            detail: "Lo que queda a la vista si la app no pide otro tiempo; el mouse encima la pausa"
+        },
+        {
+            name: "dndAtStart",
+            kind: "bool",
+            def: false,
+            label: "Arrancar en No molestar",
+            detail: "Al iniciar el shell; las críticas pasan igual"
+        },
+        {
+            name: "autolockMinutes",
+            kind: "int",
+            def: 30,
+            min: 0,
+            max: 240,
+            steps: [0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 240],
+            unit: "min",
+            label: "Bloqueo automático",
+            detail: "Minutos sin actividad hasta bloquear (nunca suspende ni apaga pantallas)"
+        }
+    ]
+    readonly property var generalNames: generalSpec.map(g => g.name)
+    function spec(name: string): var {
+        return generalSpec.find(g => g.name === name) ?? null;
+    }
+    // nombre → valor; lo que falta va con su `def`.
+    property var general: ({})
+    function setting(name: string): var {
+        const g = spec(name);
+        const v = general[name];
+        return g && _validSetting(g, v) ? v : g?.def;
+    }
+    function _validSetting(g: var, v: var): bool {
+        if (g.kind === "bool")
+            return typeof v === "boolean";
+        return typeof v === "number" && Number.isInteger(v) && v >= g.min && v <= g.max;
+    }
+    readonly property bool glance: setting("glance")
+    readonly property bool volumeOsd: setting("volumeOsd")
+    readonly property bool wheelVolume: setting("wheelVolume")
+    readonly property bool hoverReveal: setting("hoverReveal")
+    readonly property int notifSeconds: setting("notifSeconds")
+    readonly property bool dndAtStart: setting("dndAtStart")
+    readonly property int autolockMinutes: setting("autolockMinutes")
+
+    // Ya se leyó ajustes.json (o no existe): lo que se aplica una sola vez
+    // al arrancar (No molestar) lo espera.
+    property bool ready: false
+
     property int saves: 0
     property string lastError: ""
 
@@ -264,8 +358,36 @@ Singleton {
         return true;
     }
 
+    function setSetting(name: string, value: var): bool {
+        const g = spec(name);
+        if (!g) {
+            lastError = `no hay ajuste ${name} (${generalNames.join(", ")})`;
+            return false;
+        }
+        if (!_validSetting(g, value)) {
+            lastError = g.kind === "bool" ? `${name}: true o false` : `${name}: un entero de ${g.min} a ${g.max}`;
+            return false;
+        }
+        lastError = "";
+        const next = Object.assign({}, general);
+        next[name] = value;
+        general = next;
+        save();
+        return true;
+    }
+    // El siguiente valor de un "int" en sus `steps` (dir 1 o -1), desde el
+    // actual aunque no sea uno de ellos.
+    function stepSetting(name: string, dir: int): bool {
+        const g = spec(name);
+        if (!g || g.kind !== "int")
+            return false;
+        const v = setting(name);
+        const list = dir > 0 ? g.steps.filter(s => s > v) : g.steps.filter(s => s < v).reverse();
+        return list.length > 0 && setSetting(name, list[0]);
+    }
+
     function describe(): string {
-        return `acento=${accent || "por defecto"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
+        return `acento=${accent || "por defecto"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
     }
 
     // El acento cambia con un fundido de color (Motion.standard), no de
@@ -328,9 +450,15 @@ Singleton {
                 bs[p] = one;
             }
         bars = bs;
+        const gen = {};
+        if (data.comportamiento && typeof data.comportamiento === "object")
+            for (const g of generalSpec)
+                if (_validSetting(g, data.comportamiento[g.name]))
+                    gen[g.name] = data.comportamiento[g.name];
+        general = gen;
     }
     function save() {
-        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors, mainOutput: mainOutput, bars: bars }, null, 2) + "\n");
+        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars }, null, 2) + "\n");
     }
 
     Process {
@@ -345,8 +473,12 @@ Singleton {
         // Sin archivo todavía no es un error.
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.parse(text())
+        onLoaded: {
+            root.parse(text());
+            root.ready = true;
+        }
         onLoadFailed: error => {
+            root.ready = true;
             if (error !== FileViewError.FileNotFound)
                 console.warn("Ajustes: no se pudo leer ajustes.json:", FileViewError.toString(error));
         }

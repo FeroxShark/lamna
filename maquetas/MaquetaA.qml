@@ -172,7 +172,10 @@ MaquetaWindow {
     // Super apretada (Barra.peeking) la revela y la saca del repliegue.
     lingers: covered
     // El vistazo y el aviso de volumen (`glancing`) la sacan de la rayita.
-    collapsed: shown && covered && !linger && !holding && !pinned && !picking && !Barra.peeking && !glancing
+    // Con el hover apagado en el principal (Ajustes.hoverReveal), el mouse
+    // tampoco la saca de la rayita.
+    hoverReveals: !main || Services.Ajustes.hoverReveal
+    collapsed: shown && covered && !(linger && hoverReveals) && !holding && !pinned && !picking && !Barra.peeking && !glancing
     property int collapses: 0
 
     onCollapsedChanged: {
@@ -336,7 +339,7 @@ MaquetaWindow {
     onWsActiveChanged: {
         if (wsOverride !== null || wsActive <= 0)
             return;
-        if (wsSeen > 0 && wsActive !== wsSeen)
+        if (wsSeen > 0 && wsActive !== wsSeen && Services.Ajustes.glance)
             glance();
         wsSeen = wsActive;
     }
@@ -347,7 +350,7 @@ MaquetaWindow {
 
         function onFocusedMonitorChanged() {
             const name = Hyprland.focusedMonitor?.name ?? "";
-            if (root.focusSeen !== "" && name !== root.focusSeen && name === root.screen.name)
+            if (root.focusSeen !== "" && name !== root.focusSeen && name === root.screen.name && Services.Ajustes.glance)
                 root.glance();
             if (name !== "")
                 root.focusSeen = name;

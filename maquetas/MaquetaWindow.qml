@@ -108,7 +108,10 @@ PanelWindow {
     // dos fases (Ferox, 2026-10-07). Si no se va a replegar, cierra apenas
     // se va el mouse, como siempre.
     property bool lingers: false
-    readonly property bool revealed: shown && expands && !held && (hover.hovered || (lingers && linger) || pinned || picking || peeked)
+    // El mouse encima la revela (Ajustes.hoverReveal: la variante lo apaga
+    // en el principal). Apagado, solo Super, un popup o un pin.
+    property bool hoverReveals: true
+    readonly property bool revealed: shown && expands && !held && ((hoverReveals && (hover.hovered || (lingers && linger))) || pinned || picking || peeked)
     // 0 = reposo, 1 = revelada. Puede pasarse un poco de 1 por el rebote.
     readonly property real progress: reveal.value
     // El mismo progreso para opacidades y colores. Con reducedMotion lo que
@@ -234,9 +237,10 @@ PanelWindow {
             interval: Motion.lingerMs
             onTriggered: root.linger = false
         }
-        // El gesto firma: la ruedita sobre el shell mueve el volumen.
+        // El gesto firma: la ruedita sobre el shell mueve el volumen (se
+        // apaga en la Configuración, Ajustes.wheelVolume).
         WheelHandler {
-            enabled: !root.held
+            enabled: !root.held && Services.Ajustes.wheelVolume
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: event => Services.Audio.nudgeVolume(event.angleDelta.y / 120)
         }

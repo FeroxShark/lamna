@@ -4,6 +4,7 @@ import Quickshell.Widgets
 import qs.motion
 import qs.theme
 import qs.ui
+import qs.services as Services
 
 // Una notificación a la vista: vidrio con la imagen (o el ícono de la app),
 // la app, el título, el cuerpo (hasta tres líneas) y los botones de las
@@ -78,8 +79,9 @@ Item {
             Notifs._drop(key);
     }
 
-    // Tiempo a la vista. -1 = el de Motion; 0 = no expira.
-    readonly property int holdMs: timeout < 0 ? Motion.notifHoldMs : timeout
+    // Tiempo a la vista. -1 = el de la Configuración (Ajustes.notifSeconds,
+    // de entrada Motion.notifHoldMs); 0 = no expira.
+    readonly property int holdMs: timeout < 0 ? Services.Ajustes.notifSeconds * 1000 : timeout
     Timer {
         id: hold
         interval: Math.max(1, card.holdMs)
