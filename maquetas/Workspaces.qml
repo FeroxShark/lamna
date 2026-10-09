@@ -16,7 +16,20 @@ import qs.services as Services
 // resortes que cambian de destino: un cambio rápido (Super+rueda) redirige,
 // nunca encola.
 //
-//     Workspaces { items: ws.shown; current: ws.active; onPicked: id => Workspaces.goTo(id) }
+// En el activo cada ícono es su propio botón (pedido 2026-10-07): click le
+// da el foco a esa ventana, y la enfocada lleva un círculo del mismo relleno
+// encima del del activo, concéntrico con él, que viaja de ícono en ícono
+// como el relleno de workspace en workspace. Si la enfocada es de las que
+// resume el "+N", el círculo va detrás del "+N", y click ahí recorre las
+// escondidas. En los demás workspaces la ranura entera sigue siendo un solo
+// botón que va a ese workspace. La geometría es la misma en los dos casos:
+// nada se mueve bajo el mouse al revelar ni al cambiar de workspace.
+//
+//     Workspaces {
+//         items: ws.shown; current: ws.active; focused: Workspaces.focused
+//         onPicked: id => Workspaces.goTo(id)
+//         onWindowPicked: address => Workspaces.focusWindow(address)
+//     }
 Item {
     id: root
 
@@ -24,14 +37,20 @@ Item {
     property var items: []
     // Id del activo.
     property int current: -1
+    // Dirección de la ventana enfocada ("" ninguna): si es del activo, su
+    // ícono lleva el círculo.
+    property string focused: ""
 
     signal picked(int id)
+    signal windowPicked(string address)
 
     // Cada workspace ocupa al menos una zona de click entera.
     readonly property int slot: Theme.hitTarget
     readonly property int iconSize: Theme.space.lg
     readonly property int iconGap: Theme.space.xs
     readonly property int padX: Theme.space.sm
+    // Paso entre íconos: lo que mide la zona de click de cada uno.
+    readonly property int pitch: iconSize + iconGap
     // Íconos por workspace antes de resumir con "+N".
     readonly property int maxIcons: 4
     // Alto del relleno del activo con ventanas: los íconos con su aire.
@@ -45,6 +64,11 @@ Item {
     property real activeW: Theme.space.lg
     property real activeH: Theme.space.sm
     property real activeFill: 0
+    // Círculo de la enfocada: centro destino (x) y si está a la vista.
+    property real focusX: 0
+    property bool focusOn: false
+    // Círculo de la enfocada: concéntrico con el relleno del activo.
+    readonly property int focusSize: iconSize + iconGap
 
     implicitWidth: widthSpring.value
     implicitHeight: slot
@@ -92,6 +116,7 @@ Item {
 
     onItemsChanged: sync()
     onCurrentChanged: layout()
+    onFocusedChanged: layout()
     Component.onCompleted: sync()
 
     function sync() {
@@ -114,6 +139,8 @@ Item {
             // Un string, no un array: ListModel convierte los arrays en
             // modelos anidados y la ranura no podría leerlos.
             const classes = it.windows.slice(0, maxIcons).map(w => w.class).join("\n");
+            // Todas, también las del "+N": click ahí recorre las escondidas.
+            const addresses = it.windows.map(w => w.address).join("\n");
             while (i < rows.count && rows.get(i).wsId < id) {
                 rows.setProperty(i, "alive", false);
                 i++;
@@ -122,8 +149,9 @@ Item {
                 rows.setProperty(i, "alive", true);
                 rows.setProperty(i, "count", n);
                 rows.setProperty(i, "classes", classes);
+                rows.setProperty(i, "addresses", addresses);
             } else {
-                rows.insert(i, { wsId: id, targetX: x, targetW: slotWidth(n), alive: true, count: n, classes: classes });
+                rows.insert(i, { wsId: id, targetX: x, targetW: slotWidth(n), alive: true, count: n, classes: classes, addresses: addresses });
             }
             x += slotWidth(n);
             i++;
@@ -138,6 +166,7 @@ Item {
         let n = 0;
         let found = false;
         let foundAlive = false;
+        let focusAt = -1;
         for (let i = 0; i < rows.count; i++) {
             const row = rows.get(i);
             const w = slotWidth(row.count);
@@ -149,6 +178,11 @@ Item {
                 found = true;
                 foundAlive = row.alive;
                 if (row.count > 0) {
+                    const k = focused === "" ? -1 : row.addresses.split("\n").indexOf(focused);
+                    if (k >= 0) {
+                        const shown = Math.min(row.count, maxIcons);
+                        focusAt = x + padX + (k < maxIcons ? k * pitch + iconSize / 2 : shown * pitch + plusWidth(row.count - shown) / 2);
+                    }
                     activeX = x;
                     activeW = w;
                     activeH = fillH;
@@ -168,6 +202,10 @@ Item {
         alive = n;
         totalW = x;
         hasCurrent = found;
+        // Si la enfocada no es del activo, el círculo se apaga donde estaba.
+        focusOn = focusAt >= 0;
+        if (focusOn)
+            focusX = focusAt;
     }
 
     // Terminó el fade de salida: la fila se va de verdad.
@@ -216,6 +254,31 @@ Item {
         visible: root.hasCurrent
     }
 
+    // La enfocada: el mismo relleno otra vez, en círculo detrás de su ícono.
+    Spring {
+        id: fx
+        objectName: "workspaces.focus"
+        token: Motion.snappy
+        to: root.focusX
+    }
+    Spring {
+        id: fon
+        token: root.focusOn ? Motion.snappy : Motion.snappyExit
+        to: root.focusOn ? 1 : 0
+        fade: true
+    }
+    Rectangle {
+        x: fx.running ? fx.value - width / 2 : Math.round(fx.value - width / 2)
+        y: Math.round((root.slot - height) / 2)
+        width: root.focusSize
+        height: width
+        radius: width / 2
+        color: Theme.activeFill
+        opacity: fon.value
+        scale: Motion.scaleAt(fon.value)
+        visible: opacity > 0
+    }
+
     function _mix(a: color, b: color, t: real): color {
         const k = Math.max(0, Math.min(1, t));
         return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, a.a + (b.a - a.a) * k);
@@ -234,8 +297,10 @@ Item {
             required property bool alive
             required property int count
             required property string classes
+            required property string addresses
 
             readonly property list<string> classList: classes === "" ? [] : classes.split("\n")
+            readonly property list<string> addressList: addresses === "" ? [] : addresses.split("\n")
 
             readonly property bool active: wsId === root.current
             readonly property int shownIcons: Math.min(count, root.maxIcons)
@@ -312,20 +377,33 @@ Item {
                 Repeater {
                     model: root.maxIcons
 
-                    Item {
+                    // Un botón por ícono, del tamaño del círculo de la
+                    // enfocada; su zona de click es el paso entre íconos
+                    // por el alto de la ranura. Solo en el activo: en los
+                    // demás está apagado y el click lo toma la ranura.
+                    Pressable {
                         id: iconSlot
 
                         required property int index
                         readonly property string klass: index < cell.classList.length ? cell.classList[index] : ""
                         readonly property bool present: klass !== ""
 
-                        x: root.padX + index * (root.iconSize + root.iconGap)
+                        x: root.padX + index * root.pitch + (root.iconSize - width) / 2
                         y: Math.round((cell.height - height) / 2)
-                        width: root.iconSize
-                        height: root.iconSize
+                        width: root.focusSize
+                        height: root.focusSize
+                        radius: width / 2
+                        padding: 0
+                        hitWidth: root.pitch
+                        hitHeight: root.slot
+                        enabled: cell.active && cell.alive && present
                         opacity: iconPresence.value * dim.value
                         scale: Motion.scaleAt(iconPresence.value)
                         visible: opacity > 0
+                        onClicked: {
+                            if (index < cell.addressList.length)
+                                root.windowPicked(cell.addressList[index]);
+                        }
 
                         // La ruta se resuelve en el handler, no en un
                         // binding: iconForClass guarda en caché la primera
@@ -353,7 +431,9 @@ Item {
                         IconImage {
                             id: icon
 
-                            anchors.fill: parent
+                            anchors.centerIn: parent
+                            width: root.iconSize
+                            height: root.iconSize
                             asynchronous: true
                             opacity: iconLoaded.value
                         }
@@ -371,16 +451,42 @@ Item {
                     }
                 }
 
-                Text {
-                    x: root.padX + cell.shownIcons * (root.iconSize + root.iconGap)
+                // En el activo, click en el "+N" le da el foco a la
+                // siguiente escondida (después de la enfocada, si es una).
+                Pressable {
+                    id: plus
+
+                    readonly property real textW: root.plusWidth(Math.max(cell.extra, 1))
+
+                    x: Math.round(root.padX + cell.shownIcons * root.pitch + (textW - width) / 2)
                     y: Math.round((cell.height - height) / 2)
-                    width: root.plusWidth(Math.max(cell.extra, 1))
-                    text: "+" + Math.max(cell.extra, 1)
-                    font: Theme.type.caption
-                    color: Theme.text
-                    renderType: Theme.textRenderType
+                    width: root.focusSize
+                    height: root.focusSize
+                    radius: width / 2
+                    padding: 0
+                    hitWidth: root.pitch
+                    hitHeight: root.slot
+                    enabled: cell.active && cell.alive && cell.extra > 0
                     opacity: plusFade.value * dim.value
                     visible: opacity > 0
+                    onClicked: {
+                        const hidden = cell.addressList.slice(root.maxIcons);
+                        if (hidden.length === 0)
+                            return;
+                        const k = hidden.indexOf(root.focused);
+                        root.windowPicked(hidden[(k + 1) % hidden.length]);
+                    }
+
+                    Text {
+                        x: Math.round((plus.width - width) / 2)
+                        y: Math.round((plus.height - height) / 2)
+                        width: plus.textW
+                        horizontalAlignment: Text.AlignHCenter
+                        text: "+" + Math.max(cell.extra, 1)
+                        font: Theme.type.caption
+                        color: Theme.text
+                        renderType: Theme.textRenderType
+                    }
 
                     Spring {
                         id: plusFade

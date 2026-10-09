@@ -863,7 +863,9 @@ MaquetaWindow {
 
         items: root.wsItems
         current: root.ws.active
+        focused: root.wsOverride ? (root.wsOverride.focused ?? "") : Services.Workspaces.focused
         onPicked: id => Services.Workspaces.goTo(id)
+        onWindowPicked: address => Services.Workspaces.focusWindow(address)
         // Siguen a la vista en la compacta, no en la rayita.
         opacity: root.restFade * (1 - root.cFade * (1 - root.compactOn)) * root.osdOut
         enabled: !root.holding && !(root.collapsed && root.rayitaHere)
