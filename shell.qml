@@ -19,13 +19,16 @@ import qs.colorpicker
 import qs.grabacion
 import qs.notifs
 import qs.configuracion
+import qs.services as Services
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
 ShellRoot {
     id: root
 
-    // Monitor principal: acá vive el shell (CLAUDE.md §3).
-    readonly property string mainOutput: Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1"
+    // Monitor principal: acá vive el shell (CLAUDE.md §3). El de la
+    // Configuración (Barra) manda si está conectado; si no, el de run.sh.
+    readonly property string chosenOutput: Services.Ajustes.mainOutput
+    readonly property string mainOutput: chosenOutput !== "" && Quickshell.screens.some(s => s.name === chosenOutput) ? chosenOutput : (Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1")
     readonly property ShellScreen mainScreen: Quickshell.screens.find(s => s.name === mainOutput) ?? Quickshell.screens[0]
 
     DebugOverlay {
