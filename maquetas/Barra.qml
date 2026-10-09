@@ -6,20 +6,35 @@ import Quickshell.Hyprland
 import qs.motion
 import qs.services as Services
 
-// Cómo convive la pastilla del monitor principal con las ventanas (pedido
-// de Ferox, 2026-10-06). Dos modos a la vez en el código, para elegir en
-// vivo:
+// Cómo convive la pastilla con las ventanas (pedido de Ferox, 2026-10-06).
+// Cada perfil (el principal y los laterales, Ferox 2026-10-09) tiene su modo
+// y su repliegue en la Configuración (Barra; Services.Ajustes), y en vivo:
 //
 //     ./run.sh ipc call barra modo flotante   sin zona exclusiva: las ventanas
 //                                             suben hasta arriba y la pastilla
-//                                             se repliega a una rayita cuando
-//                                             una la cruza
+//                                             se repliega cuando una la cruza
+//     ./run.sh ipc call barra modo reservada  siempre a la vista, reserva su
+//                                             franja con la mitad de gaps_out
+//                                             arriba y abajo (los laterales,
+//                                             por defecto)
 //     ./run.sh ipc call barra modo muesca     pegada arriba a 1 px, con menos
 //                                             aire, y reserva su alto + 1 px
 //     ./run.sh ipc call barra repliegue rayita     flotante: cubierta, queda
 //                                             la rayita (por defecto)
 //     ./run.sh ipc call barra repliegue compacta   flotante: cubierta, queda
 //                                             la pastilla compacta
+//     ./run.sh ipc call barra repliegue nada  flotante: cubierta, no queda
+//                                             nada (la zona de la rayita
+//                                             la sigue revelando)
+//     ./run.sh ipc call barra perfil laterales modo flotante   lo mismo para
+//                                             otro perfil (modo, repliegue o
+//                                             reiniciar)
+//     ./run.sh ipc call barra pieza laterales bandeja false   una pieza de
+//                                             un perfil
+//     ./run.sh ipc call barra mover principal bandeja -1      la corre un
+//                                             lugar (la hora no se mueve)
+//     ./run.sh ipc call barra principal DP-1  el monitor principal ("-" =
+//                                             el de SHELL_MAIN_OUTPUT)
 //     ./run.sh ipc call barra cubierta si     fuerza "una ventana la cruza" (o
 //                                             no, o auto): para probar el
 //                                             repliegue y la rayita sin mover
@@ -32,27 +47,32 @@ import qs.services as Services
 //                                             soltada): las barras se asoman
 //     ./run.sh ipc call barra status          el modo actual y el estado
 //
-// El modo vale solo para el principal (Ferox, 2026-10-07): los laterales
-// muestran siempre la pastilla y reservan su franja, con la mitad de gaps_out arriba y
-// abajo. El estado (`covered`, `collapsed`...) lo escribe la pastilla del
-// principal (MaquetaA con main: true) para `status`.
+// `modo` y `repliegue` sin perfil son los del principal. Por defecto, el
+// principal flotante con la rayita y los laterales reservando (Ferox,
+// 2026-10-07). El estado (`covered`, `collapsed`...) lo escribe la pastilla
+// del principal (MaquetaA con main: true) para `status`.
 //
 // En flotante, lo que queda cuando una ventana cruza la pastilla es el
-// `collapseMode` (decidido 2026-10-07): `rayita` (por defecto), el mismo
+// repliegue (decidido 2026-10-07): `rayita` (por defecto), el mismo
 // vidrio de la pastilla hecho una línea, con su contorno suave, centrada
-// entre el borde y las ventanas; o `compacta`, una pastilla chica del mismo
-// vidrio con los workspaces, la hora y la fecha corta ("05:08  mié 7").
-// SHELL_BARRA_REPLIEGUE fija el inicial.
+// entre el borde y las ventanas; `compacta`, una pastilla chica del mismo
+// vidrio con los workspaces, la hora y la fecha corta ("05:08  mié 7"); o
+// `nada` (2026-10-09): la rayita que se apaga. SHELL_BARRA y
+// SHELL_BARRA_REPLIEGUE son el valor de siempre del principal.
 Singleton {
     id: root
 
-    readonly property list<string> modes: ["flotante", "muesca"]
-    property string mode: modes.indexOf(Quickshell.env("SHELL_BARRA") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA") : "flotante"
+    // El modo y el repliegue del principal viven en la Configuración
+    // (Services.Ajustes, perfil "principal"; SHELL_BARRA y
+    // SHELL_BARRA_REPLIEGUE son el valor de siempre): `set` y
+    // `setCollapse` los escriben ahí. Los laterales tienen los suyos.
+    readonly property var modes: Services.Ajustes.barModes
+    readonly property string mode: Services.Ajustes.barMode("principal")
     readonly property bool flotante: mode === "flotante"
     readonly property bool muesca: mode === "muesca"
 
-    readonly property list<string> collapseModes: ["compacta", "rayita"]
-    property string collapseMode: collapseModes.indexOf(Quickshell.env("SHELL_BARRA_REPLIEGUE") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA_REPLIEGUE") : "rayita"
+    readonly property var collapseModes: Services.Ajustes.barCollapses
+    readonly property string collapseMode: Services.Ajustes.barCollapse("principal")
     readonly property bool compacta: collapseMode === "compacta"
     readonly property bool rayita: collapseMode === "rayita"
 
@@ -184,20 +204,14 @@ Singleton {
     }
 
     function set(name: string): bool {
-        if (modes.indexOf(name) < 0)
-            return false;
-        mode = name;
-        return true;
+        return modes.indexOf(name) >= 0 && Services.Ajustes.setBarMode("principal", name);
     }
 
     function setCollapse(name: string): bool {
-        if (collapseModes.indexOf(name) < 0)
-            return false;
-        collapseMode = name;
-        return true;
+        return collapseModes.indexOf(name) >= 0 && Services.Ajustes.setBarCollapse("principal", name);
     }
 
     function describe(): string {
-        return `modo=${mode} repliegue=${collapseMode} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} mic=${micShown} avisos=${volumeShows} vistazo=${glancing} vistazos=${glances} asomada=${peeking} super=${peekHeld} asomos=${peeks} ${strip}`;
+        return `modo=${mode} repliegue=${collapseMode} laterales=${Services.Ajustes.barMode("laterales")}/${Services.Ajustes.barCollapse("laterales")} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} mic=${micShown} avisos=${volumeShows} vistazo=${glancing} vistazos=${glances} asomada=${peeking} super=${peekHeld} asomos=${peeks} ${strip}`;
     }
 }
