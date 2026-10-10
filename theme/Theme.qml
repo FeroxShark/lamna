@@ -105,6 +105,19 @@ Singleton {
     // El contorno de una notificación crítica (notifs/), en lugar de `outline`.
     readonly property color criticalOutline: alpha(critical, 0.6)
 
+    // La pastilla con el modo gamer prendido (services/Gamer; pedido de
+    // Ferox 2026-10-10: sin blur el vidrio "queda feo y con texto difícil de
+    // leer"). No es el vidrio sin blur: es un sólido opaco, casi negro, con
+    // el texto en blanco pleno y más peso (`type.*Strong`). Sobre un juego
+    // claro lo separa el sólido; sobre uno oscuro, el contorno, más marcado
+    // que `outline`. Sin brillo ni sombra: no hay nada que mezclar con lo de
+    // atrás. Provisorios, hasta que los vea Ferox.
+    readonly property color gamerSurface: "#07080b"
+    readonly property color gamerText: "#ffffff"
+    // Las etiquetas de los datos ("GPU", "Ping").
+    readonly property color gamerTextMuted: alpha("#ffffff", 0.72)
+    readonly property color gamerOutline: alpha(mix(stripLight, accent, outlineAccent), 0.65)
+
     // --- Materiales (§6.1) ------------------------------------------------
 
     // Más opacidad = más separación del fondo. El blur lo pone Hyprland.
@@ -242,6 +255,10 @@ Singleton {
         readonly property font caption: root.font(11, root.weight.regular)
         readonly property font label: root.font(12, root.weight.medium)
         readonly property font body: root.font(13, root.weight.regular)
+        // Con más peso, para el modo gamer (la fecha y los datos de la
+        // pastilla sobre el sólido, `gamerSurface`).
+        readonly property font labelStrong: root.font(12, root.weight.semibold)
+        readonly property font bodyStrong: root.font(13, root.weight.semibold)
         readonly property font title: root.font(16, root.weight.semibold)
         readonly property font display: root.font(32, root.weight.semibold)
         // El reloj grande de la pantalla de bloqueo (provisorio, lo ve Ferox).

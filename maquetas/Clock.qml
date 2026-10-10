@@ -14,7 +14,10 @@ Item {
     required property FakeData fake
     property bool stacked: false
     property bool compact: false
+    property color timeColor: Theme.text
     property color dateColor: Theme.textMuted
+    // Con más peso (el modo gamer, sobre el sólido de la pastilla).
+    property bool strong: false
 
     implicitWidth: stacked ? Math.max(time.implicitWidth, date.implicitWidth) : time.implicitWidth + Theme.space.sm + date.implicitWidth
     implicitHeight: stacked ? time.implicitHeight + date.implicitHeight : time.implicitHeight
@@ -26,7 +29,8 @@ Item {
         width: implicitWidth
         height: implicitHeight
         text: root.fake.time
-        font: root.stacked ? Theme.type.display : root.compact ? Theme.type.label : Theme.type.title
+        font: root.stacked ? Theme.type.display : root.compact ? (root.strong ? Theme.type.labelStrong : Theme.type.label) : Theme.type.title
+        color: root.timeColor
     }
     SwapText {
         id: date
@@ -37,7 +41,7 @@ Item {
         width: implicitWidth
         height: implicitHeight
         text: root.compact ? root.fake.dateShort : root.fake.date
-        font: root.compact ? Theme.type.label : Theme.type.body
+        font: root.compact ? (root.strong ? Theme.type.labelStrong : Theme.type.label) : (root.strong ? Theme.type.bodyStrong : Theme.type.body)
         color: root.dateColor
     }
 }

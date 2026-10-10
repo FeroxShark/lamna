@@ -499,7 +499,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || gamerFade.running || statsW.running
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -660,6 +660,37 @@ MaquetaWindow {
         to: root.powerButtonOn ? Theme.hitTarget : 0
     }
 
+    // --- Modo gamer ---------------------------------------------------------
+    //
+    // Con el modo gamer prendido (Services.Gamer: sin blur en Hyprland) el
+    // vidrio pasa a un sólido opaco pensado para eso (Theme.gamerSurface,
+    // con su contorno; sin brillo ni sombra), la hora y la fecha van en
+    // blanco pleno y con más peso, y revelada suma la pieza "datos"
+    // (GamerStats: GPU, procesador y ping) en la punta del lado que no
+    // tiene los controles. Los datos se leen solo mientras alguna pastilla
+    // los muestra (`Gamer.viewers`). Fuera del modo gamer nada de esto está.
+    readonly property bool gamer: Services.Gamer.active
+    // 0 = el vidrio de siempre, 1 = el sólido.
+    Spring {
+        id: gamerFade
+        objectName: "gamer"
+        token: root.gamer ? Motion.smooth : Motion.smoothExit
+        to: root.gamer ? 1 : 0
+        fade: true
+    }
+    readonly property real gamerOn: Math.max(0, Math.min(1, gamerFade.value))
+    Spring {
+        id: statsW
+        token: Motion.smooth
+        to: root.gamer ? stats.implicitWidth : 0
+    }
+    readonly property bool statsShown: gamer && revealed
+    onStatsShownChanged: Services.Gamer.viewers += statsShown ? 1 : -1
+    Component.onDestruction: {
+        if (statsShown)
+            Services.Gamer.viewers -= 1;
+    }
+
     // --- Geometría: todo alrededor del centro ----------------------------
     //
     // La pastilla va centrada en el monitor (Ferox 2026-10-09: achicarse o
@@ -684,8 +715,12 @@ MaquetaWindow {
     // (junto a la hora) hacia afuera.
     readonly property var order: Services.Ajustes.barOrder(profile)
     readonly property int clockAt: Math.max(0, order.indexOf("reloj"))
-    readonly property var leftPieces: order.slice(0, clockAt).reverse()
-    readonly property var rightPieces: order.slice(clockAt + 1)
+    // Los datos del modo gamer no son del perfil: van en la punta del lado
+    // con menos controles (a la izquierda si empatan). Sin modo gamer miden
+    // cero y no cuentan.
+    readonly property bool statsLeft: order.slice(0, clockAt).filter(n => isControl(n)).length <= order.slice(clockAt + 1).filter(n => isControl(n)).length
+    readonly property var leftPieces: order.slice(0, clockAt).reverse().concat(statsLeft ? ["datos"] : [])
+    readonly property var rightPieces: order.slice(clockAt + 1).concat(statsLeft ? [] : ["datos"])
     // De qué lado están los workspaces: -1 a la izquierda, 1 a la derecha.
     readonly property int wsSide: rightPieces.indexOf("workspaces") >= 0 ? 1 : -1
 
@@ -711,6 +746,8 @@ MaquetaWindow {
     function gapBetween(prev: string, n: string): real {
         const a = isControl(prev);
         const b = isControl(n);
+        if (prev === "datos" || n === "datos")
+            return gap;
         if (a && b)
             return Theme.space.xs;
         if (a || b)
@@ -750,16 +787,17 @@ MaquetaWindow {
         return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : 0;
     }
     function openWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (gamer ? stats.implicitWidth : 0) : 0;
     }
     // Anchos animados (lo que se ve).
     function animWidth(n: string): real {
-        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "volumen" ? volW.value * progress : n === "apagado" ? powW.value * progress : 0;
+        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "volumen" ? volW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : 0;
     }
     function animOn(n: string): real {
         const ref = n === "workspaces" ? workspaces.slot : Theme.hitTarget;
-        const base = isControl(n) ? (n === "volumen" ? volW.value : powW.value) : animWidth(n);
-        return Math.max(0, Math.min(1, base / ref)) * (isControl(n) ? Math.max(0, Math.min(1, progress)) : 1);
+        const hidden = isControl(n) || n === "datos";
+        const base = n === "volumen" ? volW.value : n === "apagado" ? powW.value : n === "datos" ? statsW.value : animWidth(n);
+        return Math.max(0, Math.min(1, base / ref)) * (hidden ? Math.max(0, Math.min(1, progress)) : 1);
     }
     function restSpan(list: var, f: int): var {
         return span(list, n => restWidth(n, f), n => shown(restWidth(n, f)));
@@ -899,12 +937,18 @@ MaquetaWindow {
         radius: root.lerp(height / 2, Theme.radius.xl, root.panelFade)
         // La compacta y la rayita son el mismo vidrio fino de la pastilla
         // (Ferox, 2026-10-07: la rayita sólida, negra con borde blanco, no).
-        material: root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.panelFade)
+        // En modo gamer, el sólido (también el launcher y el apagado, que
+        // son este vidrio).
+        material: root.mix(root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.material.thick, root.panelFade), Theme.gamerSurface, root.gamerOn)
         // Que se ubique de un vistazo, sobre cualquier fondo: contorno suave
         // del tono contrario y un brillo arriba. El aviso de volumen y la
         // rayita son este mismo vidrio: llevan lo mismo.
-        outline: Theme.outline
-        sheen: Theme.sheen
+        outline: root.mix(Theme.outline, Theme.gamerOutline, root.gamerOn)
+        sheen: Theme.alpha(Theme.sheen, Theme.sheen.a * (1 - root.gamerOn))
+        // El sólido del modo gamer no lleva sombra: se apaga con el cambio
+        // y al final deja de dibujarse su margen.
+        shadowStrength: 1 - root.gamerOn
+        elevated: root.gamerOn < 1
         // Replegada a "nada": la rayita se apaga (sigue ahí para el input).
         opacity: 1 - root.cFade * ghostMix.value
         visible: opacity > 0
@@ -994,6 +1038,16 @@ MaquetaWindow {
             x: Math.round(root.pieceX("apagado", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             onClicked: Power.show(root.screen.name)
+        }
+        // Los datos del modo gamer, igual que los controles.
+        GamerStats {
+            id: stats
+
+            visible: statsW.value > 0
+            x: Math.round(root.pieceX("datos", width)) - uncover.x
+            y: Math.round((bar.baseH - height) / 2)
+            width: implicitWidth
+            height: implicitHeight
         }
         onXChanged: picker.place()
     }
@@ -1113,6 +1167,9 @@ MaquetaWindow {
         id: clock
 
         fake: root.fake
+        strong: root.gamer
+        timeColor: root.mix(Theme.text, Theme.gamerText, root.gamerOn)
+        dateColor: root.mix(Theme.textMuted, Theme.gamerText, root.gamerOn)
         opacity: root.restFade * (1 - root.cFade) * root.osdOut
         width: implicitWidth
         height: implicitHeight
@@ -1251,6 +1308,9 @@ MaquetaWindow {
         id: compactClock
 
         fake: root.fake
+        strong: root.gamer
+        timeColor: clock.timeColor
+        dateColor: clock.dateColor
         compact: true
         opacity: root.compactFade * root.osdOut
         visible: opacity > 0

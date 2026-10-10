@@ -12,3 +12,4 @@ singleton Bandeja 1.0 Bandeja.qml
 singleton Sistema 1.0 Sistema.qml
 singleton Musica 1.0 Musica.qml
 singleton Presencia 1.0 Presencia.qml
+singleton Gamer 1.0 Gamer.qml

@@ -155,6 +155,15 @@ export SHELL_PRESENCIA_CONFIG="${SHELL_PRESENCIA_CONFIG:-}"
 # para no tocar las fijadas de Ferox.
 export SHELL_PORTAPAPELES_FIJADAS="${SHELL_PORTAPAPELES_FIJADAS:-}"
 
+# Modo gamer de la pastilla (services/Gamer): vacío = lo detecta solo (el
+# hypr-perf-mode de ~/Proyectos/modos prendido); 1 = siempre, 0 = nunca. Para
+# verlo en una instancia de prueba sin tocar Hyprland. En vivo:
+# `./run.sh ipc call gamer modo on|off|auto`.
+export SHELL_GAMER="${SHELL_GAMER:-}"
+# A quién se le hace ping para el dato de la pastilla en modo gamer
+# (provisorio: lo decide Ferox).
+export SHELL_GAMER_PING="${SHELL_GAMER_PING:-1.1.1.1}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 #   CLIPHIST_DB_PATH=/tmp/cliphist-prueba/db   la base de cliphist que usa el

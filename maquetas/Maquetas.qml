@@ -26,6 +26,10 @@ import qs.launcher
 //     ./run.sh ipc call barra volumen        el aviso de volumen, sin tocar el volumen
 //     ./run.sh ipc call barra mic            el aviso de micrófono, sin tocar el mute
 //     ./run.sh ipc call barra status
+//     ./run.sh ipc call gamer modo on        la pastilla del modo gamer sin tocar Hyprland
+//                                            (on, off o auto = lo que diga hypr-perf-mode)
+//     ./run.sh ipc call gamer revisar        vuelve a detectar ya, sin esperar
+//     ./run.sh ipc call gamer status
 //     ./run.sh ipc call audio toggle         el selector de salida de audio (OutputPicker)
 //                                            en la pastilla de la A del monitor enfocado
 //     ./run.sh ipc call audio elegir NOMBRE  hace a esa salida la de defecto (services/Audio)
@@ -459,6 +463,26 @@ Scope {
         }
         function status(): string {
             return root.describeBarra();
+        }
+    }
+
+    // El modo gamer de la pastilla (Services.Gamer): forzarlo o volver a
+    // detectarlo, sin tocar Hyprland.
+    IpcHandler {
+        target: "gamer"
+
+        function modo(name: string): string {
+            if (!Services.Gamer.setMode(name))
+                return "uso: modo <auto|on|off>";
+            return Services.Gamer.describe();
+        }
+        // Vuelve a mirar ya (el archivo de hypr-perf-mode y el blur).
+        function revisar(): string {
+            Services.Gamer.refresh();
+            return Services.Gamer.describe();
+        }
+        function status(): string {
+            return Services.Gamer.describe();
         }
     }
 

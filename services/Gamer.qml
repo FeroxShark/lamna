@@ -1,0 +1,259 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+
+// El modo gamer (el `hypr-perf-mode` de ~/Proyectos/modos: sin blur, sin
+// animaciones, sin sombras) y los datos que la pastilla muestra mientras
+// dura. El shell no lo prende ni lo apaga: lo detecta.
+//
+//     Gamer.active                 la pastilla va con su sólido (MaquetaA)
+//     Gamer.gpuTemp / gpuUse       °C y %, de nvidia-smi
+//     Gamer.cpuTemp                °C, de /sys (k10temp, zenpower o coretemp)
+//     Gamer.ping                   ms a `pingHost`
+//     Gamer.viewers                cuántas pastillas muestran los datos
+//
+// Detección: hypr-perf-mode deja su estado previo en
+// $XDG_RUNTIME_DIR/hypr-perf-mode/previo.lua mientras está prendido. Se mira
+// ese archivo (inotify, y cada `pollMs` por si la carpeta todavía no
+// existía: es un stat, no un proceso) y se confirma una vez con
+// `hyprctl getoption decoration:blur:enabled`: un `hyprctl reload` a mano con
+// el modo prendido deja el archivo pero devuelve el blur, y ahí el vidrio se
+// ve bien. SHELL_GAMER=1|0 o `ipc call gamer on|off` lo fuerzan (una
+// instancia de prueba no toca Hyprland); `auto` vuelve a detectar.
+//
+// Los datos se leen solo con el modo prendido y alguna pastilla mostrándolos
+// (`viewers`), y `holdMs` más para que pasar el mouse dos veces no relance
+// nada. Nunca más de una lectura cada `sampleSec` segundos:
+//   - GPU: un `nvidia-smi -l` que queda corriendo (un proceso, no uno por
+//     lectura).
+//   - CPU: el `temp1_input` del sensor, un archivo de /sys.
+//   - Ping: un `ping -i` que queda corriendo.
+// Los fps no están: no se pueden leer desde afuera del juego (MangoHud y
+// gamescope los miden adentro del proceso; docs/modo-gamer.md).
+// Un valor que todavía no llegó, o que se perdió, es -1.
+Singleton {
+    id: root
+
+    readonly property string stateFile: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hypr-perf-mode/previo.lua"
+    readonly property int pollMs: 2000
+    // Segundos entre lecturas (nvidia-smi -l, ping -i, el sensor de /sys).
+    readonly property int sampleSec: 2
+    readonly property int holdMs: 10000
+    // Provisorio (lo ve Ferox): SHELL_GAMER_PING lo cambia.
+    readonly property string pingHost: Quickshell.env("SHELL_GAMER_PING") || "1.1.1.1"
+
+    // "auto" (lo que diga Hyprland), "on" u "off".
+    property string mode: {
+        const e = Quickshell.env("SHELL_GAMER");
+        return e === "1" ? "on" : e === "0" ? "off" : "auto";
+    }
+    // El archivo de estado existe y no está vacío.
+    property bool stateOn: false
+    // Hyprland confirmó que el blur está apagado.
+    property bool blurOff: false
+    readonly property bool detected: stateOn && blurOff
+    readonly property bool active: mode === "on" || (mode === "auto" && detected)
+
+    property int viewers: 0
+    readonly property bool sampling: active && (viewers > 0 || hold.running)
+
+    property int gpuTemp: -1
+    property int gpuUse: -1
+    property int cpuTemp: -1
+    property real ping: -1
+
+    function setMode(name: string): bool {
+        if (name !== "auto" && name !== "on" && name !== "off")
+            return false;
+        mode = name;
+        return true;
+    }
+    // Mirar ya, sin esperar al próximo vistazo (`ipc call gamer revisar`:
+    // para que hypr-perf-mode avise al prender o apagar).
+    function refresh() {
+        _tries = 0;
+        stateView.reload();
+        if (stateOn)
+            _askBlur();
+    }
+    function describe(): string {
+        return `activo=${active} modo=${mode} archivo=${stateOn} blurApagado=${blurOff} mirando=${viewers} leyendo=${sampling} gpu=${gpuTemp}C/${gpuUse}% cpu=${cpuTemp}C ping=${ping < 0 ? -1 : Math.round(ping)}ms host=${pingHost} sensorCpu=${_cpuPath || "ninguno"}`;
+    }
+
+    onViewersChanged: {
+        if (viewers <= 0)
+            hold.restart();
+    }
+    onSamplingChanged: {
+        if (sampling && _cpuPath === "" && !cpuFinder.running && !_cpuSearched)
+            cpuFinder.running = true;
+        if (sampling && _cpuPath !== "")
+            cpuFile.reload();
+    }
+
+    // --- Detección ----------------------------------------------------------
+
+    // Veces que se le preguntó a Hyprland desde el último cambio del
+    // archivo: se escribe antes de aplicar la config, así que la primera
+    // respuesta puede llegar tarde. Después de `_maxTries` no se insiste (un
+    // archivo viejo no lanza un hyprctl cada dos segundos para siempre).
+    property int _tries: 0
+    readonly property int _maxTries: 3
+
+    function _setState(on: bool) {
+        if (on === stateOn)
+            return;
+        stateOn = on;
+        _tries = 0;
+        if (on)
+            _askBlur();
+        else
+            blurOff = false;
+    }
+    function _askBlur() {
+        if (blur.running) {
+            blur.stale = true;
+            return;
+        }
+        _tries += 1;
+        blur.running = true;
+    }
+
+    FileView {
+        id: stateView
+
+        path: root.stateFile
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root._setState(text().trim().length > 0)
+        onLoadFailed: root._setState(false)
+    }
+    Timer {
+        interval: root.pollMs
+        repeat: true
+        running: root.mode === "auto"
+        onTriggered: {
+            stateView.reload();
+            if (root.stateOn && !root.blurOff && root._tries < root._maxTries)
+                root._askBlur();
+        }
+    }
+    Process {
+        id: blur
+
+        property bool stale: false
+
+        command: ["hyprctl", "getoption", "decoration:blur:enabled"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const m = /bool:\s*(\w+)/.exec(text);
+                root.blurOff = root.stateOn && m !== null && m[1] === "false";
+            }
+        }
+        onExited: {
+            if (!stale)
+                return;
+            stale = false;
+            root._askBlur();
+        }
+    }
+    // Recargar la config de Hyprland devuelve el blur aunque el archivo siga.
+    Connections {
+        target: Hyprland
+        function onRawEvent(event: HyprlandEvent) {
+            if (event.name !== "configreloaded" || !root.stateOn)
+                return;
+            root._tries = 0;
+            root._askBlur();
+        }
+    }
+
+    // --- Datos --------------------------------------------------------------
+
+    Timer {
+        id: hold
+        interval: root.holdMs
+    }
+    onActiveChanged: {
+        if (active)
+            return;
+        gpuTemp = -1;
+        gpuUse = -1;
+        cpuTemp = -1;
+        ping = -1;
+    }
+
+    Process {
+        id: gpu
+
+        command: ["nvidia-smi", "-i", "0", "--query-gpu=temperature.gpu,utilization.gpu", "--format=csv,noheader,nounits", "-l", String(root.sampleSec)]
+        running: root.sampling
+        stdout: SplitParser {
+            onRead: line => {
+                const parts = line.split(",").map(s => parseInt(s.trim(), 10));
+                root.gpuTemp = parts.length > 0 && !isNaN(parts[0]) ? parts[0] : -1;
+                root.gpuUse = parts.length > 1 && !isNaN(parts[1]) ? parts[1] : -1;
+            }
+        }
+        onExited: {
+            root.gpuTemp = -1;
+            root.gpuUse = -1;
+        }
+    }
+
+    // `-O` avisa cuando una respuesta no llegó: ahí el ping se queda sin
+    // valor en vez de mostrar el viejo.
+    Process {
+        id: pinger
+
+        command: ["env", "LC_ALL=C", "ping", "-n", "-O", "-i", String(root.sampleSec), root.pingHost]
+        running: root.sampling
+        stdout: SplitParser {
+            onRead: line => {
+                const m = /time=([\d.]+)\s*ms/.exec(line);
+                if (m !== null)
+                    root.ping = Number(m[1]);
+                else if (line.indexOf("no answer") >= 0)
+                    root.ping = -1;
+            }
+        }
+        onExited: root.ping = -1
+    }
+
+    // El sensor del procesador se busca una vez (el número de hwmon cambia
+    // entre arranques, no durante la sesión).
+    property string _cpuPath: ""
+    property bool _cpuSearched: false
+    Process {
+        id: cpuFinder
+
+        command: ["sh", "-c", 'for d in /sys/class/hwmon/hwmon*; do case "$(cat "$d/name" 2>/dev/null)" in k10temp|zenpower|coretemp) echo "$d/temp1_input"; break;; esac; done']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root._cpuSearched = true;
+                root._cpuPath = text.trim();
+            }
+        }
+    }
+    FileView {
+        id: cpuFile
+
+        path: root._cpuPath
+        printErrors: false
+        onLoaded: {
+            const v = parseInt(text().trim(), 10);
+            root.cpuTemp = isNaN(v) ? -1 : Math.round(v / 1000);
+        }
+        onLoadFailed: root.cpuTemp = -1
+    }
+    Timer {
+        interval: root.sampleSec * 1000
+        repeat: true
+        running: root.sampling && root._cpuPath !== ""
+        onTriggered: cpuFile.reload()
+    }
+}
