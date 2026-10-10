@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import qs.maquetas
 import qs.motion
 import qs.theme
 import qs.ui
@@ -22,9 +23,13 @@ import qs.ui
 // con `snappy` (como el launcher). Las entradas no se borran sueltas: solo
 // se vacía todo.
 //
+// Click derecho en una fila (o la tecla Menú sobre la elegida) abre su menú,
+// un Popup que nace al lado del mouse con una sola opción: "Fijar" o
+// "Desfijar" (Portapapeles.pin / unpin). Las fijadas van arriba con un pin.
+//
 // Teclado (OnDemand solo abierta; el foco lo da el HyprlandFocusGrab):
-// flechas y Tab mueven, Enter copia, Esc
-// cierra (o suelta la confirmación). Click afuera cierra.
+// flechas y Tab mueven, Enter copia (o elige la opción del menú), Esc
+// cierra (o suelta el menú o la confirmación). Click afuera cierra.
 PanelWindow {
     id: win
 
@@ -96,7 +101,7 @@ PanelWindow {
     Binding {
         target: Portapapeles
         property: "animating"
-        value: fader.running || scroll.running || selY.running || confirmFade.running
+        value: fader.running || scroll.running || selY.running || confirmFade.running || menu.animating
         when: win.here
     }
     FrameAnimation {
@@ -209,6 +214,9 @@ PanelWindow {
                         break;
                     case Qt.Key_Escape:
                         Portapapeles.back();
+                        break;
+                    case Qt.Key_Menu:
+                        Portapapeles.openMenu(-1, -1);
                         break;
                     default:
                         return;
@@ -334,6 +342,7 @@ PanelWindow {
                     width: list.width - win.pad * 2
                     height: win.rowH
                     onPicked: i => Portapapeles.choose(i)
+                    onMenuRequested: (i, mx) => Portapapeles.openMenu(i, mx < 0 ? -1 : row.x + mx)
                 }
             }
 
@@ -341,13 +350,88 @@ PanelWindow {
                 anchors.centerIn: parent
                 width: parent.width - win.textX * 2
                 horizontalAlignment: Text.AlignHCenter
-                text: Portapapeles.entries.length === 0 ? "Nada copiado todavía" : `Nada coincide con «${Portapapeles.query}»`
+                text: Portapapeles.total === 0 ? "Nada copiado todavía" : `Nada coincide con «${Portapapeles.query}»`
                 font: Theme.type.body
                 color: Theme.textMuted
                 renderType: Theme.textRenderType
                 elide: Text.ElideRight
                 opacity: emptyFade.value
                 visible: opacity > 0
+            }
+        }
+
+        // --- Menú de la fila ---------------------------------------------------
+
+        // Con el menú abierto, un click en cualquier otro lado del panel
+        // solo lo cierra.
+        MouseArea {
+            anchors.fill: parent
+            enabled: Portapapeles.menuIndex >= 0
+            acceptedButtons: Qt.AllButtons
+            onPressed: Portapapeles.closeMenu()
+        }
+
+        // De dónde nace el menú: el punto del click, en su fila. Se queda
+        // ahí mientras el menú se cierra.
+        Item {
+            id: menuAnchor
+
+            property int at: 0
+            property real px: -1
+            readonly property real maxX: panel.width - menu.width - menu.gap * 2
+
+            x: Math.round(px < 0 ? maxX : Math.max(0, Math.min(px, maxX)))
+            y: win.fieldH + at * win.rowH - scroll.value
+            height: win.rowH
+
+            Connections {
+                target: Portapapeles
+
+                function onMenuIndexChanged() {
+                    if (Portapapeles.menuIndex < 0 || !win.here)
+                        return;
+                    menuAnchor.at = Portapapeles.menuIndex;
+                    menuAnchor.px = Portapapeles.menuX;
+                }
+            }
+        }
+        Popup {
+            id: menu
+
+            objectName: "portapapeles.menu"
+            origin: menuAnchor
+            edge: Qt.RightEdge
+            gap: win.pad
+            padding: Theme.space.xs
+            material: Theme.material.opaque
+            radius: Theme.radius.md
+            open: win.on && Portapapeles.menuIndex >= 0
+
+            Pressable {
+                objectName: "portapapeles.fijar"
+                width: menuRow.implicitWidth + Theme.space.md * 2
+                height: Theme.hitTarget
+                radius: Theme.innerRadius(menu.radius, menu.padding)
+                onClicked: Portapapeles.menuAct()
+
+                Row {
+                    id: menuRow
+
+                    anchors.centerIn: parent
+                    spacing: Theme.space.sm
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "pin"
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Portapapeles.menuPinned ? "Desfijar" : "Fijar"
+                        font: Theme.type.label
+                        color: Theme.text
+                        renderType: Theme.textRenderType
+                    }
+                }
             }
         }
     }

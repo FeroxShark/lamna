@@ -14,12 +14,20 @@ import qs.debug
 //     Portapapeles.choose(-1)      la elegida al portapapeles (wl-copy) y cierra
 //     Portapapeles.askWipe()       pide confirmación para vaciar todo
 //     Portapapeles.wipe()          vacía (solo con la confirmación pedida)
+//     Portapapeles.openMenu(i, x)  el menú de la fila (click derecho): Fijar
+//     Portapapeles.pin(-1)         fija la elegida; unpin(-1) la desfija
 //
 // Abrir corre `cliphist list` y el panel recién se abre con la lista leída
 // (unos ms): la entrada nunca muestra una lista vieja que cambia a mitad del
 // fade. Las imágenes se decodifican con `cliphist decode` a un temporal en
 // un proceso aparte y entran con un fade al cargar. Elegir NO pega: deja la
 // entrada en el portapapeles.
+//
+// Las fijadas (pedido 2026-10-10) son del shell, no de cliphist: al fijar,
+// el contenido se copia a `pinDir` (un archivo por fijada más el índice
+// fijadas.json), así no se van cuando el historial rota, ni con "Vaciar
+// todo", ni al reiniciar el shell. Van siempre arriba, en el orden en que se
+// fijaron, y la del historial que es la misma no se repite debajo.
 //
 // La base de cliphist es la de siempre; una instancia de prueba la apunta a
 // otro lado con CLIPHIST_DB_PATH (run.sh), que heredan los procesos.
@@ -52,8 +60,29 @@ Singleton {
     readonly property int secretShown: 4
 
     // { id, preview, kind: "text" | "image" | "secret", ext, size, w, h, masked, haystack }
+    // El historial sin las que ya están fijadas.
     property var entries: []
+    // Lo que se ve: las fijadas que coinciden y debajo el historial.
     property var results: []
+    // Lo que dio cliphist, sin sacarle las fijadas.
+    property var _raw: []
+
+    // Las fijadas: como una entrada, más `pinned`, `key` (= id, empieza con
+    // "f": no choca con los ids de cliphist), `src` (el id de cliphist del que
+    // salió, para no repetirla en el historial) y `file` (su contenido).
+    property var pins: []
+    readonly property int total: pins.length + entries.length
+    // Carpeta de las fijadas. Una instancia de prueba la apunta a /tmp con
+    // SHELL_PORTAPAPELES_FIJADAS (run.sh).
+    readonly property string pinDir: Quickshell.env("SHELL_PORTAPAPELES_FIJADAS") || (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/shell/portapapeles"
+    // El menú de una fila (click derecho, o la tecla Menú sobre la elegida):
+    // su índice en `results` (-1 = cerrado), dónde fue el click (x en el
+    // panel; negativo = contra el borde derecho) y qué ofrece.
+    property int menuIndex: -1
+    property real menuX: -1
+    property bool menuPinned: false
+    property int pinCount: 0
+    property int unpinCount: 0
     readonly property var current: results[selected] ?? null
     readonly property real maxOffset: Math.max(0, results.length - visibleRows)
     // id → ruta de la miniatura ya decodificada.
@@ -104,6 +133,7 @@ Singleton {
     function hide() {
         loading = false;
         confirmingWipe = false;
+        closeMenu();
         open = false;
     }
     function toggle(screen: string) {
@@ -114,8 +144,13 @@ Singleton {
     }
 
     function _listed(text: string) {
-        entries = Debug.mide("portapapeles.leer", () => _parse(text));
-        _search();
+        _raw = Debug.mide("portapapeles.leer", () => _parse(text));
+        _adopt();
+        if (_dropping !== "") {
+            _dropPin(_dropping);
+            _dropping = "";
+        }
+        _rebuild();
         _decodeThumbs();
         if (!loading)
             return;
@@ -127,11 +162,13 @@ Singleton {
     // --- Selección y scroll ---------------------------------------------------
 
     function up() {
+        closeMenu();
         if (results.length > 0)
             selected = (selected - 1 + results.length) % results.length;
         _follow();
     }
     function down() {
+        closeMenu();
         if (results.length > 0)
             selected = (selected + 1) % results.length;
         _follow();
@@ -151,6 +188,8 @@ Singleton {
     function scrollTo(rows: real) {
         offset = Math.max(0, Math.min(maxOffset, rows));
     }
+    // El menú cuelga de su fila: si la lista se mueve, se cierra.
+    onOffsetChanged: closeMenu()
     function _follow() {
         if (selected < Math.ceil(offset))
             scrollTo(selected);
@@ -165,7 +204,16 @@ Singleton {
         const e = results[index >= 0 ? index : selected] ?? null;
         if (!e)
             return;
-        copier.command = ["bash", "-c", `cliphist decode "$1" | wl-copy`, "portapapeles", e.id];
+        if (e.pinned) {
+            // Una imagen va con su tipo; el texto, como lo detecte wl-copy
+            // (igual que el que sale de cliphist).
+            copier.command = ["bash", "-c", `if [ -n "$2" ]; then wl-copy -t "$2" < "$1"; else wl-copy < "$1"; fi`, "portapapeles", e.file, e.kind === "image" ? `image/${e.ext}` : ""];
+            // cliphist la va a guardar de nuevo con otro id: la próxima
+            // lista se lo queda como `src` (_adopt).
+            e.adopt = true;
+        } else {
+            copier.command = ["bash", "-c", `cliphist decode "$1" | wl-copy`, "portapapeles", e.id];
+        }
         copier.running = true;
         lastCopied = e.id;
         copies += 1;
@@ -173,6 +221,7 @@ Singleton {
     }
 
     function askWipe() {
+        closeMenu();
         if (entries.length > 0)
             confirmingWipe = true;
     }
@@ -183,25 +232,158 @@ Singleton {
         if (!confirmingWipe)
             return;
         confirmingWipe = false;
-        entries = [];
+        // Las fijadas quedan: son del shell, no de cliphist.
+        _raw = [];
         thumbs = {};
-        _search();
+        _rebuild();
         wiper.running = true;
     }
 
-    // Esc: primero suelta la confirmación, después cierra.
+    // Esc: primero suelta el menú o la confirmación, después cierra.
     function back() {
-        if (confirmingWipe)
+        if (menuIndex >= 0)
+            closeMenu();
+        else if (confirmingWipe)
             cancelWipe();
         else
             hide();
     }
-    // Enter: confirma el vaciado si está preguntando, si no copia la elegida.
+    // Enter: la opción del menú si está abierto, confirma el vaciado si está
+    // preguntando, si no copia la elegida.
     function enter() {
-        if (confirmingWipe)
+        if (menuIndex >= 0)
+            menuAct();
+        else if (confirmingWipe)
             wipe();
         else
             choose(-1);
+    }
+
+    // --- Fijadas ----------------------------------------------------------------
+
+    // Abre el menú de una fila (la elegida con -1) y la deja elegida.
+    function openMenu(index: int, x: real) {
+        const i = index >= 0 ? index : selected;
+        const e = results[i] ?? null;
+        if (!open || !e)
+            return;
+        confirmingWipe = false;
+        select(i);
+        menuPinned = e.pinned === true;
+        menuX = x;
+        menuIndex = i;
+    }
+    function closeMenu() {
+        menuIndex = -1;
+    }
+    function menuAct() {
+        const i = menuIndex;
+        if (i < 0)
+            return;
+        if (menuPinned)
+            unpin(i);
+        else
+            pin(i);
+    }
+
+    // Fija una entrada del historial: copia su contenido a `pinDir` y recién
+    // con el archivo escrito (unos ms) la sube; la selección viaja con ella.
+    property var _pinning: null
+    function pin(index: int) {
+        const e = results[index >= 0 ? index : selected] ?? null;
+        closeMenu();
+        if (!e || e.pinned || pinner.running)
+            return;
+        _pinSeq += 1;
+        const key = `f${Date.now().toString(36)}${_pinSeq}`;
+        _pinning = { key: key, src: e.id, kind: e.kind, preview: e.preview, ext: e.ext, size: e.size, w: e.w, h: e.h };
+        pinner.command = ["bash", "-c", `umask 077; mkdir -p "$1" && cliphist decode "$2" > "$3.tmp" && [ -s "$3.tmp" ] && mv "$3.tmp" "$3"`, "portapapeles", pinDir, e.id, _pinFile(_pinning)];
+        pinner.running = true;
+    }
+    property int _pinSeq: 0
+
+    // Desfija: si el historial todavía la tiene, vuelve a su lugar; si ya
+    // rotó, vuelve a cliphist como la más nueva (desfijar no borra nada).
+    property string _dropping: ""
+    function unpin(index: int) {
+        const e = results[index >= 0 ? index : selected] ?? null;
+        closeMenu();
+        if (!e || !e.pinned || unpinner.running)
+            return;
+        const kept = _raw.some(r => _covers(e, r));
+        unpinner.command = ["bash", "-c", `if [ "$1" = 1 ]; then cliphist store < "$2" || exit 1; fi; rm -f "$2"`, "portapapeles", kept ? "0" : "1", e.file];
+        if (kept) {
+            _dropPin(e.key);
+            _rebuild();
+        } else {
+            // Sigue a la vista hasta que cliphist la tenga (unos ms): no
+            // desaparece para volver a aparecer.
+            _dropping = e.key;
+        }
+        unpinCount += 1;
+        unpinner.running = true;
+    }
+
+    function _pinFile(p: var): string {
+        return `${pinDir}/${p.key}.${p.kind === "image" ? p.ext : "txt"}`;
+    }
+    // Una fijada guardada, como entrada de la lista.
+    function _pinEntry(p: var): var {
+        const secret = p.kind === "secret";
+        return {
+            id: p.key, key: p.key, pinned: true, src: p.src, kind: p.kind, preview: p.preview, ext: p.ext, size: p.size, w: p.w, h: p.h,
+            masked: secret ? p.preview.slice(0, secretShown) + "•".repeat(12) : "",
+            haystack: p.kind === "image" ? `imagen ${p.ext} ${p.w}x${p.h}` : p.preview.toLowerCase(),
+            file: _pinFile(p), adopt: false
+        };
+    }
+    // ¿La entrada `e` del historial es la fijada `p`? Por el id del que
+    // salió, o por el texto si la vista previa lo trae entero. Una imagen,
+    // solo por el id: dos capturas distintas dan la misma vista previa.
+    function _covers(p: var, e: var): bool {
+        if (p.kind !== e.kind || p.preview !== e.preview)
+            return false;
+        return p.src === e.id || (e.kind !== "image" && e.preview.length < previewWidth);
+    }
+    // Una fijada que se volvió a copiar tiene id nuevo en cliphist: es la
+    // más nueva con su misma vista previa.
+    function _adopt() {
+        let changed = false;
+        for (const p of pins) {
+            if (!p.adopt)
+                continue;
+            p.adopt = false;
+            const e = _raw.find(r => r.kind === p.kind && r.preview === p.preview);
+            if (e && e.id !== p.src) {
+                p.src = e.id;
+                changed = true;
+            }
+        }
+        if (changed)
+            _savePins();
+    }
+    function _dropPin(key: string) {
+        pins = pins.filter(p => p.key !== key);
+        _savePins();
+    }
+    function _rebuild() {
+        entries = _raw.filter(e => !pins.some(p => _covers(p, e)));
+        _search();
+    }
+    function _savePins() {
+        pinFile.setText(JSON.stringify({ fijadas: pins.map(p => ({ key: p.key, src: p.src, kind: p.kind, preview: p.preview, ext: p.ext, size: p.size, w: p.w, h: p.h })) }, null, 2) + "\n");
+    }
+    function _loadPins(text: string) {
+        let data = null;
+        try {
+            data = JSON.parse(text);
+        } catch (e) {
+            console.warn("portapapeles: fijadas.json roto:", e);
+            return;
+        }
+        const list = Array.isArray(data.fijadas) ? data.fijadas : [];
+        pins = list.filter(p => p && typeof p.key === "string" && /^f[a-z0-9]+$/.test(p.key) && typeof p.preview === "string" && ["text", "image", "secret"].indexOf(p.kind) >= 0 && (p.kind !== "image" || /^\w+$/.test(p.ext))).map(p => _pinEntry(p));
+        _rebuild();
     }
 
     function spamTest(perSecond: real, seconds: real) {
@@ -241,13 +423,15 @@ Singleton {
 
     function _search() {
         const words = query.toLowerCase().split(/\s+/).filter(w => w !== "");
-        results = words.length === 0 ? entries : Debug.mide("portapapeles.buscar", () => entries.filter(e => words.every(w => e.haystack.indexOf(w) >= 0)));
+        const all = pins.concat(entries);
+        results = words.length === 0 ? all : Debug.mide("portapapeles.buscar", () => all.filter(e => words.every(w => e.haystack.indexOf(w) >= 0)));
         if (selected >= results.length)
             selected = Math.max(0, results.length - 1);
         scrollTo(offset);
         _follow();
     }
     onQueryChanged: {
+        closeMenu();
         selected = 0;
         offset = 0;
         _search();
@@ -275,11 +459,11 @@ Singleton {
 
     function describe(): string {
         const c = current;
-        return `portapapeles=${open ? "on" : (loading ? "cargando" : "off")} monitor=${screenName || "-"} enfocado=${focusedOutput()} entradas=${entries.length} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${c ? c.id + ":" + c.kind : "-"} miniaturas=${Object.keys(thumbs).length} confirmando=${confirmingWipe} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} copiadas=${copies} ultima=${lastCopied || "-"} error=${lastError || "-"}`;
+        return `portapapeles=${open ? "on" : (loading ? "cargando" : "off")} monitor=${screenName || "-"} enfocado=${focusedOutput()} entradas=${entries.length} fijadas=${pins.length} menu=${menuIndex >= 0 ? menuIndex + ":" + (menuPinned ? "desfijar" : "fijar") : "-"} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${c ? c.id + ":" + c.kind : "-"} miniaturas=${Object.keys(thumbs).length} confirmando=${confirmingWipe} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} copiadas=${copies} ultima=${lastCopied || "-"} fijo=${pinCount} desfijo=${unpinCount} error=${lastError || "-"}`;
     }
-    // Lo que se ve de cada resultado (los secretos, tapados).
+    // Lo que se ve de cada resultado (los secretos, tapados; las fijadas, con "*").
     function list(): string {
-        return results.map((e, i) => `${i === selected ? ">" : " "} ${e.id} ${e.kind} ${e.kind === "secret" ? e.masked : e.preview}`).join("\n") || "vacío";
+        return results.map((e, i) => `${i === selected ? ">" : " "}${e.pinned ? "*" : " "} ${e.id} ${e.kind} ${e.kind === "secret" ? e.masked : e.preview}`).join("\n") || "vacío";
     }
 
     // --- Procesos ---------------------------------------------------------------
@@ -320,6 +504,54 @@ Singleton {
                 lister.running = true;
             }
         }
+    }
+    Process {
+        id: pinner
+        onExited: code => {
+            const p = root._pinning;
+            root._pinning = null;
+            if (!p)
+                return;
+            if (code !== 0) {
+                root.lastError = `fijar terminó con código ${code}`;
+                console.warn("portapapeles:", root.lastError);
+                return;
+            }
+            root.pins = root.pins.concat([root._pinEntry(p)]);
+            root.pinCount += 1;
+            root._savePins();
+            root._rebuild();
+            const at = root.results.findIndex(r => r.id === p.key);
+            if (at >= 0)
+                root.select(at);
+        }
+    }
+    Process {
+        id: unpinner
+        onExited: code => {
+            if (root._dropping === "")
+                return;
+            if (code !== 0) {
+                // No se pudo devolver a cliphist: sigue fijada.
+                root._dropping = "";
+                root.lastError = `desfijar terminó con código ${code}`;
+                console.warn("portapapeles:", root.lastError);
+                return;
+            }
+            lister.running = true;
+        }
+    }
+    FileView {
+        id: pinFile
+        path: root.pinDir + "/fijadas.json"
+        // Sin fijadas todavía no hay archivo: no es un error.
+        printErrors: false
+        onLoaded: root._loadPins(text())
+        onLoadFailed: error => {
+            if (error !== FileViewError.FileNotFound)
+                console.warn("portapapeles: no se pudo leer fijadas.json:", FileViewError.toString(error));
+        }
+        onSaveFailed: error => console.warn("portapapeles: no se pudo guardar fijadas.json:", FileViewError.toString(error))
     }
     Process {
         id: decoder

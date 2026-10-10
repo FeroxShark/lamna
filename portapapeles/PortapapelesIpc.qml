@@ -19,6 +19,8 @@ import Quickshell.Io
 //     ./run.sh ipc call portapapeles vaciar           pide la confirmación
 //     ./run.sh ipc call portapapeles confirmar        vacía (con la confirmación pedida)
 //     ./run.sh ipc call portapapeles esc
+//     ./run.sh ipc call portapapeles menu             el menú de la elegida (como el click derecho)
+//     ./run.sh ipc call portapapeles fijar            fija la elegida (desfijar: la suelta)
 //     ./run.sh ipc call portapapeles spam 10 3        10 toggles por segundo, 3 s
 Scope {
     IpcHandler {
@@ -71,6 +73,18 @@ Scope {
         }
         function esc(): string {
             Portapapeles.back();
+            return Portapapeles.describe();
+        }
+        function menu(): string {
+            Portapapeles.openMenu(-1, -1);
+            return Portapapeles.describe();
+        }
+        function fijar(): string {
+            Portapapeles.pin(-1);
+            return Portapapeles.describe();
+        }
+        function desfijar(): string {
+            Portapapeles.unpin(-1);
             return Portapapeles.describe();
         }
         function spam(perSecond: real, seconds: real): string {

@@ -149,6 +149,12 @@ export SHELL_AJUSTES="${SHELL_AJUSTES:-}"
 # prueba lo apunta a /tmp para no pisar lo de Ferox.
 export SHELL_PRESENCIA_CONFIG="${SHELL_PRESENCIA_CONFIG:-}"
 
+# Carpeta de las entradas fijadas del portapapeles (portapapeles/): un
+# archivo por fijada más el índice fijadas.json. Vacío =
+# ~/.local/share/shell/portapapeles. Una instancia de prueba la apunta a /tmp
+# para no tocar las fijadas de Ferox.
+export SHELL_PORTAPAPELES_FIJADAS="${SHELL_PORTAPAPELES_FIJADAS:-}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 #   CLIPHIST_DB_PATH=/tmp/cliphist-prueba/db   la base de cliphist que usa el

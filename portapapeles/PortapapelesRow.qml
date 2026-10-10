@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
+import qs.maquetas
 import qs.motion
 import qs.theme
 import qs.ui
@@ -8,7 +9,8 @@ import qs.ui
 // una imagen, o un secreto tapado. Las filas están instanciadas
 // de antemano y se reciclan al scrollear (como las del launcher); cada una
 // muestra la entrada de su índice o se apaga con un fade si no hay. La
-// última entrada se conserva mientras se apaga.
+// última entrada se conserva mientras se apaga. Una fijada lleva el pin a la
+// derecha; click derecho pide el menú de la fila (Fijar / Desfijar).
 Item {
     id: root
 
@@ -22,6 +24,8 @@ Item {
     property int thumbMaxW: thumbH * 2
 
     signal picked(int index)
+    // Click derecho: el índice y la x del mouse en la fila.
+    signal menuRequested(int index, real x)
 
     property var shown: null
     onEntryChanged: {
@@ -29,9 +33,13 @@ Item {
             shown = entry;
     }
     readonly property string kind: shown ? shown.kind : ""
-    readonly property string thumb: kind === "image" ? (Portapapeles.thumbs[shown.id] ?? "") : ""
+    readonly property bool pinned: shown !== null && shown.pinned === true
+    // La miniatura de una fijada es su propio archivo.
+    readonly property string thumb: kind === "image" ? (pinned ? shown.file : (Portapapeles.thumbs[shown.id] ?? "")) : ""
+    // Lugar del pin, a la derecha: el texto no llega hasta ahí.
+    readonly property int pinW: Theme.space.lg + pad * 2
 
-    readonly property bool animating: presence.running || thumbFade.running
+    readonly property bool animating: presence.running || thumbFade.running || pinFade.running
 
     opacity: Math.max(0, Math.min(1, presence.value))
     visible: opacity > 0
@@ -51,18 +59,40 @@ Item {
         fade: true
     }
 
+    Spring {
+        id: pinFade
+        token: root.pinned ? Motion.snappy : Motion.snappyExit
+        to: root.pinned ? 1 : 0
+        fade: true
+    }
+    // Dónde está el mouse, para que el menú salga al lado.
+    HoverHandler {
+        id: pointer
+    }
+
     Pressable {
         anchors.fill: parent
         radius: root.radius
         padding: 0
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: root.picked(root.index)
+        onSecondaryClicked: root.menuRequested(root.index, pointer.hovered ? pointer.point.position.x : -1)
+
+        Icon {
+            x: parent.width - root.pad * 2 - width
+            anchors.verticalCenter: parent.verticalCenter
+            name: "pin"
+            color: Theme.textMuted
+            opacity: pinFade.value
+            visible: opacity > 0
+        }
 
         Item {
             id: body
 
             anchors.fill: parent
             anchors.leftMargin: root.pad * 2
-            anchors.rightMargin: root.pad * 2
+            anchors.rightMargin: root.pad * 2 + (root.pinned ? root.pinW : 0)
 
             // Texto: hasta dos líneas, cortadas con "…".
             Text {
