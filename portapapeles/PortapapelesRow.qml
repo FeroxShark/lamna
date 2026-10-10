@@ -78,15 +78,6 @@ Item {
         onClicked: root.picked(root.index)
         onSecondaryClicked: root.menuRequested(root.index, pointer.hovered ? pointer.point.position.x : -1)
 
-        Icon {
-            x: parent.width - root.pad * 2 - width
-            anchors.verticalCenter: parent.verticalCenter
-            name: "pin"
-            color: Theme.textMuted
-            opacity: pinFade.value
-            visible: opacity > 0
-        }
-
         Item {
             id: body
 
@@ -174,5 +165,16 @@ Item {
                 }
             }
         }
+    }
+
+    // El pin de una fijada. Fuera del Pressable: su contenido mide el
+    // tamaño implícito y un hijo ubicado con el ancho lo pone en loop.
+    Icon {
+        x: root.width - root.pad * 2 - width
+        anchors.verticalCenter: parent.verticalCenter
+        name: "pin"
+        color: Theme.textMuted
+        opacity: pinFade.value
+        visible: opacity > 0
     }
 }
