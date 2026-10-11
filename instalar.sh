@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Deja el shell instalado en la sesión de Ferox según la receta de
+# proyecto.toml: los enlaces y la unit de usuario. Se puede correr las veces
+# que haga falta: lo que ya está bien no se toca.
+#
+#   ./instalar.sh            instala
+#   ./instalar.sh --mirar    dice qué haría, sin tocar nada
+#
+# Lo que hace:
+#   - ~/.config/systemd/user/shell.service -> systemd/shell.service, y la
+#     habilita. Si el shell no está corriendo lo arranca; si ya corre no lo
+#     reinicia (una unit cambiada vale desde el próximo arranque, o con
+#     `systemctl --user restart shell.service`).
+#   - ~/.config/MangoHud/MangoHud.conf -> gamer/MangoHud.conf (los fps del
+#     modo gamer, docs/modo-gamer.md).
+#
+# Lo que NO hace, porque pide sudo o es de Ferox:
+#   - los paquetes (la lista está en proyecto.toml; avisa los que faltan);
+#   - el tema de SDDM: sddm/instalar.sh lo arma e imprime los comandos;
+#   - los atajos y las layerrules de ~/.config/hypr/hyprland.lua.
+#
+# Un archivo que no es el enlace esperado se guarda al lado como
+# <nombre>.antes-de-instalar antes de reemplazarlo.
+#
+# Se comprueba con `proyectos-doctor shell`.
+set -euo pipefail
+
+repo="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+mirar=0
+[[ "${1:-}" == "--mirar" ]] && mirar=1
+
+# Desde un worktree los enlaces quedarían apuntando a una carpeta que se
+# borra: solo se instala desde el tree principal.
+if [[ "$(git -C "$repo" rev-parse --git-dir 2>/dev/null)" != "$(git -C "$repo" rev-parse --git-common-dir 2>/dev/null)" ]]; then
+    echo "instalar.sh: $repo es un worktree; corrélo desde el tree principal del proyecto" >&2
+    exit 1
+fi
+
+hacer() {
+    if ((mirar)); then
+        echo "  haría: $*"
+    else
+        "$@"
+    fi
+}
+
+# enlazar <ruta> <destino>: deja <ruta> como symlink a <destino>.
+enlazar() {
+    local ruta="$1" destino="$2"
+    if [[ ! -e "$destino" ]]; then
+        echo "falta $destino" >&2
+        exit 1
+    fi
+    if [[ -L "$ruta" && "$(readlink -f "$ruta")" == "$(readlink -f "$destino")" ]]; then
+        echo "ok      $ruta"
+        return
+    fi
+    echo "enlazo  $ruta -> $destino"
+    hacer mkdir -p "$(dirname "$ruta")"
+    if [[ -e "$ruta" || -L "$ruta" ]]; then
+        hacer mv -f "$ruta" "$ruta.antes-de-instalar"
+    fi
+    hacer ln -s "$destino" "$ruta"
+}
+
+enlazar "$HOME/.config/systemd/user/shell.service" "$repo/systemd/shell.service"
+enlazar "$HOME/.config/MangoHud/MangoHud.conf" "$repo/gamer/MangoHud.conf"
+
+hacer systemctl --user daemon-reload
+if [[ "$(systemctl --user is-enabled shell.service 2>/dev/null)" == enabled ]]; then
+    echo "ok      shell.service habilitada"
+else
+    echo "habilito shell.service"
+    hacer systemctl --user enable shell.service
+fi
+if systemctl --user is-active --quiet shell.service; then
+    echo "ok      shell.service corriendo (no se reinicia)"
+elif [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    echo "arranco shell.service"
+    hacer systemctl --user start shell.service
+else
+    echo "shell.service arranca al entrar a Hyprland"
+fi
+
+# Los paquetes de la receta: solo avisa.
+if command -v pacman >/dev/null && command -v python3 >/dev/null; then
+    faltan="$(python3 - "$repo/proyecto.toml" <<'EOF' | xargs -r pacman -Q 2>&1 >/dev/null | sed -n "s/.*'\(.*\)' was not found.*/\1/p" | tr '\n' ' '
+import sys, tomllib
+r = tomllib.load(open(sys.argv[1], "rb")).get("instalar", {})
+print("\n".join(r.get("paquetes", []) + r.get("aur", [])))
+EOF
+)"
+    [[ -z "$faltan" ]] || echo "faltan paquetes: sudo pacman -S --needed $faltan" >&2
+fi
+
+if [[ ! -e /usr/share/sddm/themes/ferox/Main.qml ]]; then
+    echo "falta el tema de SDDM: corré sddm/instalar.sh y pegá los comandos que imprime" >&2
+fi
+
+echo "listo. Comprobalo con: proyectos-doctor shell"
