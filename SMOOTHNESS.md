@@ -2,7 +2,7 @@
 
 Manda sobre toda decisión de diseño o código. Si un pedido la contradice, preguntá antes.
 
-**§1 Prioridades**, en orden: 1) ningún frame perdido al interactuar o animar; 2) feedback en el frame siguiente; 3) nada aparece, desaparece ni salta sin transición; 4) coherencia (tokens, nunca valores sueltos); 5) estética; 6) recursos en idle; 7) elegancia del código. Lo que no cumple 1 a 3 se simplifica. Entre rico y fluido, **fluido**.
+**§1 Prioridades**, en orden: 1) ningún frame perdido al interactuar o animar; 2) feedback en el frame siguiente; 3) nada aparece, desaparece ni salta sin transición; 4) coherencia (tokens, nunca valores sueltos); 5) estética; 6) recursos en idle; 7) código elegante. Lo que no cumple 1 a 3 se simplifica. Entre rico y fluido, **fluido**.
 
 **§2 Frame.** 200 Hz = 5 ms; animando, el hilo de UI usa menos de 2 a 3. El resto va antes, después o en otro proceso.
 - **Nunca** I/O sincrónico, comandos bloqueantes, parseo grande ni lectura de archivos en el hilo de UI: usá `Process` asíncrono.
@@ -11,7 +11,7 @@ Manda sobre toda decisión de diseño o código. Si un pedido la contradice, pre
 
 **§3 Movimiento.**
 - Lo interactivo va con **resortes**, no duración fija: conservan la velocidad al cambiar el destino.
-- Solo los tokens `snappy`, `smooth`, `gentle` y `bouncy` (este, uno visible a la vez). `dampingRatio < 0,7` **prohibido** salvo pedido explícito. Curvas solo para fades no interactivos; `linear` solo para progreso real.
+- Solo los tokens `snappy`, `smooth`, `gentle` y `bouncy` (este, uno visible a la vez). `dampingRatio < 0,7` **prohibido** salvo pedido. Curvas solo para fades no interactivos; `linear` solo para progreso real.
 - Toda animación se redirige en cualquier frame sin saltos. **Nunca** `complete()` ni setear el valor final de golpe. **Nunca** bloquees input hasta que termine.
 - Animá `opacity`, `scale`, `x`/`y`, `rotation`. **No animes tamaño de items dentro de Layouts** (relayout por frame): un contenedor de tamaño explícito con `clip`.
 - Todo nace de su origen lógico y vuelve a él. **Nunca** escalar desde 0. La salida, más rápida y simple que la entrada. Nada se teletransporta; lo que cambia hace crossfade, nunca swap seco.
