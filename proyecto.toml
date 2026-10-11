@@ -1,0 +1,97 @@
+# Receta de instalación del shell: qué tiene que estar en la máquina para que
+# ande. La comprueba `proyectos-doctor shell`; lo que falla entra al tablero.
+# La deja instalada `./instalar.sh` (enlaces y unit), salvo lo que pide sudo.
+
+[instalar]
+host = ["mi-pc"]
+
+paquetes = [
+  # Lo que corre el shell.
+  "quickshell",
+  "hyprland",
+  "uwsm",
+  "qt6-declarative",
+  "qt6-wayland",
+  "qt6-shadertools",              # qsb: recompilar un .frag
+  "python",                       # los scripts de services/
+  # Audio: Quickshell.Services.Pipewire, pactl y wpctl.
+  "wireplumber",
+  "libpulse",
+  "pipewire-pulse",
+  # Piezas.
+  "cliphist",                     # portapapeles
+  "wl-clipboard",
+  "hyprpicker",                   # selector de color
+  "grim",                         # capturas
+  "slurp",
+  "gpu-screen-recorder",          # grabación de pantalla
+  "libnotify",                    # notify-send
+  "xdg-utils",
+  "nvidia-utils",                 # nvidia-smi: los datos del modo gamer
+  "iputils",                      # ping del modo gamer
+  "mangohud",                     # fps del modo gamer
+  # Tema de SDDM (sddm/instalar.sh).
+  "sddm",
+  "imagemagick",
+  "ffmpeg",
+  "jq",
+  # Fuentes.
+  "inter-font",
+  "ttf-material-symbols-variable",
+  "ttf-jetbrains-mono-nerd",
+]
+
+instalar = "./instalar.sh"
+
+units = [
+  {nombre = "shell.service", ambito = "usuario", habilitada = true, activa = true},
+]
+
+enlaces = [
+  {ruta = "~/.config/systemd/user/shell.service", destino = "systemd/shell.service"},
+  {ruta = "~/.config/MangoHud/MangoHud.conf", destino = "gamer/MangoHud.conf"},
+]
+
+# El tema de SDDM instalado y elegido: lo arma sddm/instalar.sh, que imprime
+# los comandos con sudo (docs/sddm.md).
+archivos = [
+  "/usr/share/sddm/themes/ferox/Main.qml",
+  "/usr/share/sddm/themes/ferox/theme.conf",
+  "/etc/sddm.conf.d/10-tema.conf",
+]
+
+# Lo de ~/.config/hypr/hyprland.lua lo escribe Ferox, no el instalador
+# (docs/barra.md, docs/blur.md). `tecla` es el texto que tiene que estar.
+atajos = [
+  {tecla = "shell:asomar", donde = "~/.config/hypr/hyprland.lua"},
+  {tecla = "ipc call launcher toggle", donde = "~/.config/hypr/hyprland.lua"},
+  {tecla = "ipc call configuracion toggle", donde = "~/.config/hypr/hyprland.lua"},
+  {tecla = "ipc call portapapeles alternar", donde = "~/.config/hypr/hyprland.lua"},
+  {tecla = "ipc call bloqueo bloquear", donde = "~/.config/hypr/hyprland.lua"},
+  {tecla = "ipc call power toggle", donde = "~/.config/hypr/hyprland.lua"},
+  {tecla = "ipc call captura iniciar", donde = "~/.config/hypr/hyprland.lua"},
+  {tecla = "ipc call grabacion toggle", donde = "~/.config/hypr/hyprland.lua"},
+  {tecla = "ipc call notifs panel", donde = "~/.config/hypr/hyprland.lua"},
+  {tecla = "ipc call fondos toggle", donde = "~/.config/hypr/hyprland.lua"},
+  {tecla = "ipc call colorpicker pick", donde = "~/.config/hypr/hyprland.lua"},
+  # La layerrule del vidrio: blur para todas las capas shell-*.
+  {tecla = 'namespace = "^shell-.*$"', donde = "~/.config/hypr/hyprland.lua"},
+]
+
+# Lo que no está en git. Las fijadas del portapapeles
+# (~/.local/share/shell/portapapeles) también, pero la carpeta recién existe
+# cuando se fija la primera: por eso no va acá.
+datos = [
+  "~/.config/shell/ajustes.json",
+  "~/.config/fondo",
+]
+
+# hypr-perf-mode, el que prende el modo gamer.
+depende_de = ["modos"]
+
+verificar = [
+  # El shell corriendo contesta por IPC.
+  "./run.sh ipc call debug stats",
+  # Las fuentes resuelven a sí mismas, no a un reemplazo.
+  "test \"$(fc-match Inter family)\" = Inter && test \"$(fc-match 'Material Symbols Rounded' family)\" = 'Material Symbols Rounded'",
+]
