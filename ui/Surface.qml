@@ -30,23 +30,33 @@ Item {
     // vidrio de siempre.
     property color outline: "transparent"
     property color sheen: "transparent"
+    // Cuánto del sólido del modo gamer (0..1, por resorte; services/Gamer):
+    // sin blur el vidrio no se lee, así que el tinte pasa a
+    // Theme.gamerSurface, opaco, con `solidOutline` de contorno y sin brillo
+    // ni sombra. 0 = el vidrio de siempre.
+    property real solid: 0
+    property color solidOutline: Theme.gamerOutline
+
+    readonly property real _solid: Math.max(0, Math.min(1, solid))
+    readonly property bool _shadow: elevated && _solid < 1
+    readonly property color _outline: _solid > 0 ? Theme.mix(outline, solidOutline, _solid) : outline
 
     default property alias content: holder.data
 
     ShaderEffect {
-        readonly property real margin: root.elevated ? Theme.shadowMargin : 0
+        readonly property real margin: root._shadow ? Theme.shadowMargin : 0
         readonly property size itemSize: Qt.size(width, height)
         readonly property real radius: Math.min(root.radius, root.width / 2, root.height / 2)
         readonly property real edgeWidth: Theme.edgeWidth
         readonly property real shadowBlur: Theme.shadowBlur
         readonly property real shadowOffset: Theme.shadowOffset
-        readonly property color tint: root.material
+        readonly property color tint: root._solid > 0 ? Theme.mix(root.material, Theme.gamerSurface, root._solid) : root.material
         readonly property color edgeTop: Theme.edgeTop
         readonly property color edgeBottom: Theme.edgeBottom
-        readonly property color shadowColor: Theme.alpha(Theme.shadow, root.elevated ? Theme.shadow.a * Math.max(0, Math.min(1, root.shadowStrength)) : 0)
-        readonly property color outline: root.outline
-        readonly property real outlineWidth: root.outline.a > 0 ? Theme.outlineWidth : 0
-        readonly property color sheen: root.sheen
+        readonly property color shadowColor: Theme.alpha(Theme.shadow, root._shadow ? Theme.shadow.a * Math.max(0, Math.min(1, root.shadowStrength)) * (1 - root._solid) : 0)
+        readonly property color outline: root._outline
+        readonly property real outlineWidth: root._outline.a > 0 ? Theme.outlineWidth : 0
+        readonly property color sheen: Theme.alpha(root.sheen, root.sheen.a * (1 - root._solid))
 
         x: -margin
         y: -margin

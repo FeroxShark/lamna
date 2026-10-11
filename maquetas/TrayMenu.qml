@@ -40,6 +40,8 @@ Item {
     property bool spammable: false
     // La bandeja (Tray), para buscar celdas por id.
     property Item tray: null
+    // Cuánto del sólido del modo gamer (0..1), para todos los niveles.
+    property real solid: 0
 
     // La celda de la bandeja (Pressable con `item`, el SystemTrayItem) de la
     // que nació, y si está abierto.
@@ -297,6 +299,7 @@ Item {
             required property int index
 
             open: root.open && index < root.depth
+            solid: root.solid
 
             onRowHovered: i => {
                 level.current = i;

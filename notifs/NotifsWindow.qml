@@ -2,7 +2,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.motion
 import qs.theme
+import qs.services as Services
 
 // Las notificaciones a la vista: una capa arriba a la derecha del monitor
 // principal (namespace shell-notifs, con el vidrio de ^shell-.*$), mapeada
@@ -14,6 +16,9 @@ import qs.theme
 // ventanas. La y de cada una la decide `relayout()` (la suma de los altos de
 // las de arriba que no están saliendo); la que sale se queda donde está
 // mientras se va y las demás ocupan su lugar con `smooth`.
+//
+// En modo gamer (Services.Gamer) las tarjetas van con el sólido de la
+// pastilla en vez del vidrio: sin blur no se leen.
 PanelWindow {
     id: win
 
@@ -27,6 +32,15 @@ PanelWindow {
     property var offsets: ({})
     // Hasta dónde llega la pila (para la máscara).
     property real stackBottom: 0
+
+    // 0 = el vidrio de siempre, 1 = el sólido del modo gamer.
+    Spring {
+        id: gamerFade
+        objectName: "notifs.gamer"
+        token: Services.Gamer.active ? Motion.smooth : Motion.smoothExit
+        to: Services.Gamer.active ? 1 : 0
+        fade: true
+    }
 
     function relayout() {
         const next = {};
@@ -88,6 +102,7 @@ PanelWindow {
             NotifCard {
                 width: win.cardW
                 targetY: win.offsets[key] ?? 0
+                solid: gamerFade.value
                 onImplicitHeightChanged: Qt.callLater(win.relayout)
                 onLeavingChanged: Qt.callLater(win.relayout)
             }

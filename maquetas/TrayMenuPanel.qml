@@ -38,6 +38,8 @@ Item {
     property int edge: Qt.BottomEdge
     // Separación con lo que lo abrió.
     property real gap: Theme.space.xs
+    // Cuánto del sólido del modo gamer (0..1; ui/Surface).
+    property real solid: 0
     // La fila iluminada (-1 = ninguna) y la que tiene su submenú abierto.
     property int current: -1
     property int expanded: -1
@@ -269,6 +271,7 @@ Item {
         radius: Theme.radius.md
         outline: Theme.outline
         sheen: Theme.sheen
+        solid: root.solid
     }
 
     Spring {

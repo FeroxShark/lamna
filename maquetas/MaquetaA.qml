@@ -668,7 +668,10 @@ MaquetaWindow {
     // blanco pleno y con más peso, y revelada suma la pieza "datos"
     // (GamerStats: GPU, procesador y ping) en la punta del lado que no
     // tiene los controles. Los datos se leen solo mientras alguna pastilla
-    // los muestra (`Gamer.viewers`). Fuera del modo gamer nada de esto está.
+    // los muestra (`Gamer.viewers`). Lo que cuelga de la pastilla (el
+    // calendario, las notificaciones, el selector de salida, el menú y el
+    // cartelito de la bandeja) pasa al mismo sólido (`solid` de Surface).
+    // Fuera del modo gamer nada de esto está.
     readonly property bool gamer: Services.Gamer.active
     // 0 = el vidrio de siempre, 1 = el sólido.
     Spring {
@@ -1059,6 +1062,7 @@ MaquetaWindow {
 
         origin: volume.sliderItem
         register: root.main
+        solid: root.gamerOn
         onOpenChanged: {
             if (open) {
                 calendar.open = false;
@@ -1133,6 +1137,7 @@ MaquetaWindow {
         material: Theme.material.regular
         radius: Theme.radius.md
         padding: Theme.space.sm
+        solid: root.gamerOn
         gap: Math.round(bar.y + bar.baseH - tray.y - tray.height) + Theme.space.sm
         onOriginChanged: place()
 
@@ -1198,6 +1203,7 @@ MaquetaWindow {
         origin: clock
         today: root.fake.clock.date
         register: root.main
+        solid: root.gamerOn
         gap: Math.round(bar.y + bar.baseH - clock.y - clock.height) + Theme.space.sm
         onOpenChanged: {
             if (open) {
@@ -1300,6 +1306,7 @@ MaquetaWindow {
 
         origin: bell
         open: root.notifsOn
+        solid: root.gamerOn
         gap: Math.round(bar.y + bar.baseH - bell.y - bell.height) + Theme.space.sm
     }
     // El reloj de la pastilla compacta (hora y fecha corta), en el mismo
@@ -1416,5 +1423,6 @@ MaquetaWindow {
         tracking: root.animating
         spammable: root.main
         tray: tray
+        solid: root.gamerOn
     }
 }

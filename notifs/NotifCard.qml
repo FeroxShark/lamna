@@ -39,6 +39,8 @@ Item {
 
     // La y en la pila, que decide la ventana.
     property real targetY: 0
+    // Cuánto del sólido del modo gamer (0..1; ui/Surface).
+    property real solid: 0
     readonly property bool critical: urgency === 2
     readonly property var buttons: JSON.parse(actions || "[]")
     readonly property int pad: Theme.space.md
@@ -116,6 +118,9 @@ Item {
             radius: Theme.radius.lg
             outline: card.critical ? Theme.criticalOutline : Theme.outline
             sheen: Theme.sheen
+            // La crítica conserva su contorno.
+            solid: card.solid
+            solidOutline: card.critical ? Theme.criticalOutline : Theme.gamerOutline
 
             // Toda la tarjeta: descarta (y corre "default" si hay).
             Pressable {

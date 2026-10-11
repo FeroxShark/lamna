@@ -32,6 +32,8 @@ Item {
     property real padding: Theme.space.md
     property color material: Theme.material.thick
     property real radius: Theme.radius.lg
+    // Cuánto del sólido del modo gamer (0..1): el `solid` de su Surface.
+    property real solid: 0
     // Resortes de entrada y de salida.
     property SpringToken token: Motion.smooth
     property SpringToken exitToken: Motion.smoothExit
@@ -139,6 +141,7 @@ Item {
         anchors.fill: parent
         material: root.material
         radius: root.radius
+        solid: root.solid
 
         Item {
             id: holder
