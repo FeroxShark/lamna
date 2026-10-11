@@ -1,0 +1,18 @@
+[Unit]
+Description=Shell propio de Ferox (Quickshell, ~/Proyectos/shell) para Hyprland
+PartOf=graphical-session.target
+After=graphical-session.target
+# Solo en Hyprland.
+ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
+
+[Service]
+# La pastilla (maqueta A) y el fondo de pantalla dibujado por el shell. Con
+# SHELL_FONDO=1, fondo.service (el fondo provisorio) tiene que quedar
+# deshabilitada: las dos capas se taparían (run.sh).
+Environment=SHELL_MAQUETA=a SHELL_FONDO=1
+ExecStart=%h/Proyectos/shell/run.sh
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
