@@ -25,10 +25,17 @@ import qs.services as Services
 // botón que va a ese workspace. La geometría es la misma en los dos casos:
 // nada se mueve bajo el mouse al revelar ni al cambiar de workspace.
 //
+// Click derecho sobre un ícono (en cualquier workspace, no solo el activo)
+// pide el menú de esa ventana, `windowMenuRequested(zona)`; sobre el "+N", el
+// de las que resume (pedido 2026-10-11, "Finalizar tarea"; el menú es
+// WindowMenu y lo pone quien usa esto). Las zonas del derecho son aparte de
+// los botones y solo toman ese botón: el izquierdo y el hover siguen igual.
+//
 //     Workspaces {
 //         items: ws.shown; current: ws.active; focused: Workspaces.focused
 //         onPicked: id => Workspaces.goTo(id)
 //         onWindowPicked: address => Workspaces.focusWindow(address)
+//         onWindowMenuRequested: zone => menu.toggle(zone, ...zone.addresses)
 //     }
 Item {
     id: root
@@ -43,6 +50,31 @@ Item {
 
     signal picked(int id)
     signal windowPicked(string address)
+    // Click derecho sobre un ícono o sobre el "+N". `zone` es de dónde nace
+    // el menú: tiene `addresses` (las ventanas que representa) y `key` (las
+    // mismas en un string: si cambia, el menú ya no es de ese ícono).
+    signal windowMenuRequested(Item zone)
+
+    // La zona del click derecho que hoy muestra la ventana `address` (null
+    // si no está), para abrir su menú sin mouse (IPC).
+    function menuZone(address: string): Item {
+        for (let i = 0; i < cells.count; i++) {
+            const cell = cells.itemAt(i);
+            const zone = cell && cell.alive ? cell.zoneOf(address) : null;
+            if (zone)
+                return zone;
+        }
+        return null;
+    }
+    // La primera zona con una ventana, o null (el spam test del menú).
+    function firstMenuZone(): Item {
+        for (let i = 0; i < cells.count; i++) {
+            const cell = cells.itemAt(i);
+            if (cell && cell.alive && cell.addressList.length > 0)
+                return cell.zoneOf(cell.addressList[0]);
+        }
+        return null;
+    }
 
     // Cada workspace ocupa al menos una zona de click entera.
     readonly property int slot: Theme.hitTarget
@@ -285,6 +317,8 @@ Item {
     }
 
     Repeater {
+        id: cells
+
         model: rows
 
         Pressable {
@@ -305,6 +339,13 @@ Item {
             readonly property bool active: wsId === root.current
             readonly property int shownIcons: Math.min(count, root.maxIcons)
             readonly property int extra: count - shownIcons
+
+            function zoneOf(address: string): Item {
+                const k = addressList.indexOf(address);
+                if (k < 0)
+                    return null;
+                return k < root.maxIcons ? zones.itemAt(k) : plusZone;
+            }
 
             x: px.running ? px.value : Math.round(px.value)
             width: pw.running ? pw.value : Math.round(pw.value)
@@ -494,6 +535,44 @@ Item {
                         to: cell.extra > 0 ? 1 : 0
                         fade: true
                     }
+                }
+
+                // El click derecho: una zona por ícono y una para el "+N",
+                // encima de los botones y con su misma zona de click. Solo
+                // toman el botón derecho (sin hover): el izquierdo les pasa
+                // de largo.
+                Repeater {
+                    id: zones
+
+                    model: root.maxIcons
+
+                    MouseArea {
+                        id: zone
+
+                        required property int index
+                        readonly property string key: index < cell.shownIcons && index < cell.addressList.length ? cell.addressList[index] : ""
+                        readonly property list<string> addresses: key === "" ? [] : [key]
+
+                        x: root.padX + index * root.pitch - root.iconGap / 2
+                        width: root.pitch
+                        height: cell.height
+                        acceptedButtons: Qt.RightButton
+                        enabled: cell.alive && key !== ""
+                        onClicked: root.windowMenuRequested(zone)
+                    }
+                }
+                MouseArea {
+                    id: plusZone
+
+                    readonly property list<string> addresses: cell.extra > 0 ? cell.addressList.slice(root.maxIcons) : []
+                    readonly property string key: addresses.join("\n")
+
+                    x: Math.round(root.padX + cell.shownIcons * root.pitch + (plus.textW - width) / 2)
+                    width: root.pitch
+                    height: cell.height
+                    acceptedButtons: Qt.RightButton
+                    enabled: cell.alive && key !== ""
+                    onClicked: root.windowMenuRequested(plusZone)
                 }
             }
         }
