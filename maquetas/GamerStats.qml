@@ -1,27 +1,69 @@
 import QtQuick
+import qs.motion
 import qs.theme
 import qs.services as Services
 
 // Los datos del modo gamer en la pastilla revelada (MaquetaA, la pieza
-// "datos"): temperatura y uso de la GPU, temperatura del procesador y ping.
-// Solo se ve: los números salen de Services.Gamer.
+// "datos"): los fps del juego, temperatura y uso de la GPU, temperatura del
+// procesador y ping. Solo se ve: los números salen de Services.Gamer.
 //
-//     GPU 65° 49 %   CPU 68°   Ping 23 ms
+//     142 fps   GPU 65° 49 %   CPU 68°   Ping 23 ms
 //
 // Cada número tiene reservado el lugar del más ancho que puede salir
 // (SMOOTHNESS §5): cambia con un crossfade y no mueve a los vecinos. Sin
 // lectura todavía, una raya.
+//
+// Los fps están solo si hay un juego corriendo bajo MangoHud: sin él no hay
+// ni número ni hueco. Al llegar o irse, el ancho (`implicitWidth`) cambia de
+// una vez y la pastilla lo sigue con su resorte; acá adentro los fps hacen un
+// fade y los demás datos no se mueven en la pantalla si la pieza crece hacia
+// la izquierda (`growLeft`: su borde derecho es el quieto), o se corren con
+// `smooth` si crece hacia la derecha.
 Item {
     id: root
 
+    // De qué lado de la hora está la pieza: a la izquierda crece hacia la
+    // izquierda (los fps, que van primeros, quedan en la punta).
+    property bool growLeft: true
+
     readonly property string none: "–"
+    readonly property bool fpsOn: Services.Gamer.fps >= 0
+    // Los últimos que hubo: mientras se van, siguen diciendo eso.
+    property int fps: 0
+    // Lo que ocupan los fps con su separación.
+    readonly property real fpsSlot: fpsDato.implicitWidth + row.spacing
+
+    function keepFps() {
+        if (Services.Gamer.fps >= 0)
+            fps = Services.Gamer.fps;
+    }
+    Component.onCompleted: keepFps()
+    Connections {
+        target: Services.Gamer
+        function onFpsChanged() {
+            root.keepFps();
+        }
+    }
 
     function degrees(v: int): string {
         return v < 0 ? none : `${v}°`;
     }
 
-    implicitWidth: row.implicitWidth
+    implicitWidth: row.implicitWidth + (fpsOn ? fpsSlot : 0)
     implicitHeight: row.implicitHeight
+
+    Spring {
+        id: fpsShift
+        objectName: "gamer.fps"
+        token: Motion.smooth
+        to: root.fpsOn ? root.fpsSlot : 0
+    }
+    Spring {
+        id: fpsFade
+        token: root.fpsOn ? Motion.smooth : Motion.smoothExit
+        to: root.fpsOn ? 1 : 0
+        fade: true
+    }
 
     component Dato: Item {
         id: dato
@@ -72,9 +114,22 @@ Item {
         }
     }
 
+    Dato {
+        id: fpsDato
+
+        // Pegados a los demás datos: creciendo hacia la izquierda, donde
+        // estaban en la pantalla aunque la pieza ya se haya achicado.
+        x: root.growLeft ? row.x - root.fpsSlot : 0
+        opacity: Math.max(0, Math.min(1, fpsFade.value))
+        visible: opacity > 0
+        value: `${Math.min(999, root.fps)} fps`
+        widest: "999 fps"
+    }
+
     Row {
         id: row
 
+        x: root.growLeft ? (root.fpsOn ? root.fpsSlot : 0) : Math.round(fpsShift.value)
         spacing: Theme.space.lg
 
         Row {

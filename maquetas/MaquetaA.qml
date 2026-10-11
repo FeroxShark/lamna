@@ -666,7 +666,7 @@ MaquetaWindow {
     // vidrio pasa a un sólido opaco pensado para eso (Theme.gamerSurface,
     // con su contorno; sin brillo ni sombra), la hora y la fecha van en
     // blanco pleno y con más peso, y revelada suma la pieza "datos"
-    // (GamerStats: GPU, procesador y ping) en la punta del lado que no
+    // (GamerStats: fps, GPU, procesador y ping) en la punta del lado que no
     // tiene los controles. Los datos se leen solo mientras alguna pastilla
     // los muestra (`Gamer.viewers`). Lo que cuelga de la pastilla (el
     // calendario, las notificaciones, el selector de salida, el menú y el
@@ -1047,6 +1047,7 @@ MaquetaWindow {
             id: stats
 
             visible: statsW.value > 0
+            growLeft: root.statsLeft
             x: Math.round(root.pieceX("datos", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             width: implicitWidth

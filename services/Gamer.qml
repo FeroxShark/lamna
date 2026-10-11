@@ -13,6 +13,7 @@ import Quickshell.Io
 //     Gamer.gpuTemp / gpuUse       °C y %, de nvidia-smi
 //     Gamer.cpuTemp                °C, de /sys (k10temp, zenpower o coretemp)
 //     Gamer.ping                   ms a `pingHost`
+//     Gamer.fps                    los del juego, si corre bajo MangoHud
 //     Gamer.viewers                cuántas pastillas muestran los datos
 //
 // Detección: hypr-perf-mode deja su estado previo en
@@ -31,8 +32,11 @@ import Quickshell.Io
 //     lectura).
 //   - CPU: el `temp1_input` del sensor, un archivo de /sys.
 //   - Ping: un `ping -i` que queda corriendo.
-// Los fps no están: no se pueden leer desde afuera del juego (MangoHud y
-// gamescope los miden adentro del proceso; docs/modo-gamer.md).
+//   - Fps: solo se miden desde adentro del juego, así que los mide MangoHud
+//     (con el HUD vacío: gamer/MangoHud.conf) y los deja en su log, un CSV
+//     en `fpsDir` (tmpfs). `gamer_fps.py` queda corriendo y avisa cuando
+//     cambian; sin un juego bajo MangoHud no hay fps (-1) y la pastilla no
+//     los muestra. Cómo se activa para los juegos: docs/modo-gamer.md.
 // Un valor que todavía no llegó, o que se perdió, es -1.
 Singleton {
     id: root
@@ -44,6 +48,9 @@ Singleton {
     readonly property int holdMs: 10000
     // Provisorio (lo ve Ferox): SHELL_GAMER_PING lo cambia.
     readonly property string pingHost: Quickshell.env("SHELL_GAMER_PING") || "1.1.1.1"
+    // Donde MangoHud deja su log (el `output_folder` de gamer/MangoHud.conf).
+    readonly property string fpsDir: Quickshell.env("SHELL_GAMER_FPS_DIR") || "/tmp/shell-fps"
+    readonly property string fpsScript: Quickshell.shellPath("services/gamer_fps.py")
 
     // "auto" (lo que diga Hyprland), "on" u "off".
     property string mode: {
@@ -64,6 +71,7 @@ Singleton {
     property int gpuUse: -1
     property int cpuTemp: -1
     property real ping: -1
+    property int fps: -1
 
     function setMode(name: string): bool {
         if (name !== "auto" && name !== "on" && name !== "off")
@@ -80,7 +88,7 @@ Singleton {
             _askBlur();
     }
     function describe(): string {
-        return `activo=${active} modo=${mode} archivo=${stateOn} blurApagado=${blurOff} mirando=${viewers} leyendo=${sampling} gpu=${gpuTemp}C/${gpuUse}% cpu=${cpuTemp}C ping=${ping < 0 ? -1 : Math.round(ping)}ms host=${pingHost} sensorCpu=${_cpuPath || "ninguno"}`;
+        return `activo=${active} modo=${mode} archivo=${stateOn} blurApagado=${blurOff} mirando=${viewers} leyendo=${sampling} fps=${fps < 0 ? "ninguno" : fps} gpu=${gpuTemp}C/${gpuUse}% cpu=${cpuTemp}C ping=${ping < 0 ? -1 : Math.round(ping)}ms host=${pingHost} sensorCpu=${_cpuPath || "ninguno"}`;
     }
 
     onViewersChanged: {
@@ -185,6 +193,7 @@ Singleton {
         gpuUse = -1;
         cpuTemp = -1;
         ping = -1;
+        fps = -1;
     }
 
     Process {
@@ -222,6 +231,22 @@ Singleton {
             }
         }
         onExited: root.ping = -1
+    }
+
+    // Los fps del juego, del log de MangoHud: un renglón cada vez que
+    // cambian, -1 cuando no hay ningún juego escribiendo.
+    Process {
+        id: fpsReader
+
+        command: ["python3", root.fpsScript, root.fpsDir, String(root.sampleSec)]
+        running: root.sampling
+        stdout: SplitParser {
+            onRead: line => {
+                const v = parseInt(line.trim(), 10);
+                root.fps = isNaN(v) || v < 0 ? -1 : v;
+            }
+        }
+        onExited: root.fps = -1
     }
 
     // El sensor del procesador se busca una vez (el número de hwmon cambia

@@ -163,6 +163,10 @@ export SHELL_GAMER="${SHELL_GAMER:-}"
 # A quién se le hace ping para el dato de la pastilla en modo gamer
 # (provisorio: lo decide Ferox).
 export SHELL_GAMER_PING="${SHELL_GAMER_PING:-1.1.1.1}"
+# Carpeta donde MangoHud deja el log del que salen los fps de la pastilla en
+# modo gamer: la misma que el `output_folder` de gamer/MangoHud.conf. Una
+# instancia de prueba puede apuntarla a otra para no leer el juego de Ferox.
+export SHELL_GAMER_FPS_DIR="${SHELL_GAMER_FPS_DIR:-/tmp/shell-fps}"
 
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
