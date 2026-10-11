@@ -1,7 +1,7 @@
 # Shell
 
 Shell de escritorio para Hyprland, hecho en Quickshell (QML). Las reglas están
-en `SMOOTHNESS.md`; el contexto y el plan, en `CLAUDE.md`.
+en `SMOOTHNESS.md` y `CLAUDE.md`; el índice de `docs/`, en `CLAUDE.md`.
 
 ## Correrlo
 
