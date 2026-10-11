@@ -386,6 +386,60 @@ Scope {
         }
     }
 
+    // El menú de una ventana (WindowMenu, "Finalizar tarea"), en la pastilla
+    // que muestra esa ventana. Ojo: acá Enter SÍ está, y finaliza de verdad
+    // el proceso de la fila elegida: solo sobre ventanas de prueba propias.
+    //
+    //     ventanas menu 0x5585…             abre el menú del ícono de esa ventana
+    //                                        (sin dirección, lista las que hay)
+    //     ventanas tecla abajo               arriba, abajo, enter (finaliza) o esc
+    //     ventanas cerrar
+    //     ventanas spam 10 3                 10 aperturas/cierres por segundo, 3 s (el
+    //                                        primer ícono del principal; no finaliza nada)
+    //     ventanas status
+    IpcHandler {
+        target: "ventanas"
+
+        function menu(address: string): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            const w = loader.item.windowMenuFor(address);
+            if (!w)
+                return `uso: menu <dirección>; a la vista: ${loader.item.windowAddresses().join(", ")}`;
+            loader.item.closeWindowMenus();
+            const zone = w.workspaces.menuZone(address);
+            w.windowMenu.show(zone, w.windowEntries(zone));
+            return w.windowMenu.describe();
+        }
+        function tecla(name: string): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            if (["arriba", "abajo", "enter", "esc"].indexOf(name) < 0)
+                return "uso: tecla arriba|abajo|enter|esc";
+            const m = loader.item.windowMenu();
+            m.key(name);
+            return m.describe();
+        }
+        function cerrar(): string {
+            if (root.loaded)
+                loader.item.closeWindowMenus();
+            return root.loaded ? loader.item.windowMenu().describe() : "cerrado";
+        }
+        function spam(perSecond: real, seconds: real): string {
+            if (perSecond <= 0 || seconds <= 0)
+                return "uso: spam <cambios por segundo> <segundos>";
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            return loader.item.mainWindowMenu().spamTest(perSecond, seconds);
+        }
+        function status(): string {
+            if (!root.loaded)
+                return "la maqueta A no está cargada";
+            const m = loader.item.windowMenu();
+            return `${m.describe()} animando=${m.busy} saltoMax=${m.maxStep.toFixed(4)} spam=${m.spamLeft} aperturas=${m.opens} pedidas=${m.triggers} ${Services.Ventanas.describe()}`;
+        }
+    }
+
     IpcHandler {
         target: "barra"
 
@@ -618,6 +672,31 @@ Scope {
             function closeTrayMenus() {
                 for (const w of pastillas.instances)
                     w.trayMenu.close();
+            }
+            // El menú de ventana abierto, si hay uno; si no, el del
+            // principal.
+            function windowMenu(): WindowMenu {
+                return (pastillas.instances.find(w => w.windowMenuOn) ?? a).windowMenu;
+            }
+            function mainWindowMenu(): WindowMenu {
+                return a.windowMenu;
+            }
+            // La pastilla que muestra la ventana `address` (null si ninguna).
+            function windowMenuFor(address: string): var {
+                if (address === "")
+                    return null;
+                return pastillas.instances.find(w => w.workspaces.menuZone(address) !== null) ?? null;
+            }
+            function windowAddresses(): var {
+                let out = [];
+                for (const w of pastillas.instances)
+                    for (const it of w.wsItems)
+                        out = out.concat(it.windows.map(x => x.address));
+                return out;
+            }
+            function closeWindowMenus() {
+                for (const w of pastillas.instances)
+                    w.windowMenu.close();
             }
             FrameAnimation {
                 running: a?.animating ?? false

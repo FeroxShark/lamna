@@ -499,7 +499,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || gamerFade.running || statsW.running
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || gamerFade.running || statsW.running
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -528,24 +528,43 @@ MaquetaWindow {
     // máscara (`pickExtra`). Irse con el mouse no lo cierra.
     readonly property alias trayMenu: trayMenu
     readonly property bool trayMenuOn: shown && trayMenu.open
-    picking: pickerOn || calendarOn || notifsOn || trayMenuOn
+    // El menú de una ventana (WindowMenu, "Finalizar tarea") nace del ícono
+    // del workspace con click derecho; lo mismo, en un solo nivel.
+    readonly property alias windowMenu: windowMenu
+    readonly property alias workspaces: workspaces
+    readonly property bool windowMenuOn: shown && windowMenu.open
+    picking: pickerOn || calendarOn || notifsOn || trayMenuOn || windowMenuOn
     pickExtra: trayMenuOn ? trayMenu.extraZones : []
-    pickZone: trayMenuOn ? trayMenu.zone : notifsOn ? Qt.rect(notifPanel.x, notifPanel.y, notifPanel.width, notifPanel.height) : calendarOn ? Qt.rect(calendar.x, calendar.y, calendar.width, calendar.height) : Qt.rect(picker.x, picker.y, picker.width, picker.height)
+    pickZone: windowMenuOn ? windowMenu.zone : trayMenuOn ? trayMenu.zone : notifsOn ? Qt.rect(notifPanel.x, notifPanel.y, notifPanel.width, notifPanel.height) : calendarOn ? Qt.rect(calendar.x, calendar.y, calendar.width, calendar.height) : Qt.rect(picker.x, picker.y, picker.width, picker.height)
     function hideNotifs() {
         if (notifsHere)
             Notifs.hidePanel();
+    }
+    // Las ventanas de una zona de Workspaces, con su título de ahora.
+    function windowEntries(zone: Item): var {
+        return zone ? zone.addresses.map(a => ({ address: a, title: Services.Ventanas.titleOf(a) })) : [];
     }
     onNotifsOnChanged: {
         if (notifsOn) {
             picker.open = false;
             calendar.open = false;
             trayMenu.close();
+            windowMenu.close();
         }
     }
     onTrayMenuOnChanged: {
         if (trayMenuOn) {
             picker.open = false;
             calendar.open = false;
+            windowMenu.close();
+            hideNotifs();
+        }
+    }
+    onWindowMenuOnChanged: {
+        if (windowMenuOn) {
+            picker.open = false;
+            calendar.open = false;
+            trayMenu.close();
             hideNotifs();
         }
     }
@@ -553,6 +572,7 @@ MaquetaWindow {
         picker.open = false;
         calendar.open = false;
         trayMenu.close();
+        windowMenu.close();
         hideNotifs();
     }
     // El mouse se fue de la pastilla y del popup (con la gracia de lingerMs).
@@ -562,6 +582,7 @@ MaquetaWindow {
             picker.open = false;
             calendar.open = false;
             trayMenu.close();
+            windowMenu.close();
             hideNotifs();
         }
     }
@@ -579,9 +600,9 @@ MaquetaWindow {
         id: grab
         windows: [root]
         active: root.holding || root.picking
-        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn} menuBandeja=${trayMenu.open})`)
+        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn} menuBandeja=${trayMenu.open} menuVentana=${windowMenu.open})`)
         onCleared: {
-            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn} menuBandeja=${trayMenu.open})`);
+            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn} menuBandeja=${trayMenu.open} menuVentana=${windowMenu.open})`);
             if (Launcher.open)
                 Launcher.outsideClicks += 1;
             if (Power.open)
@@ -593,6 +614,7 @@ MaquetaWindow {
             picker.open = false;
             calendar.open = false;
             trayMenu.close();
+            windowMenu.close();
             root.hideNotifs();
         }
     }
@@ -1068,6 +1090,7 @@ MaquetaWindow {
             if (open) {
                 calendar.open = false;
                 trayMenu.close();
+                windowMenu.close();
                 root.hideNotifs();
             }
         }
@@ -1157,8 +1180,15 @@ MaquetaWindow {
         items: root.wsItems
         current: root.ws.active
         focused: root.wsOverride ? (root.wsOverride.focused ?? "") : Services.Workspaces.focused
-        onPicked: id => Services.Workspaces.goTo(id)
-        onWindowPicked: address => Services.Workspaces.focusWindow(address)
+        onPicked: id => {
+            windowMenu.close();
+            Services.Workspaces.goTo(id);
+        }
+        onWindowPicked: address => {
+            windowMenu.close();
+            Services.Workspaces.focusWindow(address);
+        }
+        onWindowMenuRequested: zone => windowMenu.toggle(zone, root.windowEntries(zone))
         // Siguen a la vista en la compacta, no en la rayita.
         opacity: root.restFade * (1 - root.cFade * (1 - root.compactOn)) * root.osdOut * wsShow.value
         enabled: root.wsOn && !root.holding && !(root.collapsed && root.rayitaHere)
@@ -1210,6 +1240,7 @@ MaquetaWindow {
             if (open) {
                 picker.open = false;
                 trayMenu.close();
+                windowMenu.close();
                 root.hideNotifs();
             }
         }
@@ -1425,5 +1456,22 @@ MaquetaWindow {
         spammable: root.main
         tray: tray
         solid: root.gamerOn
+    }
+
+    // El menú de una ventana ("Finalizar tarea"), igual: cuelga del ícono
+    // del workspace, debajo de la pastilla.
+    WindowMenu {
+        id: windowMenu
+
+        anchors.fill: parent
+        under: Math.round(bar.y + bar.baseH) + Theme.space.sm
+        tracking: root.animating
+        spammable: root.main
+        solid: root.gamerOn
+        spamSource: () => {
+            const zone = workspaces.firstMenuZone();
+            return zone ? { anchor: zone, entries: root.windowEntries(zone) } : null;
+        }
+        onKillRequested: address => Services.Ventanas.finalizar(address)
     }
 }
