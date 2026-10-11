@@ -1,0 +1,128 @@
+pragma Singleton
+
+import QtQuick
+import QtQml
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+
+// Lo que se le hace a una ventana de Hyprland desde la pastilla: hoy,
+// finalizar su proceso (el menú de click derecho de los íconos de los
+// workspaces, maquetas/WindowMenu; pedido de Ferox 2026-10-11, para una app
+// colgada).
+//
+//     Ventanas.titleOf("0x5585…")      "Mozilla Firefox" ("" si no está)
+//     Ventanas.finalizar("0x5585…")    SIGTERM a su pid; a los 2 s, SIGKILL
+//
+// Finalizar corre services/finalizar.py en otro proceso (nada de esto pasa
+// en el hilo de UI): ahí se resuelve dirección -> pid con `hyprctl -j
+// clients` en el momento, se manda SIGTERM a ESE pid y, si a los 2 s sigue
+// vivo, SIGKILL. Nunca por nombre ni por patrón, nunca pid <= 1 ni el del
+// shell (el script los rechaza; el porqué de cada chequeo está ahí).
+//
+// Ojo: se mata el proceso, no la ventana. Si la app tiene varias ventanas en
+// un solo proceso (un navegador, kitty con --single-instance), se van todas.
+Singleton {
+    id: root
+
+    readonly property string script: Quickshell.shellPath("services/finalizar.py")
+    // Segundos entre SIGTERM y SIGKILL.
+    readonly property real grace: 2
+    // Cuántas a la vez; las que sobran esperan su turno.
+    readonly property int slots: 4
+
+    // Direcciones en curso (con SIGTERM mandado o por mandar) y en espera.
+    property var running: []
+    property var queued: []
+    // Lo último que contestó el script y cuántas se pidieron, para `status`.
+    property string lastResult: ""
+    property int requests: 0
+
+    // Terminó un pedido: `ok` si el proceso ya no está; `line` es lo que dijo
+    // el script (`ok term pid=N`, `ok kill pid=N` o `error: motivo`).
+    signal finished(string address, bool ok, string line)
+
+    function hex(address: string): string {
+        return address.startsWith("0x") ? address : "0x" + address;
+    }
+
+    // El título de la ventana, leído en el momento. Es una función y no un
+    // dato del modelo a propósito: los títulos cambian todo el tiempo (una
+    // terminal, un navegador) y no tienen que rearmar los workspaces.
+    function titleOf(address: string): string {
+        const want = hex(address);
+        const list = Hyprland.toplevels.values;
+        for (let i = 0; i < list.length; i++) {
+            if (hex(list[i].address) === want)
+                return list[i].title ?? "";
+        }
+        return "";
+    }
+
+    function busy(address: string): bool {
+        return running.indexOf(address) >= 0 || queued.indexOf(address) >= 0;
+    }
+
+    // Finaliza el proceso de la ventana `address`. Devuelve si lo pidió (una
+    // dirección vacía o una que ya está en curso, no).
+    function finalizar(address: string): bool {
+        if (address === "")
+            return false;
+        const want = hex(address);
+        if (busy(want))
+            return false;
+        requests += 1;
+        queued = queued.concat([want]);
+        pump();
+        return true;
+    }
+
+    function pump() {
+        for (let i = 0; i < pool.count && queued.length > 0; i++) {
+            const proc = pool.objectAt(i);
+            if (!proc || proc.running)
+                continue;
+            const address = queued[0];
+            queued = queued.slice(1);
+            running = running.concat([address]);
+            proc.address = address;
+            proc.command = ["python3", root.script, address, String(Quickshell.processId), String(root.grace)];
+            console.log(`Ventanas: finalizar ${address}`);
+            proc.running = true;
+        }
+    }
+
+    function describe(): string {
+        return `enCurso=${JSON.stringify(running)} enEspera=${JSON.stringify(queued)} pedidas=${requests} ultimo=${lastResult || "-"}`;
+    }
+
+    Instantiator {
+        id: pool
+
+        model: root.slots
+
+        Process {
+            id: proc
+
+            property string address: ""
+            property string line: ""
+
+            stdout: StdioCollector {
+                onStreamFinished: proc.line = text.trim()
+            }
+            onExited: code => {
+                const address = proc.address;
+                const line = proc.line || `error: finalizar.py terminó con código ${code}`;
+                proc.line = "";
+                root.running = root.running.filter(a => a !== address);
+                root.lastResult = `${address} ${line}`;
+                if (code === 0)
+                    console.log(`Ventanas: ${address}: ${line}`);
+                else
+                    console.warn(`Ventanas: ${address}: ${line}`);
+                root.finished(address, code === 0, line);
+                root.pump();
+            }
+        }
+    }
+}
