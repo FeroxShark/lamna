@@ -110,6 +110,9 @@ Item {
         entries = list;
         current = -1;
         flick.contentY = 0;
+        // Las filas ya están (el Repeater las arma al asignar): el ancho
+        // sale bien desde el primer frame, no el del menú anterior.
+        measure();
         place();
         if (reveal.value <= 0) {
             widthSpring.jump(targetW);
@@ -213,11 +216,13 @@ Item {
     }
     Spring {
         id: widthSpring
+        objectName: "ventanas.menu.ancho"
         token: Motion.smooth
         to: root.targetW
     }
     Spring {
         id: heightSpring
+        objectName: "ventanas.menu.alto"
         token: Motion.smooth
         to: root.targetH
     }
