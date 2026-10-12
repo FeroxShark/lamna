@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services as Services
 
 // IPC del launcher. Lo llama el bind de F19 (tap de Super, vía keyd):
 //
@@ -8,6 +9,7 @@ import Quickshell.Io
 //     ./run.sh ipc call launcher open | close
 //     ./run.sh ipc call launcher en DP-2                 abre en la pastilla de ese monitor
 //     ./run.sh ipc call launcher status
+//     ./run.sh ipc call launcher iconos                  qué apps quedaron sin ícono y cuáles salieron de disco
 //
 // Para probar sin teclado (el input inyectado no pasa por el foco del
 // compositor: las teclas reales las prueba Ferox):
@@ -71,6 +73,9 @@ Scope {
         }
         function status(): string {
             return Launcher.describe();
+        }
+        function iconos(): string {
+            return Services.Applications.describeIcons();
         }
     }
 }

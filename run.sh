@@ -20,6 +20,20 @@ repo="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # Se verifica con QSG_INFO=1: tiene que decir "threaded render loop".
 export QSG_RENDER_LOOP="${QSG_RENDER_LOOP:-threaded}"
 
+# Tema de íconos del shell (lo lee Quickshell). La sesión de Hyprland no
+# trae platform theme de Qt, así que sin esto el shell se queda en hicolor,
+# donde están los íconos propios de cada app pero no los nombres estándar de
+# freedesktop (dialog-password, network-wired, accessories-text-editor...):
+# 22 de las 82 apps salían sin ícono en el launcher (2026-10-12). Por
+# defecto, el tema que ya eligió Ferox para GTK (el mismo que lee
+# services/iconos.py); el tema hereda de hicolor, así que no se pierde nada.
+if [[ -z "${QS_ICON_THEME:-}" ]]; then
+    QS_ICON_THEME="$(sed -n 's/^gtk-icon-theme-name *= *//p' "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/settings.ini" 2>/dev/null | head -n 1 || true)"
+fi
+if [[ -n "$QS_ICON_THEME" ]]; then
+    export QS_ICON_THEME
+fi
+
 # Salida donde vive el shell (CLAUDE.md §3).
 export SHELL_MAIN_OUTPUT="${SHELL_MAIN_OUTPUT:-HDMI-A-1}"
 

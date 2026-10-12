@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.debug
 import qs.motion
 
@@ -69,6 +70,8 @@ Singleton {
                     icon: e.icon,
                     // Ruta del ícono en el tema, resuelta por iconOf(): ver ahí.
                     iconPath: undefined,
+                    iconName: "",
+                    iconPending: false,
                     exec: exec,
                     nName: normalize(e.name),
                     nGeneric: normalize(e.genericName),
@@ -83,16 +86,115 @@ Singleton {
         warm.restart();
     }
 
-    // Ruta del ícono de `app` en el tema. Quickshell.iconPath recorre el
-    // tema en disco la primera vez que ve cada nombre (2 a 3 ms por ícono,
-    // 56 apps = unos 160 ms): hacerlo al indexar trababa la entrada del
-    // shell. Se resuelve a pedido, una vez por app, y `warm` va adelantando
-    // el resto de a poquitos mientras nada se mueve, así para cuando se abre
-    // el launcher ya está todo resuelto.
+    // Ruta del ícono de `app` en el tema, o "" si no tiene (la vista dibuja
+    // el genérico). Quickshell.iconPath recorre el tema en disco la primera
+    // vez que ve cada nombre (2 a 3 ms por ícono, 56 apps = unos 160 ms):
+    // hacerlo al indexar trababa la entrada del shell. Se resuelve a pedido,
+    // una vez por app, y `warm` va adelantando el resto de a poquitos
+    // mientras nada se mueve, así para cuando se abre el launcher ya está
+    // todo resuelto.
+    //
+    // Lo que Qt no encuentra se busca además en disco, en otro proceso
+    // (`finder`): mientras tanto la app lleva `iconPending`, y al volver
+    // sale `iconsResolved` para que la vista vuelva a preguntar.
+    signal iconsResolved()
     function iconOf(app: var): string {
         if (app.iconPath === undefined)
-            app.iconPath = Debug.mide("apps.icono", () => Quickshell.iconPath(app.icon, true));
+            app.iconPath = Debug.mide("apps.icono", () => _resolveIcon(app));
         return app.iconPath;
+    }
+
+    // El `Icon=` de un .desktop es un nombre del tema, pero también vale una
+    // ruta absoluta, y hay quien le deja la extensión ("app.png"): Qt no
+    // resuelve ninguna de las dos por nombre.
+    readonly property var iconExtension: /\.(png|svg|xpm)$/i
+    function _fileUrl(path: string): string {
+        return "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+    function _resolveIcon(app: var): string {
+        const icon = app.icon ?? "";
+        if (icon === "")
+            return "";
+        if (icon.startsWith("/"))
+            return _fileUrl(icon);
+        app.iconName = icon.replace(iconExtension, "");
+        const path = Quickshell.iconPath(app.iconName, true);
+        if (path === "") {
+            app.iconPending = true;
+            _wanted[app.iconName] = true;
+            ask.restart();
+        }
+        return path;
+    }
+
+    // Qt lee el tema de íconos una sola vez: con un icon-theme.cache en la
+    // carpeta (Steam lo genera en ~/.local/share/icons/hicolor) confía en el
+    // caché que leyó al arrancar y además recuerda cada "no existe", así que
+    // el ícono de una app instalada con el shell ya corriendo no aparece
+    // hasta reiniciarlo. services/iconos.py mira el disco de verdad, fuera
+    // del hilo de UI; los nombres se juntan `settleMs` y van en una sola
+    // corrida.
+    readonly property string iconScript: Quickshell.shellPath("services/iconos.py")
+    property var _wanted: ({})
+    Timer {
+        id: ask
+        interval: root.settleMs
+        onTriggered: {
+            const names = Object.keys(root._wanted);
+            if (finder.running || names.length === 0)
+                return;
+            root._wanted = {};
+            finder.names = names;
+            finder.command = ["python3", root.iconScript].concat(names);
+            finder.running = true;
+        }
+    }
+    Process {
+        id: finder
+
+        property var names: []
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let found = {};
+                try {
+                    found = JSON.parse(text);
+                } catch (e) {
+                    console.warn("apps: iconos.py:", e);
+                }
+                root._iconsFound(finder.names, found);
+            }
+        }
+    }
+    function _iconsFound(names: var, found: var) {
+        for (const row of index) {
+            if (!row.iconPending || !names.includes(row.iconName))
+                continue;
+            row.iconPending = false;
+            if (found[row.iconName])
+                row.iconPath = _fileUrl(found[row.iconName]);
+        }
+        iconsResolved();
+        if (Object.keys(_wanted).length > 0)
+            ask.restart();
+    }
+
+    // Para `ipc call launcher iconos`: las apps que quedaron con el genérico
+    // y las que salieron de disco. Resuelve las que falten (lento: solo para
+    // diagnóstico).
+    function describeIcons(): string {
+        const none = [], disk = [], pending = [];
+        for (const row of index) {
+            const path = iconOf(row);
+            const line = `${row.id} (${row.name}) Icon=${row.icon}`;
+            if (row.iconPending)
+                pending.push(line);
+            else if (path === "")
+                none.push(line);
+            else if (path.startsWith("file://") && !row.icon.startsWith("/"))
+                disk.push(`${line} -> ${path}`);
+        }
+        const block = (title, list) => `${title} (${list.length})${list.map(l => "\n  " + l).join("")}`;
+        return [`apps: ${index.length}`, block("sin ícono", none), block("de disco", disk), block("buscando", pending)].join("\n");
     }
 
     // Ícono de una ventana por su clase (class / initialClass de Hyprland, o

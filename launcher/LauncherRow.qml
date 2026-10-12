@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
+import qs.configuracion
 import qs.motion
 import qs.services as Services
 import qs.theme
@@ -34,9 +35,24 @@ Item {
     // La ruta del ícono se resuelve en el handler y no en un binding: iconOf
     // la guarda en la app la primera vez, y escribir desde un binding hace
     // que Qt lo tome por un binding loop.
-    onShownChanged: icon.source = shown ? Services.Applications.iconOf(shown) : ""
+    onShownChanged: refreshIcon()
+    function refreshIcon() {
+        icon.source = shown ? Services.Applications.iconOf(shown) : "";
+        searching = shown ? shown.iconPending : false;
+    }
+    // Applications todavía está buscando el ícono en disco: ni ícono ni
+    // genérico hasta que conteste (pasa al arrancar, antes de abrir).
+    property bool searching: false
+    Connections {
+        target: Services.Applications
+        function onIconsResolved() {
+            root.refreshIcon();
+        }
+    }
+    // Sin ícono que se encuentre, o con uno que no carga: el genérico.
+    readonly property bool generic: shown !== null && !searching && (icon.source.toString() === "" || icon.status === Image.Error)
 
-    readonly property bool animating: presence.running || iconFade.running
+    readonly property bool animating: presence.running || iconFade.running || genericFade.running
 
     opacity: Math.max(0, Math.min(1, presence.value))
     visible: opacity > 0
@@ -54,6 +70,12 @@ Item {
         id: iconFade
         token: Motion.snappy
         to: icon.status === Image.Ready ? 1 : 0
+        fade: true
+    }
+    Spring {
+        id: genericFade
+        token: Motion.snappy
+        to: root.generic ? 1 : 0
         fade: true
     }
 
@@ -74,6 +96,22 @@ Item {
                 implicitSize: root.iconSize
                 asynchronous: true
                 opacity: iconFade.value
+            }
+            // El genérico: la baldosa con el símbolo de apps, como las
+            // filas de la Configuración.
+            Rectangle {
+                anchors.fill: icon
+                radius: Theme.radius.sm
+                color: Theme.tile
+                opacity: genericFade.value
+                visible: opacity > 0
+
+                Simbolo {
+                    anchors.centerIn: parent
+                    name: "apps"
+                    size: root.iconSize - Theme.space.sm
+                    color: Theme.textMuted
+                }
             }
             Text {
                 id: name
