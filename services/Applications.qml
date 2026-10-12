@@ -216,6 +216,20 @@ Singleton {
         return _classIcons[klass];
     }
 
+    // Nombre de la app de una ventana por su clase: el del mismo .desktop
+    // que iconForClass y, si no hay, la clase tal cual. Misma regla: una vez
+    // por clase y desde un handler, nunca desde un binding.
+    property var _classNames: ({})
+    function nameForClass(klass: string): string {
+        if (_classNames[klass] === undefined) {
+            _classNames[klass] = Debug.mide("apps.nombreClase", () => {
+                const entry = klass !== "" ? DesktopEntries.heuristicLookup(klass) : null;
+                return entry?.name || klass;
+            });
+        }
+        return _classNames[klass];
+    }
+
     // Íconos por tick del precalentado y cadencia. Un ícono frío puede
     // tardar 15 ms (la primera vez que se recorre un directorio del tema):
     // de a uno, y solo con todos los resortes quietos.
