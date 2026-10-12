@@ -13,8 +13,11 @@ import qs.ui
 // salirse de la pantalla. Cubre la ventana de la pastilla y está siempre en
 // la escena (cerrado es opacidad 0): abrir crea solo las filas.
 //
-// Un ícono es una ventana: una fila, "Finalizar tarea". El "+N" resume
-// varias: una fila por ventana con su título, para no matar la equivocada.
+// Un ícono es una ventana: su título arriba, en texto secundario (decisión
+// de Ferox 2026-10-11: con dos ventanas de la misma app no se sabía cuál se
+// iba), y una fila, "Finalizar tarea". El "+N" resume varias: una fila por
+// ventana con su título, para no matar la equivocada. Sin título, la app
+// (lo resuelve quien arma `entries`).
 //
 // No mata nada: pide `killRequested(address)` y cierra. Cerrar (`close()`)
 // lo decide la ventana (click afuera, otro popup, la pastilla que se
@@ -53,6 +56,11 @@ Item {
     readonly property real margin: Theme.space.sm
     readonly property real padding: Theme.space.xs
     readonly property real rowH: Theme.hitTarget - Theme.space.xs
+    // El título de la ventana, arriba de la fila cuando es una sola: no es
+    // una fila (ni el mouse ni el teclado lo eligen).
+    readonly property real headerH: rowH - Theme.space.xs
+    readonly property string header: entries.length === 1 ? (entries[0].title !== "" ? entries[0].title : "Ventana sin título") : ""
+    readonly property real headH: header !== "" ? headerH : 0
     readonly property real minW: Theme.space.xxl * 5
     readonly property real maxW: Theme.space.xxl * 11
 
@@ -66,7 +74,7 @@ Item {
     readonly property real targetX: Math.round(Math.max(margin, Math.min(anchorRect.x + anchorRect.width / 2 - targetW / 2, width - targetW - margin)))
     readonly property real targetY: Math.round(anchorRect.y + anchorRect.height + gap)
     readonly property real maxH: Math.max(rowH + padding * 2, height - Theme.shadowMargin - margin - targetY)
-    readonly property real targetH: Math.round(Math.min(entries.length * rowH + padding * 2, maxH))
+    readonly property real targetH: Math.round(Math.min(headH + entries.length * rowH + padding * 2, maxH))
 
     readonly property real progress: reveal.value
     readonly property bool busy: reveal.running || widthSpring.running || heightSpring.running
@@ -194,7 +202,7 @@ Item {
 
     // La fila `index` a la vista (el teclado).
     function showRow(index: int) {
-        const top = index * rowH;
+        const top = headH + index * rowH;
         const bottom = top + rowH;
         let target = flick.contentY;
         if (top < target)
@@ -290,6 +298,32 @@ Item {
 
                 width: flick.width
 
+                Item {
+                    id: head
+
+                    readonly property real naturalW: Theme.space.sm * 2 + Math.ceil(headText.implicitWidth)
+
+                    visible: root.headH > 0
+                    width: column.width
+                    height: root.headH
+
+                    onNaturalWChanged: Qt.callLater(root.measure)
+
+                    Text {
+                        id: headText
+
+                        x: Theme.space.sm
+                        width: parent.width - Theme.space.sm * 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.header
+                        font: Theme.type.label
+                        color: Theme.textMuted
+                        renderType: Theme.textRenderType
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                    }
+                }
+
                 Repeater {
                     id: rows
 
@@ -372,9 +406,9 @@ Item {
         }
     }
 
-    // El ancho que piden las filas.
+    // El ancho que piden el título y las filas.
     function measure() {
-        let w = 0;
+        let w = root.headH > 0 ? head.naturalW : 0;
         for (let i = 0; i < rows.count; i++) {
             const item = rows.itemAt(i);
             if (item)
@@ -440,6 +474,6 @@ Item {
     function describe(): string {
         if (!open)
             return "cerrado";
-        return `${entries.length} filas ${targetW}x${targetH} en ${targetX},${targetY} [${current >= 0 ? label(current) : "-"}] ${entries.map(e => e.address).join(",")}`;
+        return `${entries.length} filas ${targetW}x${targetH} en ${targetX},${targetY} ${header !== "" ? `título=${JSON.stringify(header)} (${Math.ceil(headText.implicitWidth)} px en ${Math.floor(headText.width)}) ` : ""}[${current >= 0 ? label(current) : "-"}] ${entries.map(e => e.address).join(",")}`;
     }
 }
