@@ -12,6 +12,7 @@ import Quickshell.Hyprland
 // colgada).
 //
 //     Ventanas.titleOf("0x5585…")      "Mozilla Firefox" ("" si no está)
+//     Ventanas.nameOf("0x5585…")       el título o, si no tiene, la app
 //     Ventanas.finalizar("0x5585…")    SIGTERM a su pid; a los 2 s, SIGKILL
 //
 // Finalizar corre services/finalizar.py en otro proceso (nada de esto pasa
@@ -50,13 +51,31 @@ Singleton {
     // dato del modelo a propósito: los títulos cambian todo el tiempo (una
     // terminal, un navegador) y no tienen que rearmar los workspaces.
     function titleOf(address: string): string {
+        return find(address)?.title ?? "";
+    }
+
+    // Cómo se la nombra en el menú: el título o, si no tiene, el nombre de
+    // la app (el de su .desktop, o la clase). "" si no está. Desde un
+    // handler, nunca desde un binding (Applications.nameForClass).
+    function nameOf(address: string): string {
+        const tl = find(address);
+        if (!tl)
+            return "";
+        const title = (tl.title ?? "").trim();
+        if (title !== "")
+            return title;
+        const info = tl.lastIpcObject ?? {};
+        return Applications.nameForClass(info.class || info.initialClass || tl.wayland?.appId || "");
+    }
+
+    function find(address: string): var {
         const want = hex(address);
         const list = Hyprland.toplevels.values;
         for (let i = 0; i < list.length; i++) {
             if (hex(list[i].address) === want)
-                return list[i].title ?? "";
+                return list[i];
         }
-        return "";
+        return null;
     }
 
     function busy(address: string): bool {
