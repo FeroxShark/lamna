@@ -540,9 +540,10 @@ MaquetaWindow {
         if (notifsHere)
             Notifs.hidePanel();
     }
-    // Las ventanas de una zona de Workspaces, con su título de ahora.
+    // Las ventanas de una zona de Workspaces, con su título de ahora (o la
+    // app, si no tiene).
     function windowEntries(zone: Item): var {
-        return zone ? zone.addresses.map(a => ({ address: a, title: Services.Ventanas.titleOf(a) })) : [];
+        return zone ? zone.addresses.map(a => ({ address: a, title: Services.Ventanas.nameOf(a) })) : [];
     }
     onNotifsOnChanged: {
         if (notifsOn) {
