@@ -182,6 +182,12 @@ export SHELL_GAMER_PING="${SHELL_GAMER_PING:-1.1.1.1}"
 # instancia de prueba puede apuntarla a otra para no leer el juego de Ferox.
 export SHELL_GAMER_FPS_DIR="${SHELL_GAMER_FPS_DIR:-/tmp/shell-fps}"
 
+# El equipo de la sección "Servidor" de la ventana Discos (discos/): un Host
+# de ~/.ssh/config al que se entra sin contraseña (se lee con
+# `ssh -o BatchMode=yes`). En vivo, hasta reiniciar:
+# `./run.sh ipc call discos host NOMBRE`.
+export SHELL_DISCOS_SERVIDOR="${SHELL_DISCOS_SERVIDOR:-servidor}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 #   CLIPHIST_DB_PATH=/tmp/cliphist-prueba/db   la base de cliphist que usa el
