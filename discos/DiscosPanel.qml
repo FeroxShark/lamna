@@ -193,9 +193,10 @@ Item {
             fade: true
             // Al quedarse quieto, no al llegar: un mensaje que cambia dos
             // veces en el mismo instante frena el resorte sin haberse movido.
+            // Después de este aviso, que el cambio lo vuelve a arrancar.
             onRunningChanged: {
                 if (!running)
-                    notice.swap();
+                    Qt.callLater(notice.swap);
             }
         }
     }
