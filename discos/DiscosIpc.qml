@@ -40,7 +40,7 @@ Scope {
             return Services.Discos.describe();
         }
         function status(): string {
-            return Discos.describe() + " " + Services.Discos.describe();
+            return `${Discos.describe()} ventana=${Services.Ventanas.own("Discos") || "-"} ${Services.Discos.describe()}`;
         }
     }
 }
