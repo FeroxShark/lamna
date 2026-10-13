@@ -13,6 +13,10 @@
 #     `systemctl --user restart shell.service`).
 #   - ~/.config/MangoHud/MangoHud.conf -> gamer/MangoHud.conf (los fps del
 #     modo gamer, docs/modo-gamer.md).
+#   - ~/.local/bin/shell-discos -> discos/shell-discos y
+#     ~/.local/share/applications/shell-discos.desktop ->
+#     discos/shell-discos.desktop: el comando y la entrada "Discos" del
+#     lanzador (docs/discos.md).
 #
 # Lo que NO hace, porque pide sudo o es de Ferox:
 #   - los paquetes (la lista está en proyecto.toml; avisa los que faltan);
@@ -65,6 +69,8 @@ enlazar() {
 
 enlazar "$HOME/.config/systemd/user/shell.service" "$repo/systemd/shell.service"
 enlazar "$HOME/.config/MangoHud/MangoHud.conf" "$repo/gamer/MangoHud.conf"
+enlazar "$HOME/.local/bin/shell-discos" "$repo/discos/shell-discos"
+enlazar "$HOME/.local/share/applications/shell-discos.desktop" "$repo/discos/shell-discos.desktop"
 
 hacer systemctl --user daemon-reload
 if [[ "$(systemctl --user is-enabled shell.service 2>/dev/null)" == enabled ]]; then
