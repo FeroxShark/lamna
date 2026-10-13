@@ -79,13 +79,23 @@ Singleton {
         }
         return "";
     }
-    // La enfoca. Sin dirección, por pid: alcanza mientras haya una sola.
+    // Una ventana propia tomó el foco: se le piden a Hyprland los datos de
+    // las ventanas. Los de una nueva (pid, clase) no vienen con ella, y sin
+    // el pid `own` no la encuentra.
+    function track() {
+        Qt.callLater(Hyprland.refreshToplevels);
+    }
+
+    // La enfoca. Sin dirección todavía, por pid: alcanza mientras haya una
+    // sola.
     function focusOwn(title: string) {
         const address = own(title);
-        if (address !== "")
+        if (address !== "") {
             Hyprland.dispatch(`hl.dsp.focus({ window = "address:${hex(address)}" })`);
-        else
-            Hyprland.dispatch(`hl.dsp.focus({ window = "pid:${Quickshell.processId}" })`);
+            return;
+        }
+        Hyprland.refreshToplevels();
+        Hyprland.dispatch(`hl.dsp.focus({ window = "pid:${Quickshell.processId}" })`);
     }
 
     function find(address: string): var {
