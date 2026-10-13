@@ -50,6 +50,10 @@ FloatingWindow {
             win.visible = Discos.open;
         }
         // Ya abierta: se enfoca en vez de duplicarse.
+        function onFocusedChanged() {
+            if (Discos.focused)
+                Services.Ventanas.track();
+        }
         function onFocusRequested() {
             Services.Ventanas.focusOwn(win.title);
         }
