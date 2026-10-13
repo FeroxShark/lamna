@@ -1,6 +1,7 @@
 //@ pragma AppId shell-mixer
-// El app id del proceso es la clase de la ventana del mixer (mixer/MixerWindow),
-// la única toplevel del shell: Quickshell no tiene app id por ventana.
+// El app id del proceso es la clase de las ventanas normales del shell (la del
+// mixer, mixer/MixerWindow, y la de Discos, discos/DiscosWindow): Quickshell no
+// tiene app id por ventana.
 import QtQuick
 import Quickshell
 import qs.debug
@@ -9,6 +10,7 @@ import qs.captura
 import qs.launcher
 import qs.power
 import qs.mixer
+import qs.discos
 import qs.fondo
 import qs.portapapeles
 import qs.bloqueo
@@ -73,6 +75,11 @@ ShellRoot {
     // instanciada oculta desde el arranque.
     MixerWindow {}
     MixerIpc {}
+
+    // Discos (ipc call discos open, el comando shell-discos): otra ventana
+    // normal, para mirar qué discos y pendrives hay conectados.
+    DiscosWindow {}
+    DiscosIpc {}
 
     // Fondo de pantalla (SHELL_FONDO=1: una capa background por monitor,
     // fondo/FondoWindow) y su selector (ipc call fondos toggle: una capa por
