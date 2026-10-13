@@ -1,13 +1,13 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import qs.theme
 import qs.ui
+import qs.services as Services
 
 // La ventana del mixer: una ventana normal (toplevel xdg, no una capa), así
 // se queda abierta hasta que Ferox la cierre (pedido 2026-10-07). La clase
 // es `shell-mixer` (el `//@ pragma AppId` de shell.qml: Quickshell no tiene
-// app id por ventana, y esta es la única toplevel del shell) y el título
+// app id por ventana; la comparte con la ventana Discos, discos/) y el título
 // "Mezclador". El monitor (DP-1), el flotar, el centrado y el radio los pone
 // una window rule de Hyprland en los dotfiles de Ferox; sin la regla abre
 // flotante (mínimo = máximo) en el monitor enfocado.
@@ -37,10 +37,10 @@ FloatingWindow {
         function onOpenChanged() {
             win.visible = Mixer.open;
         }
-        // Ya abierta: se enfoca en vez de duplicarse. Por pid, que es único
-        // por instancia del shell.
+        // Ya abierta: se enfoca en vez de duplicarse. Por título y pid: la
+        // ventana Discos (discos/) es del mismo proceso.
         function onFocusRequested() {
-            Hyprland.dispatch(`hl.dsp.focus({ window = "pid:${Quickshell.processId}" })`);
+            Services.Ventanas.focusOwn(win.title);
         }
     }
     Binding {
