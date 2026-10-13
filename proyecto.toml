@@ -30,6 +30,8 @@ paquetes = [
   "nvidia-utils",                 # nvidia-smi: los datos del modo gamer
   "iputils",                      # ping del modo gamer
   "mangohud",                     # fps del modo gamer
+  "util-linux",                   # lsblk: la ventana Discos
+  "openssh",                      # ssh: los discos del servidor en Discos
   # Tema de SDDM (sddm/instalar.sh).
   "sddm",
   "imagemagick",
@@ -50,6 +52,9 @@ units = [
 enlaces = [
   {ruta = "~/.config/systemd/user/shell.service", destino = "systemd/shell.service"},
   {ruta = "~/.config/MangoHud/MangoHud.conf", destino = "gamer/MangoHud.conf"},
+  # La ventana Discos: el comando y su entrada en el lanzador (docs/discos.md).
+  {ruta = "~/.local/bin/shell-discos", destino = "discos/shell-discos"},
+  {ruta = "~/.local/share/applications/shell-discos.desktop", destino = "discos/shell-discos.desktop"},
 ]
 
 # El tema de SDDM instalado y elegido: lo arma sddm/instalar.sh, que imprime
