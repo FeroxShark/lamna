@@ -89,8 +89,8 @@ Singleton {
                 watcher.last = line;
                 try {
                     const data = JSON.parse(line);
-                    root.local = data.ok ? data.discos : [];
                     root.localError = data.ok ? "" : data.error;
+                    root.local = data.ok ? data.discos : [];
                 } catch (e) {
                     root.localError = `discos.py: ${e}`;
                 }
@@ -131,8 +131,8 @@ Singleton {
                 }
                 // Sin respuesta no se dejan los discos de antes: ya no se
                 // sabe si siguen ahí.
-                root.remote = data.ok ? data.discos : [];
                 root.remoteError = data.ok ? "" : data.error;
+                root.remote = data.ok ? data.discos : [];
                 root.remoteAt = Date.now();
                 root.remoteReads += 1;
                 root.remoteLoaded = true;
