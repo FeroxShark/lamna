@@ -53,7 +53,10 @@ Singleton {
             watcher.write("\n");
     }
     function refreshRemote() {
-        if (!remoteReader.running)
+        // Un pedido en medio de una lectura no se pierde: se relee al terminar.
+        if (remoteReader.running)
+            remoteReader.again = true;
+        else
             remoteReader.running = true;
     }
 
@@ -115,6 +118,8 @@ Singleton {
     Process {
         id: remoteReader
 
+        property bool again: false
+
         command: ["python3", root.script, "--servidor", root.host]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -138,6 +143,12 @@ Singleton {
                 if (text.trim() !== "")
                     console.warn("discos.py (servidor):", text.trim());
             }
+        }
+        onExited: {
+            if (!again)
+                return;
+            again = false;
+            running = true;
         }
     }
 }
