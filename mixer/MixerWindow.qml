@@ -39,6 +39,10 @@ FloatingWindow {
         }
         // Ya abierta: se enfoca en vez de duplicarse. Por título y pid: la
         // ventana Discos (discos/) es del mismo proceso.
+        function onFocusedChanged() {
+            if (Mixer.focused)
+                Services.Ventanas.track();
+        }
         function onFocusRequested() {
             Services.Ventanas.focusOwn(win.title);
         }
