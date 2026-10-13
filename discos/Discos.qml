@@ -48,7 +48,8 @@ Singleton {
 
     function show() {
         // Abrir (o volver a pedirla) relee todo: lo ocupado no avisa solo, y
-        // el servidor se consulta nada más que acá y con el botón.
+        // el servidor, además de acá y con el botón, se relee solo mientras
+        // la ventana está a la vista (Services.Discos.watching).
         Services.Discos.refresh();
         if (open) {
             focuses += 1;

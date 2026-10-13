@@ -79,6 +79,18 @@ Singleton {
         }
         return "";
     }
+    // La ventana propia con ese título está en un workspace que se está
+    // mostrando en su monitor. Mientras Hyprland no la informó, se la da por
+    // visible. Sirve en un binding: cambia sola cuando la ventana o el
+    // workspace cambian.
+    function ownOnScreen(title: string): bool {
+        const list = Hyprland.toplevels.values;
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].title === title && (list[i].lastIpcObject?.pid ?? -1) === Quickshell.processId)
+                return list[i].workspace?.active ?? true;
+        }
+        return true;
+    }
     // Una ventana propia tomó el foco: se le piden a Hyprland los datos de
     // las ventanas. Los de una nueva (pid, clase) no vienen con ella, y sin
     // el pid `own` no la encuentra.

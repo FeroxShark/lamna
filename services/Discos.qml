@@ -11,6 +11,7 @@ import Quickshell.Io
 //     Discos.local       los de esta PC, los extraíbles primero
 //     Discos.remote      los del servidor (`host`), leídos por ssh
 //     Discos.refresh()   relee los dos (lo que hace la ventana al abrirse)
+//     Discos.watching    la ventana está a la vista: el servidor se relee solo
 //
 // Cada disco es lo que arma services/discos.py (el formato está ahí):
 // `{ id, nombre, conexion, extraible, tamano, estado, detalle, particiones }`.
@@ -19,7 +20,12 @@ import Quickshell.Io
 // cuando udev ve un enchufe o cambia la tabla de montajes (sin sondeo), y
 // una línea por su stdin le pide releer (lo ocupado no avisa). Está siempre
 // prendido para que la ventana abra con los datos puestos. Los del servidor
-// son una corrida por pedido: `ssh -o BatchMode=yes -o ConnectTimeout=5`.
+// son una corrida por lectura (`ssh -o BatchMode=yes -o ConnectTimeout=5`),
+// nunca dos a la vez: por pedido (`refreshRemote`) y, mientras la ventana
+// está a la vista (`watching`), una cada `remoteEvery` y otra cuando vuelve a
+// tomar el foco (`pollRemote`). Esas van calladas: no dicen "Consultando…" y,
+// si el servidor contestó lo mismo, no tocan la lista. Con la ventana cerrada
+// u oculta no corre nada, y la lectura que estuviera en vuelo se corta.
 Singleton {
     id: root
 
@@ -39,10 +45,34 @@ Singleton {
     property string remoteError: ""
     // Contestó alguna vez, bien o mal.
     property bool remoteLoaded: false
-    readonly property bool remoteLoading: remoteReader.running
+    // Una lectura pedida está en curso (las automáticas no se anuncian).
+    readonly property bool remoteLoading: remoteReader.running && !remoteReader.quiet
     property int remoteReads: 0
-    // Cuándo contestó (ms), para decir la hora de la lectura.
+    // Cuándo contestó bien por última vez (ms), para decir la hora de la
+    // lectura; una que falla no la mueve.
     property real remoteAt: 0
+    // Cuándo terminó la última lectura (ms), buena o mala.
+    property real remoteTried: 0
+
+    // La pone la vista: la ventana Discos está abierta y a la vista.
+    property bool watching: false
+    // Cada cuánto se relee el servidor con la ventana a la vista (ms), y lo
+    // mínimo entre una lectura y la automática siguiente (el foco que va y
+    // viene no arma una ráfaga de ssh).
+    readonly property int remoteEvery: 20000
+    readonly property int remoteGap: 3000
+    // Lo que se espera a una lectura en vuelo al irse la ventana, antes de
+    // cortarla (abrir y cerrar seguido no lanza y mata un ssh cada vez).
+    readonly property int remoteLinger: 1000
+
+    onWatchingChanged: {
+        if (watching) {
+            linger.stop();
+            pollRemote();
+        } else if (remoteReader.running) {
+            linger.restart();
+        }
+    }
 
     function refresh() {
         refreshLocal();
@@ -53,11 +83,21 @@ Singleton {
             watcher.write("\n");
     }
     function refreshRemote() {
+        remoteReader.quiet = false;
         // Un pedido en medio de una lectura no se pierde: se relee al terminar.
         if (remoteReader.running)
             remoteReader.again = true;
         else
             remoteReader.running = true;
+    }
+    // La lectura automática: callada, y solo si no hay otra en curso ni una
+    // recién terminada. El ciclo vuelve a contar desde acá.
+    function pollRemote() {
+        if (!watching || remoteReader.running || Date.now() - remoteTried < remoteGap)
+            return;
+        cycle.restart();
+        remoteReader.quiet = true;
+        remoteReader.running = true;
     }
 
     function usb(list: var): int {
@@ -68,7 +108,8 @@ Singleton {
     }
     function describe(): string {
         return `locales=${local.length} extraibles=${usb(local)} lecturas=${localReads} errorLocal=${localError || "-"} vigia=${watcher.running}`
-            + ` servidor=${host} discosServidor=${remote.length} leyendo=${remoteLoading} lecturasServidor=${remoteReads} errorServidor=${remoteError || "-"}`
+            + ` servidor=${host} discosServidor=${remote.length} leyendo=${remoteReader.running} lecturasServidor=${remoteReads} errorServidor=${remoteError || "-"}`
+            + ` mirando=${watching} ciclo=${cycle.running} leido=${remoteAt > 0 ? Qt.formatTime(new Date(remoteAt), "HH:mm:ss") : "-"}`
             + ` local=${brief(local)} remoto=${brief(remote)}`;
     }
 
@@ -113,28 +154,62 @@ Singleton {
         interval: 5000
         onTriggered: watcher.running = true
     }
-    Component.onDestruction: watcher.running = false
+    Component.onDestruction: {
+        watcher.running = false;
+        remoteReader.running = false;
+    }
+
+    Timer {
+        id: cycle
+        interval: root.remoteEvery
+        repeat: true
+        running: root.watching
+        onTriggered: root.pollRemote()
+    }
+    // La ventana se fue con una lectura en vuelo: se corta (discos.py se
+    // lleva a su ssh).
+    Timer {
+        id: linger
+        interval: root.remoteLinger
+        onTriggered: {
+            remoteReader.again = false;
+            remoteReader.running = false;
+        }
+    }
 
     Process {
         id: remoteReader
 
         property bool again: false
+        // Lectura automática: no se anuncia.
+        property bool quiet: false
+        // La última respuesta, tal cual: la que no cambió no rearma la vista.
+        property string last: ""
 
         command: ["python3", root.script, "--servidor", root.host]
         stdout: StdioCollector {
             onStreamFinished: {
-                let data = null;
-                try {
-                    data = JSON.parse(text);
-                } catch (e) {
-                    data = { ok: false, error: "no se entendió la respuesta" };
-                }
-                // Sin respuesta no se dejan los discos de antes: ya no se
-                // sabe si siguen ahí.
-                root.remoteError = data.ok ? "" : data.error;
-                root.remote = data.ok ? data.discos : [];
-                root.remoteAt = Date.now();
+                // discos.py siempre contesta una línea: sin ninguna, es una
+                // lectura cortada (la ventana se fue), no una respuesta.
+                if (text.trim() === "")
+                    return;
+                root.remoteTried = Date.now();
                 root.remoteReads += 1;
+                if (text !== remoteReader.last) {
+                    remoteReader.last = text;
+                    let data = null;
+                    try {
+                        data = JSON.parse(text);
+                    } catch (e) {
+                        data = { ok: false, error: "no se entendió la respuesta" };
+                    }
+                    // Sin respuesta no se dejan los discos de antes: ya no
+                    // se sabe si siguen ahí.
+                    root.remoteError = data.ok ? "" : data.error;
+                    root.remote = data.ok ? data.discos : [];
+                }
+                if (root.remoteError === "")
+                    root.remoteAt = root.remoteTried;
                 root.remoteLoaded = true;
             }
         }
@@ -145,6 +220,7 @@ Singleton {
             }
         }
         onExited: {
+            linger.stop();
             if (!again)
                 return;
             again = false;

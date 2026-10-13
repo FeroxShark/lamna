@@ -51,8 +51,11 @@ FloatingWindow {
         }
         // Ya abierta: se enfoca en vez de duplicarse.
         function onFocusedChanged() {
-            if (Discos.focused)
-                Services.Ventanas.track();
+            if (!Discos.focused)
+                return;
+            Services.Ventanas.track();
+            // Volver a mirarla relee el servidor, sin esperar al ciclo.
+            Services.Discos.pollRemote();
         }
         function onFocusRequested() {
             Services.Ventanas.focusOwn(win.title);
@@ -62,6 +65,13 @@ FloatingWindow {
         target: Discos
         property: "focused"
         value: win.visible && panel.Window.active
+    }
+    // El servidor se relee solo nada más que con la ventana a la vista:
+    // cerrada, o en un workspace que no se está mostrando, no corre nada.
+    Binding {
+        target: Services.Discos
+        property: "watching"
+        value: win.visible && Services.Ventanas.ownOnScreen(win.title)
     }
     onVisibleChanged: {
         if (visible)

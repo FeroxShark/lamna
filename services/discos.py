@@ -4,6 +4,8 @@
     python3 services/discos.py                 esta PC: una línea ahora y otra
                                                cada vez que algo cambia
     python3 services/discos.py --servidor H    los de H por ssh: una línea y sale
+                                               (con SIGTERM corta el ssh y
+                                               sale sin decir nada)
 
 Solo lee: `lsblk --json` (acá o por `ssh -o BatchMode=yes`), nunca monta,
 desmonta ni escribe, y nada pide sudo.
@@ -38,6 +40,7 @@ línea por stdin fuerza una lectura (lo ocupado no avisa); stdin cerrado, sale.
 import json
 import os
 import select
+import signal
 import socket
 import subprocess
 import sys
@@ -267,6 +270,9 @@ def watch() -> None:
 def main() -> int:
     args = sys.argv[1:]
     if len(args) == 2 and args[0] == "--servidor":
+        # Si el shell corta la lectura (la ventana se cerró), el ssh no queda
+        # huérfano: la excepción hace que subprocess.run lo mate antes de salir.
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
         emit(remote(args[1]))
         return 0
     if args:
