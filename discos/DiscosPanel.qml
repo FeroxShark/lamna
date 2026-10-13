@@ -108,6 +108,9 @@ Item {
             message: {
                 if (Services.Discos.remoteLoading)
                     return "Consultando…";
+                // Si no contestó, lo dice el renglón de abajo.
+                if (Services.Discos.remoteError !== "")
+                    return "";
                 return Services.Discos.remoteAt > 0 ? `Leído a las ${Qt.formatTime(new Date(Services.Discos.remoteAt), "HH:mm")}` : "";
             }
         }
@@ -171,11 +174,13 @@ Item {
         opacity: fade.value
         visible: opacity > 0
 
-        onMessageChanged: {
-            // Ya invisible (o con la ventana cerrada): no hay nada que esperar.
-            if (!root.animated || (!fade.running && fade.value <= 0))
+        // Invisible y quieto (o con la ventana cerrada): no hay nada que esperar.
+        function swap() {
+            if (shown !== message && (!root.animated || (!fade.running && fade.value <= 0)))
                 shown = message;
         }
+
+        onMessageChanged: swap()
         Component.onCompleted: shown = message
 
         Spring {
@@ -186,9 +191,11 @@ Item {
             token: on ? Motion.snappy : Motion.snappyExit
             to: on ? 1 : 0
             fade: true
-            onSettled: {
-                if (notice.shown !== notice.message)
-                    notice.shown = notice.message;
+            // Al quedarse quieto, no al llegar: un mensaje que cambia dos
+            // veces en el mismo instante frena el resorte sin haberse movido.
+            onRunningChanged: {
+                if (!running)
+                    notice.swap();
             }
         }
     }
