@@ -68,6 +68,26 @@ Singleton {
         return Applications.nameForClass(info.class || info.initialClass || tl.wayland?.appId || "");
     }
 
+    // La ventana propia del shell con ese título (la del mezclador, la de
+    // Discos): su dirección, o "" si Hyprland todavía no la informó. Por pid
+    // y título: las dos comparten clase, y otra app puede llamarse igual.
+    function own(title: string): string {
+        const list = Hyprland.toplevels.values;
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].title === title && (list[i].lastIpcObject?.pid ?? -1) === Quickshell.processId)
+                return list[i].address;
+        }
+        return "";
+    }
+    // La enfoca. Sin dirección, por pid: alcanza mientras haya una sola.
+    function focusOwn(title: string) {
+        const address = own(title);
+        if (address !== "")
+            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${hex(address)}" })`);
+        else
+            Hyprland.dispatch(`hl.dsp.focus({ window = "pid:${Quickshell.processId}" })`);
+    }
+
     function find(address: string): var {
         const want = hex(address);
         const list = Hyprland.toplevels.values;
