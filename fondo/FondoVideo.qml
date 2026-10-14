@@ -154,7 +154,7 @@ Singleton {
                 playing = want;
                 up = false;
                 stopping = false;
-                proc.command = [root.bin, "-o", root.mpvOptions + " input-ipc-server=" + sock.path, output, want];
+                proc.command = [root.bin, "-o", root.mpvOptions + " input-ipc-server=" + sockPath, output, want];
                 proc.running = true;
             }
             publish();
@@ -176,16 +176,21 @@ Singleton {
         }
 
         function sendPause() {
-            if (up && sock.connected) {
-                sock.write(JSON.stringify({ command: ["set_property", "pause", paused] }) + "\n");
-                sock.flush();
+            if (!up)
+                return;
+            if (pauser.running) {
+                pauseDirty = true;
+                return;
             }
+            pauser.command = ["bash", "-c", 'printf "%s\\n" "$1" | socat - "UNIX-CONNECT:$2" >/dev/null', "pausa",
+                JSON.stringify({ command: ["set_property", "pause", paused] }), sockPath];
+            pauser.running = true;
         }
 
         function publish() {
             let t = target !== "" ? "video" : "imagen";
             if (playing !== "")
-                t += ` mpvpaper=${playing.substring(playing.lastIndexOf("/") + 1)}${up ? " andando" : " arrancando"}${paused ? " PAUSA:" + pauseReason : ""}`;
+                t += ` mpvpaper=${playing.substring(playing.lastIndexOf("/") + 1)}${up ? " andando" : " arrancando"}${pauseReason !== "" ? " PAUSA:" + pauseReason : ""}`;
             t += ` tapa=${Math.round(covered * 100)}%`;
             if (failedFor !== "")
                 t += " FALLO";
@@ -221,18 +226,24 @@ Singleton {
             }
         }
 
-        // El socket de mpv (input-ipc-server): solo se abre con el video
-        // andando. Se lee y se tira lo que mpv cuenta, para que no se acumule.
-        Socket {
-            id: sock
-            path: root.runDir + "/shell-fondo-" + p.output + ".sock"
-            connected: p.up
-            parser: SplitParser {
-                onRead: line => {}
+        // Pausa o despausa por el socket de mpv (input-ipc-server) con socat,
+        // un proceso corto por cambio. (Quickshell.Io.Socket funciona, pero
+        // avisa PeerClosedError en el log cada vez que muere mpvpaper.)
+        readonly property string sockPath: root.runDir + "/shell-fondo-" + output + ".sock"
+        property bool pauseDirty: false
+        Process {
+            id: pauser
+            stderr: StdioCollector {
+                onStreamFinished: {
+                    if (text.trim() && p.up && !p.stopping)
+                        console.warn(`FondoVideo ${p.output}: pausa: ${text.trim()}`);
+                }
             }
-            onConnectedChanged: {
-                if (connected)
+            onExited: {
+                if (p.pauseDirty) {
+                    p.pauseDirty = false;
                     p.sendPause();
+                }
             }
         }
     }
