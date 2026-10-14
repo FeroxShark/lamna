@@ -23,6 +23,11 @@ import qs.services as Services
 // cuando la ranura nueva lo tapa del todo se mata o reemplaza el proceso (una
 // instancia por monitor: no hay dos mpvpaper a la vez).
 //
+// Video → video no reinicia mpvpaper: cuando la ranura nueva ya tapa, un
+// `loadfile` por el socket de mpv cambia el archivo (~150 ms hasta su primer
+// cuadro, `playback-restart`); matar y arrancar de nuevo eran ~3 s con los tres
+// monitores. Solo la primera vez (o desde una imagen) se arranca un proceso.
+//
 // Pausa (mpv por su socket, `set_property pause`; mpvpaper -p/-s no: su
 // auto-stop hace execv de un holder y es lo que dejó superficies huérfanas
 // en la 3090, ver ~/Proyectos/mpvpaper-guard): el monitor está tapado por
@@ -46,7 +51,10 @@ Singleton {
     readonly property string runDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
     // hwdec=nvdec a propósito (no auto): auto elige nvidia-vaapi y mpvpaper
     // aborta dentro de cuCtxCreate (ver ~/Proyectos/fondo-video).
-    readonly property string mpvOptions: "no-audio loop hwdec=nvdec scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
+    // gpu-hwdec-interop=cuda: libmpv prueba TODAS las interops al arrancar
+    // (vaapi abre el driver nvdec de VA-API: ~430 ms, y después cuda, vdpau,
+    // drmprime...) y el arranque pasa de ~820 ms a ~530 ms con solo la de cuda.
+    readonly property string mpvOptions: "no-audio loop hwdec=nvdec gpu-hwdec-interop=cuda scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
     // Fracción del monitor tapada por ventanas a partir de la cual se pausa.
     // Dos ventanas pegadas dejan los gaps de Hyprland (10 px afuera, 5 entre
     // ellas): ~96% para una maximizada.
@@ -184,8 +192,12 @@ Singleton {
             const want = wantNow();
             if (proc.running) {
                 if (want !== playing && !stopping) {
-                    stopping = true;
-                    proc.running = false;
+                    if (want !== "" && ipc.running) {
+                        load(want);
+                    } else {
+                        stopping = true;
+                        proc.running = false;
+                    }
                 }
             } else if (want !== "" && failedFor !== want) {
                 playing = want;
@@ -197,6 +209,28 @@ Singleton {
             publish();
         }
 
+        // Video → video sin reiniciar mpvpaper: arrancarlo cuesta ~530 ms solo
+        // (mucho más con los tres monitores a la vez) y matarlo ~500 ms; un
+        // `loadfile` por el socket de mpv tarda ~100 ms. `loading`: 1 esperando
+        // `file-loaded`, 2 esperando `playback-restart` (su primer cuadro). Un
+        // restart sin carga en curso es la vuelta del loop: se ignora.
+        property int loading: 0
+        function load(path: string) {
+            playing = path;
+            loading = 1;
+            up = false;
+            send(["loadfile", path, "replace"]);
+            publish();
+        }
+        function onMpvEvent(line: string) {
+            if (loading === 1 && line.indexOf('"file-loaded"') >= 0) {
+                loading = 2;
+            } else if (loading === 2 && line.indexOf('"playback-restart"') >= 0) {
+                loading = 0;
+                up = true;
+            }
+        }
+
         // ¿Hay algo que tape el monitor? Se pausa si sí.
         // Las flotantes grandes cuentan; los widgets transparentes de DP-1
         // (root.ignorar) no: el fondo se ve por entre ellos.
@@ -206,22 +240,18 @@ Singleton {
         readonly property bool paused: pauseReason !== ""
         onPausedChanged: sendPause()
         onUpChanged: {
-            if (up)
+            if (up) {
+                if (!ipc.running)
+                    ipc.running = true;
                 sendPause();
+            }
             root._setReady(output, up ? playing : "");
             publish();
         }
 
         function sendPause() {
-            if (!up)
-                return;
-            if (pauser.running) {
-                pauseDirty = true;
-                return;
-            }
-            pauser.command = ["bash", "-c", 'printf "%s\\n" "$1" | socat - "UNIX-CONNECT:$2" >/dev/null', "pausa",
-                JSON.stringify({ command: ["set_property", "pause", paused] }), sockPath];
-            pauser.running = true;
+            if (up)
+                send(["set_property", "pause", paused]);
         }
 
         function publish() {
@@ -241,7 +271,8 @@ Singleton {
             stdout: SplitParser {
                 onRead: line => {
                     // El primer cuadro: mpv empieza a imprimir "V: 00:00:00".
-                    if (!p.up && /^(\(Paused\) )?(AV|V): /.test(line))
+                    // (Con un loadfile en curso el viejo sigue imprimiendo: no cuenta.)
+                    if (!p.up && p.loading === 0 && /^(\(Paused\) )?(AV|V): /.test(line))
                         p.up = true;
                 }
             }
@@ -258,28 +289,34 @@ Singleton {
                 }
                 p.stopping = false;
                 p.playing = "";
+                p.loading = 0;
                 p.up = false;
+                ipc.running = false;
                 p.reconcile();
             }
         }
 
-        // Pausa o despausa por el socket de mpv (input-ipc-server) con socat,
-        // un proceso corto por cambio. (Quickshell.Io.Socket funciona, pero
-        // avisa PeerClosedError en el log cada vez que muere mpvpaper.)
+        // El socket de mpv (input-ipc-server) con un socat que queda abierto
+        // desde el primer cuadro: por ahí van la pausa, el `loadfile` y llegan
+        // los eventos de la carga. (Quickshell.Io.Socket funciona, pero avisa
+        // PeerClosedError en el log cada vez que muere mpvpaper; el socat
+        // simplemente termina.)
         readonly property string sockPath: root.runDir + "/shell-fondo-" + output + ".sock"
-        property bool pauseDirty: false
+        function send(cmd: var) {
+            if (ipc.running)
+                ipc.write(JSON.stringify({ command: cmd }) + "\n");
+        }
         Process {
-            id: pauser
+            id: ipc
+            command: ["socat", "-", "UNIX-CONNECT:" + p.sockPath]
+            stdinEnabled: true
+            stdout: SplitParser {
+                onRead: line => p.onMpvEvent(line)
+            }
             stderr: StdioCollector {
                 onStreamFinished: {
                     if (text.trim() && p.up && !p.stopping)
-                        console.warn(`FondoVideo ${p.output}: pausa: ${text.trim()}`);
-                }
-            }
-            onExited: {
-                if (p.pauseDirty) {
-                    p.pauseDirty = false;
-                    p.sendPause();
+                        console.warn(`FondoVideo ${p.output}: socket de mpv: ${text.trim()}`);
                 }
             }
         }
