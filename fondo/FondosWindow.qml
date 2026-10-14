@@ -28,12 +28,12 @@ import qs.ui
 // afuera cierra con el mismo grab del launcher; click en una miniatura la
 // elige, doble click la aplica a todos. La ruedita y el touchpad navegan.
 //
-// Al costado derecho del panel, una píldora de vidrio con el ícono shuffle:
-// el fondo aleatorio (Aleatorio). El click la despliega hacia abajo en los
-// chips 5m, 15m, 30m, 1h, 3h y Off; elegir uno cambia el intervalo y la
-// vuelve a plegar. Con el aleatorio prendido, el ícono va relleno y del
-// color del acento. La ventana deja lugar a los dos lados para que el panel
-// siga centrado.
+// Centrada debajo del panel, una píldora de vidrio con el ícono shuffle: el
+// fondo aleatorio (Aleatorio). El click la despliega hacia los costados en
+// una fila de chips 5m, 15m, 30m, 1h, 3h y Off; elegir uno cambia el
+// intervalo y la vuelve a plegar. Con el aleatorio prendido, el ícono va
+// relleno y del color del acento. La ventana deja lugar arriba y abajo para
+// que el panel siga centrado.
 PanelWindow {
     id: win
 
@@ -42,13 +42,13 @@ PanelWindow {
     readonly property real pad: Theme.space.md
     readonly property real captionH: Theme.space.xl
 
-    // La píldora del aleatorio: ancho fijo (el botón más su margen), alto
-    // de círculo plegada y de columna de chips desplegada.
+    // La píldora del aleatorio: alto fijo (el botón más su margen), ancho
+    // de círculo plegada y de fila de chips desplegada.
     readonly property real pillPad: Theme.space.xs
-    readonly property real pillW: Theme.hitTarget + pillPad * 2
-    readonly property real pillOpenH: pillW + Aleatorio.modos.length * (Theme.hitTarget + pillPad)
-    readonly property real side: pillW + Theme.space.sm
-    readonly property real extraH: Math.max(0, pillOpenH - panel.height)
+    readonly property real pillH: Theme.hitTarget + pillPad * 2
+    readonly property real pillOpenW: pillH + Aleatorio.modos.length * (Theme.hitTarget + pillPad)
+    readonly property real contentW: Math.max(panel.width, pillOpenW)
+    readonly property real extraH: pillH + Theme.space.sm
 
     Spring {
         id: reveal
@@ -116,7 +116,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: win.on ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    implicitWidth: panel.width + (side * 2) + Theme.shadowMargin * 2
+    implicitWidth: contentW + Theme.shadowMargin * 2
     implicitHeight: panel.height + extraH * 2 + Theme.shadowMargin * 2 + Motion.enterOffset
 
     HyprlandFocusGrab {
@@ -135,9 +135,9 @@ PanelWindow {
     Surface {
         id: panel
 
-        x: Theme.shadowMargin + win.side
+        x: Theme.shadowMargin + (win.contentW - width) / 2
         y: Theme.shadowMargin + win.extraH + Motion.offsetAt(reveal.value)
-        width: Math.min(Fondos.panelW, win.screen.width - Theme.space.xxl * 2 - win.side * 2)
+        width: Math.min(Fondos.panelW, win.screen.width - Theme.space.xxl * 2)
         height: Fondos.bigH + win.pad * 2 + win.captionH
         opacity: Math.max(0, Math.min(1, reveal.value))
         scale: Motion.scaleAt(reveal.value)
@@ -343,25 +343,25 @@ PanelWindow {
         }
     }
 
-    // El fondo aleatorio: la píldora al costado del panel, pegada a su borde
-    // de arriba. Plegada es un círculo con el ícono; desplegada, una columna
-    // de chips. Es de tamaño explícito y recorta (nada se relayoutea por
+    // El fondo aleatorio: la píldora centrada debajo del panel. Plegada es un
+    // círculo con el ícono; desplegada, una fila de chips que crece hacia los
+    // dos lados. Es de tamaño explícito y recorta (nada se relayoutea por
     // frame), y nace con el mismo fade, escala y desvío que el panel.
     Surface {
         id: pill
 
         property bool expanded: false
 
-        x: panel.x + panel.width + Theme.space.sm
-        y: panel.y
-        width: win.pillW
-        height: win.pillW + (win.pillOpenH - win.pillW) * Math.max(0, Math.min(1, pillOpen.value))
+        x: panel.x + (panel.width - width) / 2
+        y: panel.y + panel.height + Theme.space.sm
+        width: win.pillH + (win.pillOpenW - win.pillH) * Math.max(0, Math.min(1, pillOpen.value))
+        height: win.pillH
         opacity: panel.opacity
         scale: panel.scale
         visible: opacity > 0
         enabled: win.on
         material: Theme.material.thick
-        radius: width / 2
+        radius: height / 2
         outline: Theme.outline
         sheen: Theme.sheen
 
@@ -400,8 +400,8 @@ PanelWindow {
                     readonly property bool selected: Aleatorio.modo === modelData
 
                     objectName: `fondos.aleatorio.${modelData}`
-                    x: win.pillPad
-                    y: win.pillW + index * (Theme.hitTarget + win.pillPad)
+                    x: win.pillH + index * (Theme.hitTarget + win.pillPad)
+                    y: win.pillPad
                     width: Theme.hitTarget
                     height: Theme.hitTarget
                     radius: height / 2

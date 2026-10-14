@@ -26,9 +26,14 @@ import qs.services as Services
 // Pausa (mpv por su socket, `set_property pause`; mpvpaper -p/-s no: su
 // auto-stop hace execv de un holder y es lo que dejó superficies huérfanas
 // en la 3090, ver ~/Proyectos/mpvpaper-guard): el monitor está tapado por
-// ventanas (pantalla completa, o la unión de las tiladas del workspace activo cubre
-// `coverMin` del monitor; las flotantes no cuentan), el modo gamer está activo o la sesión está
-// bloqueada. Se despausa solo al revés.
+// ventanas (la unión de las del workspace activo cubre `coverMin` del monitor,
+// flotantes incluidas; o hay una en pantalla completa), el modo gamer está
+// activo o la sesión está bloqueada. Se despausa solo al revés. Los widgets
+// transparentes de DP-1 (clock-panel, wave-panel…) son flotantes y dejan ver
+// el fondo: no cuentan. Se reconocen por clase o título contra una lista de
+// expresiones regulares (`ignorar`), una por línea, en
+// `~/.config/fondo/widgets-transparentes` (`Fondo.dir`; `#` comenta; si el
+// archivo no existe rige `ignorarDefecto`).
 //
 // Trampa: si mpvpaper muere solo no se relanza (un bucle de arranques fue
 // justo lo que fugó superficies): el frame fijo queda y `status` lo dice.
@@ -46,6 +51,38 @@ Singleton {
     // Dos ventanas pegadas dejan los gaps de Hyprland (10 px afuera, 5 entre
     // ellas): ~96% para una maximizada.
     readonly property real coverMin: 0.9
+
+    // Qué ventanas no tapan el fondo (widgets transparentes): expresiones
+    // regulares contra la clase o el título. Por defecto, los `*-panel` de
+    // widgets-reactivos (gif-panel, clock-panel, org.quickshell/audio-panel…).
+    readonly property var ignorarDefecto: ["-panel$"]
+    property var ignorar: compilar(ignorarDefecto)
+    function compilar(lineas: var): var {
+        const out = [];
+        for (const l of lineas) {
+            try {
+                out.push(new RegExp(l));
+            } catch (e) {
+                console.warn(`FondoVideo: expresión inválida en widgets-transparentes: ${l}`);
+            }
+        }
+        return out;
+    }
+    function esWidget(c: var): bool {
+        return ignorar.some(re => re.test(c.cls) || re.test(c.title));
+    }
+    FileView {
+        path: root.enabled ? Fondo.dir + "widgets-transparentes" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.ignorar = root.compilar(text().split("\n").map(l => l.trim()).filter(l => l !== "" && !l.startsWith("#")))
+        onLoadFailed: error => {
+            root.ignorar = root.compilar(root.ignorarDefecto);
+            if (error !== FileViewError.FileNotFound)
+                console.warn("FondoVideo: no se pudo leer widgets-transparentes:", FileViewError.toString(error));
+        }
+    }
 
     // salida → ruta del video que corre con su primer cuadro hecho.
     property var ready: ({})
@@ -161,9 +198,9 @@ Singleton {
         }
 
         // ¿Hay algo que tape el monitor? Se pausa si sí.
-        // Las flotantes no cuentan (salvo en pantalla completa): los widgets
-        // de DP-1 son flotantes y transparentes, el fondo se ve por entre ellos.
-        readonly property var rects: Services.Clients.of(output).filter(c => !c.floating || c.fullscreen > 0)
+        // Las flotantes grandes cuentan; los widgets transparentes de DP-1
+        // (root.ignorar) no: el fondo se ve por entre ellos.
+        readonly property var rects: Services.Clients.of(output).filter(c => c.fullscreen > 0 || !root.esWidget(c))
         readonly property real covered: root.coverage(rects, modelData?.width ?? 0, modelData?.height ?? 0)
         readonly property string pauseReason: Services.Gamer.active ? "gamer" : Bloqueo.locked ? "bloqueo" : covered >= root.coverMin ? "tapado" : ""
         readonly property bool paused: pauseReason !== ""

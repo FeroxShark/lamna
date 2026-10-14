@@ -15,7 +15,7 @@ import Quickshell.Hyprland
 // flotante con el mouse no emite evento, así que esa geometría se actualiza
 // recién con el siguiente evento.
 //
-//     Clients.of("HDMI-A-1")                 [{ x, y, w, h, floating, fullscreen, address }]
+//     Clients.of("HDMI-A-1")                 [{ x, y, w, h, floating, fullscreen, address, cls, title }]
 //     Clients.covers("HDMI-A-1", rect)       alguna de esas se cruza con rect
 Singleton {
     id: root
@@ -56,7 +56,9 @@ Singleton {
                 h: info.size[1],
                 floating: !!info.floating,
                 fullscreen: info.fullscreen || 0, // 0 ninguno, 1 maximizada, 2 pantalla completa
-                address: tl.address
+                address: tl.address,
+                cls: info.class || "",
+                title: info.title || ""
             });
         }
         return out;
