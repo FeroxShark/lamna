@@ -89,12 +89,17 @@ Singleton {
     function indexOf(path: string): int {
         return items.findIndex(it => it.path === path);
     }
+    // La entrada de un archivo de fondo (lo que dice ~/.config/fondo). Un
+    // video está listado por su frame, así que se busca por el frame.
+    function indexOfFile(file: string): int {
+        return indexOf(Fondo.imageOf(file));
+    }
 
     function show(screen: string) {
         if (open)
             return;
         screenName = screen || focusedOutput();
-        original = indexOf(Fondo.fileOf(screenName));
+        original = indexOfFile(Fondo.fileOf(screenName));
         selected = Math.max(0, original);
         wheelAcc = 0;
         opens += 1;
