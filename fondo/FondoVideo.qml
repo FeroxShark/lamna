@@ -154,7 +154,7 @@ Singleton {
                 playing = want;
                 up = false;
                 stopping = false;
-                proc.command = [root.bin, "-o", root.mpvOptions + " input-ipc-server=" + sockPath, output, want];
+                proc.command = ["setpriv", "--pdeathsig", "TERM", root.bin, "-o", root.mpvOptions + " input-ipc-server=" + sockPath, output, want];
                 proc.running = true;
             }
             publish();
