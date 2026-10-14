@@ -69,7 +69,7 @@ Singleton {
     function sortear(): string {
         if (Fondos.open || Fondos.count < 2)
             return "";
-        const puestos = new Set([Fondo.todos].concat(Quickshell.screens.map(s => Fondo.fileOf(s.name))));
+        const puestos = new Set([Fondo.todos].concat(Quickshell.screens.map(s => Fondo.fileOf(s.name))).map(f => Fondo.imageOf(f)));
         const candidatos = Fondos.items.filter(it => !puestos.has(it.path));
         if (candidatos.length === 0)
             return "";
