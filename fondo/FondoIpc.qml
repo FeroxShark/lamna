@@ -12,12 +12,17 @@ import Quickshell.Io
 //     ./run.sh ipc call fondos aqui                      aplica solo a este monitor (Shift+Enter)
 //     ./run.sh ipc call fondos esc                       cierra y vuelve al que estaba
 //     ./run.sh ipc call fondos rescan                    relee el directorio
+//     ./run.sh ipc call fondos aleatorio 5m|15m|30m|1h|3h|off|status|ya   fondo aleatorio (ya = cambia ahora)
 //     ./run.sh ipc call fondos spam 10 3                 10 toggles por segundo, 3 s
 //     ./run.sh ipc call fondos status | list
 //
 //     qs -p ~/Proyectos/shell ipc call fondo poner RUTA [SALIDA]   lo mismo que fondo-poner
 //     ./run.sh ipc call fondo status
 Scope {
+    // El fondo aleatorio tiene que estar vivo aunque nadie abra el selector
+    // (lee su intervalo guardado y arma el reloj al arrancar).
+    Component.onCompleted: Aleatorio.describe()
+
     IpcHandler {
         target: "fondos"
 
@@ -65,6 +70,15 @@ Scope {
             Fondos.rescan();
             return Fondos.describe();
         }
+        function aleatorio(modo: string): string {
+            if (modo === "ya") {
+                const puesto = Aleatorio.sortear();
+                return (puesto ? "puesto " + puesto : "sin candidatos") + " " + Aleatorio.describe();
+            }
+            if (modo !== "" && modo !== "status" && !Aleatorio.poner(modo))
+                return `uso: aleatorio <${Aleatorio.modos.join("|")}|status|ya>`;
+            return Aleatorio.describe();
+        }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
                 return "uso: spam <cambios por segundo> <segundos>";
@@ -72,7 +86,7 @@ Scope {
             return Fondos.describe();
         }
         function status(): string {
-            return Fondos.describe() + " " + Fondo.describe();
+            return Fondos.describe() + " " + Aleatorio.describe() + " " + Fondo.describe();
         }
         function list(): string {
             return Fondos.list();

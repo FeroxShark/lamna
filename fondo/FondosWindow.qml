@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Widgets
+import qs.configuracion
 import qs.motion
 import qs.theme
 import qs.ui
@@ -26,6 +27,13 @@ import qs.ui
 // flechas, Home/End, Enter (a todos), Shift+Enter (solo acá), Esc. Click
 // afuera cierra con el mismo grab del launcher; click en una miniatura la
 // elige, doble click la aplica a todos. La ruedita y el touchpad navegan.
+//
+// Al costado derecho del panel, una píldora de vidrio con el ícono shuffle:
+// el fondo aleatorio (Aleatorio). El click la despliega hacia abajo en los
+// chips 5m, 15m, 30m, 1h, 3h y Off; elegir uno cambia el intervalo y la
+// vuelve a plegar. Con el aleatorio prendido, el ícono va relleno y del
+// color del acento. La ventana deja lugar a los dos lados para que el panel
+// siga centrado.
 PanelWindow {
     id: win
 
@@ -33,6 +41,14 @@ PanelWindow {
     readonly property bool on: Fondos.open && here
     readonly property real pad: Theme.space.md
     readonly property real captionH: Theme.space.xl
+
+    // La píldora del aleatorio: ancho fijo (el botón más su margen), alto
+    // de círculo plegada y de columna de chips desplegada.
+    readonly property real pillPad: Theme.space.xs
+    readonly property real pillW: Theme.hitTarget + pillPad * 2
+    readonly property real pillOpenH: pillW + Aleatorio.modos.length * (Theme.hitTarget + pillPad)
+    readonly property real side: pillW + Theme.space.sm
+    readonly property real extraH: Math.max(0, pillOpenH - panel.height)
 
     Spring {
         id: reveal
@@ -59,10 +75,23 @@ PanelWindow {
         }
     }
 
+    // La píldora del aleatorio, desplegada (1) o plegada (0).
+    Spring {
+        id: pillOpen
+        objectName: "fondos.aleatorio"
+        token: Motion.smooth
+        to: pill.expanded ? 1 : 0
+        fade: true
+    }
+    onOnChanged: {
+        if (!on)
+            pill.expanded = false;
+    }
+
     Binding {
         target: Fondos
         property: "animating"
-        value: reveal.running || scroll.running
+        value: reveal.running || scroll.running || pillOpen.running
         when: win.here
     }
     FrameAnimation {
@@ -77,14 +106,18 @@ PanelWindow {
     color: "transparent"
     mask: Region {
         item: win.on ? panel : null
+
+        Region {
+            item: win.on ? pill : null
+        }
     }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "shell-fondos"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: win.on ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    implicitWidth: panel.width + Theme.shadowMargin * 2
-    implicitHeight: panel.height + Theme.shadowMargin * 2 + Motion.enterOffset
+    implicitWidth: panel.width + (side * 2) + Theme.shadowMargin * 2
+    implicitHeight: panel.height + extraH * 2 + Theme.shadowMargin * 2 + Motion.enterOffset
 
     HyprlandFocusGrab {
         windows: [win]
@@ -102,9 +135,9 @@ PanelWindow {
     Surface {
         id: panel
 
-        x: Theme.shadowMargin
-        y: Theme.shadowMargin + Motion.offsetAt(reveal.value)
-        width: Math.min(Fondos.panelW, win.screen.width - Theme.space.xxl * 2)
+        x: Theme.shadowMargin + win.side
+        y: Theme.shadowMargin + win.extraH + Motion.offsetAt(reveal.value)
+        width: Math.min(Fondos.panelW, win.screen.width - Theme.space.xxl * 2 - win.side * 2)
         height: Fondos.bigH + win.pad * 2 + win.captionH
         opacity: Math.max(0, Math.min(1, reveal.value))
         scale: Motion.scaleAt(reveal.value)
@@ -306,6 +339,106 @@ PanelWindow {
             Component.onCompleted: {
                 capA.text = text;
                 flip = true;
+            }
+        }
+    }
+
+    // El fondo aleatorio: la píldora al costado del panel, pegada a su borde
+    // de arriba. Plegada es un círculo con el ícono; desplegada, una columna
+    // de chips. Es de tamaño explícito y recorta (nada se relayoutea por
+    // frame), y nace con el mismo fade, escala y desvío que el panel.
+    Surface {
+        id: pill
+
+        property bool expanded: false
+
+        x: panel.x + panel.width + Theme.space.sm
+        y: panel.y
+        width: win.pillW
+        height: win.pillW + (win.pillOpenH - win.pillW) * Math.max(0, Math.min(1, pillOpen.value))
+        opacity: panel.opacity
+        scale: panel.scale
+        visible: opacity > 0
+        enabled: win.on
+        material: Theme.material.thick
+        radius: width / 2
+        outline: Theme.outline
+        sheen: Theme.sheen
+
+        Item {
+            anchors.fill: parent
+            clip: true
+
+            Pressable {
+                id: shuffleButton
+
+                objectName: "fondos.aleatorio.boton"
+                x: win.pillPad
+                y: win.pillPad
+                width: Theme.hitTarget
+                height: Theme.hitTarget
+                radius: height / 2
+                padding: 0
+                onClicked: pill.expanded = !pill.expanded
+
+                Simbolo {
+                    anchors.centerIn: parent
+                    name: "shuffle"
+                    filled: Aleatorio.activo
+                    color: Aleatorio.activo ? Theme.accent : Theme.text
+                }
+            }
+
+            Repeater {
+                model: Aleatorio.modos
+
+                delegate: Pressable {
+                    id: chip
+
+                    required property int index
+                    required property string modelData
+                    readonly property bool selected: Aleatorio.modo === modelData
+
+                    objectName: `fondos.aleatorio.${modelData}`
+                    x: win.pillPad
+                    y: win.pillW + index * (Theme.hitTarget + win.pillPad)
+                    width: Theme.hitTarget
+                    height: Theme.hitTarget
+                    radius: height / 2
+                    padding: 0
+                    opacity: Math.max(0, Math.min(1, pillOpen.value))
+                    enabled: pill.expanded
+                    onClicked: {
+                        Aleatorio.poner(modelData);
+                        pill.expanded = false;
+                    }
+
+                    Spring {
+                        id: sel
+                        token: Motion.snappy
+                        to: chip.selected ? 1 : 0
+                        fade: true
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: chip.radius
+                        color: Theme.tile
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: chip.radius
+                        color: Theme.accent
+                        opacity: sel.value
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: chip.modelData === "off" ? "Off" : chip.modelData
+                        font: Theme.type.label
+                        color: Theme.mix(Theme.text, Theme.accentText, sel.value)
+                        renderType: Theme.textRenderType
+                    }
+                }
             }
         }
     }

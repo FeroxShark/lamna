@@ -25,6 +25,11 @@ import qs.theme
 // cuando se abre. Las imágenes van entrando a la lista a medida que el
 // script las confirma, ordenadas por nombre. Los videos de Wallpapers/videos
 // entran con un frame suyo (el fondo es fijo) y su nombre de archivo.
+//
+// La lista se mantiene sola: fondo/vigilar.py avisa (inotify) cuando entra,
+// sale o se mueve un archivo de las carpetas, y se relee (rescan es
+// incremental: suma lo nuevo y saca lo que ya no está, sin vaciar la tira).
+// Si el vigía no corre, se relee al abrir el selector.
 Singleton {
     id: root
 
@@ -94,6 +99,8 @@ Singleton {
         wheelAcc = 0;
         opens += 1;
         open = true;
+        if (!watcher.running)
+            rescan();
     }
     // Cerrar sin aplicar: el preview se suelta y el fondo vuelve.
     function hide() {
@@ -164,20 +171,44 @@ Singleton {
     }
 
     function describe(): string {
-        return `fondos=${open ? "on" : "off"} monitor=${screenName} imagenes=${count} escaneo=${scanning ? "corriendo" : (scanned ? "listo" : "no")} seleccion=${selected} original=${original} actual=${current?.name ?? "-"} miniatura=${current?.thumb ? "si" : "no"} animando=${animating} saltoMax=${maxStep.toFixed(4)} aperturas=${opens} aplicadas=${applies} clicksAfuera=${outsideClicks}`;
+        return `fondos=${open ? "on" : "off"} monitor=${screenName} imagenes=${count} vigia=${watcher.running ? "si" : "no"} relecturas=${rescans} escaneo=${scanning ? "corriendo" : (scanned ? "listo" : "no")} seleccion=${selected} original=${original} actual=${current?.name ?? "-"} miniatura=${current?.thumb ? "si" : "no"} animando=${animating} saltoMax=${maxStep.toFixed(4)} aperturas=${opens} aplicadas=${applies} clicksAfuera=${outsideClicks}`;
     }
     function list(): string {
         return items.map((it, i) => `${i}:${it.name}${it.thumb ? "" : "(sin miniatura)"}`).join(" ");
     }
 
-    // Vuelve a leer el directorio (las miniaturas que ya están no se
-    // rehacen).
+    // Vuelve a leer las carpetas (las miniaturas que ya están no se rehacen).
+    // Incremental: lo nuevo entra a su lugar y lo que ya no está sale, la
+    // tira no se vacía. Si ya hay una lectura en curso, pide otra al terminar.
+    property int rescans: 0
+    property bool dirty: false
+    property var seen: ({})
     function rescan() {
-        if (scanner.running)
+        if (scanner.running) {
+            dirty = true;
             return;
-        items = [];
-        model.clear();
+        }
+        dirty = false;
+        seen = ({});
+        rescans += 1;
         scanner.running = true;
+    }
+    // Saca lo que la última lectura no vio, cuidando la selección.
+    function _prune() {
+        for (let i = items.length - 1; i >= 0; i--) {
+            if (seen[items[i].path])
+                continue;
+            const next = items.slice();
+            next.splice(i, 1);
+            items = next;
+            model.remove(i);
+            if (i < selected || selected >= items.length)
+                selected = Math.max(0, selected - 1);
+            if (i < original)
+                original -= 1;
+            else if (i === original)
+                original = -1;
+        }
     }
 
     // `label` es el nombre a mostrar (un video muestra el suyo, aunque la
@@ -210,14 +241,34 @@ Singleton {
                 const cols = line.split("\t");
                 if (cols.length < 2)
                     return;
+                root.seen[cols[0]] = true;
                 root._add(cols[0], cols[1], cols[2] ?? "");
             }
         }
         onExited: code => {
             root.scanned = true;
-            if (code !== 0)
+            if (code === 0)
+                root._prune();
+            else
                 console.warn(`Fondos: miniaturas.sh terminó con código ${code}`);
+            if (root.dirty)
+                root.rescan();
         }
+    }
+
+    // El vigía de las carpetas: cada tanda de cambios relee, con un respiro
+    // para que un archivo que se está copiando termine de entrar.
+    property Process watcher: Process {
+        running: true
+        command: [Quickshell.shellPath("fondo/vigilar.py"), Fondo.wallpapersDir, Fondo.wallpapersDir + "/videos"]
+        stdout: SplitParser {
+            onRead: _ => rescanDebounce.restart()
+        }
+        onExited: code => console.warn(`Fondos: vigilar.py terminó con código ${code}; se relee al abrir`)
+    }
+    property Timer rescanDebounce: Timer {
+        interval: 600
+        onTriggered: root.rescan()
     }
 
     property Timer spammer: Timer {

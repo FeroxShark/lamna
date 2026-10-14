@@ -4,3 +4,4 @@ singleton Fondos 1.0 Fondos.qml
 FondoWindow 1.0 FondoWindow.qml
 FondosWindow 1.0 FondosWindow.qml
 FondoIpc 1.0 FondoIpc.qml
+singleton Aleatorio 1.0 Aleatorio.qml
