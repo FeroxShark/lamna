@@ -26,8 +26,8 @@ import qs.services as Services
 // Pausa (mpv por su socket, `set_property pause`; mpvpaper -p/-s no: su
 // auto-stop hace execv de un holder y es lo que dejó superficies huérfanas
 // en la 3090, ver ~/Proyectos/mpvpaper-guard): el monitor está tapado por
-// ventanas (pantalla completa, o la unión de las del workspace activo cubre
-// `coverMin` del monitor), el modo gamer está activo o la sesión está
+// ventanas (pantalla completa, o la unión de las tiladas del workspace activo cubre
+// `coverMin` del monitor; las flotantes no cuentan), el modo gamer está activo o la sesión está
 // bloqueada. Se despausa solo al revés.
 //
 // Trampa: si mpvpaper muere solo no se relanza (un bucle de arranques fue
@@ -134,15 +134,17 @@ Singleton {
         // Qué debería correr. Un video nuevo arranca de una si no había
         // ninguno; si había uno (o una imagen está entrando sobre él), espera
         // a que la ranura nueva lo tape. Así el viejo no desaparece de golpe.
-        readonly property string want: {
+        function wantNow(): string {
             if (target !== "")
                 return (playing === "" || settledOn === target) ? target : playing;
             return (playing !== "" && settledOn !== "" && !Fondo.isVideo(settledOn)) ? "" : playing;
         }
-        onWantChanged: reconcile()
+        onTargetChanged: reconcile()
+        onSettledOnChanged: reconcile()
         Component.onCompleted: reconcile()
 
         function reconcile() {
+            const want = wantNow();
             if (proc.running) {
                 if (want !== playing && !stopping) {
                     stopping = true;
@@ -159,8 +161,10 @@ Singleton {
         }
 
         // ¿Hay algo que tape el monitor? Se pausa si sí.
-        readonly property var rects: Services.Clients.of(output)
-        readonly property real covered: root.coverage(rects, modelData.width, modelData.height)
+        // Las flotantes no cuentan (salvo en pantalla completa): los widgets
+        // de DP-1 son flotantes y transparentes, el fondo se ve por entre ellos.
+        readonly property var rects: Services.Clients.of(output).filter(c => !c.floating || c.fullscreen > 0)
+        readonly property real covered: root.coverage(rects, modelData?.width ?? 0, modelData?.height ?? 0)
         readonly property string pauseReason: Services.Gamer.active ? "gamer" : Bloqueo.locked ? "bloqueo" : covered >= root.coverMin ? "tapado" : ""
         readonly property bool paused: pauseReason !== ""
         onPausedChanged: sendPause()
@@ -182,11 +186,13 @@ Singleton {
             let t = target !== "" ? "video" : "imagen";
             if (playing !== "")
                 t += ` mpvpaper=${playing.substring(playing.lastIndexOf("/") + 1)}${up ? " andando" : " arrancando"}${paused ? " PAUSA:" + pauseReason : ""}`;
+            t += ` tapa=${Math.round(covered * 100)}%`;
             if (failedFor !== "")
                 t += " FALLO";
             root._setInfo(output, t);
         }
         onPauseReasonChanged: publish()
+        onCoveredChanged: publish()
 
         Process {
             id: proc
