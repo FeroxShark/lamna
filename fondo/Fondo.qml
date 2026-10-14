@@ -67,6 +67,19 @@ Singleton {
     // pasado esto.
     readonly property int commitTtlMs: 1000
 
+    // Extensiones de video (las mismas que fondo/miniaturas.sh).
+    readonly property list<string> videoExts: ["mp4", "webm", "mkv", "mov", "m4v"]
+    function isVideo(path: string): bool {
+        const dot = path.lastIndexOf(".");
+        return dot > 0 && videoExts.indexOf(path.substring(dot + 1).toLowerCase()) >= 0;
+    }
+    // Lo que se dibuja en una ranura para esa ruta: la imagen misma, o el
+    // frame del video (el que saca miniaturas.sh, con el md5 de la ruta del
+    // video) que se ve mientras mpvpaper arranca y como respaldo.
+    function imageOf(path: string): string {
+        return isVideo(path) ? cacheDir + "/videos/" + Qt.md5(path) + ".jpg" : path;
+    }
+
     // La imagen según los archivos (sin preview).
     function fileOf(output: string): string {
         return own[output] || todos;
@@ -139,7 +152,7 @@ Singleton {
             }
             return t;
         });
-        return `fondo=${enabled ? "shell" : "externo"} todos=${todos} ${outs.join(" ")} escrituras=${puts} ultima=${lastPut}${lastError ? " error=" + lastError : ""}`;
+        return `fondo=${enabled ? "shell" : "externo"} todos=${todos} ${outs.join(" ")} escrituras=${puts} ultima=${lastPut}${lastError ? " error=" + lastError : ""} video=${FondoVideo.describe()}`;
     }
 
     property var queue: []
@@ -148,9 +161,16 @@ Singleton {
             return;
         const job = queue.shift();
         const others = job.output === "todos" ? Quickshell.screens.map(s => s.name) : [];
+        // El selector pasa el frame fijo de un video (<caché>/videos/<md5>.jpg):
+        // se escribe el video, para que se mueva. Y a todo video se le asegura
+        // su frame, que es lo que se ve mientras mpvpaper arranca.
         writer.command = ["bash", "-c",
-            'set -e; d=$1; p=$(realpath "$2"); s=$3; shift 3; [ -f "$p" ] || { echo "no existe: $p" >&2; exit 2; }; mkdir -p "$d"; printf "%s\\n" "$p" > "$d/$s"; for o; do rm -f "$d/$o"; done',
-            "fondo", dir, job.path, job.output].concat(others);
+            'set -e; d=$1; p=$(realpath "$2"); s=$3; c=$4; w=$5; shift 5; [ -f "$p" ] || { echo "no existe: $p" >&2; exit 2; }; ' +
+            'case "$p" in "$c"/videos/*.jpg) k=$(basename "$p" .jpg); for v in "$w"/videos/*; do [ -f "$v" ] && [ "$(printf %s "$v" | md5sum | cut -c1-32)" = "$k" ] && p=$v && break; done;; esac; ' +
+            'case "${p,,}" in *.mp4|*.webm|*.mkv|*.mov|*.m4v) f=$c/videos/$(printf %s "$p" | md5sum | cut -c1-32).jpg; mkdir -p "$c/videos"; ' +
+            '[ -s "$f" ] || { ffmpeg -loglevel error -y -ss 1 -i "$p" -frames:v 1 -q:v 3 "$f.tmp.jpg" </dev/null || true; [ -s "$f.tmp.jpg" ] || ffmpeg -loglevel error -y -i "$p" -frames:v 1 -q:v 3 "$f.tmp.jpg" </dev/null || true; [ ! -s "$f.tmp.jpg" ] || mv -f "$f.tmp.jpg" "$f"; };; esac; ' +
+            'mkdir -p "$d"; printf "%s\\n" "$p" > "$d/$s"; for o; do rm -f "$d/$o"; done',
+            "fondo", dir, job.path, job.output, cacheDir, wallpapersDir].concat(others);
         lastPut = `${job.output}: ${job.path}`;
         writer.running = true;
     }

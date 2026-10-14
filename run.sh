@@ -92,6 +92,12 @@ export SHELL_ATAJOS="${SHELL_ATAJOS:-1}"
 # el preview en vivo solo existe con el fondo del shell.
 export SHELL_FONDO="${SHELL_FONDO:-0}"
 
+# 0 = los fondos de video (.mp4 puesto con `fondo poner` o el selector) quedan
+# como frame fijo; por defecto, con SHELL_FONDO=1, se mueven con mpvpaper
+# (fondo/FondoVideo). SHELL_MPVPAPER cambia el binario (una prueba).
+export SHELL_FONDO_VIDEO="${SHELL_FONDO_VIDEO:-1}"
+export SHELL_MPVPAPER="${SHELL_MPVPAPER:-mpvpaper}"
+
 # De dónde saca el selector las imágenes (jpg, jpeg, png; sin recursión).
 export SHELL_FONDOS_DIR="${SHELL_FONDOS_DIR:-$HOME/Pictures/Wallpapers}"
 

@@ -51,10 +51,16 @@ PanelWindow {
         Fondo._setDrawn(output, { showing: showing, slots: slotsText, pending: pending, animating: animating });
     }
 
-    color: "black"
+    // Transparente: el negro de abajo es el `base` de más abajo, que se
+    // apaga cuando un video (mpvpaper, en la capa background, debajo de esta)
+    // asoma por una ranura revelada.
+    color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "fondo-shell"
-    WlrLayershell.layer: WlrLayer.Background
+    // Una capa más arriba que mpvpaper (background): una imagen que llega
+    // entra por crossfade sobre el video en vez de aparecer de golpe cuando
+    // el video muere.
+    WlrLayershell.layer: WlrLayer.Bottom
     anchors {
         top: true
         bottom: true
@@ -111,16 +117,29 @@ PanelWindow {
 
     readonly property list<Item> slots: [slotA, slotB, slotC]
 
+    Rectangle {
+        id: base
+        anchors.fill: parent
+        color: "black"
+        // Si alguna ranura está revelada, se ve el video de abajo.
+        opacity: 1 - Math.max(slotA.reveal.value, slotB.reveal.value, slotC.reveal.value)
+    }
+
     component Slot: Item {
         id: slot
 
         property string path: ""
         property int order: 0
         readonly property Spring fade: fadeSpring
+        readonly property Spring reveal: revealSpring
+        // Su video ya está andando en esta salida: el frame se desvanece y
+        // deja ver mpvpaper, que está debajo.
+        readonly property bool videoUp: path !== "" && FondoVideo.readyPath(root.output) === path
         readonly property bool onTop: order === root.order
 
         function take(p: string, o: int) {
             order = o;
+            revealSpring.jump(0);
             fadeSpring.to = 0;
             fadeSpring.jump(0);
             // La fuente va al final: si la imagen ya está en el caché de Qt
@@ -135,6 +154,7 @@ PanelWindow {
         }
         function release() {
             path = "";
+            revealSpring.jump(0);
             fadeSpring.to = 0;
             fadeSpring.jump(0);
         }
@@ -142,8 +162,16 @@ PanelWindow {
         anchors.fill: parent
         z: order
         visible: path !== "" && fadeSpring.value > 0
-        opacity: Math.min(1, fadeSpring.value)
+        opacity: Math.min(1, fadeSpring.value) * (1 - revealSpring.value)
         scale: Motion.zoomAt(fadeSpring.value)
+
+        Spring {
+            id: revealSpring
+            objectName: "fondo.video." + root.output
+            token: Motion.gentle
+            fade: true
+            to: slot.videoUp ? 1 : 0
+        }
 
         Spring {
             id: fadeSpring
@@ -158,7 +186,7 @@ PanelWindow {
 
         Image {
             anchors.fill: parent
-            source: slot.path ? "file://" + slot.path : ""
+            source: slot.path ? "file://" + Fondo.imageOf(slot.path) : ""
             sourceSize: Qt.size(root.screen.width, root.screen.height)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true

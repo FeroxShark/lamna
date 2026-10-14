@@ -1,6 +1,7 @@
 module qs.fondo
 singleton Fondo 1.0 Fondo.qml
 singleton Fondos 1.0 Fondos.qml
+singleton FondoVideo 1.0 FondoVideo.qml
 FondoWindow 1.0 FondoWindow.qml
 FondosWindow 1.0 FondosWindow.qml
 FondoIpc 1.0 FondoIpc.qml
