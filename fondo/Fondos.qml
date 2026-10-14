@@ -23,7 +23,8 @@ import qs.theme
 // arrancar (una vez: quedan en Fondo.cacheDir, a cacheW×cacheH, el doble de
 // la grande, con mipmaps para la chica), así la lista ya está decodificada
 // cuando se abre. Las imágenes van entrando a la lista a medida que el
-// script las confirma, ordenadas por nombre.
+// script las confirma, ordenadas por nombre. Los videos de Wallpapers/videos
+// entran con un frame suyo (el fondo es fijo) y su nombre de archivo.
 Singleton {
     id: root
 
@@ -179,8 +180,10 @@ Singleton {
         scanner.running = true;
     }
 
-    function _add(path: string, thumb: string) {
-        const name = path.substring(path.lastIndexOf("/") + 1);
+    // `label` es el nombre a mostrar (un video muestra el suyo, aunque la
+    // ruta sea el frame que se pone de fondo).
+    function _add(path: string, thumb: string, label: string) {
+        const name = label || path.substring(path.lastIndexOf("/") + 1);
         if (indexOf(path) >= 0)
             return;
         let i = 0;
@@ -204,10 +207,10 @@ Singleton {
         command: [Quickshell.shellPath("fondo/miniaturas.sh"), Fondo.wallpapersDir, Fondo.cacheDir, `${root.cacheW}x${root.cacheH}`]
         stdout: SplitParser {
             onRead: line => {
-                const tab = line.indexOf("\t");
-                if (tab < 0)
+                const cols = line.split("\t");
+                if (cols.length < 2)
                     return;
-                root._add(line.substring(0, tab), line.substring(tab + 1));
+                root._add(cols[0], cols[1], cols[2] ?? "");
             }
         }
         onExited: code => {
