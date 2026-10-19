@@ -696,6 +696,10 @@ MaquetaWindow {
     // cartelito de la bandeja) pasa al mismo sólido (`solid` de Surface).
     // Fuera del modo gamer nada de esto está.
     readonly property bool gamer: Services.Gamer.active
+    // Los datos solo van en el monitor principal: en los laterales (el
+    // vertical de 1080 px) la pastilla con datos no entra, y ahí se queda
+    // en el sólido, la hora y la fecha, sin la pieza "datos".
+    readonly property bool statsOn: gamer && main
     // 0 = el vidrio de siempre, 1 = el sólido.
     Spring {
         id: gamerFade
@@ -708,9 +712,9 @@ MaquetaWindow {
     Spring {
         id: statsW
         token: Motion.smooth
-        to: root.gamer ? stats.implicitWidth : 0
+        to: root.statsOn ? stats.implicitWidth : 0
     }
-    readonly property bool statsShown: gamer && revealed
+    readonly property bool statsShown: statsOn && revealed
     onStatsShownChanged: Services.Gamer.viewers += statsShown ? 1 : -1
     Component.onDestruction: {
         if (statsShown)
@@ -813,7 +817,7 @@ MaquetaWindow {
         return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : 0;
     }
     function openWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (gamer ? stats.implicitWidth : 0) : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : 0;
     }
     // Anchos animados (lo que se ve).
     function animWidth(n: string): real {
