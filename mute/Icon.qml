@@ -1,0 +1,1 @@
+../maquetas/Icon.qml
