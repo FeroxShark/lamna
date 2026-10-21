@@ -35,7 +35,7 @@ Singleton {
     Process {
         id: watch
         running: true
-        command: ["bash", "-c", "[ -x \"$1\" ] && exec \"$1\"", "micmute-watch", root.watcher]
+        command: ["bash", "-c", "[ -x \"$1\" ] && exec setpriv --pdeathsig TERM \"$1\"", "micmute-watch", root.watcher]
         stdout: SplitParser {
             onRead: line => {
                 const m = line.match(/mic=(\d)/);
