@@ -15,3 +15,4 @@ singleton Presencia 1.0 Presencia.qml
 singleton Gamer 1.0 Gamer.qml
 singleton Ventanas 1.0 Ventanas.qml
 singleton Discos 1.0 Discos.qml
+singleton MicMute 1.0 MicMute.qml

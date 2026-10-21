@@ -1,19 +1,26 @@
 import QtQuick
 import qs.theme
 
-// El borde rojo de una pantalla (maqueta): un quad con mute_edge.frag, que
-// dibuja los tres aspectos según `variant`. `amount` llega ya por resorte.
+// El marco rojo de una pantalla: un quad con mute_edge.frag. `amount` llega
+// ya por resorte.
 ShaderEffect {
     id: root
 
-    // 0 marco, 1 niebla, 2 señal.
-    property real variant: 0
     property real amount: 0
 
     readonly property size size: Qt.size(width, height)
     readonly property color color: Theme.critical
-    // El fleco frío de la niebla: el azul bajo de la escala de nivel.
-    readonly property color cool: Theme.levelLow
+    readonly property real inset: Theme.muteFrameInset
+    readonly property real radius: Theme.muteFrameRadius
+    readonly property real arm: Theme.muteFrameArm
+    readonly property real mark: Theme.muteFrameMark
+    readonly property real thick: Theme.muteFrameThick
+    readonly property real thin: Theme.muteFrameThin
+    readonly property real thinAlpha: Theme.muteFrameThinAlpha
+    readonly property real glowReach: Theme.muteFrameGlowReach
+    readonly property real glowAlpha: Theme.muteFrameGlowAlpha
+    readonly property real cornerBoost: Theme.muteFrameCornerBoost
+    readonly property real cornerReach: Theme.muteFrameCornerReach
 
     visible: amount > 0.001
     fragmentShader: Qt.resolvedUrl("mute_edge.frag.qsb")

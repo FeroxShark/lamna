@@ -1,0 +1,4 @@
+module qs.mute
+MuteWindow 1.0 MuteWindow.qml
+MuteIpc 1.0 MuteIpc.qml
+Borde 1.0 Borde.qml

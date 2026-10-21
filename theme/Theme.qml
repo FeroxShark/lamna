@@ -105,6 +105,44 @@ Singleton {
     // El contorno de una notificación crítica (notifs/), en lugar de `outline`.
     readonly property color criticalOutline: alpha(critical, 0.6)
 
+    // Micrófono muteado (mute/ y la gota de maquetas/MaquetaA): un marco
+    // rojo inset en cada pantalla y una gota de vidrio que cuelga de la
+    // pastilla. Provisorios, hasta que los vea Ferox.
+    // El marco: separación del borde y radio de su línea; corchetes gruesos
+    // hasta `muteFrameArm` de cada esquina y una marca de medio ancho
+    // `muteFrameMark` en el medio de cada borde; la línea fina va a
+    // `muteFrameThinAlpha`. El resplandor hacia adentro (alcance y alfa) y
+    // cuánto se refuerza en las esquinas (alfa extra y alcance).
+    readonly property int muteFrameInset: 10
+    readonly property int muteFrameRadius: 14
+    readonly property int muteFrameArm: 96
+    readonly property int muteFrameMark: 22
+    readonly property real muteFrameThick: 2.5
+    readonly property real muteFrameThin: 1
+    readonly property real muteFrameThinAlpha: 0.38
+    readonly property int muteFrameGlowReach: 34
+    readonly property real muteFrameGlowAlpha: 0.42
+    readonly property real muteFrameCornerBoost: 0.9
+    readonly property int muteFrameCornerReach: 120
+    // La gota: ancho del cuello pegado a la pastilla, radios de la barriga y
+    // cuánto baja su centro (px); el vidrio es `surface` con `critical`
+    // mezclado al `muteDropTint` y alfa `muteDropAlpha`; brillo, resplandor
+    // (radio y alfa) y escala del ícono.
+    readonly property int muteDropNeck: 18
+    readonly property int muteDropRx: 25
+    readonly property int muteDropRy: 25
+    readonly property int muteDropDepth: 58
+    readonly property real muteDropTint: 0.30
+    readonly property real muteDropAlpha: 0.62
+    readonly property real muteDropSheen: 0.16
+    readonly property int muteDropGlowRadius: 52
+    readonly property real muteDropGlowAlpha: 0.22
+    readonly property real muteDropIconScale: 1.5
+    // Lo que sobresale la gota del borde de abajo de la pastilla en su
+    // máxima caída (con el rebote): lo que la ventana de la pastilla deja
+    // libre debajo.
+    readonly property int muteDropReach: muteDropDepth + muteDropRy + space.lg
+
     // La pastilla con el modo gamer prendido (services/Gamer; pedido de
     // Ferox 2026-10-10: sin blur el vidrio "queda feo y con texto difícil de
     // leer"). No es el vidrio sin blur: es un sólido opaco, casi negro, con

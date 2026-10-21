@@ -423,6 +423,14 @@ MaquetaWindow {
         to: Barra.micShown ? 1 : 0
         fade: true
     }
+    // La gota del micrófono muteado (Services.MicMute), solo en el principal:
+    // cae con `bouncy` y vuelve a la pastilla con `smoothExit`, sin rebote.
+    Spring {
+        id: dropSpring
+        token: Services.MicMute.muted ? Motion.bouncy : Motion.smoothExit
+        to: root.main && Services.MicMute.muted ? 1 : 0
+        fade: true
+    }
     readonly property real osd: Math.max(0, Math.min(1, osdSpring.value))
     // El vidrio crece (Theme.osdScale) mientras se ve (Ferox 2026-10-07: "se
     // ve poco"): mueve algo, así que va aparte del fade, con su rebote al
@@ -944,7 +952,7 @@ MaquetaWindow {
     // El selector de salida cuelga debajo de la pastilla: también entra.
     // El aviso de volumen crecido, el calendario y el panel de
     // notificaciones, también.
-    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, barH * Theme.osdScale, launcherPanel.maxHeight, powerPanel.maxHeight, barH + picker.gap + picker.maxHeight, barH + Theme.space.sm + calendar.implicitHeight, barH + Theme.space.sm + notifPanel.maxHeight) + Theme.shadowMargin)
+    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, barH * Theme.osdScale, launcherPanel.maxHeight, powerPanel.maxHeight, barH + picker.gap + picker.maxHeight, barH + Theme.space.sm + calendar.implicitHeight, barH + Theme.space.sm + notifPanel.maxHeight, barH + Theme.muteDropReach) + Theme.shadowMargin)
 
     Surface {
         id: bar
@@ -982,6 +990,17 @@ MaquetaWindow {
         // Replegada a "nada": la rayita se apaga (sigue ahí para el input).
         opacity: 1 - root.cFade * ghostMix.value
         visible: opacity > 0
+    }
+    // La gota cuelga del borde de abajo de la pastilla (y la sigue: crece con
+    // el aviso, se repliega), en esta ventana para recibir su blur.
+    Gota {
+        visible: progress > 0.001
+        x: Math.round(bar.x + (bar.width - width) / 2)
+        y: Math.round(bar.y + bar.height)
+        width: Theme.muteDropGlowRadius * 2
+        height: Theme.muteDropReach
+        opacity: bar.opacity
+        progress: dropSpring.value
     }
     // El launcher, centrado en el vidrio y recortado a él: el vidrio lo
     // descubre al crecer.

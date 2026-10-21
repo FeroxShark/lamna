@@ -81,6 +81,12 @@ Singleton {
     readonly property SpringToken smoothExit: SpringToken { response: root.smooth.response * root.exitFactor }
     readonly property SpringToken gentleExit: SpringToken { response: root.gentle.response * root.exitFactor }
 
+    // La gota del mute (maquetas/Gota): el ícono y el brillo aparecen en
+    // el tramo `dropContentFrom` .. +`dropContentSpan` de la caída (0..1),
+    // cuando la barriga ya asomó de la pastilla.
+    readonly property real dropContentFrom: 0.55
+    readonly property real dropContentSpan: 0.4
+
     // Hover (§4): el leave es un poco más lento que el enter y sin rebote.
     readonly property SpringToken hoverLeave: SpringToken { response: root.smooth.response }
 

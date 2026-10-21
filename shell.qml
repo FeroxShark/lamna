@@ -17,6 +17,7 @@ import qs.bloqueo
 import qs.colorpicker
 import qs.grabacion
 import qs.notifs
+import qs.mute
 import qs.configuracion
 import qs.services as Services
 
@@ -140,6 +141,20 @@ ShellRoot {
         }
     }
     ConfiguracionIpc {}
+
+    // Micrófono muteado (Services.MicMute: el del sistema o el de Discord,
+    // con Handy incluido): el marco rojo, una capa overlay por monitor sin
+    // input, mapeada desde el arranque. La gota vive en la pastilla
+    // (maquetas/MaquetaA). IPC: ipc call micmute status.
+    Variants {
+        model: Quickshell.screens
+
+        MuteWindow {
+            required property ShellScreen modelData
+            screen: modelData
+        }
+    }
+    MuteIpc {}
 
     // Pantalla de bloqueo (ipc call bloqueo bloquear): un WlSessionLock, que
     // crea una superficie por monitor solo mientras está bloqueado. La demo
