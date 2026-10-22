@@ -396,12 +396,17 @@ MaquetaWindow {
 
     // --- Aviso de volumen ------------------------------------------------------
 
+    // Con el micrófono muteado, el principal ya lo dice con la gota (abajo):
+    // su aviso de micrófono no sale (pedido de Ferox 2026-10-21, "que quede
+    // sólo la gota"). Los otros monitores no tienen gota: lo siguen mostrando.
+    readonly property bool osdOn: Barra.volumeShown && !(root.main && Barra.micShown && Services.MicMute.muted)
+
     // 0 = nada, 1 = a la vista (entra con smooth, sale con smoothExit).
     Spring {
         id: osdSpring
         objectName: "avisoVolumen"
-        token: Barra.volumeShown ? Motion.smooth : Motion.smoothExit
-        to: Barra.volumeShown ? 1 : 0
+        token: root.osdOn ? Motion.smooth : Motion.smoothExit
+        to: root.osdOn ? 1 : 0
         fade: true
     }
     // El nivel y el mute que muestra, por resorte: con el atajo repitiendo
@@ -439,8 +444,8 @@ MaquetaWindow {
     Spring {
         id: osdGrowSpring
         objectName: "avisoCrece"
-        token: Barra.volumeShown ? Motion.smooth : Motion.smoothExit
-        to: Barra.volumeShown ? 1 : 0
+        token: root.osdOn ? Motion.smooth : Motion.smoothExit
+        to: root.osdOn ? 1 : 0
     }
     readonly property real osdGrow: osdGrowSpring.value * (1 - fadeProgress)
     // Cuántas veces el tamaño de la pastilla (o la compacta).
