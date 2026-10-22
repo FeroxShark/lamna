@@ -24,7 +24,6 @@ import qs.services as Services
 //     ./run.sh ipc call configuracion ausente 60               el modo ausente de presencia (5 a 240)
 //     ./run.sh ipc call configuracion ajustes
 //     ./run.sh ipc call configuracion sistema                  la ficha del equipo
-//     ./run.sh ipc call configuracion rueda -1               una muesca de la ruedita (negativo = baja)
 //     ./run.sh ipc call configuracion spam 10 3                10 toggles por segundo, 3 s
 Scope {
     IpcHandler {
@@ -101,10 +100,6 @@ Scope {
         }
         function sistema(): string {
             return Services.Sistema.describe();
-        }
-        function rueda(notches: real): string {
-            Configuracion.wheelTest(notches);
-            return Configuracion.describe();
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
