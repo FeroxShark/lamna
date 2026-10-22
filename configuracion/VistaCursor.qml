@@ -29,7 +29,7 @@ Rectangle {
     readonly property real monW: Math.floor((width - Theme.space.md * 2 - gap) / 2)
     // Escala del efecto (pantalla real → vista) y alto de cada panel.
     readonly property real zoom: 0.6
-    readonly property real monH: Math.round(monW * 0.9)
+    readonly property real monH: Math.round(monW * 0.65)
     // A qué altura de la pantalla cruza el cursor (como `Services.CursorFx.test`).
     readonly property real along: 0.4
     readonly property real startX: Theme.space.md + monW * 0.55
