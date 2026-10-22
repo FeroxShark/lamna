@@ -90,7 +90,7 @@ Singleton {
     // El efecto del cursor al pasar de un monitor a otro (cursorfx/, tarjeta
     // "Cursor entre monitores" de Comportamiento; Ferox 2026-10-21). Modo,
     // color ("blanco", "acento" o un "#rrggbb"), intensidad y tamaño de 0 a
-    // 100. Se guarda en "cursor" de ajustes.json.
+    // 100, y la duración en % (50 a 300, 100 = la de hoy). Se guarda en "cursor" de ajustes.json.
     readonly property var cursorModes: ["costura", "membrana", "mixto", "onda", "apagado"]
     readonly property var cursorModeLabels: ({
             costura: "Costura",
@@ -103,6 +103,8 @@ Singleton {
     property string cursorColor: "blanco"
     property int cursorIntensity: 50
     property int cursorSize: 50
+    // Cuánto dura el efecto, en % de lo de hoy (Motion.cursorDurationMin a Max).
+    property int cursorDuration: Motion.cursorDurationDefault
     // El principal en uso: el elegido si está conectado; si no, el de
     // SHELL_MAIN_OUTPUT; si tampoco está, el primero. Los demás, los
     // laterales (los del perfil "laterales").
@@ -308,6 +310,16 @@ Singleton {
         save();
         return true;
     }
+    function setCursorDuration(v: int): bool {
+        if (!Number.isInteger(v) || v < Motion.cursorDurationMin || v > Motion.cursorDurationMax) {
+            lastError = `duración: un entero de ${Motion.cursorDurationMin} a ${Motion.cursorDurationMax} (%)`;
+            return false;
+        }
+        lastError = "";
+        cursorDuration = v;
+        save();
+        return true;
+    }
     function describeBars(): string {
         return barProfiles.map(p => `${p}=[${barOrder(p).map(n => barPiece(p, n) ? n : `-${n}`).join(" ")}] modo=${barMode(p)} repliegue=${barCollapse(p)}`).join(" ") + ` principal=${mainOutput || "-"} enUso=${mainScreenName} laterales=${lateralScreenNames.join(",") || "-"}`;
     }
@@ -486,7 +498,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `acento=${accent || "por defecto"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
+        return `acento=${accent || "por defecto"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize}/${cursorDuration} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
     }
 
     // El acento cambia con un fundido de color (Motion.standard), no de
@@ -551,6 +563,7 @@ Singleton {
         cursorColor = typeof cur.color === "string" && (cur.color === "blanco" || cur.color === "acento" || validAccent(cur.color)) ? cur.color.toLowerCase() : "blanco";
         cursorIntensity = Number.isInteger(cur.intensidad) && cur.intensidad >= 0 && cur.intensidad <= 100 ? cur.intensidad : 50;
         cursorSize = Number.isInteger(cur.tamano) && cur.tamano >= 0 && cur.tamano <= 100 ? cur.tamano : 50;
+        cursorDuration = Number.isInteger(cur.duracion) && cur.duracion >= Motion.cursorDurationMin && cur.duracion <= Motion.cursorDurationMax ? cur.duracion : Motion.cursorDurationDefault;
         const bs = {};
         if (data.bars && typeof data.bars === "object")
             for (const p of barProfiles) {
@@ -581,7 +594,7 @@ Singleton {
         general = gen;
     }
     function save() {
-        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars, notifOutput: notifOutput, cursor: { modo: cursorMode, color: cursorColor, intensidad: cursorIntensity, tamano: cursorSize } }, null, 2) + "\n");
+        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars, notifOutput: notifOutput, cursor: { modo: cursorMode, color: cursorColor, intensidad: cursorIntensity, tamano: cursorSize, duracion: cursorDuration } }, null, 2) + "\n");
     }
 
     Process {

@@ -11,6 +11,9 @@ import qs.services as Services
 //     efecto.fire(0, 320, false)     borde izquierdo, a 320 px de arriba
 //
 // `echo` es el eco del borde de salida: más corto y tenue, sin hundirse.
+// La duración (Services.CursorFx.durationFactor) estira el `response` de los
+// cuatro resortes y deja el amortiguamiento: el rebote de la membrana dura
+// más pero conserva su forma.
 // reducedMotion: sin movimiento, solo el fade (la línea queda en su sitio,
 // la onda en su radio).
 ShaderEffect {
@@ -39,10 +42,29 @@ ShaderEffect {
         sink.jump(isEcho ? 0 : 1);
     }
 
+    SpringToken {
+        id: lifeToken
+
+        response: Motion.cursorFade.response * Services.CursorFx.durationFactor
+        dampingRatio: Motion.cursorFade.dampingRatio
+    }
+    SpringToken {
+        id: growToken
+
+        response: Motion.smooth.response * Services.CursorFx.durationFactor
+        dampingRatio: Motion.smooth.dampingRatio
+    }
+    SpringToken {
+        id: sinkToken
+
+        response: Motion.bouncy.response * Services.CursorFx.durationFactor
+        dampingRatio: Motion.bouncy.dampingRatio
+    }
+
     // Se apaga lento (sin rebote).
     Spring {
         id: life
-        token: Motion.cursorFade
+        token: lifeToken
         to: 0
         fade: true
         precision: 0.01
@@ -50,19 +72,19 @@ ShaderEffect {
     // La costura nace en el punto de cruce y se abre a lo largo del borde.
     Spring {
         id: grow
-        token: Motion.smooth
+        token: growToken
         to: 1
     }
     // La membrana se hunde al cruzar y vuelve con el rebote de `bouncy`.
     Spring {
         id: sink
-        token: Motion.bouncy
+        token: sinkToken
         to: 0
         precision: 0.005
     }
     Spring {
         id: wave
-        token: Motion.smooth
+        token: growToken
         to: 1
     }
 

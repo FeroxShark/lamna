@@ -86,6 +86,15 @@ Singleton {
     // response, sin rebote, para quedarse unos 600 ms.
     readonly property real cursorFadeFactor: 2
     readonly property SpringToken cursorFade: SpringToken { response: root.gentle.response * root.cursorFadeFactor }
+    // La duración del efecto (slider "Duración", en %): escala el `response`
+    // de todos sus resortes, nunca el amortiguamiento, así el rebote de la
+    // membrana conserva su forma. 100 % = lo que dura hoy, `cursorFxMs`
+    // (a ojo, el apagado de la costura): el slider lo muestra en ms o s.
+    readonly property int cursorFxMs: 600
+    readonly property int cursorDurationMin: 50
+    readonly property int cursorDurationMax: 300
+    readonly property int cursorDurationDefault: 100
+    readonly property int cursorDurationStep: 10
 
     // La lengüeta del mute (maquetas/Gota): el ícono aparece en el tramo
     // `dropContentFrom` .. +`dropContentSpan` de la caída (0..1), cuando ya

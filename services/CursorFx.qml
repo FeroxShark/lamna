@@ -34,6 +34,8 @@ Singleton {
     // De 0 a 100 de la Configuración a lo que usa el efecto.
     readonly property real sizeFactor: Theme.cursorFxSizeMin + (1 - Theme.cursorFxSizeMin) * 2 * Ajustes.cursorSize / 100
     readonly property real alphaFactor: Theme.cursorFxAlphaMin + (1 - Theme.cursorFxAlphaMin) * Ajustes.cursorIntensity / 100
+    // La duración en % a un factor sobre el `response` de los resortes.
+    readonly property real durationFactor: Ajustes.cursorDuration / 100
     readonly property real glowFactor: 0.5 + Ajustes.cursorIntensity / 100
     readonly property color color: Ajustes.cursorColor === "blanco" ? "#ffffff" : Ajustes.cursorColor === "acento" ? Theme.accent : Ajustes.cursorColor
 
@@ -153,7 +155,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `activo=${enabled} modo=${Ajustes.cursorMode} color=${Ajustes.cursorColor} intensidad=${Ajustes.cursorIntensity} tamano=${Ajustes.cursorSize} cruces=${crossings} ultimo=${lastEvent}`;
+        return `activo=${enabled} modo=${Ajustes.cursorMode} color=${Ajustes.cursorColor} intensidad=${Ajustes.cursorIntensity} tamano=${Ajustes.cursorSize} duracion=${Ajustes.cursorDuration} cruces=${crossings} ultimo=${lastEvent}`;
     }
 
     Connections {

@@ -10,8 +10,8 @@ import qs.services as Services
 // el efecto del cursor al pasar de un monitor a otro (cursorfx/). Arriba, la
 // vista previa en vivo (VistaCursor: dos monitores en miniatura con el efecto
 // de verdad) y Probar, que lo dispara también en la pantalla real; debajo, el
-// modo en baldosas con su dibujo, el color en muestras y la intensidad y el
-// tamaño en sliders. Todo se guarda en "cursor" de ajustes.json
+// modo en baldosas con su dibujo, el color en muestras y la intensidad, el
+// tamaño y la duración en sliders. Todo se guarda en "cursor" de ajustes.json
 // (Services.Ajustes) y se aplica en vivo. Los sliders guardan al soltar: el
 // archivo se recarga al guardar y un guardado por paso podría volver el
 // slider atrás en pleno arrastre. La vista previa vuelve a cruzar cada vez
@@ -76,6 +76,9 @@ Tarjeta {
             Qt.callLater(preview.replay);
         }
         function onCursorSizeChanged() {
+            Qt.callLater(preview.replay);
+        }
+        function onCursorDurationChanged() {
             Qt.callLater(preview.replay);
         }
     }
@@ -207,6 +210,29 @@ Tarjeta {
         }
     }
 
+    Campo {
+        name: "Duración"
+        detail: "Cuánto tarda el efecto en apagarse"
+        opacity: card.dimmed
+
+        Medida {
+            objectName: "cursor.duracion"
+            current: Services.Ajustes.cursorDuration
+            from: Motion.cursorDurationMin
+            to: Motion.cursorDurationMax
+            step: Motion.cursorDurationStep
+            format: v => card.durationText(v)
+            onCommit: v => Services.Ajustes.setCursorDuration(v)
+        }
+    }
+
+    // La duración (% de lo de hoy) en lo que se ve: ms hasta el segundo, y
+    // de ahí en segundos con coma.
+    function durationText(percent: real): string {
+        const ms = Math.round(Motion.cursorFxMs * percent / 100 / 10) * 10;
+        return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
+    }
+
     // Un campo: su línea de arriba, el nombre con su detalle a la izquierda
     // y el control en la columna de la derecha (alineada en toda la tarjeta).
     component Campo: Item {
@@ -259,14 +285,19 @@ Tarjeta {
         }
     }
 
-    // Un slider de 0 a 100 con su número a la derecha. Mientras se arrastra
-    // muestra el borrador; guarda al soltar (o de una, con el teclado).
+    // Un slider (0 a 100 en %, o lo que pida `from`/`to`) con su número a la
+    // derecha. Mientras se arrastra muestra el borrador; guarda al soltar (o
+    // de una, con el teclado).
     component Medida: Item {
         id: med
 
         property int current
         property int draft
         property bool dirty: false
+        property real from: 0
+        property real to: 100
+        property real step: 5
+        property var format: v => `${Math.round(v)} %`
         signal commit(int value)
 
         function flush() {
@@ -287,9 +318,9 @@ Tarjeta {
             anchors.rightMargin: Theme.space.md
             anchors.verticalCenter: parent.verticalCenter
             objectName: med.objectName
-            from: 0
-            to: 100
-            step: 5
+            from: med.from
+            to: med.to
+            step: med.step
             decimals: 0
             value: slider.pressed || med.dirty ? med.draft : med.current
             // El primer `moved` de un click llega antes de que `pressed` se
@@ -306,9 +337,9 @@ Tarjeta {
 
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: Theme.space.xxl + Theme.space.xs
+            width: Theme.space.xxl * 2
             horizontalAlignment: Text.AlignRight
-            text: `${Math.round(slider.shownValue)} %`
+            text: med.format(slider.shownValue)
             font: Theme.type.label
             color: Theme.textMuted
             renderType: Theme.textRenderType
