@@ -150,10 +150,24 @@ Singleton {
     // nivel que se está ajustando. Espera: no sigue a speedScale.
     readonly property int glanceHoldMs: 1000
     // Lo que baja una lista por cada muesca de la ruedita (ui/WheelScroll):
-    // unas tres filas. El shell recibe la rueda cruda (±120 por muesca, sin
+    // unas cinco filas. El shell recibe la rueda cruda (±120 por muesca, sin
     // inercia: ~/.config/smooth-scroll/rueda-cruda.conf) y el paso lo anima
-    // él, con `snappy`.
-    readonly property real wheelStep: 96
+    // él, con `wheelSpring`.
+    readonly property real wheelStep: 160
+    // El resorte de la ruedita: el `snappy` más corto, sin rebote. Una lista
+    // que se está leyendo tiene que seguir a la mano de inmediato (a 1 muesca
+    // llega al 90 % en ~95 ms, con `snappy` eran ~135 ms). No sigue al tuning
+    // de `snappy` más que en proporción.
+    readonly property real wheelFactor: 0.55
+    readonly property SpringToken wheelSpring: SpringToken { response: root.snappy.response * root.wheelFactor }
+    // El touchpad (ui/WheelScroll) va 1:1 con los dedos; al soltar, la lista
+    // sigue con la velocidad que llevaba y se planta en `touchGlide` segundos
+    // de recorrido, con `smooth` (sin rebote). Sin el fin de gesto de la
+    // plataforma, un parón de `touchEndMs` lo da por soltado; por debajo de
+    // `touchMinVelocity` (px/s) no hay inercia: el dedo ya estaba quieto.
+    readonly property real touchGlide: 0.3
+    readonly property int touchEndMs: 70
+    readonly property real touchMinVelocity: 120
     // La ruedita en pasos (ui/WheelNotches): sin rueda este tiempo, la
     // próxima muesca empieza de cero (lo que sobró de la anterior no suma).
     // Espera: no sigue a speedScale.

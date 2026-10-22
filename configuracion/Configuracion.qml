@@ -22,6 +22,9 @@ import qs.services as Services
 Singleton {
     id: root
 
+    // Prueba de la ruedita sin mouse (IPC `rueda`): las páginas la aplican a su lista.
+    signal wheelTest(real notches)
+
     property bool open: false
     // Monitor donde está (o estuvo) abierta; se conserva al cerrar para que
     // la salida se vea ahí.

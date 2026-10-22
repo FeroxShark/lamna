@@ -441,7 +441,18 @@ PanelWindow {
             when: page.flick !== null
         }
         WheelScroll {
+            id: wheel
+
             flickable: page.flick
+        }
+        Connections {
+            target: Configuracion
+            enabled: page.active
+
+            function onWheelTest(notches: real) {
+                if (wheel.enabled)
+                    wheel.notch(notches);
+            }
         }
     }
 }
