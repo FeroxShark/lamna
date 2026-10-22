@@ -5,6 +5,7 @@ import qs.theme
 import qs.ui
 import qs.launcher
 import qs.power
+import qs.configuracion
 import qs.grabacion
 import qs.notifs
 import qs.services as Services
@@ -507,7 +508,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || gamerFade.running || statsW.running
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -680,6 +681,7 @@ MaquetaWindow {
     // (el vidrio los descubre al crecer; `progress` dice cuánto).
     readonly property bool volumeOn: Services.Ajustes.barPiece(profile, "volumen")
     readonly property bool powerButtonOn: Services.Ajustes.barPiece(profile, "apagado")
+    readonly property bool settingsOn: Services.Ajustes.barPiece(profile, "ajustes")
     Spring {
         id: volW
         token: Motion.smooth
@@ -689,6 +691,11 @@ MaquetaWindow {
         id: powW
         token: Motion.smooth
         to: root.powerButtonOn ? Theme.hitTarget : 0
+    }
+    Spring {
+        id: cfgW
+        token: Motion.smooth
+        to: root.settingsOn ? Theme.hitTarget : 0
     }
 
     // --- Modo gamer ---------------------------------------------------------
@@ -775,7 +782,7 @@ MaquetaWindow {
     readonly property real bellOpenW: bellOn ? bellSlot : 0
 
     function isControl(n: string): bool {
-        return n === "volumen" || n === "apagado";
+        return n === "volumen" || n === "ajustes" || n === "apagado";
     }
     // La separación entre una pieza y la anterior (la más cerca de la
     // hora): la de los workspaces y la bandeja con la hora, nada entre la
@@ -825,16 +832,16 @@ MaquetaWindow {
         return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : 0;
     }
     function openWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "ajustes" ? (settingsOn ? Theme.hitTarget : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : 0;
     }
     // Anchos animados (lo que se ve).
     function animWidth(n: string): real {
-        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "volumen" ? volW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : 0;
+        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "volumen" ? volW.value * progress : n === "ajustes" ? cfgW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : 0;
     }
     function animOn(n: string): real {
         const ref = n === "workspaces" ? workspaces.slot : Theme.hitTarget;
         const hidden = isControl(n) || n === "datos";
-        const base = n === "volumen" ? volW.value : n === "apagado" ? powW.value : n === "datos" ? statsW.value : animWidth(n);
+        const base = n === "volumen" ? volW.value : n === "ajustes" ? cfgW.value : n === "apagado" ? powW.value : n === "datos" ? statsW.value : animWidth(n);
         return Math.max(0, Math.min(1, base / ref)) * (hidden ? Math.max(0, Math.min(1, progress)) : 1);
     }
     function restSpan(list: var, f: int): var {
@@ -1078,6 +1085,15 @@ MaquetaWindow {
             onMute: Services.Audio.toggleMuted()
             // El slider se mueve con la pastilla: el popup lo sigue.
             onXChanged: picker.place()
+        }
+        // La tuerca: abre la Configuración (lo mismo que Super+I) en este monitor.
+        IconButton {
+            icon: "settings"
+            objectName: "ajustes"
+            visible: root.settingsOn
+            x: Math.round(root.pieceX("ajustes", width)) - uncover.x
+            y: Math.round((bar.baseH - height) / 2)
+            onClicked: Configuracion.toggle(root.screen.name)
         }
         // El menú de apagado se abre en esta misma pastilla.
         IconButton {

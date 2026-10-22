@@ -26,6 +26,7 @@ Flickable {
             bandeja: "expand_circle_down",
             campanita: "notifications",
             volumen: "volume_up",
+            ajustes: "settings",
             apagado: "power_settings_new"
         })
     readonly property var behaviorSymbols: ({
@@ -419,7 +420,7 @@ Flickable {
         property string piece
         readonly property bool on: root.shownIn(pz.piece)
         readonly property real natural: root.natural(pz.piece)
-        readonly property bool hoverOnly: pz.piece === "volumen" || pz.piece === "apagado"
+        readonly property bool hoverOnly: pz.piece === "volumen" || pz.piece === "ajustes" || pz.piece === "apagado"
 
         Spring {
             id: shown

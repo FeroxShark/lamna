@@ -30,12 +30,13 @@ Singleton {
 
     // Las piezas de la pastilla que se pueden sacar, en el orden en que se
     // ven (de izquierda a derecha), con su nombre para la Configuración.
-    readonly property var pillNames: ["workspaces", "bandeja", "campanita", "volumen", "apagado"]
+    readonly property var pillNames: ["workspaces", "bandeja", "campanita", "volumen", "ajustes", "apagado"]
     readonly property var pillLabels: ({
             workspaces: "Workspaces",
             bandeja: "Apps en segundo plano",
             campanita: "Notificaciones",
             volumen: "Volumen",
+            ajustes: "Configuración",
             apagado: "Apagado"
         })
     readonly property var pillDetails: ({
@@ -43,6 +44,7 @@ Singleton {
             bandeja: "La bandeja del sistema, con su flechita",
             campanita: "La campanita (sin ella, el panel se abre con ipc call notifs)",
             volumen: "El control de volumen, al pasar el mouse",
+            ajustes: "La tuerca que abre Configuración, al pasar el mouse",
             apagado: "El botón de apagado, al pasar el mouse"
         })
     // nombre → visible; lo que falta es visible.
@@ -54,6 +56,7 @@ Singleton {
     readonly property bool bandeja: pill("bandeja")
     readonly property bool campanita: pill("campanita")
     readonly property bool volumen: pill("volumen")
+    readonly property bool ajustes: pill("ajustes")
     readonly property bool apagado: pill("apagado")
 
     // Comportamientos que se pueden apagar (Ferox 2026-10-09: cada uno se le
@@ -128,7 +131,7 @@ Singleton {
         })
     readonly property var barModes: ["flotante", "reservada", "muesca"]
     readonly property var barCollapses: ["rayita", "compacta", "nada"]
-    readonly property var barOrderDefault: ["workspaces", "reloj", "bandeja", "campanita", "volumen", "apagado"]
+    readonly property var barOrderDefault: ["workspaces", "reloj", "bandeja", "campanita", "volumen", "ajustes", "apagado"]
     readonly property var barDefaults: ({
             principal: {
                 modo: barModes.indexOf(Quickshell.env("SHELL_BARRA") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA") : "flotante",
