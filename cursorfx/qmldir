@@ -1,0 +1,4 @@
+module qs.cursorfx
+CursorFxWindow 1.0 CursorFxWindow.qml
+CursorFxIpc 1.0 CursorFxIpc.qml
+Efecto 1.0 Efecto.qml

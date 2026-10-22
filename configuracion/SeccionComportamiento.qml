@@ -149,5 +149,10 @@ Flickable {
                 }
             }
         }
+
+        // Ferox 2026-10-21: el efecto del cursor al cruzar de monitor.
+        TarjetaCursor {
+            width: column.width
+        }
     }
 }

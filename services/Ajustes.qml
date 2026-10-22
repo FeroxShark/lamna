@@ -83,6 +83,23 @@ Singleton {
     // Dónde salen las notificaciones (Ferox 2026-10-09: aparte del
     // principal). "" = en el principal, lo siga a donde vaya.
     property string notifOutput: ""
+
+    // El efecto del cursor al pasar de un monitor a otro (cursorfx/, tarjeta
+    // "Cursor entre monitores" de Comportamiento; Ferox 2026-10-21). Modo,
+    // color ("blanco", "acento" o un "#rrggbb"), intensidad y tamaño de 0 a
+    // 100. Se guarda en "cursor" de ajustes.json.
+    readonly property var cursorModes: ["costura", "membrana", "mixto", "onda", "apagado"]
+    readonly property var cursorModeLabels: ({
+            costura: "Costura",
+            membrana: "Membrana",
+            mixto: "Costura + Membrana",
+            onda: "Onda",
+            apagado: "Apagado"
+        })
+    property string cursorMode: "costura"
+    property string cursorColor: "blanco"
+    property int cursorIntensity: 50
+    property int cursorSize: 50
     // El principal en uso: el elegido si está conectado; si no, el de
     // SHELL_MAIN_OUTPUT; si tampoco está, el primero. Los demás, los
     // laterales (los del perfil "laterales").
@@ -245,6 +262,46 @@ Singleton {
     function setNotifOutput(name: string): bool {
         lastError = "";
         notifOutput = name;
+        save();
+        return true;
+    }
+    function setCursorMode(mode: string): bool {
+        if (cursorModes.indexOf(mode) < 0) {
+            lastError = `modo inválido: ${mode} (${cursorModes.join(", ")})`;
+            return false;
+        }
+        lastError = "";
+        cursorMode = mode;
+        save();
+        return true;
+    }
+    function setCursorColor(color: string): bool {
+        if (color !== "blanco" && color !== "acento" && !validAccent(color)) {
+            lastError = `color inválido: ${color} (blanco, acento o #rrggbb)`;
+            return false;
+        }
+        lastError = "";
+        cursorColor = color.toLowerCase();
+        save();
+        return true;
+    }
+    function setCursorIntensity(v: int): bool {
+        if (!Number.isInteger(v) || v < 0 || v > 100) {
+            lastError = "intensidad: un entero de 0 a 100";
+            return false;
+        }
+        lastError = "";
+        cursorIntensity = v;
+        save();
+        return true;
+    }
+    function setCursorSize(v: int): bool {
+        if (!Number.isInteger(v) || v < 0 || v > 100) {
+            lastError = "tamaño: un entero de 0 a 100";
+            return false;
+        }
+        lastError = "";
+        cursorSize = v;
         save();
         return true;
     }
@@ -426,7 +483,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `acento=${accent || "por defecto"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
+        return `acento=${accent || "por defecto"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
     }
 
     // El acento cambia con un fundido de color (Motion.standard), no de
@@ -486,6 +543,11 @@ Singleton {
         behaviors = beh;
         mainOutput = typeof data.mainOutput === "string" ? data.mainOutput : "";
         notifOutput = typeof data.notifOutput === "string" ? data.notifOutput : "";
+        const cur = data.cursor && typeof data.cursor === "object" ? data.cursor : {};
+        cursorMode = cursorModes.indexOf(cur.modo) >= 0 ? cur.modo : "costura";
+        cursorColor = typeof cur.color === "string" && (cur.color === "blanco" || cur.color === "acento" || validAccent(cur.color)) ? cur.color.toLowerCase() : "blanco";
+        cursorIntensity = Number.isInteger(cur.intensidad) && cur.intensidad >= 0 && cur.intensidad <= 100 ? cur.intensidad : 50;
+        cursorSize = Number.isInteger(cur.tamano) && cur.tamano >= 0 && cur.tamano <= 100 ? cur.tamano : 50;
         const bs = {};
         if (data.bars && typeof data.bars === "object")
             for (const p of barProfiles) {
@@ -516,7 +578,7 @@ Singleton {
         general = gen;
     }
     function save() {
-        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars, notifOutput: notifOutput }, null, 2) + "\n");
+        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars, notifOutput: notifOutput, cursor: { modo: cursorMode, color: cursorColor, intensidad: cursorIntensity, tamano: cursorSize } }, null, 2) + "\n");
     }
 
     Process {

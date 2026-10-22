@@ -143,6 +143,36 @@ Singleton {
     // libre debajo.
     readonly property int muteDropReach: muteDropDepth + muteDropRy + space.lg
 
+    // Cursor entre monitores (cursorfx/; pedido de Ferox 2026-10-21).
+    // Provisorios, hasta que los vea Ferox. El efecto vive en una franja
+    // pegada al borde que se cruzó: `cursorFxDepth` de hondo.
+    // Costura: media largura de la línea de luz, su grosor, el alcance del
+    // resplandor y cuánto se enciende el centro (blanco). Membrana: a qué
+    // profundidad se dibuja (adentro, para que se vea la curva), cuánto se
+    // hunde al cruzar, el ancho de la curva y su largo de cada lado. Onda:
+    // los radios máximos de los dos anillos. El eco del borde de salida
+    // va más corto y tenue. Los dos últimos factores llevan los sliders
+    // (0..100) al tamaño y a la intensidad reales.
+    readonly property int cursorFxDepth: 96
+    readonly property int cursorFxSeamHalf: 280
+    readonly property real cursorFxSeamWidth: 3
+    readonly property int cursorFxGlow: 16
+    readonly property real cursorFxHot: 0.85
+    readonly property int cursorFxMembInset: 12
+    readonly property int cursorFxMembDip: 24
+    readonly property int cursorFxMembSigma: 110
+    readonly property int cursorFxMembHalf: 300
+    readonly property real cursorFxMembWidth: 2
+    readonly property int cursorFxWaveRadius: 22
+    readonly property real cursorFxWaveInner: 0.7
+    readonly property real cursorFxEchoAlpha: 0.45
+    readonly property real cursorFxEchoLength: 0.5
+    readonly property real cursorFxSizeMin: 0.5
+    readonly property real cursorFxAlphaMin: 0.3
+    // Qué tan cerca del borde compartido tiene que estar el cursor, al
+    // enterarnos del cambio de monitor, para que cuente como cruce.
+    readonly property int cursorFxReach: 64
+
     // La pastilla con el modo gamer prendido (services/Gamer; pedido de
     // Ferox 2026-10-10: sin blur el vidrio "queda feo y con texto difícil de
     // leer"). No es el vidrio sin blur: es un sólido opaco, casi negro, con

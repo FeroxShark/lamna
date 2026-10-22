@@ -81,6 +81,12 @@ Singleton {
     readonly property SpringToken smoothExit: SpringToken { response: root.smooth.response * root.exitFactor }
     readonly property SpringToken gentleExit: SpringToken { response: root.gentle.response * root.exitFactor }
 
+    // El apagado lento del efecto del cursor entre monitores (cursorfx/):
+    // la costura y la onda se desvanecen con un `gentle` al doble de
+    // response, sin rebote, para quedarse unos 600 ms.
+    readonly property real cursorFadeFactor: 2
+    readonly property SpringToken cursorFade: SpringToken { response: root.gentle.response * root.cursorFadeFactor }
+
     // La gota del mute (maquetas/Gota): el ícono y el brillo aparecen en
     // el tramo `dropContentFrom` .. +`dropContentSpan` de la caída (0..1),
     // cuando la barriga ya asomó de la pastilla.

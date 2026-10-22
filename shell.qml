@@ -18,6 +18,7 @@ import qs.colorpicker
 import qs.grabacion
 import qs.notifs
 import qs.mute
+import qs.cursorfx
 import qs.configuracion
 import qs.services as Services
 
@@ -155,6 +156,19 @@ ShellRoot {
         }
     }
     MuteIpc {}
+
+    // El efecto del cursor al pasar de un monitor a otro (Services.CursorFx;
+    // modo, color y demás en Configuración > Comportamiento): una capa overlay
+    // por monitor, sin input. IPC: ipc call cursorfx.
+    Variants {
+        model: Quickshell.screens
+
+        CursorFxWindow {
+            required property ShellScreen modelData
+            screen: modelData
+        }
+    }
+    CursorFxIpc {}
 
     // Pantalla de bloqueo (ipc call bloqueo bloquear): un WlSessionLock, que
     // crea una superficie por monitor solo mientras está bloqueado. La demo
