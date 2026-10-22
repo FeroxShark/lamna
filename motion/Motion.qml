@@ -87,11 +87,19 @@ Singleton {
     readonly property real cursorFadeFactor: 2
     readonly property SpringToken cursorFade: SpringToken { response: root.gentle.response * root.cursorFadeFactor }
 
-    // La gota del mute (maquetas/Gota): el ícono y el brillo aparecen en
-    // el tramo `dropContentFrom` .. +`dropContentSpan` de la caída (0..1),
-    // cuando la barriga ya asomó de la pastilla.
-    readonly property real dropContentFrom: 0.55
-    readonly property real dropContentSpan: 0.4
+    // La lengüeta del mute (maquetas/Gota): el ícono aparece en el tramo
+    // `dropContentFrom` .. +`dropContentSpan` de la caída (0..1), cuando ya
+    // asomó de la pastilla.
+    readonly property real dropContentFrom: 0.45
+    readonly property real dropContentSpan: 0.45
+
+    // El marco del mute (mute/): aparece entero y, pasados `muteHoldMs`,
+    // baja a su nivel de reposo con un `gentle` al triple de response, sin
+    // rebote (se nota que se calma, no que se apaga).
+    readonly property int muteHoldMs: 4000
+    readonly property int muteHold: scaled(muteHoldMs)
+    readonly property real muteSettleFactor: 3
+    readonly property SpringToken muteSettle: SpringToken { response: root.gentle.response * root.muteSettleFactor }
 
     // Hover (§4): el leave es un poco más lento que el enter y sin rebote.
     readonly property SpringToken hoverLeave: SpringToken { response: root.smooth.response }

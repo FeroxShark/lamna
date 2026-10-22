@@ -2,14 +2,15 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.motion
+import qs.theme
 import qs.services as Services
 
 // El marco rojo de una pantalla mientras el micrófono está muteado
 // (Services.MicMute). Overlay de borde a borde, sin input (máscara vacía: el
 // click pasa a lo de abajo), mapeado desde el arranque: cerrado es
 // transparente. Namespace propio `mute-borde-shell`, fuera de las reglas de
-// blur: es un velo, no un vidrio. Entra con `gentle` y sale más rápido; sin
-// loops. La gota vive en la ventana de la pastilla (maquetas/MaquetaA).
+// blur: es un velo, no un vidrio. Entra con `gentle`, se calma a su nivel
+// de reposo y sale más rápido; sin loops. La gota vive en la ventana de la pastilla (maquetas/MaquetaA).
 PanelWindow {
     id: root
 
@@ -26,10 +27,31 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
+    // Al mutear el marco aparece entero y, pasado `muteHoldMs`, se calma a
+    // su nivel de reposo: sin loops (cero costo en reposo), pero no queda
+    // estático ni gritando.
+    property bool calm: false
+    Connections {
+        target: Services.MicMute
+        function onMutedChanged() {
+            root.calm = false;
+            if (Services.MicMute.muted)
+                hold.restart();
+            else
+                hold.stop();
+        }
+    }
+    Component.onCompleted: if (Services.MicMute.muted) hold.start()
+    Timer {
+        id: hold
+        interval: Motion.muteHold
+        onTriggered: root.calm = true
+    }
+
     Spring {
         id: edge
-        token: Services.MicMute.muted ? Motion.gentle : Motion.gentleExit
-        to: Services.MicMute.muted ? 1 : 0
+        token: !Services.MicMute.muted ? Motion.gentleExit : root.calm ? Motion.muteSettle : Motion.gentle
+        to: !Services.MicMute.muted ? 0 : root.calm ? Theme.muteFrameRest : 1
         fade: true
     }
 

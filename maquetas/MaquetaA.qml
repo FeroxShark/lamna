@@ -1009,7 +1009,7 @@ MaquetaWindow {
         visible: progress > 0.001
         x: Math.round(bar.x + (bar.width - width) / 2)
         y: Math.round(bar.y + bar.height)
-        width: Theme.muteDropGlowRadius * 2
+        width: Theme.muteDropWidth + Theme.muteDropFillet * 2 + 2
         height: Theme.muteDropReach
         opacity: bar.opacity
         progress: dropSpring.value
