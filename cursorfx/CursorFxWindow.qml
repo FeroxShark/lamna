@@ -32,9 +32,13 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    // Una franja libre; si las dos suenan, la que está más apagada.
+    // Un cruce seguido en el mismo borde y cerca de uno que suena lo reinicia
+    // (no se apilan dos luces hasta saturar); si no, una franja libre; si las
+    // dos suenan, la que está más apagada.
     function place(edge: int, along: real, echo: bool) {
-        let slot = slots.find(s => !s.busy);
+        let slot = slots.find(s => s.busy && s.edgeIndex === edge && Math.abs(s.along - along) < s.stripLength);
+        if (!slot)
+            slot = slots.find(s => !s.busy);
         if (!slot)
             slot = a.fresh <= b.fresh ? a : b;
         slot.fire(edge, along, echo);

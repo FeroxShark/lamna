@@ -4,7 +4,9 @@
 // pegada al borde cruzado, con una línea de luz (costura / membrana, que
 // comparten curva: la costura es la membrana sin hundirse) y dos anillos
 // chicos (onda). Todo lo mueven resortes de afuera: acá no hay tiempo ni
-// loops. Sale premultiplicado. Las medidas son tokens `Theme.cursorFx*`.
+// loops. Sale premultiplicado y siempre llega a 0 antes del borde del quad
+// (una ventana suave al final de la profundidad y del largo), así no se ve el
+// rectángulo donde se dibuja, ni con intensidad y tamaño al máximo. Las medidas son tokens `Theme.cursorFx*`.
 //
 // El quad mide `size` y está centrado en el punto de cruce a lo largo del
 // borde: `d` es la distancia al borde de la pantalla (hacia adentro) y `dl`
@@ -76,5 +78,11 @@ void main() {
         acc += vec4(color.rgb * a, a);
     }
 
-    fragColor = clamp(acc, 0.0, 1.0) * qt_Opacity;
+    // Ventana: 1 en el centro, 0 en el borde del quad (hacia adentro y a lo
+    // largo del borde). El resplandor ya casi no pesa ahí: esto lo cierra.
+    float depth = vert ? size.x : size.y;
+    float hl = (vert ? size.y : size.x) * 0.5;
+    float win = (1.0 - smoothstep(depth * 0.7, depth, d)) * (1.0 - smoothstep(hl * 0.7, hl, abs(dl)));
+
+    fragColor = clamp(acc, 0.0, 1.0) * win * qt_Opacity;
 }

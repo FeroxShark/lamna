@@ -75,8 +75,10 @@ ShaderEffect {
 
     // La franja: centrada en el cruce a lo largo del borde, pegada a él.
     readonly property bool vertical: edgeIndex < 2
-    readonly property real stripLength: 2 * (Math.max(Theme.cursorFxSeamHalf, Theme.cursorFxMembHalf) + Theme.cursorFxGlow * 2) * sizeK
-    readonly property real stripDepth: Theme.cursorFxDepth * sizeK
+    readonly property real stripLength: 2 * (Math.max(Theme.cursorFxSeamHalf, Theme.cursorFxMembHalf) * sizeK + glow * 3)
+    // Hondo como para que el resplandor muera antes del borde de la franja,
+    // con tamaño e intensidad al máximo (el shader además lo cierra).
+    readonly property real stripDepth: Math.max(Theme.cursorFxDepth * sizeK, (Theme.cursorFxMembInset + Theme.cursorFxMembDip) * sizeK + glow * 4)
     width: Math.round(vertical ? stripDepth : stripLength)
     height: Math.round(vertical ? stripLength : stripDepth)
     x: vertical ? (edgeIndex === 0 ? 0 : areaWidth - width) : Math.round(along - width / 2)
