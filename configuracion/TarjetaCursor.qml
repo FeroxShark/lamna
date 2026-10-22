@@ -1,18 +1,21 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import qs.motion
 import qs.theme
 import qs.ui
 import qs.services as Services
 
 // La tarjeta "Cursor entre monitores" de Comportamiento (Ferox 2026-10-21):
-// el efecto del cursor al pasar de un monitor a otro (cursorfx/). Modo
-// (Costura, Membrana, Costura + Membrana, Onda o Apagado), color (blanco,
-// el acento del shell o una de sus muestras), intensidad y tamaño, y Probar,
-// que dispara el efecto en este monitor sin mover el mouse. Todo se guarda
-// en "cursor" de ajustes.json (Services.Ajustes) y se aplica en vivo. Los
-// sliders guardan al soltar: el archivo se recarga al guardar y un guardado
-// por paso podría volver el slider atrás en pleno arrastre.
+// el efecto del cursor al pasar de un monitor a otro (cursorfx/). Arriba, la
+// vista previa en vivo (VistaCursor: dos monitores en miniatura con el efecto
+// de verdad) y Probar, que lo dispara también en la pantalla real; debajo, el
+// modo en baldosas con su dibujo, el color en muestras y la intensidad y el
+// tamaño en sliders. Todo se guarda en "cursor" de ajustes.json
+// (Services.Ajustes) y se aplica en vivo. Los sliders guardan al soltar: el
+// archivo se recarga al guardar y un guardado por paso podría volver el
+// slider atrás en pleno arrastre. La vista previa vuelve a cruzar cada vez
+// que cambia un ajuste y al abrir la sección.
 Tarjeta {
     id: card
 
@@ -23,79 +26,168 @@ Tarjeta {
             onda: "Dos anillos chicos desde el punto de entrada",
             apagado: "Sin efecto"
         })
-    // Desde dónde arrancan las opciones y las muestras: bajo el ícono, no bajo
-    // el texto, que si no las muestras no entran en la tarjeta.
-    readonly property int indent: Theme.space.md
-    // Las muestras: las de acento menos el neutro, que ya es "Blanco".
-    readonly property var swatches: Theme.accentSwatches.slice(1)
+    // Blanco, el acento del shell y el resto de las muestras (la primera de
+    // `accentSwatches` es el neutro, que ya es "Blanco").
+    readonly property var colorChoices: {
+        const rest = Theme.accentSwatches.slice(1).map(c => ({
+                    value: String(c),
+                    label: String(c),
+                    tone: c,
+                    follows: false
+                }));
+        return [
+            {
+                value: "blanco",
+                label: "Blanco",
+                tone: Theme.stripLight,
+                follows: false
+            },
+            {
+                value: "acento",
+                label: "Acento del shell",
+                tone: Theme.accent,
+                follows: true
+            }
+        ].concat(rest);
+    }
+    readonly property var screenInfo: Quickshell.screens.find(s => s.name === Configuracion.screenName) ?? Quickshell.screens[0]
+    readonly property bool shown: Configuracion.open && Configuracion.section === "comportamiento"
+    readonly property real dimmed: Services.Ajustes.cursorMode === "apagado" ? Theme.mutedOpacity : 1
 
     title: "Cursor entre monitores"
+    inset: Theme.space.lg
 
-    Fila {
-        width: card.width
-        symbol: "animation"
-        name: "Efecto al cruzar"
-        detail: card.modeDetails[Services.Ajustes.cursorMode] ?? ""
+    onShownChanged: {
+        if (shown)
+            Qt.callLater(preview.replay);
     }
-    Item {
-        width: card.width
-        height: Theme.hitTarget + Theme.space.md
 
-        Opciones {
-            x: card.indent
-            objectName: "cursor.modo"
-            options: Services.Ajustes.cursorModes
-            labels: Services.Ajustes.cursorModeLabels
-            current: Services.Ajustes.cursorMode
-            onPicked: name => Services.Ajustes.setCursorMode(name)
+    Connections {
+        target: Services.Ajustes
+        enabled: card.shown
+
+        function onCursorModeChanged() {
+            Qt.callLater(preview.replay);
+        }
+        function onCursorColorChanged() {
+            Qt.callLater(preview.replay);
+        }
+        function onCursorIntensityChanged() {
+            Qt.callLater(preview.replay);
+        }
+        function onCursorSizeChanged() {
+            Qt.callLater(preview.replay);
         }
     }
 
-    Fila {
-        width: card.width
-        divider: true
-        symbol: "palette"
-        name: "Color"
-        detail: Services.Ajustes.cursorColor === "blanco" ? "Blanco" : Services.Ajustes.cursorColor === "acento" ? "El acento del shell" : Services.Ajustes.cursorColor
-    }
+    // --- Vista previa y Probar -------------------------------------------
+
     Item {
-        width: card.width
-        height: Theme.hitTarget + Theme.space.md
-        opacity: Services.Ajustes.cursorMode === "apagado" ? Theme.mutedOpacity : 1
+        width: parent.width
+        height: preview.height + Theme.space.md + footer.height + Theme.space.lg
 
-        Row {
-            x: card.indent
-            spacing: Theme.space.sm
+        VistaCursor {
+            id: preview
 
-            Opciones {
-                objectName: "cursor.color"
-                options: ["blanco", "acento"]
-                labels: ({ blanco: "Blanco", acento: "Acento del shell" })
-                current: Services.Ajustes.cursorColor
-                onPicked: name => Services.Ajustes.setCursorColor(name)
+            width: parent.width
+            screenW: card.screenInfo?.width ?? 1920
+            screenH: card.screenInfo?.height ?? 1080
+        }
+        Item {
+            id: footer
+
+            y: preview.height + Theme.space.md
+            width: parent.width
+            height: probar.height
+
+            Text {
+                anchors.left: parent.left
+                anchors.right: probar.left
+                anchors.rightMargin: Theme.space.md
+                anchors.verticalCenter: parent.verticalCenter
+                text: Services.CursorFx.enabled ? card.modeDetails[Services.Ajustes.cursorMode] ?? "" : Services.Ajustes.cursorMode === "apagado" ? "Elegí un efecto para probarlo" : "Apagado mientras el modo gamer está prendido"
+                font: Theme.type.caption
+                color: Theme.textMuted
+                renderType: Theme.textRenderType
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
             }
-            Repeater {
-                model: card.swatches
+            BotonTexto {
+                id: probar
 
-                Muestra {
-                    required property color modelData
-                    required property int index
-
-                    objectName: `cursor.muestra.${index}`
-                    tone: modelData
-                    selected: Services.Ajustes.cursorColor.startsWith("#") && Qt.colorEqual(modelData, Services.Ajustes.cursorColor)
-                    onClicked: Services.Ajustes.setCursorColor(String(modelData))
+                objectName: "cursor.probar"
+                anchors.right: parent.right
+                symbol: "play_arrow"
+                label: "Probar"
+                primary: true
+                enabled: Services.CursorFx.enabled
+                onClicked: {
+                    Services.CursorFx.test(Configuracion.screenName);
+                    preview.replay();
                 }
             }
         }
     }
 
-    Fila {
-        width: card.width
-        divider: true
-        symbol: "brightness_6"
+    // --- El modo, en baldosas ---------------------------------------------
+
+    Item {
+        width: parent.width
+        height: tiles.height + Theme.space.lg
+
+        Row {
+            id: tiles
+
+            spacing: Theme.space.sm
+
+            Repeater {
+                model: Services.Ajustes.cursorModes
+
+                BaldosaModo {
+                    required property string modelData
+
+                    mode: modelData
+                    width: Math.floor((tiles.parent.width - tiles.spacing * (Services.Ajustes.cursorModes.length - 1)) / Services.Ajustes.cursorModes.length)
+                }
+            }
+        }
+    }
+
+    // --- Color, intensidad y tamaño ---------------------------------------
+
+    Campo {
+        name: "Color"
+        detail: card.colorChoices.find(c => c.value === Services.Ajustes.cursorColor)?.label ?? Services.Ajustes.cursorColor
+        controlHeight: swatches.height
+        opacity: card.dimmed
+
+        Flow {
+            id: swatches
+
+            width: parent.width
+            spacing: Theme.space.xs
+
+            Repeater {
+                model: card.colorChoices
+
+                Muestra {
+                    required property var modelData
+                    required property int index
+
+                    objectName: index < 2 ? `cursor.color.${modelData.value}` : `cursor.muestra.${index - 2}`
+                    tone: modelData.tone
+                    follows: modelData.follows
+                    selected: Services.Ajustes.cursorColor === modelData.value
+                    onClicked: Services.Ajustes.setCursorColor(modelData.value)
+                }
+            }
+        }
+    }
+    Campo {
         name: "Intensidad"
-        detail: "Brillo y resplandor juntos"
+        detail: "Brillo y resplandor"
+        opacity: card.dimmed
 
         Medida {
             objectName: "cursor.intensidad"
@@ -103,12 +195,10 @@ Tarjeta {
             onCommit: v => Services.Ajustes.setCursorIntensity(v)
         }
     }
-    Fila {
-        width: card.width
-        divider: true
-        symbol: "aspect_ratio"
+    Campo {
         name: "Tamaño"
-        detail: "El largo de la línea y el radio de la onda"
+        detail: "Largo de la línea y radio de la onda"
+        opacity: card.dimmed
 
         Medida {
             objectName: "cursor.tamano"
@@ -116,26 +206,62 @@ Tarjeta {
             onCommit: v => Services.Ajustes.setCursorSize(v)
         }
     }
-    Fila {
-        width: card.width
-        divider: true
-        symbol: "play_arrow"
-        name: "Probar"
-        detail: Services.CursorFx.enabled ? "Lo dispara en este monitor, sin mover el mouse" : Services.Ajustes.cursorMode === "apagado" ? "Elegí un efecto para probarlo" : "Apagado mientras el modo gamer está prendido"
 
-        BotonTexto {
-            objectName: "cursor.probar"
-            symbol: "play_arrow"
-            label: "Probar"
-            primary: true
-            enabled: Services.CursorFx.enabled
-            onClicked: Services.CursorFx.test(Configuracion.screenName)
+    // Un campo: su línea de arriba, el nombre con su detalle a la izquierda
+    // y el control en la columna de la derecha (alineada en toda la tarjeta).
+    component Campo: Item {
+        id: campo
+
+        property string name
+        property string detail
+        property real controlHeight: Theme.hitTarget
+        property int labelW: Theme.space.xxl * 4
+        default property alias controls: box.data
+
+        width: parent.width
+        height: Math.max(labels.implicitHeight, controlHeight) + Theme.space.md * 2
+
+        Rectangle {
+            width: parent.width
+            height: Theme.outlineWidth
+            color: Theme.divider
+        }
+        Column {
+            id: labels
+
+            width: campo.labelW - Theme.space.md
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space.xs / 2
+
+            Text {
+                width: parent.width
+                text: campo.name
+                font: Theme.type.body
+                color: Theme.text
+                renderType: Theme.textRenderType
+            }
+            Text {
+                width: parent.width
+                text: campo.detail
+                font: Theme.type.caption
+                color: Theme.textMuted
+                renderType: Theme.textRenderType
+                wrapMode: Text.WordWrap
+            }
+        }
+        Item {
+            id: box
+
+            x: campo.labelW
+            width: parent.width - x
+            height: campo.controlHeight
+            anchors.verticalCenter: parent.verticalCenter
         }
     }
 
     // Un slider de 0 a 100 con su número a la derecha. Mientras se arrastra
     // muestra el borrador; guarda al soltar (o de una, con el teclado).
-    component Medida: Row {
+    component Medida: Item {
         id: med
 
         property int current
@@ -150,11 +276,15 @@ Tarjeta {
             }
         }
 
-        spacing: Theme.space.md
+        width: parent.width
+        height: Theme.hitTarget
 
         Slider {
             id: slider
 
+            anchors.left: parent.left
+            anchors.right: number.left
+            anchors.rightMargin: Theme.space.md
             anchors.verticalCenter: parent.verticalCenter
             objectName: med.objectName
             from: 0
@@ -172,8 +302,11 @@ Tarjeta {
             onPressedChanged: med.flush()
         }
         Text {
+            id: number
+
+            anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: Theme.space.xxl
+            width: Theme.space.xxl + Theme.space.xs
             horizontalAlignment: Text.AlignRight
             text: `${Math.round(slider.shownValue)} %`
             font: Theme.type.label
@@ -182,11 +315,13 @@ Tarjeta {
         }
     }
 
-    // Una muestra de color redonda, con un anillo si es la elegida.
+    // Una muestra de color redonda, con un anillo si es la elegida. La que
+    // sigue al acento del shell lleva una chispa.
     component Muestra: Pressable {
         id: sw
 
         property color tone
+        property bool follows: false
         property bool selected: false
 
         width: Theme.hitTarget
@@ -206,6 +341,14 @@ Tarjeta {
             height: width
             radius: width / 2
             color: sw.tone
+
+            Simbolo {
+                anchors.centerIn: parent
+                visible: sw.follows
+                name: "auto_awesome"
+                size: Theme.space.md + Theme.space.xs
+                color: Theme.accentText
+            }
         }
         Rectangle {
             anchors.fill: parent

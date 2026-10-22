@@ -16,3 +16,5 @@ SeccionComportamiento 1.0 SeccionComportamiento.qml
 RuedaColor 1.0 RuedaColor.qml
 Opciones 1.0 Opciones.qml
 TarjetaCursor 1.0 TarjetaCursor.qml
+VistaCursor 1.0 VistaCursor.qml
+BaldosaModo 1.0 BaldosaModo.qml
