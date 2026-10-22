@@ -23,8 +23,9 @@ Tarjeta {
             onda: "Dos anillos chicos desde el punto de entrada",
             apagado: "Sin efecto"
         })
-    // Desde dónde arrancan las opciones y las muestras: debajo del texto.
-    readonly property int indent: Theme.space.md + Theme.hitTarget + Theme.space.md
+    // Desde dónde arrancan las opciones y las muestras: bajo el ícono, no bajo
+    // el texto, que si no las muestras no entran en la tarjeta.
+    readonly property int indent: Theme.space.md
     // Las muestras: las de acento menos el neutro, que ya es "Blanco".
     readonly property var swatches: Theme.accentSwatches.slice(1)
 

@@ -50,6 +50,12 @@ Flickable {
         width: root.width
         spacing: Theme.space.xl
 
+        // Ferox 2026-10-21: el efecto del cursor al cruzar de monitor.
+        // Va primera: al final quedaba bajo el pliegue y no se veía.
+        TarjetaCursor {
+            width: column.width
+        }
+
         Repeater {
             model: root.groups
 
@@ -148,11 +154,6 @@ Flickable {
                     }
                 }
             }
-        }
-
-        // Ferox 2026-10-21: el efecto del cursor al cruzar de monitor.
-        TarjetaCursor {
-            width: column.width
         }
     }
 }
