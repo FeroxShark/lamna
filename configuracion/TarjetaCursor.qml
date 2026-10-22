@@ -82,7 +82,7 @@ Tarjeta {
 
                     objectName: `cursor.muestra.${index}`
                     tone: modelData
-                    selected: Qt.colorEqual(modelData, Services.Ajustes.cursorColor)
+                    selected: Services.Ajustes.cursorColor.startsWith("#") && Qt.colorEqual(modelData, Services.Ajustes.cursorColor)
                     onClicked: Services.Ajustes.setCursorColor(String(modelData))
                 }
             }
