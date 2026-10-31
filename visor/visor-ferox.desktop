@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Visor
+GenericName=Visor de fotos y videos
+Comment=Fotos y videos con el estilo del shell; abre toda la carpeta
+Exec=visor %f
+Icon=multimedia-photo-viewer
+Terminal=false
+StartupWMClass=visor-ferox
+Categories=Graphics;Viewer;AudioVideo;Player;
+Keywords=visor;foto;imagen;video;galería;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/avif;image/bmp;image/tiff;image/svg+xml;video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-m4v;video/x-msvideo;
