@@ -61,7 +61,7 @@ Item {
         height: root.barH
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - height - Theme.space.xl + Motion.offsetAt(vis.value)
-        material: Theme.material.thick
+        material: Theme.material.opaque
         radius: height / 2
         outline: Theme.outline
         sheen: Theme.sheen
@@ -217,7 +217,7 @@ Item {
         height: Theme.hitTarget + Theme.space.sm
         x: Theme.space.xl
         y: Theme.space.xl - Motion.offsetAt(vis.value)
-        material: Theme.material.thick
+        material: Theme.material.opaque
         radius: height / 2
         outline: Theme.outline
         sheen: Theme.sheen

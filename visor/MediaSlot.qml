@@ -15,7 +15,9 @@ Item {
     property bool wanted: false
     property bool shown: false
 
-    readonly property string kind: Visor.kindOf(path)
+    // Se fija a mano en onPathChanged, antes que `source`: un binding podría
+    // actualizarse después del handler y cargar el tipo anterior.
+    property string kind: ""
     // La URL que se carga: la del archivo, o la del PNG convertido.
     property url source: ""
     readonly property var viewer: loader.item
@@ -28,13 +30,14 @@ Item {
     visible: opacity > 0
 
     onPathChanged: {
+        kind = Visor.kindOf(path);
         source = "";
         _convertFailed = false;
         if (path === "")
             return;
         if (kind === "convert") {
             convert.running = false;
-            convert.command = ["python3", Quickshell.shellPath("visor-convertir"), path];
+            convert.command = [Quickshell.shellPath("visor-convertir"), path];
             convert.running = true;
         } else {
             source = Visor.fileUrl(path);

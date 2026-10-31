@@ -23,8 +23,19 @@ Singleton {
     property var files: start === "" ? [] : [start]
     property int index: 0
     readonly property int total: files.length
-    readonly property string path: index >= 0 && index < files.length ? files[index] : ""
+    // El archivo que se ve. No es un binding de `files` e `index`: al llegar
+    // la lista, los dos cambian uno detrás del otro y el archivo de en medio
+    // se vería un instante.
+    property string path: start
+    property bool _batch: false
     readonly property string name: baseName(path)
+    onIndexChanged: _sync()
+    onFilesChanged: _sync()
+    function _sync() {
+        if (_batch)
+            return;
+        path = index >= 0 && index < files.length ? files[index] : "";
+    }
     readonly property bool isVideo: kindOf(path) === "video"
 
     // Volumen (0 a 1) y silencio, guardados en ~/.config/visor/volumen.
@@ -88,8 +99,11 @@ Singleton {
                 // que llega puede pasar por un enlace simbólico).
                 const want = root.baseName(root.start);
                 const at = lines.findIndex(l => root.baseName(l) === want);
+                root._batch = true;
                 root.files = lines;
                 root.index = Math.max(0, at);
+                root._batch = false;
+                root._sync();
             }
         }
         onExited: code => {
@@ -103,6 +117,7 @@ Singleton {
         id: volFile
 
         path: root.home + "/.config/visor/volumen"
+        printErrors: false
         onLoaded: {
             const parts = text().trim().split(/\s+/);
             const v = parseFloat(parts[0]);

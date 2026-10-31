@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Io
 import qs.motion
 import qs.theme
 import qs.ui
@@ -70,6 +71,44 @@ FocusScope {
 
     WheelNotches {
         id: notches
+    }
+
+    // Los mismos gestos por IPC (`qs -p visor/ --pid PID ipc call visor ...`):
+    // sirven para probar sin teclado ni mouse reales.
+    IpcHandler {
+        target: "visor"
+
+        function siguiente(): void {
+            root.go(1);
+        }
+        function anterior(): void {
+            root.go(-1);
+        }
+        function play(): void {
+            if (root.onVideo)
+                root.viewer.togglePlay();
+            root.poke();
+        }
+        function buscar(ms: int): void {
+            if (root.onVideo)
+                root.viewer.seekBy(ms);
+            root.poke();
+        }
+        function pantalla(): void {
+            root.toggleFullscreen();
+        }
+        function controles(): void {
+            root.poke();
+        }
+        function zoom(factor: real): void {
+            if (root.onPhoto)
+                root.viewer.zoomCenter(factor);
+        }
+        function estado(): string {
+            const v = root.onVideo ? ` pos=${root.viewer.position} dur=${root.viewer.duration} reproduciendo=${root.viewer.playing}` : "";
+            const z = root.onPhoto ? ` zoom=${root.viewer.zoom.toFixed(2)}` : "";
+            return `${Visor.index + 1}/${Visor.total} ${Visor.name} pantalla=${root.fullscreen}${v}${z}`;
+        }
     }
 
     Rectangle {
