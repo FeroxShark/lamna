@@ -55,6 +55,9 @@ enlaces = [
   # La ventana Discos: el comando y su entrada en el lanzador (docs/discos.md).
   {ruta = "~/.local/bin/shell-discos", destino = "discos/shell-discos"},
   {ruta = "~/.local/share/applications/shell-discos.desktop", destino = "discos/shell-discos.desktop"},
+  # El visor de fotos y videos: el comando y su entrada (docs/visor.md).
+  {ruta = "~/.local/bin/visor", destino = "visor/visor"},
+  {ruta = "~/.local/share/applications/visor-ferox.desktop", destino = "visor/visor-ferox.desktop"},
 ]
 
 # El tema de SDDM instalado y elegido: lo arma sddm/instalar.sh, que imprime

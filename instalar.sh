@@ -18,6 +18,11 @@
 #     discos/shell-discos.desktop: el comando y la entrada "Discos" del
 #     lanzador (docs/discos.md).
 #
+#   - ~/.local/bin/visor -> visor/visor y
+#     ~/.local/share/applications/visor-ferox.desktop: el visor de fotos y
+#     videos (docs/visor.md). El predeterminado de cada tipo (xdg-mime) lo
+#     eligió Ferox en ~/.config/mimeapps.list; no se toca acá.
+#
 # Lo que NO hace, porque pide sudo o es de Ferox:
 #   - los paquetes (la lista está en proyecto.toml; avisa los que faltan);
 #   - el tema de SDDM: sddm/instalar.sh lo arma e imprime los comandos;
@@ -71,6 +76,8 @@ enlazar "$HOME/.config/systemd/user/shell.service" "$repo/systemd/shell.service"
 enlazar "$HOME/.config/MangoHud/MangoHud.conf" "$repo/gamer/MangoHud.conf"
 enlazar "$HOME/.local/bin/shell-discos" "$repo/discos/shell-discos"
 enlazar "$HOME/.local/share/applications/shell-discos.desktop" "$repo/discos/shell-discos.desktop"
+enlazar "$HOME/.local/bin/visor" "$repo/visor/visor"
+enlazar "$HOME/.local/share/applications/visor-ferox.desktop" "$repo/visor/visor-ferox.desktop"
 
 hacer systemctl --user daemon-reload
 if [[ "$(systemctl --user is-enabled shell.service 2>/dev/null)" == enabled ]]; then
