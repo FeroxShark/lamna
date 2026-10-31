@@ -1,0 +1,257 @@
+import QtQuick
+import qs.motion
+import qs.theme
+import qs.ui
+
+// Los controles flotantes: abajo una cápsula de vidrio con play, la barra de
+// tiempo, el volumen y el contador (en una foto, sólo el contador); arriba el
+// nombre del archivo. Aparecen con el mouse y se esconden solos.
+//
+// El tamaño de la cápsula se anima (resorte) pero su contenido tiene tamaño
+// fijo, centrado y recortado: nunca se relayoutea por frame.
+Item {
+    id: root
+
+    // El visor activo (Vid) o null en una foto.
+    property var video: null
+    property bool show: false
+    property bool fullscreen: false
+
+    readonly property bool hovered: barHover.hovered || chipHover.hovered
+    readonly property bool busy: timeSlider.pressed || volSlider.pressed
+
+    signal toggleFullscreen()
+
+    readonly property bool isVideo: video !== null
+    readonly property int barH: Theme.hitTarget + Theme.space.lg
+    readonly property real fullW: Math.min(width - Theme.space.xl * 2, Theme.space.xxl * 24)
+    readonly property real compactW: counterMetrics.width + Theme.space.xl * 2
+    readonly property real targetW: isVideo ? fullW : compactW
+
+    function fmt(ms: real): string {
+        const s = Math.max(0, Math.floor(ms / 1000));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const ss = s % 60;
+        const two = n => (n < 10 ? "0" : "") + n;
+        return h > 0 ? `${h}:${two(m)}:${two(ss)}` : `${m}:${two(ss)}`;
+    }
+
+    Spring {
+        id: vis
+        token: root.show ? Motion.smooth : Motion.smoothExit
+        to: root.show ? 1 : 0
+        fade: true
+    }
+    Spring {
+        id: width_
+        token: Motion.smooth
+        precision: 0.5
+        to: root.targetW
+    }
+
+    // --- Barra de abajo -------------------------------------------------
+
+    Surface {
+        id: bar
+
+        readonly property real grow: root.fullW > root.compactW ? Math.max(0, Math.min(1, (width_.value - root.compactW) / (root.fullW - root.compactW))) : 1
+
+        width: Math.round(width_.value)
+        height: root.barH
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height - height - Theme.space.xl + Motion.offsetAt(vis.value)
+        material: Theme.material.thick
+        radius: height / 2
+        outline: Theme.outline
+        sheen: Theme.sheen
+        opacity: vis.value
+        visible: opacity > 0
+        enabled: root.show
+
+        HoverHandler {
+            id: barHover
+        }
+
+        Item {
+            anchors.fill: parent
+            clip: true
+
+            Item {
+                width: root.targetW
+                height: parent.height
+                anchors.centerIn: parent
+
+                Row {
+                    id: vrow
+
+                    opacity: bar.grow * bar.grow
+                    visible: opacity > 0
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.space.md
+                    anchors.right: counter.left
+                    anchors.rightMargin: Theme.space.md
+                    height: parent.height
+                    spacing: Theme.space.sm
+
+                    readonly property real fixed: playBtn.width + timeNow.width + timeLen.width + muteBtn.width + volSlider.width + fsBtn.width + spacing * 7
+
+                    Pressable {
+                        id: playBtn
+
+                        width: Theme.hitTarget
+                        height: width
+                        anchors.verticalCenter: parent.verticalCenter
+                        radius: width / 2
+                        padding: 0
+                        onClicked: root.video?.togglePlay()
+                        Icono {
+                            anchors.centerIn: parent
+                            name: root.video?.playing ? "pause" : "play_arrow"
+                            size: Theme.space.xl
+                        }
+                    }
+                    Text {
+                        id: timeNow
+
+                        width: timeMetrics.width
+                        anchors.verticalCenter: parent.verticalCenter
+                        horizontalAlignment: Text.AlignRight
+                        text: root.fmt(root.video?.position ?? 0)
+                        font: Theme.type.label
+                        color: Theme.text
+                        renderType: Theme.textRenderType
+                    }
+                    Slider {
+                        id: timeSlider
+
+                        width: Math.max(Theme.space.xxl * 2, vrow.width - vrow.fixed)
+                        anchors.verticalCenter: parent.verticalCenter
+                        from: 0
+                        to: 1
+                        step: 0.0005
+                        decimals: 4
+                        value: (root.video?.duration ?? 0) > 0 ? root.video.position / root.video.duration : 0
+                        onMoved: v => root.video?.seekTo(v * root.video.duration)
+                    }
+                    Text {
+                        id: timeLen
+
+                        width: timeMetrics.width
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.fmt(root.video?.duration ?? 0)
+                        font: Theme.type.label
+                        color: Theme.textMuted
+                        renderType: Theme.textRenderType
+                    }
+                    Pressable {
+                        id: muteBtn
+
+                        width: Theme.hitTarget
+                        height: width
+                        anchors.verticalCenter: parent.verticalCenter
+                        radius: width / 2
+                        padding: 0
+                        onClicked: Visor.toggleMuted()
+                        Icono {
+                            anchors.centerIn: parent
+                            name: Visor.muted || Visor.volume === 0 ? "volume_off" : Visor.volume < 0.5 ? "volume_down" : "volume_up"
+                            size: Theme.space.xl - Theme.space.xs
+                            color: Visor.muted ? Theme.textDisabled : Theme.text
+                        }
+                    }
+                    Slider {
+                        id: volSlider
+
+                        width: Theme.space.xxl * 2 + Theme.space.lg
+                        anchors.verticalCenter: parent.verticalCenter
+                        opacity: Visor.muted ? Theme.mutedOpacity : 1
+                        from: 0
+                        to: 1
+                        step: 0.05
+                        decimals: 2
+                        value: Visor.muted ? 0 : Visor.volume
+                        onMoved: v => Visor.setVolume(v)
+                    }
+                    Pressable {
+                        id: fsBtn
+
+                        width: Theme.hitTarget
+                        height: width
+                        anchors.verticalCenter: parent.verticalCenter
+                        radius: width / 2
+                        padding: 0
+                        onClicked: root.toggleFullscreen()
+                        Icono {
+                            anchors.centerIn: parent
+                            name: root.fullscreen ? "fullscreen_exit" : "fullscreen"
+                            size: Theme.space.xl - Theme.space.xs
+                        }
+                    }
+                }
+
+                // El contador: ancho reservado para el mayor ("43 / 43").
+                Text {
+                    id: counter
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.space.xl
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: counterMetrics.width
+                    horizontalAlignment: Text.AlignRight
+                    text: `${Visor.index + 1} / ${Visor.total}`
+                    font: Theme.type.label
+                    color: Theme.textMuted
+                    renderType: Theme.textRenderType
+                }
+            }
+        }
+    }
+
+    // --- Nombre, arriba a la izquierda ------------------------------------
+
+    Surface {
+        id: chip
+
+        width: Math.min(nameText.implicitWidth + Theme.space.lg * 2, root.width - Theme.space.xl * 2)
+        height: Theme.hitTarget + Theme.space.sm
+        x: Theme.space.xl
+        y: Theme.space.xl - Motion.offsetAt(vis.value)
+        material: Theme.material.thick
+        radius: height / 2
+        outline: Theme.outline
+        sheen: Theme.sheen
+        opacity: vis.value
+        visible: opacity > 0
+
+        HoverHandler {
+            id: chipHover
+        }
+        Text {
+            id: nameText
+
+            anchors.fill: parent
+            anchors.leftMargin: Theme.space.lg
+            anchors.rightMargin: Theme.space.lg
+            verticalAlignment: Text.AlignVCenter
+            text: Visor.name
+            elide: Text.ElideMiddle
+            font: Theme.type.label
+            color: Theme.text
+            renderType: Theme.textRenderType
+        }
+    }
+
+    TextMetrics {
+        id: timeMetrics
+
+        font: Theme.type.label
+        text: "0:00:00"
+    }
+    TextMetrics {
+        id: counterMetrics
+
+        font: Theme.type.label
+        text: `${Visor.total} / ${Visor.total}`
+    }
+}

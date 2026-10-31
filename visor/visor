@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Visor de fotos y videos de Ferox (visor/, docs/visor.md).
+#
+#   visor ARCHIVO            abre el archivo y carga toda su carpeta
+#   visor CARPETA            abre la carpeta, desde el más nuevo
+#   visor --listar ARCHIVO   imprime la lista en el orden del visor (sin ventana)
+#
+# Es una ventana aparte del shell: cada llamada abre la suya.
+# instalar.sh lo enlaza en ~/.local/bin.
+set -euo pipefail
+
+dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+
+if [[ "${1:-}" == "--listar" ]]; then
+    shift
+    exec python3 "$dir/visor-listar" "${1:?falta el archivo}"
+fi
+
+arg="${1:-$PWD}"
+# gio/xdg-open pueden pasar un file:// en vez de una ruta.
+if [[ "$arg" == file://* ]]; then
+    arg="$(python3 -c 'import sys, urllib.parse as u; print(u.unquote(u.urlparse(sys.argv[1]).path))' "$arg")"
+fi
+[[ -e "$arg" ]] || { echo "visor: no existe: $arg" >&2; exit 1; }
+
+export VISOR_ARCHIVO="$(readlink -f "$arg")"
+# Decodificación por hardware de QtMultimedia (ffmpeg) en la NVIDIA.
+export QT_FFMPEG_DECODING_HW_DEVICE_TYPES="${QT_FFMPEG_DECODING_HW_DEVICE_TYPES:-cuda}"
+export QSG_RENDER_LOOP="${QSG_RENDER_LOOP:-threaded}"
+
+exec qs -p "$dir"

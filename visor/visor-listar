@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Lista los archivos visibles (fotos y videos) de la carpeta de un archivo,
+en el orden de Dolphin: último modificado primero (mtime descendente) y, si
+empatan, por nombre sin distinguir mayúsculas ni números ("2" antes de "10").
+
+    visor-listar ARCHIVO|CARPETA     una ruta absoluta por línea
+
+Es la única fuente del orden: el visor (QML) y `visor --listar` lo llaman.
+"""
+import os
+import re
+import sys
+
+FOTOS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".bmp", ".svg", ".tif", ".tiff"}
+VIDEOS = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi"}
+
+
+def natural(nombre: str):
+    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", nombre.casefold())]
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(__doc__, file=sys.stderr)
+        return 2
+    ruta = os.path.realpath(sys.argv[1])
+    carpeta = ruta if os.path.isdir(ruta) else os.path.dirname(ruta)
+    items = []
+    with os.scandir(carpeta) as it:
+        for e in it:
+            if e.name.startswith(".") or not e.is_file():
+                continue
+            if os.path.splitext(e.name)[1].lower() not in FOTOS | VIDEOS:
+                continue
+            items.append((-e.stat().st_mtime_ns, natural(e.name), e.path))
+    items.sort(key=lambda t: (t[0], t[1]))
+    for _, _, path in items:
+        print(path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

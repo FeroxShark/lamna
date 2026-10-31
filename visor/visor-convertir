@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Convierte una imagen que Qt no lee (avif) a PNG en ~/.cache/visor y escribe
+# la ruta del PNG. Si ya estaba convertido, no hace nada. Lo llama el visor.
+#
+#   visor-convertir ARCHIVO
+set -euo pipefail
+
+src="$(readlink -f "$1")"
+dir="${XDG_CACHE_HOME:-$HOME/.cache}/visor"
+mkdir -p "$dir"
+key="$(printf '%s %s' "$src" "$(stat -c %Y "$src")" | md5sum | cut -d' ' -f1)"
+out="$dir/$key.png"
+
+if [[ ! -s "$out" ]]; then
+    tmp="$out.$$.tmp.png"
+    # Primer cuadro, con la orientación de la cámara aplicada.
+    magick "${src}[0]" -auto-orient "$tmp"
+    mv "$tmp" "$out"
+fi
+printf '%s\n' "$out"

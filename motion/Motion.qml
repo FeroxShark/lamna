@@ -160,6 +160,9 @@ Singleton {
     // vista después del último cambio: cada cambio lo vuelve a contar desde
     // cero. Espera, no movimiento: no sigue a speedScale.
     readonly property int osdHoldMs: 1500
+    // Lo que los controles flotantes del visor (visor/) quedan a la vista
+    // después del último movimiento del mouse. Espera: no sigue a speedScale.
+    readonly property int visorHoldMs: 2200
     // Lo que la pastilla replegada sale a la vista al cambiar de workspace
     // o al recibir el foco del monitor (el vistazo, maquetas/MaquetaA),
     // después del último cambio: mostrar dónde está y volver a la rayita.
