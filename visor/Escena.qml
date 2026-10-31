@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import qs.motion
 import qs.theme
@@ -21,10 +22,30 @@ FocusScope {
     readonly property bool onVideo: wantedSlot.isVideo && viewer !== null
     readonly property bool onPhoto: !wantedSlot.isVideo && viewer !== null && viewer.zoomAt !== undefined
 
+    // El indicador de volumen a la vista (rueda, ↑/↓, M en un video).
+    property bool osd: false
     // Controles a la vista.
     property bool hot: true
     readonly property bool cursorHidden: !hot && !controls.hovered
 
+    // Cambia el volumen en `delta` y muestra el indicador.
+    function nudgeVolume(delta: real) {
+        Visor.setVolume(Math.round((Visor.volume + delta) * 100) / 100);
+        showOsd();
+    }
+    function showOsd() {
+        osd = true;
+        osdTimer.restart();
+    }
+    // Para los videos y termina el proceso: sin esto el audio sigue sonando.
+    function salir() {
+        slotA.viewer?.shutdown?.();
+        slotB.viewer?.shutdown?.();
+        // Red de seguridad: si el cierre normal cuelga (hilos de ffmpeg), se
+        // mata este mismo proceso, por su pid, a los 1,5 s.
+        Quickshell.execDetached(["sh", "-c", "sleep 1.5; kill -KILL \"$1\" 2>/dev/null", "sh", String(Quickshell.processId)]);
+        Qt.quit();
+    }
     function poke() {
         hot = true;
         hideTimer.restart();
@@ -55,6 +76,17 @@ FocusScope {
     Component.onCompleted: {
         show(Visor.path);
         hideTimer.start();
+        forceActiveFocus();
+    }
+    // El teclado siempre en la escena: al abrir, al recibir el foco la ventana
+    // y después de usar un control con el mouse, sin hacer click antes.
+    Window.onActiveChanged: {
+        if (Window.active)
+            forceActiveFocus();
+    }
+    onActiveFocusChanged: {
+        if (!activeFocus && Window.active)
+            forceActiveFocus();
     }
 
     Timer {
@@ -67,6 +99,13 @@ FocusScope {
             else
                 root.hot = false;
         }
+    }
+
+    Timer {
+        id: osdTimer
+
+        interval: Motion.osdHoldMs
+        onTriggered: root.osd = false
     }
 
     WheelNotches {
@@ -100,6 +139,16 @@ FocusScope {
         function controles(): void {
             root.poke();
         }
+        function rueda(muescas: int): void {
+            // Lo mismo que la rueda del mouse (arriba = positivo).
+            if (root.onVideo)
+                root.nudgeVolume(muescas * 0.05);
+            else
+                root.go(-muescas);
+        }
+        function cerrar(): void {
+            root.closeRequested();
+        }
         function zoom(factor: real): void {
             if (root.onPhoto)
                 root.viewer.zoomCenter(factor);
@@ -107,7 +156,8 @@ FocusScope {
         function estado(): string {
             const v = root.onVideo ? ` pos=${root.viewer.position} dur=${root.viewer.duration} reproduciendo=${root.viewer.playing}` : "";
             const z = root.onPhoto ? ` zoom=${root.viewer.zoom.toFixed(2)}` : "";
-            return `${Visor.index + 1}/${Visor.total} ${Visor.name} pantalla=${root.fullscreen}${v}${z}`;
+            const f = ` foco=${root.activeFocus} focoPedido=${root.focus} ventanaActiva=${root.Window.active} vol=${Visor.volume.toFixed(2)}`;
+            return `${Visor.index + 1}/${Visor.total} ${Visor.name} pantalla=${root.fullscreen}${f}${v}${z}`;
         }
     }
 
@@ -179,7 +229,13 @@ FocusScope {
         acceptedModifiers: Qt.NoModifier
         onWheel: event => {
             const n = notches.feed(event.angleDelta.y);
-            if (n !== 0)
+            if (n === 0)
+                return;
+            // En un video la rueda es el volumen (5 % por muesca); en una
+            // foto, archivo anterior/siguiente.
+            if (root.onVideo)
+                root.nudgeVolume(n * 0.05);
+            else
                 root.go(-n);
         }
     }
@@ -190,6 +246,10 @@ FocusScope {
             if (root.onPhoto)
                 root.viewer.zoomAt(Math.exp(event.angleDelta.y * 0.0015), point.position.x, point.position.y);
         }
+    }
+
+    AvisoVolumen {
+        show: root.osd
     }
 
     Controles {
@@ -252,16 +312,14 @@ FocusScope {
             root.poke();
             break;
         case Qt.Key_Up:
-            Visor.setVolume(Visor.volume + 0.05);
-            root.poke();
+            root.nudgeVolume(0.05);
             break;
         case Qt.Key_Down:
-            Visor.setVolume(Visor.volume - 0.05);
-            root.poke();
+            root.nudgeVolume(-0.05);
             break;
         case Qt.Key_M:
             Visor.toggleMuted();
-            root.poke();
+            root.showOsd();
             break;
         case Qt.Key_Plus:
         case Qt.Key_Equal:

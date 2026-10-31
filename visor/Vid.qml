@@ -31,6 +31,12 @@ Item {
         seekTo(player.position + ms);
     }
 
+    // Corta el decodificador y el audio ya (al cerrar la ventana).
+    function shutdown() {
+        player.stop();
+        player.source = "";
+    }
+
     onActiveChanged: {
         if (!active)
             player.pause();
