@@ -260,6 +260,8 @@ FocusScope {
         show: root.hot
         fullscreen: root.fullscreen
         onToggleFullscreen: root.toggleFullscreen()
+        onPrevious: root.go(-1)
+        onNext: root.go(1)
     }
 
     focus: true

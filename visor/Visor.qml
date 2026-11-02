@@ -66,10 +66,11 @@ Singleton {
         return "file://" + p.split("/").map(encodeURIComponent).join("/");
     }
 
-    // Anterior/siguiente: se queda en la punta, no da la vuelta.
+    // Anterior/siguiente: circular, al pasar la última vuelve a la primera
+    // (y al revés). Inicio/Fin usan goTo, que sí se queda en la punta.
     function go(delta: int) {
         if (total > 0)
-            index = Math.max(0, Math.min(total - 1, index + delta));
+            index = ((index + delta) % total + total) % total;
     }
     function goTo(i: int) {
         if (total > 0)

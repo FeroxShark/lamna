@@ -17,12 +17,17 @@ Item {
     property bool show: false
     property bool fullscreen: false
 
-    readonly property bool hovered: barHover.hovered || chipHover.hovered
+    readonly property bool hovered: barHover.hovered || chipHover.hovered || prevHover.hovered || nextHover.hovered
     readonly property bool busy: timeSlider.pressed || volSlider.pressed
 
     signal toggleFullscreen()
+    signal previous()
+    signal next()
 
     readonly property bool isVideo: video !== null
+    // Flechas anterior/siguiente a los costados: sólo con más de un archivo.
+    readonly property bool arrows: Visor.total > 1
+    readonly property int arrowSize: Theme.hitTarget + Theme.space.sm
     readonly property int barH: Theme.hitTarget + Theme.space.lg
     readonly property real fullW: Math.min(width - Theme.space.xl * 2, Theme.space.xxl * 24)
     readonly property real compactW: counterMetrics.width + Theme.space.xl * 2
@@ -204,6 +209,72 @@ Item {
                     color: Theme.textMuted
                     renderType: Theme.textRenderType
                 }
+            }
+        }
+    }
+
+    // --- Flechas, a los costados -------------------------------------------
+    // Nacen del borde al que apuntan (el mismo offset que la barra y el
+    // nombre) y vuelven a él. El vidrio es el del nombre; el hover y el
+    // press los pone Pressable.
+
+    Surface {
+        id: prevArrow
+
+        width: root.arrowSize
+        height: width
+        x: Theme.space.xl - Motion.offsetAt(vis.value)
+        y: Math.round((root.height - height) / 2)
+        material: Theme.material.opaque
+        radius: height / 2
+        outline: Theme.outline
+        sheen: Theme.sheen
+        opacity: root.arrows ? vis.value : 0
+        visible: opacity > 0
+        enabled: root.show && root.arrows
+
+        HoverHandler {
+            id: prevHover
+        }
+        Pressable {
+            anchors.fill: parent
+            radius: height / 2
+            padding: 0
+            onClicked: root.previous()
+            Icono {
+                anchors.centerIn: parent
+                name: "chevron_left"
+                size: Theme.space.xl
+            }
+        }
+    }
+    Surface {
+        id: nextArrow
+
+        width: root.arrowSize
+        height: width
+        x: root.width - width - Theme.space.xl + Motion.offsetAt(vis.value)
+        y: Math.round((root.height - height) / 2)
+        material: Theme.material.opaque
+        radius: height / 2
+        outline: Theme.outline
+        sheen: Theme.sheen
+        opacity: root.arrows ? vis.value : 0
+        visible: opacity > 0
+        enabled: root.show && root.arrows
+
+        HoverHandler {
+            id: nextHover
+        }
+        Pressable {
+            anchors.fill: parent
+            radius: height / 2
+            padding: 0
+            onClicked: root.next()
+            Icono {
+                anchors.centerIn: parent
+                name: "chevron_right"
+                size: Theme.space.xl
             }
         }
     }
