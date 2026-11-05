@@ -140,11 +140,12 @@ FocusScope {
             root.poke();
         }
         function rueda(muescas: int): void {
-            // Lo mismo que la rueda del mouse (arriba = positivo).
+            // Lo mismo que la rueda del mouse (arriba = positivo): volumen en
+            // un video, zoom al centro en una foto (120 de delta por muesca).
             if (root.onVideo)
                 root.nudgeVolume(muescas * 0.05);
-            else
-                root.go(-muescas);
+            else if (root.onPhoto)
+                root.viewer.zoomCenter(Math.exp(muescas * 120 * 0.0015));
         }
         function cerrar(): void {
             root.closeRequested();
@@ -222,29 +223,19 @@ FocusScope {
             lastY = mouse.y;
         }
         onDoubleClicked: root.toggleFullscreen()
-    }
-
-    // Rueda: archivo anterior/siguiente (muescas, no eventos). Con Ctrl, zoom.
-    WheelHandler {
-        acceptedModifiers: Qt.NoModifier
-        onWheel: event => {
-            const n = notches.feed(event.angleDelta.y);
-            if (n === 0)
-                return;
-            // En un video la rueda es el volumen (5 % por muesca); en una
-            // foto, archivo anterior/siguiente.
-            if (root.onVideo)
-                root.nudgeVolume(n * 0.05);
-            else
-                root.go(-n);
-        }
-    }
-    WheelHandler {
-        acceptedModifiers: Qt.ControlModifier
-        onWheel: event => {
+        // Rueda: en una foto, zoom con el cursor fijo (acumula el delta,
+        // continuo, con o sin Ctrl); en un video, volumen (muescas, no
+        // eventos). Va acá y no en un WheelHandler: con la rueda real el
+        // MouseArea se queda con el evento y el handler nunca lo ve.
+        onWheel: wheel => {
             root.poke();
-            if (root.onPhoto)
-                root.viewer.zoomAt(Math.exp(event.angleDelta.y * 0.0015), point.position.x, point.position.y);
+            if (root.onPhoto) {
+                root.viewer.zoomAt(Math.exp(wheel.angleDelta.y * 0.0015), wheel.x, wheel.y);
+                return;
+            }
+            const n = notches.feed(wheel.angleDelta.y);
+            if (n !== 0 && root.onVideo && !(wheel.modifiers & Qt.ControlModifier))
+                root.nudgeVolume(n * 0.05);
         }
     }
 
