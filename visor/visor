@@ -26,6 +26,10 @@ fi
 export VISOR_ARCHIVO="$(readlink -f "$arg")"
 # Decodificación por hardware de QtMultimedia (ffmpeg) en la NVIDIA.
 export QT_FFMPEG_DECODING_HW_DEVICE_TYPES="${QT_FFMPEG_DECODING_HW_DEVICE_TYPES:-cuda}"
+# Audio por el backend pulse: el de pipewire de Qt abre el stream con
+# node.dont-reconnect=true y `pactl move-sink-input` lo rechaza, así que no se
+# podía cambiar de salida con el video abierto (docs/visor.md).
+export QT_AUDIO_BACKEND="${QT_AUDIO_BACKEND:-pulseaudio}"
 export QSG_RENDER_LOOP="${QSG_RENDER_LOOP:-threaded}"
 
 exec qs -p "$dir"

@@ -56,9 +56,15 @@ Item {
         }
         onErrorOccurred: (error, errorString) => console.warn("visor: video:", errorString)
     }
+    MediaDevices {
+        id: dispositivos
+    }
     AudioOutput {
         id: audio
 
+        // Sin esto Qt se queda con la salida que era la general al abrir, y al
+        // recrear el stream (reanudar tras una pausa) volvería a esa.
+        device: dispositivos.defaultAudioOutput
         volume: Visor.muted ? 0 : Visor.volume * Visor.volume * Visor.volume
     }
     VideoOutput {
