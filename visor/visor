@@ -31,5 +31,11 @@ export QT_FFMPEG_DECODING_HW_DEVICE_TYPES="${QT_FFMPEG_DECODING_HW_DEVICE_TYPES:
 # podía cambiar de salida con el video abierto (docs/visor.md).
 export QT_AUDIO_BACKEND="${QT_AUDIO_BACKEND:-pulseaudio}"
 export QSG_RENDER_LOOP="${QSG_RENDER_LOOP:-threaded}"
+# Tema de íconos para las apps de "Abrir con…": el que eligió Ferox para GTK,
+# como el shell (run.sh). Sin esto Qt no tiene tema y no encuentra ninguno.
+if [[ -z "${QS_ICON_THEME:-}" ]]; then
+    QS_ICON_THEME="$(sed -n 's/^gtk-icon-theme-name *= *//p' "${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/settings.ini" 2>/dev/null | head -n 1 || true)"
+fi
+[[ -n "$QS_ICON_THEME" ]] && export QS_ICON_THEME
 
 exec qs -p "$dir"

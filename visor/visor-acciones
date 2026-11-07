@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Las acciones del menú de click derecho del visor (docs/visor.md, "Menú").
+Las llama MenuVisor en un Process async: nunca el hilo de UI.
+
+  visor-acciones copiar-imagen ARCHIVO    la foto al portapapeles (image/png)
+  visor-acciones copiar-archivo ARCHIVO   el archivo (text/uri-list: se pega en Dolphin)
+  visor-acciones copiar-ruta ARCHIVO      la ruta como texto
+  visor-acciones carpeta ARCHIVO          abre el gestor de archivos con el archivo elegido
+  visor-acciones apps ARCHIVO             una línea por app que lo abre: ID<TAB>Nombre<TAB>ruta del ícono
+  visor-acciones abrir ID ARCHIVO         lo abre con esa app (ID = el .desktop)
+  visor-acciones papelera ARCHIVO         lo manda a la papelera (gio trash)
+
+Sale con 0 si anduvo; si no, escribe el motivo en stderr.
+"""
+import configparser
+import mimetypes
+import os
+import subprocess
+import sys
+import urllib.parse
+
+
+def uri(path):
+    return "file://" + urllib.parse.quote(path)
+
+
+def mime_of(path):
+    out = subprocess.run(["file", "--mime-type", "-b", "-L", path], capture_output=True, text=True)
+    m = out.stdout.strip()
+    if not m or m == "application/octet-stream":
+        m = mimetypes.guess_type(path)[0] or "application/octet-stream"
+    return m
+
+
+def wl_copy(data, mime):
+    # wl-copy se queda sirviendo el portapapeles en segundo plano y vuelve.
+    subprocess.run(["wl-copy", "--type", mime], input=data, check=True)
+
+
+def copiar_imagen(path):
+    if mime_of(path) == "image/png":
+        with open(path, "rb") as f:
+            data = f.read()
+    else:
+        # PNG es lo que pegan todas las apps (Discord, Telegram, GIMP...).
+        data = subprocess.run(["magick", f"{path}[0]", "-auto-orient", "png:-"], capture_output=True, check=True).stdout
+    wl_copy(data, "image/png")
+
+
+def data_dirs():
+    home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    rest = (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    return [home] + [d for d in rest if d]
+
+
+def desktop_path(app_id):
+    for d in data_dirs():
+        p = os.path.join(d, "applications", app_id)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def read_desktop(path):
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str
+    try:
+        cp.read(path, encoding="utf-8")
+        return cp["Desktop Entry"]
+    except (configparser.Error, KeyError, UnicodeDecodeError):
+        return None
+
+
+def icon_file(name):
+    """La ruta de un ícono de app (lo busca en disco: el visor no carga tema)."""
+    if not name:
+        return ""
+    if os.path.isabs(name):
+        return name if os.path.isfile(name) else ""
+    theme = os.environ.get("QS_ICON_THEME", "")
+    bases = [os.path.join(d, "icons") for d in data_dirs()] + [os.path.expanduser("~/.icons")]
+    sizes = ["scalable", "48x48", "64x64", "128x128", "256x256", "32x32", "512x512"]
+    for t in [x for x in (theme, "hicolor") if x]:
+        for b in bases:
+            for sz in sizes:
+                for ext in ("svg", "png"):
+                    f = os.path.join(b, t, sz, "apps", f"{name}.{ext}")
+                    if os.path.isfile(f):
+                        return f
+    for ext in ("svg", "png", "xpm"):
+        f = f"/usr/share/pixmaps/{name}.{ext}"
+        if os.path.isfile(f):
+            return f
+    return ""
+
+
+def apps(path):
+    mime = mime_of(path)
+    out = subprocess.run(["gio", "mime", mime], capture_output=True, text=True).stdout
+    ids = []
+    for line in out.splitlines():
+        line = line.strip()
+        if line.endswith(".desktop") and line not in ids:
+            ids.append(line)
+    rows = []
+    for app_id in ids:
+        if app_id == "visor-ferox.desktop":
+            continue
+        p = desktop_path(app_id)
+        e = read_desktop(p) if p else None
+        if e is None or e.get("NoDisplay", "false") == "true" or e.get("Hidden", "false") == "true":
+            continue
+        name = e.get("Name[es]") or e.get("Name") or app_id
+        rows.append((app_id, name, icon_file(e.get("Icon", ""))))
+    rows.sort(key=lambda r: r[1].lower())
+    for r in rows:
+        print("\t".join(x.replace("\t", " ") for x in r))
+
+
+def abrir(app_id, path):
+    p = desktop_path(app_id)
+    if not p:
+        sys.exit(f"no existe {app_id}")
+    subprocess.Popen(["gio", "launch", p, path], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def carpeta(path):
+    r = subprocess.run(["dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.FileManager1",
+                        "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems",
+                        f"array:string:{uri(path)}", "string:"], capture_output=True)
+    if r.returncode != 0:
+        subprocess.Popen(["dolphin", "--select", path], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    cmd, args = sys.argv[1], sys.argv[2:]
+    path = os.path.realpath(args[-1])
+    if not os.path.exists(path):
+        sys.exit(f"no existe: {path}")
+    if cmd == "copiar-imagen":
+        copiar_imagen(path)
+    elif cmd == "copiar-archivo":
+        wl_copy((uri(path) + "\r\n").encode(), "text/uri-list")
+    elif cmd == "copiar-ruta":
+        wl_copy(path.encode(), "text/plain;charset=utf-8")
+    elif cmd == "carpeta":
+        carpeta(path)
+    elif cmd == "apps":
+        apps(path)
+    elif cmd == "abrir" and len(args) == 2:
+        abrir(args[0], path)
+    elif cmd == "papelera":
+        subprocess.run(["gio", "trash", path], check=True)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"falló {e.cmd[0]}")

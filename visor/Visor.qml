@@ -88,6 +88,82 @@ Singleton {
         _save.restart();
     }
 
+    // --- Acciones del menú de click derecho (visor-acciones, async) -------
+
+    // Las apps que abren el archivo del menú: [{ id, name, icon }].
+    property var apps: []
+    property string appsFor: ""
+    readonly property bool appsLoading: _apps.running
+    // Lo último que pasó (para el aviso y el IPC): `ok` y el texto.
+    signal acted(string accion, bool ok, string detalle)
+
+    function accion(nombre: string, p: string, extra: string) {
+        if (p === "")
+            return;
+        const cmd = [Quickshell.shellPath("visor-acciones"), nombre];
+        if (extra !== "")
+            cmd.push(extra);
+        cmd.push(p);
+        _accionC.createObject(root, { nombre: nombre, archivo: p, command: cmd, running: true });
+    }
+    function cargarApps(p: string) {
+        if (p === appsFor)
+            return;
+        appsFor = p;
+        apps = [];
+        _apps.running = false;
+        _apps.command = [Quickshell.shellPath("visor-acciones"), "apps", p];
+        _apps.running = true;
+    }
+    // Saca de la lista un archivo que ya no está (la papelera) y muestra el
+    // que quedó en su lugar.
+    function quitar(p: string) {
+        const at = files.indexOf(p);
+        if (at < 0)
+            return;
+        const next = files.slice();
+        next.splice(at, 1);
+        _batch = true;
+        files = next;
+        index = Math.min(index > at ? index - 1 : index, Math.max(0, next.length - 1));
+        _batch = false;
+        _sync();
+    }
+
+    Component {
+        id: _accionC
+
+        Process {
+            property string nombre
+            property string archivo
+
+            stderr: StdioCollector {
+                id: _err
+            }
+            onExited: code => {
+                const ok = code === 0;
+                if (ok && nombre === "papelera")
+                    root.quitar(archivo);
+                if (!ok)
+                    console.warn("visor-acciones", nombre, "falló:", _err.text.trim());
+                root.acted(nombre, ok, ok ? "" : _err.text.trim());
+                destroy();
+            }
+        }
+    }
+    Process {
+        id: _apps
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.apps = text.split("\n").filter(l => l !== "").map(l => {
+                    const c = l.split("\t");
+                    return { id: c[0], name: c[1] ?? c[0], icon: c[2] ?? "" };
+                });
+            }
+        }
+    }
+
     Process {
         running: root.start !== ""
         command: ["python3", Quickshell.shellPath("visor-listar"), root.start]

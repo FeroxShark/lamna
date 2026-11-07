@@ -26,7 +26,7 @@ FocusScope {
     property bool osd: false
     // Controles a la vista.
     property bool hot: true
-    readonly property bool cursorHidden: !hot && !controls.hovered
+    readonly property bool cursorHidden: !hot && !controls.hovered && !menu.open
 
     // Cambia el volumen en `delta` y muestra el indicador.
     function nudgeVolume(delta: real) {
@@ -46,6 +46,17 @@ FocusScope {
         Quickshell.execDetached(["sh", "-c", "sleep 1.5; kill -KILL \"$1\" 2>/dev/null", "sh", String(Quickshell.processId)]);
         Qt.quit();
     }
+    // Un aviso corto arriba al centro (copiado, error de una acción).
+    function avisar(texto: string, icono: string, malo: bool) {
+        aviso.text = texto;
+        aviso.icon = icono;
+        aviso.bad = malo;
+        aviso.show = true;
+        avisoTimer.restart();
+    }
+    function onAccion(accion: string, extra: string) {
+        Visor.accion(accion, wantedSlot.path, extra);
+    }
     function poke() {
         hot = true;
         hideTimer.restart();
@@ -61,6 +72,15 @@ FocusScope {
         next.path = p;
         wantedIdx = 1 - wantedIdx;
     }
+    function openMenu(x: real, y: real) {
+        if (wantedSlot.path === "")
+            return;
+        menu.show(x, y, wantedSlot.path, wantedSlot.isVideo);
+        poke();
+    }
+    // Arrastrar hacia afuera saca una copia (sin zoom; con zoom arrastrar
+    // mueve la foto). Lo arrastrado es el archivo (text/uri-list).
+    readonly property bool canDragOut: wantedSlot.path !== "" && (onVideo || (onPhoto && viewer.zoom <= 1))
     function go(delta: int) {
         Visor.go(delta);
         poke();
@@ -94,7 +114,7 @@ FocusScope {
 
         interval: Motion.visorHoldMs
         onTriggered: {
-            if (controls.hovered || controls.busy || drag.pressed)
+            if (controls.hovered || controls.busy || drag.pressed || menu.open)
                 restart();
             else
                 root.hot = false;
@@ -106,6 +126,34 @@ FocusScope {
 
         interval: Motion.osdHoldMs
         onTriggered: root.osd = false
+    }
+
+    Timer {
+        id: avisoTimer
+
+        interval: Motion.osdHoldMs
+        onTriggered: aviso.show = false
+    }
+
+    Connections {
+        target: Visor
+
+        function onActed(accion: string, ok: bool, detalle: string) {
+            if (!ok) {
+                root.avisar(detalle !== "" ? `No se pudo: ${detalle}` : "No se pudo", "error", true);
+                return;
+            }
+            const textos = {
+                "copiar-imagen": "Imagen copiada",
+                "copiar-archivo": "Archivo copiado",
+                "copiar-ruta": "Ruta copiada",
+                "papelera": "En la papelera"
+            };
+            if (textos[accion])
+                root.avisar(textos[accion], accion === "papelera" ? "delete" : "check", false);
+            if (accion === "papelera" && Visor.total === 0)
+                root.closeRequested();
+        }
     }
 
     WheelNotches {
@@ -153,6 +201,14 @@ FocusScope {
         function zoom(factor: real): void {
             if (root.onPhoto)
                 root.viewer.zoomCenter(factor);
+        }
+        function abrirMenu(x: real, y: real): string {
+            root.openMenu(x, y);
+            return menu.describe();
+        }
+        function menuTecla(nombre: string): string {
+            menu.key(nombre);
+            return menu.describe();
         }
         function estado(): string {
             const v = root.onVideo ? ` pos=${root.viewer.position} dur=${root.viewer.duration} reproduciendo=${root.viewer.playing}` : "";
@@ -206,23 +262,41 @@ FocusScope {
 
         property real lastX: 0
         property real lastY: 0
+        property real startX: 0
+        property real startY: 0
+        // Este press puede terminar en arrastrar hacia afuera.
+        property bool mayDragOut: false
 
         anchors.fill: parent
         hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: root.cursorHidden ? Qt.BlankCursor : (pressed && root.onPhoto && root.viewer.zoom > 1 ? Qt.ClosedHandCursor : Qt.ArrowCursor)
         onPressed: mouse => {
-            lastX = mouse.x;
-            lastY = mouse.y;
             root.forceActiveFocus();
+            if (mouse.button === Qt.RightButton) {
+                root.openMenu(mouse.x, mouse.y);
+                return;
+            }
+            lastX = startX = mouse.x;
+            lastY = startY = mouse.y;
+            mayDragOut = root.canDragOut;
         }
         onPositionChanged: mouse => {
             root.poke();
-            if (pressed && root.onPhoto)
+            if (pressed && mayDragOut && (pressedButtons & Qt.LeftButton) && Math.hypot(mouse.x - startX, mouse.y - startY) >= Qt.styleHints.startDragDistance) {
+                mayDragOut = false;
+                dragOut.start();
+                return;
+            }
+            if (pressed && root.onPhoto && (pressedButtons & Qt.LeftButton))
                 root.viewer.dragBy(mouse.x - lastX, mouse.y - lastY);
             lastX = mouse.x;
             lastY = mouse.y;
         }
-        onDoubleClicked: root.toggleFullscreen()
+        onDoubleClicked: mouse => {
+            if (mouse.button === Qt.LeftButton)
+                root.toggleFullscreen();
+        }
         // Rueda: en una foto, zoom con el cursor fijo (acumula el delta,
         // continuo, con o sin Ctrl); en un video, volumen (muescas, no
         // eventos). Va acá y no en un WheelHandler: con la rueda real el
@@ -239,8 +313,33 @@ FocusScope {
         }
     }
 
+    // Lo que se arrastra hacia afuera: el archivo, con una miniatura.
+    Item {
+        id: dragOut
+
+        function start() {
+            Drag.mimeData = {
+                "text/uri-list": String(Visor.fileUrl(root.wantedSlot.path)) + "\r\n"
+            };
+            Drag.imageSource = root.onPhoto ? root.wantedSlot.source : "";
+            Drag.active = true;
+        }
+
+        width: 1
+        height: 1
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.CopyAction
+        Drag.proposedAction: Qt.CopyAction
+        Drag.imageSourceSize: Qt.size(Theme.space.xxl * 4, Theme.space.xxl * 4)
+        Drag.onDragFinished: Drag.active = false
+    }
+
     AvisoVolumen {
         show: root.osd
+    }
+
+    AvisoTexto {
+        id: aviso
     }
 
     Controles {
@@ -255,8 +354,31 @@ FocusScope {
         onNext: root.go(1)
     }
 
+    MenuVisor {
+        id: menu
+
+        anchors.fill: parent
+        onTriggered: (accion, extra) => root.onAccion(accion, extra)
+    }
+
     focus: true
     Keys.onPressed: event => {
+        if (menu.open) {
+            const names = {
+                [Qt.Key_Up]: "arriba",
+                [Qt.Key_Down]: "abajo",
+                [Qt.Key_Left]: "izquierda",
+                [Qt.Key_Right]: "derecha",
+                [Qt.Key_Return]: "enter",
+                [Qt.Key_Enter]: "enter",
+                [Qt.Key_Space]: "enter",
+                [Qt.Key_Escape]: "esc"
+            };
+            if (names[event.key] !== undefined)
+                menu.key(names[event.key]);
+            event.accepted = true;
+            return;
+        }
         const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
         switch (event.key) {
         case Qt.Key_Escape:
@@ -326,6 +448,15 @@ FocusScope {
         case Qt.Key_0:
             if (root.onPhoto)
                 root.viewer.reset();
+            break;
+        case Qt.Key_Menu:
+            root.openMenu(drag.mouseX, drag.mouseY);
+            break;
+        case Qt.Key_C:
+            if (ctrl)
+                root.onAccion(root.onPhoto ? "copiar-imagen" : "copiar-archivo", "");
+            else
+                return;
             break;
         case Qt.Key_Q:
             if (ctrl)

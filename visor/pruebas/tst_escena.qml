@@ -44,4 +44,38 @@ TestCase {
         mouseWheel(e, 40, 280, 0, 120); wait(100);
         compare(Visor.index, 0, "rueda sobre una flecha tampoco cambia de imagen");
     }
+
+    function test_menu() {
+        Visor.files = ["/tmp/visor-prueba/fotos/4-ultima.png", "/tmp/visor-prueba/fotos/3-otra.png"];
+        Visor.index = 0;
+        var e = createTemporaryObject(comp, tc);
+        wait(600);
+        mouseClick(e, 300, 200, Qt.RightButton); wait(400);
+        var m = findChild(e, "menuVisor");
+        verify(m.open, "click derecho abre el menú");
+        compare(m.entries[0].id, "copiar-imagen");
+        compare(m.entries.length, 6);
+        verify(m.targetX >= 300 - 1 && m.targetY >= 200 - 1, "nace en el cursor");
+        keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); wait(50);
+        compare(m.current, 1);
+        keyClick(Qt.Key_Right); wait(50);
+        compare(m.page, "main", "derecha sólo entra en Abrir con");
+        m.current = 4; keyClick(Qt.Key_Right); wait(300);
+        compare(m.page, "apps", "Abrir con cambia las filas");
+        compare(m.entries[0].id, "volver");
+        keyClick(Qt.Key_Escape); wait(100);
+        compare(m.page, "main", "Esc vuelve");
+        m.current = 5; keyClick(Qt.Key_Return); wait(50);
+        verify(m.open && m.confirmTrash, "la papelera pide confirmar");
+        compare(Visor.index, 0, "las flechas no cambian de foto con el menú abierto");
+        keyClick(Qt.Key_Escape); wait(400);
+        verify(!m.open, "Esc cierra");
+        mouseClick(e, 300, 200, Qt.RightButton); wait(300);
+        mouseClick(e, 20, 20); wait(300);
+        verify(!m.open, "click afuera cierra");
+        mouseClick(e, 880, 540, Qt.RightButton); wait(400);
+        verify(m.targetX + m.targetW <= 900 && m.targetY + m.targetH <= 560, "en la esquina se da vuelta");
+        e.grabToImage(function(r) { r.saveToFile("/tmp/visor-prueba/menu.png"); });
+        wait(300);
+    }
 }
