@@ -125,7 +125,7 @@ Singleton {
     // comprimen las coordenadas y se suman las celdas cubiertas: unas
     // decenas de ventanas, solo cuando cambia alguna.
     function coverage(rects: var, w: real, h: real): real {
-        if (w <= 0 || h <= 0 || rects.length === 0)
+        if (w <= 0 || h <= 0 || !rects || rects.length === 0)
             return 0;
         const xs = [0, w], ys = [0, h];
         const cl = [];
