@@ -37,8 +37,10 @@ Item {
     // que Qt lo tome por un binding loop.
     onShownChanged: refreshIcon()
     function refreshIcon() {
-        icon.source = shown ? Services.Applications.iconOf(shown) : "";
-        searching = shown ? shown.iconPending : false;
+        // Un resultado de Services.Buscador (cuenta, emoji, archivo) no
+        // tiene ícono de app: va su símbolo o su emoji en la baldosa.
+        icon.source = shown && !shown.kind ? Services.Applications.iconOf(shown) : "";
+        searching = shown && !shown.kind ? shown.iconPending : false;
     }
     // Applications todavía está buscando el ícono en disco: ni ícono ni
     // genérico hasta que conteste (pasa al arrancar, antes de abrir).
@@ -108,9 +110,17 @@ Item {
 
                 Simbolo {
                     anchors.centerIn: parent
-                    name: "apps"
+                    visible: !(root.shown?.glyph)
+                    name: root.shown?.symbol ?? "apps"
                     size: root.iconSize - Theme.space.sm
-                    color: Theme.textMuted
+                    color: root.shown?.kind === "calc" || root.shown?.kind === "unidad" ? Theme.accent : Theme.textMuted
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: !!(root.shown?.glyph)
+                    text: root.shown?.glyph ?? ""
+                    font.pixelSize: root.iconSize - Theme.space.sm
+                    renderType: Theme.textRenderType
                 }
             }
             Text {

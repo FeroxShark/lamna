@@ -133,8 +133,13 @@ Singleton {
         const app = results[index >= 0 ? index : selected] ?? null;
         if (!app)
             return;
-        Debug.mide("launcher.lanzar", () => Services.Applications.launch(app));
-        lastLaunched = app.id;
+        if (app.kind) {
+            Services.Buscador.run(app);
+            lastLaunched = `${app.kind}:${app.name}`;
+        } else {
+            Debug.mide("launcher.lanzar", () => Services.Applications.launch(app));
+            lastLaunched = app.id;
+        }
         hide();
     }
 
@@ -146,11 +151,13 @@ Singleton {
     }
 
     function describe(): string {
-        return `launcher=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} apps=${Services.Applications.count} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${current ? current.id : "-"} comando=${current ? Services.Applications.launchCommand(current).join(" ") : "-"} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} ultima=${lastLaunched || "-"}`;
+        return `launcher=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} apps=${Services.Applications.count} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${current ? (current.kind ? `${current.kind}:${current.name}` : current.id) : "-"} comando=${current && !current.kind ? Services.Applications.launchCommand(current).join(" ") : "-"} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} ultima=${lastLaunched || "-"}`;
     }
 
     function _search() {
-        results = Debug.mide("launcher.buscar", () => Services.Applications.search(query, Services.Applications.count));
+        // La cuenta o la conversión arriba, las apps, y después emojis y
+        // archivos recientes (Services.Buscador).
+        results = Debug.mide("launcher.buscar", () => Services.Buscador.results(query).concat(Services.Applications.search(query, Services.Applications.count), Services.Buscador.tail(query)));
         if (selected >= results.length)
             selected = 0;
         scrollTo(offset);
@@ -166,6 +173,18 @@ Singleton {
 
         function onIndexChanged() {
             root._search();
+        }
+    }
+    Connections {
+        target: Services.Buscador
+
+        function onEmojisChanged() {
+            if (root.query !== "")
+                root._search();
+        }
+        function onFilesChanged() {
+            if (root.query !== "")
+                root._search();
         }
     }
     Component.onCompleted: {

@@ -19,3 +19,4 @@ singleton MicMute 1.0 MicMute.qml
 singleton CursorFx 1.0 CursorFx.qml
 singleton Bateria 1.0 Bateria.qml
 singleton Pantalla 1.0 Pantalla.qml
+singleton Buscador 1.0 Buscador.qml
