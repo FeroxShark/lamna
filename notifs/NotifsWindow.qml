@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import qs.motion
 import qs.theme
 import qs.services as Services
@@ -13,9 +14,22 @@ import qs.services as Services
 //
 // La más nueva arriba. Las tarjetas (NotifCard) se apilan con Theme.space.sm
 // entre ellas, a gaps_out del borde de arriba y del derecho, como las
-// ventanas. La y de cada una la decide `relayout()` (la suma de los altos de
-// las de arriba que no están saliendo); la que sale se queda donde está
-// mientras se va y las demás ocupan su lugar con `smooth`.
+// ventanas. El lugar de cada una (`slots`) lo decide `relayout()` (la suma de
+// los altos de las de arriba que no están saliendo); la que sale se queda
+// donde está mientras se va y las demás ocupan su lugar con `smooth`.
+//
+// Las de una misma app forman una pila (Notifs.groupKey; las críticas no se
+// apilan): la más nueva adelante y detrás hasta Motion.stackPeek asoman
+// corridas Theme.space.sm hacia abajo, más chicas y más tenues, como cartas.
+// El resto queda escondido detrás de la segunda. Un click en la pila la
+// despliega (`Notifs.toggleStack`) y las tarjetas se abren una debajo de la
+// otra, con resorte; el "+N" del frente pasa a "Contraer". Una pila ocupa
+// el alto de la tarjeta de adelante más lo que asoman las de atrás.
+//
+// Teclado: solo mientras se escribe una respuesta (Notifs.replyKey): la
+// capa pide el foco a demanda (OnDemand, nunca Exclusive: una capa exclusiva
+// rompe el click afuera) y un HyprlandFocusGrab; un click afuera cancela la
+// respuesta. Fuera de eso, el teclado queda en None y la capa no roba nada.
 //
 // En modo gamer (Services.Gamer) las tarjetas van con el sólido de la
 // pastilla en vez del vidrio: sin blur no se leen.
@@ -28,8 +42,15 @@ PanelWindow {
     property int topGap: Theme.space.sm
     property int rightGap: Theme.space.sm
 
-    // key → y en la pila.
-    property var offsets: ({})
+    // key → su lugar en la pila: { y, rank (0 = adelante o suelta), count
+    // (tamaño de su pila), stacked (pila cerrada), first (es la de adelante
+    // de una pila de dos o más), frontH (alto de la de adelante) }.
+    property var slots: ({})
+    readonly property var noSlot: ({ y: 0, rank: 0, count: 1, stacked: false, first: false, frontH: 0 })
+    // Lo que asoma cada tarjeta de atrás por debajo de la de adelante.
+    readonly property int peek: Theme.space.sm
+    // La pila que tiene el mouse encima: no expira ninguna de sus tarjetas.
+    property string hoverGroup: ""
     // Hasta dónde llega la pila (para la máscara).
     property real stackBottom: 0
 
@@ -43,23 +64,60 @@ PanelWindow {
     }
 
     function relayout() {
+        // Las pilas, en el orden de su tarjeta más nueva (el modelo va de la
+        // más nueva a la más vieja). Lo que se está yendo queda donde está.
+        const groups = [];
+        const byGroup = {};
+        for (let i = 0; i < cards.count; i++) {
+            const c = cards.itemAt(i);
+            if (!c || c.leaving)
+                continue;
+            const g = Notifs.groupKey(c.appName, c.urgency, c.key);
+            if (!byGroup[g]) {
+                byGroup[g] = { name: g, members: [] };
+                groups.push(byGroup[g]);
+            }
+            byGroup[g].members.push(c);
+        }
         const next = {};
         let y = 0;
         let bottom = 0;
+        for (const g of groups) {
+            const n = g.members.length;
+            const stacked = n > 1 && !Notifs.isExpanded(g.name);
+            const frontH = g.members[0].implicitHeight;
+            for (let r = 0; r < n; r++) {
+                const c = g.members[r];
+                if (stacked) {
+                    const shown = Math.min(r, Motion.stackPeek);
+                    next[c.key] = { y: y + shown * peek, rank: r, count: n, stacked: true, first: r === 0, frontH: frontH };
+                    bottom = Math.max(bottom, y + shown * peek + frontH);
+                } else {
+                    next[c.key] = { y: y, rank: 0, count: n, stacked: false, first: n > 1 && r === 0, frontH: c.implicitHeight };
+                    bottom = Math.max(bottom, y + c.implicitHeight);
+                    y += c.implicitHeight + gap;
+                }
+            }
+            if (stacked)
+                y += frontH + Math.min(n - 1, Motion.stackPeek) * peek + gap;
+        }
         for (let i = 0; i < cards.count; i++) {
             const c = cards.itemAt(i);
-            if (!c)
+            if (!c || !c.leaving)
                 continue;
-            if (c.leaving) {
-                next[c.key] = offsets[c.key] ?? c.targetY;
-            } else {
-                next[c.key] = y;
-                y += c.implicitHeight + gap;
-            }
-            bottom = Math.max(bottom, next[c.key] + c.implicitHeight);
+            next[c.key] = slots[c.key] ?? Object.assign({}, noSlot, { y: c.targetY });
+            bottom = Math.max(bottom, next[c.key].y + c.height);
         }
-        offsets = next;
+        slots = next;
         stackBottom = bottom;
+    }
+
+    Connections {
+        target: Notifs
+
+        function onExpandedAppsChanged() {
+            Qt.callLater(win.relayout);
+        }
     }
 
     color: "transparent"
@@ -69,7 +127,13 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "shell-notifs"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: Notifs.replyKey !== 0 ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+    HyprlandFocusGrab {
+        windows: [win]
+        active: Notifs.replyKey !== 0
+        onCleared: Notifs.stopReply()
+    }
 
     anchors.top: true
     anchors.right: true
@@ -101,7 +165,15 @@ PanelWindow {
 
             NotifCard {
                 width: win.cardW
-                targetY: win.offsets[key] ?? 0
+                slot: win.slots[key] ?? win.noSlot
+                peek: win.peek
+                groupHeld: win.hoverGroup === group
+                onHoverMove: (group, on) => {
+                    if (on)
+                        win.hoverGroup = group;
+                    else if (win.hoverGroup === group)
+                        win.hoverGroup = "";
+                }
                 solid: gamerFade.value
                 onImplicitHeightChanged: Qt.callLater(win.relayout)
                 onLeavingChanged: Qt.callLater(win.relayout)

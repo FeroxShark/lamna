@@ -15,6 +15,14 @@ import qs.launcher
 //     ./run.sh ipc call notifs borrarTodo       "Borrar todo" del panel: descarta las sin leer (el historial queda)
 //     ./run.sh ipc call notifs borrar           vacía el historial ("Vaciar historial", sin preguntar)
 //     ./run.sh ipc call notifs simular app título cuerpo false   una de mentira (true = crítica), sin el bus
+//     ./run.sh ipc call notifs simularRespuesta app título cuerpo   una de mentira que ofrece "Responder" (la respuesta queda en status)
+//     ./run.sh ipc call notifs pila app         despliega o repliega la pila de esa app (lo mismo que el click)
+//     ./run.sh ipc call notifs responder        abre el campo de respuesta de la tarjeta de adelante que lo ofrece
+//     ./run.sh ipc call notifs pilaPanel app    lo mismo en el panel
+//     ./run.sh ipc call notifs enviarRespuesta texto   manda lo escrito en la tarjeta que se está respondiendo (como Enter)
+//     ./run.sh ipc call notifs cancelarRespuesta       lo mismo que Esc en el campo
+//     ./run.sh ipc call notifs expirar KEY      le acaba el tiempo a esa tarjeta (las keys, en status: aVista)
+//     ./run.sh ipc call notifs descartarUna KEY la descarta, como el click en una tarjeta suelta
 //     ./run.sh ipc call notifs status
 Scope {
     IpcHandler {
@@ -59,6 +67,44 @@ Scope {
         }
         function simular(app: string, titulo: string, cuerpo: string, critica: bool): string {
             Notifs.simulate(app, titulo, cuerpo, critica);
+            return Notifs.describe();
+        }
+        function simularRespuesta(app: string, titulo: string, cuerpo: string): string {
+            Notifs.simulate(app, titulo, cuerpo, false, true);
+            return Notifs.describe();
+        }
+        function pila(app: string): string {
+            Notifs.toggleStack(app);
+            return Notifs.describe();
+        }
+        function pilaPanel(app: string): string {
+            Notifs.togglePanelStack(app);
+            return Notifs.describe();
+        }
+        function enviarRespuesta(texto: string): string {
+            Notifs.replyToCurrent(texto);
+            return Notifs.describe();
+        }
+        function cancelarRespuesta(): string {
+            Notifs.stopReply();
+            return Notifs.describe();
+        }
+        function expirar(key: int): string {
+            Notifs.expire(key);
+            return Notifs.describe();
+        }
+        function descartarUna(key: int): string {
+            Notifs.dismiss(key);
+            return Notifs.describe();
+        }
+        function responder(): string {
+            for (let i = 0; i < Notifs.popups.count; i++) {
+                const p = Notifs.popups.get(i);
+                if (!p.leaving && p.canReply) {
+                    Notifs.startReply(p.key);
+                    break;
+                }
+            }
             return Notifs.describe();
         }
         function status(): string {
