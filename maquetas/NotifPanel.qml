@@ -19,6 +19,12 @@ import qs.notifs
 // con `smooth`, y el alto del panel lo sigue por resorte. Abrir el panel no
 // marca nada como leído.
 //
+// Las de una misma app se juntan en una pila (las críticas no): la más nueva
+// adelante, con el chip "+N" junto al nombre de la app, y detrás asoman las
+// otras como placas. Un click en la pila la despliega (`expanded`) y "Contraer"
+// la vuelve a cerrar; todo con resortes (ver NotifEntry). Las pilas se arman
+// con lo que se ve (sin leer o historial).
+//
 // Descartar en "sin leer" la deja leída (y la cierra); en el historial, la
 // saca. "Borrar todo" (sin leer) descarta las no leídas, que quedan en el
 // historial (Ferox 2026-10-09: no tiene que vaciarlo); el historial se vacía
@@ -55,8 +61,14 @@ Popup {
     // Hora de referencia para las edades: se refresca mientras está abierto.
     property real now: Date.now()
 
-    // key → y en la lista, el alto de lo que se ve y cuántas.
-    property var offsets: ({})
+    // key → su lugar en la lista: { y, rank, count, stacked, first, frontH }
+    // (como NotifsWindow.slots), el alto de lo que se ve y cuántas.
+    property var slots: ({})
+    readonly property var noSlot: ({ y: 0, rank: 0, count: 1, stacked: false, first: false, frontH: 0 })
+    // Lo que asoma cada entrada de atrás por debajo de la de adelante.
+    readonly property int peek: Theme.space.sm
+    // Pilas desplegadas (Notifs.panelStacks): app → true.
+    readonly property var expanded: Notifs.panelStacks
     property real listTarget: 0
     property int inViewCount: 0
 
@@ -65,29 +77,56 @@ Popup {
     }
 
     function relayout() {
+        // Las pilas, en el orden de su entrada más nueva (la lista va de la
+        // más nueva a la más vieja).
+        const groups = [];
+        const byGroup = {};
+        for (let i = 0; i < entries.count; i++) {
+            const e = entries.itemAt(i);
+            if (!e || !e.inView)
+                continue;
+            const g = Notifs.groupKey(e.appName, e.urgency, e.key);
+            if (!byGroup[g]) {
+                byGroup[g] = { name: g, members: [] };
+                groups.push(byGroup[g]);
+            }
+            byGroup[g].members.push(e);
+        }
         const next = {};
         let y = 0;
         let n = 0;
+        for (const g of groups) {
+            const count = g.members.length;
+            const stacked = count > 1 && !expanded[g.name];
+            const frontH = g.members[0].implicitHeight;
+            for (let r = 0; r < count; r++) {
+                const e = g.members[r];
+                if (stacked) {
+                    next[e.key] = { y: y + Math.min(r, Motion.stackPeek) * peek, rank: r, count: count, stacked: true, first: r === 0, frontH: frontH };
+                } else {
+                    next[e.key] = { y: y, rank: 0, count: count, stacked: false, first: count > 1 && r === 0, frontH: e.implicitHeight };
+                    y += e.implicitHeight + rowGap;
+                }
+                n += 1;
+            }
+            if (stacked)
+                y += frontH + Math.min(count - 1, Motion.stackPeek) * peek + rowGap;
+        }
+        // Lo que sale se queda donde está; lo que no se ve, al final de la
+        // lista (si entra, entra ahí y se acomoda).
         for (let i = 0; i < entries.count; i++) {
             const e = entries.itemAt(i);
-            if (!e)
+            if (!e || e.inView)
                 continue;
-            if (e.inView) {
-                next[e.key] = y;
-                y += e.implicitHeight + rowGap;
-                n += 1;
-            } else {
-                // Lo que sale se queda donde está; lo que no se ve, en su
-                // lugar de la lista entera (si entra, entra ahí).
-                next[e.key] = offsets[e.key] !== undefined && e.showing ? offsets[e.key] : y;
-            }
+            next[e.key] = slots[e.key] !== undefined && e.showing ? slots[e.key] : Object.assign({}, noSlot, { y: y });
         }
-        offsets = next;
+        slots = next;
         listTarget = Math.max(0, y - rowGap);
         inViewCount = n;
     }
     onShowAllChanged: {
         confirmingClear = false;
+        Notifs.panelStacks = ({});
         Qt.callLater(root.relayout);
     }
 
@@ -115,8 +154,10 @@ Popup {
         id: resetSoon
         interval: Motion.lingerMs
         onTriggered: {
-            if (!root.open)
+            if (!root.open) {
                 root.showAll = false;
+                Notifs.panelStacks = ({});
+            }
         }
     }
     Timer {
@@ -140,6 +181,11 @@ Popup {
     Component.onCompleted: Notifs.views += 1
     Component.onDestruction: Notifs.views -= 1
 
+    Connections {
+        target: Notifs
+
+        function onPanelStacksChanged() { Qt.callLater(root.relayout); }
+    }
     Connections {
         target: Notifs.history
 
@@ -342,7 +388,9 @@ Popup {
                     NotifEntry {
                         width: listBox.width
                         inView: root.inViewFor(read, gone)
-                        targetY: root.offsets[key] ?? 0
+                        slot: root.slots[key] ?? root.noSlot
+                        peek: root.peek
+                        onToggleStack: group => Notifs.togglePanelStack(group)
                         now: root.now
                         onDiscard: root.discard(key)
                         onImplicitHeightChanged: Qt.callLater(root.relayout)

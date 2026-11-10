@@ -190,6 +190,14 @@ Singleton {
     // 2026-10-09: una de uwsm quedó "casi indefinida"), salvo que la app
     // pida otro.
     readonly property int notifCriticalFactor: 2
+    // La pila de notificaciones (notifs/NotifCard, maquetas/NotifEntry): las
+    // de una misma app se apilan, la más nueva adelante y detrás asoman hasta
+    // `stackPeek` como cartas. Cada lugar hacia atrás pierde `stackStep` de
+    // escala y `stackFade` de opacidad; cuánto asoma cada una por debajo es
+    // un espaciado (`Theme.space.sm`, lo pone la vista).
+    readonly property int stackPeek: 2
+    readonly property real stackStep: 0.04
+    readonly property real stackFade: 0.3
     // Cada cuánto se rehace la hora relativa ("hace 3 min") del panel de
     // notificaciones mientras está abierto. Espera: no sigue a speedScale.
     readonly property int notifAgeMs: 30000

@@ -4,3 +4,4 @@ NotifsIpc 1.0 NotifsIpc.qml
 NotifsWindow 1.0 NotifsWindow.qml
 NotifCard 1.0 NotifCard.qml
 NotifArt 1.0 NotifArt.qml
+StackChip 1.0 StackChip.qml

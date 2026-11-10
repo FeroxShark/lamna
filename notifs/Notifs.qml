@@ -21,6 +21,9 @@ import qs.services as Services
 //     Notifs.dismissUnread()     descarta las no leídas ("borrar todo" del panel)
 //     Notifs.clearHistory()      vacía el historial
 //     Notifs.showPanel(monitor)  abre el panel en la pastilla de ese monitor
+//     Notifs.toggleStack(app)    despliega o repliega la pila de una app (tarjetas)
+//     Notifs.startReply(key)     abre el campo de respuesta de una tarjeta
+//     Notifs.reply(key, texto)   manda la respuesta inline y la descarta
 //
 // Lo que se ve son las tarjetas de `popups` (ListModel: la vista la recorre
 // con un Repeater y agregar una no recrea las otras). Cada una guarda una
@@ -39,20 +42,35 @@ import qs.services as Services
 // cerró la app, queda leída. Abrir el panel no marca nada; pedir el
 // historial por IPC lo marca leído.
 //
+// Las tarjetas de una misma app se apilan (la vista, NotifsWindow): la más
+// nueva adelante y detrás asoman las otras, con un "+N". `groupKey` dice a
+// qué pila va una (las críticas nunca se apilan); `expandedApps` son las
+// pilas desplegadas. Con más de `maxStack` en una pila, la más vieja expira;
+// con más de `maxPopups` pilas, expira la que tiene la más nueva más vieja.
+//
+// Responder desde la tarjeta: si la app ofrece `inline-reply` (el
+// NotificationServer lo anuncia con inlineReplySupported y la notificación
+// trae hasInlineReply), la tarjeta muestra "Responder". `replyKey` es la
+// tarjeta que se está escribiendo (0 = ninguna): la ventana pide el teclado
+// a demanda y esa tarjeta no expira.
+//
 // Lo que sale del historial (`remove`, `clearHistory`) queda marcado `gone`
 // mientras el panel lo anima saliendo, y el panel lo saca (`_purge`); sin
 // panel (`views` en 0) sale de una.
 Singleton {
     id: root
 
-    // Tarjetas a la vista a la vez: con una más, la más vieja se va.
+    // Pilas (apps) a la vista a la vez: con una más, se va la más vieja.
     readonly property int maxPopups: 4
+    // Tarjetas en una misma pila: con una más, la más vieja de la pila se va.
+    readonly property int maxStack: 5
     readonly property int historyLimit: 50
 
     property bool dnd: false
 
     // { key, appName, summary, body, image, icon, system, urgency, actions
-    //   (JSON), hasDefault, timeout (ms, -1 = holdMs), serial, leaving }
+    //   (JSON), hasDefault, canReply, replyHint, timeout (ms, -1 = holdMs),
+    //   serial, leaving }
     readonly property ListModel popups: ListModel {}
     // { key, nid, time, appName, summary, body, icon, system, urgency,
     //   actions (JSON), hasDefault, read, live, gone }
@@ -67,6 +85,15 @@ Singleton {
     // Paneles instanciados (uno por pastilla): los que animan la salida del
     // historial.
     property int views: 0
+
+    // Pilas desplegadas: grupo (groupKey) → true.
+    property var expandedApps: ({})
+    // Lo mismo en el panel (NotifPanel): app → true. Se vacía al cerrarlo.
+    property var panelStacks: ({})
+    // La tarjeta que se está respondiendo (0 = ninguna) y, para probar sin
+    // la app, lo último que se "mandó" a una simulada.
+    property int replyKey: 0
+    property string lastReply: ""
 
     // Para `status`.
     property int received: 0
@@ -91,6 +118,63 @@ Singleton {
             hidePanel();
         else
             showPanel(screen);
+    }
+
+    // A qué pila va una tarjeta: su app; una crítica va sola.
+    function groupKey(appName: string, urgency: int, key: int): string {
+        return urgency === 2 ? `!${key}` : appName;
+    }
+    function isExpanded(group: string): bool {
+        return expandedApps[group] === true;
+    }
+    function toggleStack(group: string) {
+        const next = Object.assign({}, expandedApps);
+        if (next[group])
+            delete next[group];
+        else
+            next[group] = true;
+        expandedApps = next;
+    }
+
+    function togglePanelStack(group: string) {
+        const next = Object.assign({}, panelStacks);
+        if (next[group])
+            delete next[group];
+        else
+            next[group] = true;
+        panelStacks = next;
+    }
+
+    function startReply(key: int) {
+        replyKey = key;
+    }
+    function stopReply() {
+        replyKey = 0;
+    }
+    // Manda la respuesta (la app la recibe por inline-reply) y descarta la
+    // tarjeta, como un botón de acción. Una simulada no tiene app: queda en
+    // `lastReply`.
+    function replyToCurrent(text: string) {
+        reply(replyKey, text);
+    }
+    function reply(key: int, text: string) {
+        const t = text.trim();
+        if (t === "")
+            return;
+        replyKey = 0;
+        _markRead(key);
+        const n = _objects[key];
+        if (n && n.hasInlineReply) {
+            const resident = n.resident;
+            n.sendInlineReply(t);
+            if (!resident && _objects[key])
+                _objects[key].dismiss();
+            else
+                _leave(key);
+        } else {
+            lastReply = `${key}: ${t}`;
+            _leave(key);
+        }
     }
 
     function setDnd(on: bool) {
@@ -208,6 +292,8 @@ Singleton {
         n.imageChanged.connect(refresh);
         n.appIconChanged.connect(refresh);
         n.actionsChanged.connect(refresh);
+        n.hasInlineReplyChanged.connect(refresh);
+        n.inlineReplyPlaceholderChanged.connect(refresh);
         n.urgencyChanged.connect(refresh);
         n.expireTimeoutChanged.connect(refresh);
 
@@ -225,10 +311,10 @@ Singleton {
     // Una de mentira, sin objeto ni acciones (para probar sin el bus:
     // `notifs simular`). Entra como cualquier otra; el ícono, el de la app
     // por su nombre, si lo hay ("Firefox", "Telegram").
-    function simulate(appName: string, summary: string, body: string, critical: bool) {
+    function simulate(appName: string, summary: string, body: string, critical: bool, canReply = false) {
         received += 1;
         const key = _nextKey++;
-        const data = { appName: _appLabel(appName, _isSystem(appName, "")), summary: summary, body: body, image: "", icon: _appIcon("", "", appName), system: _isSystem(appName, ""), urgency: critical ? 2 : 1, actions: "[]", hasDefault: false, timeout: -1 };
+        const data = { appName: _appLabel(appName, _isSystem(appName, "")), summary: summary, body: body, image: "", icon: _appIcon("", "", appName), system: _isSystem(appName, ""), urgency: critical ? 2 : 1, actions: "[]", hasDefault: false, canReply: canReply, replyHint: canReply ? "Escribí tu respuesta" : "", timeout: -1 };
         history.insert(0, Object.assign({ key: key, nid: 0, time: Date.now(), read: false, live: false, gone: false }, _plain(data)));
         _trim();
         _recount();
@@ -240,18 +326,45 @@ Singleton {
     }
 
     function _pop(key: int, data: var) {
+        const group = groupKey(data.appName, data.urgency, key);
+        // Una pila que no llegó a tener dos arranca cerrada.
+        if (_liveIn(group) < 2 && expandedApps[group])
+            toggleStack(group);
         popups.insert(0, Object.assign({ key: key, serial: 0, leaving: false }, data));
         shown += 1;
-        // La más vieja a la vista se va si ya no entra.
-        let live = 0;
+        // Lo que ya no entra se va: la más vieja de una pila llena y, con
+        // más pilas que lugares, la pila entera de la más vieja.
+        const groups = [];
+        const byGroup = {};
         for (let i = 0; i < popups.count; i++) {
             const p = popups.get(i);
             if (p.leaving)
                 continue;
-            live += 1;
-            if (live > maxPopups)
-                expire(p.key);
+            const g = groupKey(p.appName, p.urgency, p.key);
+            if (!byGroup[g]) {
+                byGroup[g] = [];
+                groups.push(byGroup[g]);
+            }
+            byGroup[g].push(p.key);
         }
+        for (const keys of groups) {
+            while (keys.length > maxStack)
+                expire(keys.pop());
+        }
+        while (groups.length > maxPopups) {
+            for (const k of groups.pop())
+                expire(k);
+        }
+    }
+    // Cuántas tarjetas a la vista (sin las que se están yendo) tiene una pila.
+    function _liveIn(group: string): int {
+        let n = 0;
+        for (let i = 0; i < popups.count; i++) {
+            const p = popups.get(i);
+            if (!p.leaving && groupKey(p.appName, p.urgency, p.key) === group)
+                n += 1;
+        }
+        return n;
     }
 
     // Lo que se cae del historial se cierra de verdad.
@@ -280,6 +393,8 @@ Singleton {
             // "default" es el click en la tarjeta, no un botón.
             actions: JSON.stringify(acts.filter(a => a.identifier !== "default").map(a => ({ id: a.identifier, text: a.text }))),
             hasDefault: acts.some(a => a.identifier === "default"),
+            canReply: n.hasInlineReply,
+            replyHint: n.inlineReplyPlaceholder || "",
             // expireTimeout viene en ms (medido: notify-send -t 2000 da 2000);
             // -1 o 0 = lo que diga el servidor (holdMs), también las críticas.
             timeout: n.expireTimeout > 0 ? Math.round(n.expireTimeout) : -1
@@ -438,6 +553,8 @@ Singleton {
     }
 
     function _leave(key: int) {
+        if (replyKey === key)
+            replyKey = 0;
         const i = _indexOf(key);
         if (i >= 0)
             popups.setProperty(i, "leaving", true);
@@ -518,7 +635,7 @@ Singleton {
             const p = popups.get(i);
             live.push(`${p.key}${p.leaving ? "(saliendo)" : ""}:${p.timeout}ms`);
         }
-        return `dnd=${dnd} aVista=${live.join(",") || "-"} historial=${kept} sinLeer=${unread} panel=${panelOpen ? panelScreen : "off"} recibidas=${received} mostradas=${shown} silenciadas=${suppressed}`;
+        return `dnd=${dnd} aVista=${live.join(",") || "-"} historial=${kept} sinLeer=${unread} panel=${panelOpen ? panelScreen : "off"} pilas=${Object.keys(expandedApps).join(",") || "-"} pilasPanel=${Object.keys(panelStacks).join(",") || "-"} respondiendo=${replyKey || "-"} ultimaRespuesta=${lastReply || "-"} recibidas=${received} mostradas=${shown} silenciadas=${suppressed}`;
     }
 
     // SHELL_NOTIFS=0 (run.sh): sin servidor. Para una instancia de prueba
@@ -539,7 +656,7 @@ Singleton {
             actionsSupported: true
             actionIconsSupported: false
             imageSupported: true
-            inlineReplySupported: false
+            inlineReplySupported: true
 
             onNotification: n => Debug.mide("notifs.llegada", () => root._received(n))
         }
