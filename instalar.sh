@@ -79,6 +79,13 @@ enlazar "$HOME/.local/share/applications/shell-discos.desktop" "$repo/discos/she
 enlazar "$HOME/.local/bin/visor" "$repo/visor/visor"
 enlazar "$HOME/.local/share/applications/visor-ferox.desktop" "$repo/visor/visor-ferox.desktop"
 
+# pantalla/ctm (luz nocturna y grises): compilado, fuera de git.
+if [[ ! -x "$repo/pantalla/ctm" || "$repo/pantalla/ctm.c" -nt "$repo/pantalla/ctm" ]]; then
+    hacer "$repo/pantalla/construir.sh"
+else
+    echo "ok      pantalla/ctm compilado"
+fi
+
 hacer systemctl --user daemon-reload
 if [[ "$(systemctl --user is-enabled shell.service 2>/dev/null)" == enabled ]]; then
     echo "ok      shell.service habilitada"

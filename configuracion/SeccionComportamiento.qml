@@ -27,6 +27,10 @@ Flickable {
         {
             title: "Bloqueo",
             names: ["autolockMinutes"]
+        },
+        {
+            title: "Pantalla",
+            names: ["nightLight", "nightIntensity", "grayscale", "grayIntensity"]
         }
     ]
     readonly property var symbols: ({
@@ -36,7 +40,11 @@ Flickable {
             hoverReveal: "ads_click",
             notifSeconds: "timer",
             dndAtStart: "do_not_disturb_on",
-            autolockMinutes: "lock_clock"
+            autolockMinutes: "lock_clock",
+            nightLight: "bedtime",
+            nightIntensity: "wb_twilight",
+            grayscale: "filter_b_and_w",
+            grayIntensity: "contrast"
         })
 
     contentWidth: width

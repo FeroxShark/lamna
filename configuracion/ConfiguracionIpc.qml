@@ -24,8 +24,13 @@ import qs.services as Services
 //     ./run.sh ipc call configuracion ausente 60               el modo ausente de presencia (5 a 240)
 //     ./run.sh ipc call configuracion ajustes
 //     ./run.sh ipc call configuracion sistema                  la ficha del equipo
+//     ./run.sh ipc call configuracion pantalla                 luz nocturna y grises (ajuste nightLight true, nightIntensity 60, grayscale…)
 //     ./run.sh ipc call configuracion spam 10 3                10 toggles por segundo, 3 s
 Scope {
+    // La luz nocturna y los grises tienen que aplicarse al arrancar, aunque
+    // nadie abra la Configuración (services/Pantalla).
+    Component.onCompleted: Services.Pantalla.describe()
+
     IpcHandler {
         target: "configuracion"
 
@@ -100,6 +105,10 @@ Scope {
         }
         function sistema(): string {
             return Services.Sistema.describe();
+        }
+        // Luz nocturna y escala de grises (services/Pantalla).
+        function pantalla(): string {
+            return Services.Pantalla.describe();
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)

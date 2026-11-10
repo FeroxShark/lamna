@@ -396,6 +396,44 @@ Singleton {
             unit: "min",
             label: "Bloqueo automático",
             detail: "Sin actividad; nunca suspende ni apaga pantallas"
+        },
+        // Pantalla (Ferox 2026-11-10): vienen apagados y solo se prenden a
+        // mano; services/Pantalla los aplica con la matriz de color.
+        {
+            name: "nightLight",
+            kind: "bool",
+            def: false,
+            label: "Luz nocturna",
+            detail: "Colores más cálidos en todas las pantallas"
+        },
+        {
+            name: "nightIntensity",
+            kind: "int",
+            def: 50,
+            min: 10,
+            max: 100,
+            steps: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+            unit: "%",
+            label: "Intensidad de la luz nocturna",
+            detail: "100 % es una lámpara cálida (2700 K)"
+        },
+        {
+            name: "grayscale",
+            kind: "bool",
+            def: false,
+            label: "Escala de grises",
+            detail: "Saca el color de las pantallas; se combina con la luz nocturna"
+        },
+        {
+            name: "grayIntensity",
+            kind: "int",
+            def: 100,
+            min: 10,
+            max: 100,
+            steps: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+            unit: "%",
+            label: "Intensidad de los grises",
+            detail: "100 % es blanco y negro"
         }
     ]
     readonly property var generalNames: generalSpec.map(g => g.name)
