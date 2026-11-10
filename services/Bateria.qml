@@ -2,26 +2,66 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.UPower
 
-// La batería de los periféricos inalámbricos (Ferox 2026-11-10: hoy el
-// mouse Logitech PRO X), por UPower: por eventos de D-Bus, sin polling. La
-// de una notebook no cuenta. La pastilla revelada muestra la más baja (la
-// pieza "bateria" de MaquetaA) y, al bajar de `low` y de `critical`, sale
-// una notificación, una vez por descarga: se rearma al cargar o al pasar
-// `rearm`.
+// La batería de los periféricos inalámbricos (Ferox 2026-11-10: el mouse
+// Logitech PRO X y los auriculares HyperX), de dos fuentes:
+//   - UPower, por eventos de D-Bus, sin polling. La de una notebook no cuenta.
+//   - `headsetcontrol -b -o json` para los auriculares USB que UPower no ve
+//     (HyperX Cloud Flight S, 0951:16ea): un Process asíncrono al arrancar y
+//     cada `headsetPollMs`. Si el binario no está instalado se descubre una
+//     vez (sin WARN) y no se vuelve a consultar hasta reiniciar el shell.
+// La pastilla revelada muestra todos (la pieza "bateria" de MaquetaA) y, al
+// bajar de `low` y de `critical`, sale una notificación por dispositivo, una
+// vez por descarga: se rearma al cargar o al pasar `rearm`.
 //
+//     Bateria.devices      [{ name, kind, level (0..1), charging, key }], en
+//                          orden estable: por `kind` (mouse, headset,
+//                          keyboard, gamepad, phone, other) y nombre, nunca
+//                          por nivel, para que no salten de lugar
 //     Bateria.present      hay algún periférico con batería
-//     Bateria.lowest       { name, level (0..1), charging } o null
+//     Bateria.lowest       el de menos nivel, o null
 //     Bateria.describe()
+//
+// SHELL_BATERIA_FALSA=N (run.sh) reemplaza a los reales por N dispositivos
+// falsos de distintos tipos y niveles, y apaga los avisos: es para probar la
+// pastilla.
 Singleton {
     id: root
 
     readonly property real low: 0.15
     readonly property real critical: 0.05
     readonly property real rearm: 0.20
+    readonly property int headsetPollMs: 60000
 
-    readonly property var devices: {
+    readonly property int fakeCount: Math.max(0, parseInt(Quickshell.env("SHELL_BATERIA_FALSA") || "0", 10) || 0)
+    readonly property var kindOrder: ["mouse", "headset", "keyboard", "gamepad", "phone", "other"]
+
+    // Los de headsetcontrol: { name, kind: "headset", level, charging, key }.
+    property var headsets: []
+    // true si `headsetcontrol` no está instalado: se deja de consultar.
+    property bool headsetMissing: false
+
+    function kindOf(type: int): string {
+        switch (type) {
+        case UPowerDeviceType.Mouse:
+            return "mouse";
+        case UPowerDeviceType.Headset:
+        case UPowerDeviceType.Headphones:
+            return "headset";
+        case UPowerDeviceType.Keyboard:
+            return "keyboard";
+        case UPowerDeviceType.GamingInput:
+            return "gamepad";
+        case UPowerDeviceType.Phone:
+            return "phone";
+        default:
+            return "other";
+        }
+    }
+
+    function _fromUPower(): var {
         const out = [];
         const list = UPower.devices.values;
         for (let i = 0; i < list.length; i++) {
@@ -32,11 +72,58 @@ Singleton {
             const level = d.percentage > 1 ? d.percentage / 100 : d.percentage;
             out.push({
                 name: d.model || "Dispositivo",
+                kind: kindOf(d.type),
                 level: level,
                 charging: d.state === UPowerDeviceState.Charging || d.state === UPowerDeviceState.FullyCharged,
                 key: d.nativePath
             });
         }
+        return out;
+    }
+
+    function _fake(n: int): var {
+        const set = [
+            { name: "Logitech PRO X", kind: "mouse", level: 0.72, charging: false },
+            { name: "HyperX Cloud Flight S", kind: "headset", level: 0.41, charging: false },
+            { name: "Teclado", kind: "keyboard", level: 0.12, charging: false },
+            { name: "Control", kind: "gamepad", level: 0.88, charging: true },
+            { name: "Teléfono", kind: "phone", level: 0.55, charging: false },
+            { name: "Lapicera", kind: "other", level: 0.30, charging: false }
+        ];
+        const out = [];
+        for (let i = 0; i < n; i++) {
+            const t = set[i % set.length];
+            const round = Math.floor(i / set.length);
+            out.push({
+                name: round > 0 ? `${t.name} ${round + 1}` : t.name,
+                kind: t.kind,
+                level: t.level,
+                charging: t.charging,
+                key: `falso:${i}`
+            });
+        }
+        return out;
+    }
+
+    function _byKind(a: var, b: var): int {
+        const ka = kindOrder.indexOf(a.kind);
+        const kb = kindOrder.indexOf(b.kind);
+        if (ka !== kb)
+            return ka - kb;
+        return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+    }
+
+    readonly property var devices: {
+        if (fakeCount > 0)
+            return _fake(fakeCount);
+        const out = _fromUPower();
+        // Un auricular que UPower ya ve no se cuenta dos veces.
+        for (const h of headsets) {
+            const mine = h.name.toLowerCase();
+            if (!out.some(d => d.kind === "headset" && (d.name.toLowerCase().indexOf(mine) >= 0 || mine.indexOf(d.name.toLowerCase()) >= 0)))
+                out.push(h);
+        }
+        out.sort(_byKind);
         return out;
     }
     readonly property bool present: devices.length > 0
@@ -48,9 +135,64 @@ Singleton {
         return best;
     }
 
+    // La salida de `headsetcontrol -b -o json` (versión 4.x):
+    // {"devices":[{"device","product","battery":{"status","level"}}]}.
+    // Defensivo: lo que no cierra se ignora. Un auricular apagado
+    // (BATTERY_UNAVAILABLE) no cuenta.
+    function _parseHeadsets(text: string) {
+        const out = [];
+        try {
+            const list = JSON.parse(text).devices;
+            for (const d of Array.isArray(list) ? list : []) {
+                const b = d.battery;
+                if (!b || b.status === "BATTERY_UNAVAILABLE" || typeof b.level !== "number" || b.level < 0)
+                    continue;
+                const name = d.product || d.device || "Auriculares";
+                out.push({
+                    name: name,
+                    kind: "headset",
+                    level: Math.max(0, Math.min(1, b.level / 100)),
+                    charging: b.status === "BATTERY_CHARGING",
+                    key: `headsetcontrol:${name}`
+                });
+            }
+        } catch (e) {
+            // Sin salida o no es JSON (sin auriculares conectados): ninguno.
+        }
+        const same = out.length === headsets.length && out.every((h, i) => h.name === headsets[i].name && h.level === headsets[i].level && h.charging === headsets[i].charging);
+        if (!same)
+            headsets = out;
+    }
+
+    // exit 3 = no está instalado; el 2>/dev/null evita ruido en el log.
+    Process {
+        id: hs
+
+        command: ["sh", "-c", "command -v headsetcontrol >/dev/null 2>&1 || exit 3; exec headsetcontrol -b -o json 2>/dev/null"]
+        stdout: StdioCollector {
+            onStreamFinished: root._parseHeadsets(text)
+        }
+        onExited: code => {
+            if (code === 3)
+                root.headsetMissing = true;
+        }
+    }
+    Timer {
+        interval: root.headsetPollMs
+        repeat: true
+        running: !root.headsetMissing && root.fakeCount === 0
+        triggeredOnStart: true
+        onTriggered: {
+            if (!hs.running)
+                hs.running = true;
+        }
+    }
+
     // nativePath → el último aviso dado ("", "low", "critical").
     property var warned: ({})
     onDevicesChanged: {
+        if (fakeCount > 0)
+            return;
         const next = Object.assign({}, warned);
         for (const d of devices) {
             const was = next[d.key] ?? "";

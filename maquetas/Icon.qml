@@ -20,7 +20,9 @@ Shape {
     // "bellOff" (tachada: no molestar) y "history" (la flecha en círculo
     // con el reloj adentro); y los de la Configuración: "startup" (apps de
     // inicio: play en un círculo), "palette" (colores), "barra" (una
-    // ventana con su franja de arriba) y "picker" (el gotero).
+    // ventana con su franja de arriba) y "picker" (el gotero); y los de los
+    // periféricos de la batería: "battery", "mouse", "headset" (auriculares
+    // con micrófono), "keyboard", "gamepad" y "phone".
     property string name
     property color color: Theme.text
 
@@ -63,6 +65,12 @@ Shape {
         // La batería de un periférico (la pieza "bateria"): el cuerpo y el
         // borne; el nivel lo pinta BatteryChip adentro (x 3..11, y 6.5..9.5).
         battery: "M 2.75 4.75 H 11.75 A 1 1 0 0 1 12.75 5.75 V 10.25 A 1 1 0 0 1 11.75 11.25 H 2.75 A 1 1 0 0 1 1.75 10.25 V 5.75 A 1 1 0 0 1 2.75 4.75 Z M 14.25 7 V 9",
+        // Los periféricos de la pieza "bateria" (el de tipo desconocido usa "battery").
+        mouse: "M 8 1.75 A 4.25 4.25 0 0 1 12.25 6 V 10 A 4.25 4.25 0 0 1 3.75 10 V 6 A 4.25 4.25 0 0 1 8 1.75 Z M 8 4.25 V 6.5",
+        headset: "M 2.5 11.5 V 8 A 5.5 5.5 0 0 1 13.5 8 V 11.5 M 2.5 9.5 H 4.75 V 13.25 H 2.5 Z M 11.25 9.5 H 13.5 V 13.25 H 11.25 Z M 12.4 13.25 C 12.4 14.5 11 14.75 9 14.75",
+        keyboard: "M 2.5 4 H 13.5 A 1 1 0 0 1 14.5 5 V 11 A 1 1 0 0 1 13.5 12 H 2.5 A 1 1 0 0 1 1.5 11 V 5 A 1 1 0 0 1 2.5 4 Z M 4.5 6.5 H 4.75 M 7.875 6.5 H 8.125 M 11.25 6.5 H 11.5 M 5 9.25 H 11",
+        gamepad: "M 4.5 4.5 H 11.5 A 3.25 3.25 0 0 1 14.75 7.75 V 9.5 A 1.75 1.75 0 0 1 11.75 10.5 L 10.5 9 H 5.5 L 4.25 10.5 A 1.75 1.75 0 0 1 1.25 9.5 V 7.75 A 3.25 3.25 0 0 1 4.5 4.5 Z M 5 6 V 8 M 4 7 H 6 M 10.5 6.5 H 10.75 M 12 7.75 H 12.25",
+        phone: "M 5 1.75 H 11 A 1 1 0 0 1 12 2.75 V 13.25 A 1 1 0 0 1 11 14.25 H 5 A 1 1 0 0 1 4 13.25 V 2.75 A 1 1 0 0 1 5 1.75 Z M 7 12 H 9",
         picker: "M 10.25 2.5 L 13.5 5.75 L 11.75 7.5 L 8.5 4.25 Z M 9.75 5.5 L 3.75 11.5 L 3.25 14 L 5.75 13.5 L 11.75 7.5"
     })
 

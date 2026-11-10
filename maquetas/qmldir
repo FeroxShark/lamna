@@ -28,3 +28,4 @@ NotifEntry 1.0 NotifEntry.qml
 GamerStats 1.0 GamerStats.qml
 Gota 1.0 Gota.qml
 BatteryChip 1.0 BatteryChip.qml
+BatteryDevice 1.0 BatteryDevice.qml

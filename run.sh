@@ -77,6 +77,12 @@ export SHELL_BARRA_REPLIEGUE="${SHELL_BARRA_REPLIEGUE:-rayita}"
 # `./run.sh ipc call power seco`.
 export SHELL_POWER_DRY="${SHELL_POWER_DRY:-0}"
 
+# N > 0 = en vez de los periféricos reales (UPower, headsetcontrol), la pieza
+# "bateria" de la pastilla muestra N dispositivos falsos de distintos tipos y
+# niveles, y no salen avisos de batería baja: solo para probarla
+# (services/Bateria.qml).
+export SHELL_BATERIA_FALSA="${SHELL_BATERIA_FALSA:-0}"
+
 # 0 = no registra los atajos globales de Hyprland (hl.dsp.global, appid
 # `shell`: `shell:asomar`, Super apretada asoma las barras). Un appid:nombre
 # lo puede registrar un solo cliente y el segundo es un error de protocolo
