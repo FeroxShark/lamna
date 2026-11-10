@@ -23,9 +23,12 @@ PanelWindow {
         return Qt.vector4d(r.x - screen.x, r.y - screen.y, r.width, r.height);
     }
 
+    // El nombre de la salida, aparte: leer `screen` dentro de `visible`
+    // es un binding loop (la ventana renotifica `screen` al mapearse).
+    readonly property string outputName: screen?.name ?? ""
     // Con un fullscreen en este monitor se desmapea hasta que el selector se
     // abre (Clients.fullscreenOn): mapeada bloquea el direct scanout del juego.
-    visible: on || !Services.Clients.fullscreenOn(screen?.name ?? "")
+    visible: on || !Services.Clients.fullscreenOn(outputName)
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     // Fuera de ^shell-.*$ a propósito: la layerrule de vidrio le ponía blur, y

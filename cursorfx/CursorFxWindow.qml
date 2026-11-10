@@ -18,8 +18,11 @@ PanelWindow {
     property int next: 0
     readonly property var slots: [a, b]
 
+    // El nombre de la salida, aparte: leer `screen` dentro de `visible`
+    // es un binding loop (la ventana renotifica `screen` al mapearse).
+    readonly property string outputName: screen?.name ?? ""
     // Con un fullscreen en esta pantalla tampoco (Clients.fullscreenOn).
-    visible: Services.CursorFx.enabled && !Services.Clients.fullscreenOn(screen?.name ?? "")
+    visible: Services.CursorFx.enabled && !Services.Clients.fullscreenOn(outputName)
     color: "transparent"
     anchors {
         top: true

@@ -40,6 +40,7 @@ Scope {
     // Solo si Hyprland no informa el refresco del monitor.
     readonly property real fallbackHz: 200
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
+    readonly property string outputName: screen?.name ?? ""
     readonly property real targetHz: monitor?.lastIpcObject?.refreshRate ?? fallbackHz
 
     Component.onCompleted: Hyprland.refreshMonitors()
@@ -138,7 +139,7 @@ Scope {
         screen: root.screen
         // Con un fullscreen en el monitor, desmapeada mientras no se muestre
         // (Clients.fullscreenOn: bloquearía el direct scanout del juego).
-        visible: root.showing || !Services.Clients.fullscreenOn(root.screen?.name ?? "")
+        visible: root.showing || !Services.Clients.fullscreenOn(root.outputName)
         // Fuera de eso, siempre mapeada (oculto es transparente): mapear y desmapear
         // cuesta decenas de ms, y eso le hacía perder frames a lo que se
         // estuviera animando en ese momento.

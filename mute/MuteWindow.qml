@@ -14,9 +14,12 @@ import qs.services as Services
 PanelWindow {
     id: root
 
+    // El nombre de la salida, aparte: leer `screen` dentro de `visible`
+    // es un binding loop (la ventana renotifica `screen` al mapearse).
+    readonly property string outputName: screen?.name ?? ""
     // Con un fullscreen en esta pantalla se desmapea (Clients.fullscreenOn),
     // salvo mientras haya marco que mostrar: el mute es un aviso que importa.
-    visible: !Services.Clients.fullscreenOn(screen?.name ?? "") || Services.MicMute.muted || edge.value > 0
+    visible: !Services.Clients.fullscreenOn(outputName) || Services.MicMute.muted || edge.value > 0
     color: "transparent"
     anchors {
         top: true
