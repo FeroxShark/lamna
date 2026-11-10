@@ -877,10 +877,33 @@ MaquetaWindow {
     readonly property real restHalfR: clockHalf + restTotR + restPadTarget
 
     // --- Revelada (destino)
-    // Todos los vacíos del bloque, siempre (Ferox 2026-10-09).
-    readonly property int openFill: wsSpare.length
-    readonly property real openHalfL: clockHalf + openSpan(leftPieces, wsSide < 0 ? openFill : 0).total + pad
-    readonly property real openHalfR: clockHalf + openSpan(rightPieces, wsSide > 0 ? openFill : 0).total + pad
+    // Revelar no mueve lo que ya estaba (Ferox 2026-11-10, revoca "todos los
+    // vacíos del bloque" del 2026-10-09: en una lateral la campanita se
+    // corría 42 px bajo el mouse). La hora queda donde estaba en reposo: el
+    // lado de los workspaces suma los vacíos que más se acercan a
+    // equilibrar lo que crece el otro lado, y lo que falta para el píxel va
+    // de aire (`openExtraL` / `openExtraR`) en la punta del lado más corto.
+    readonly property real restDiff: restHalfL - restHalfR
+    function _openDiff(f: int): real {
+        return openSpan(leftPieces, wsSide < 0 ? f : 0).total - openSpan(rightPieces, wsSide > 0 ? f : 0).total;
+    }
+    readonly property int openFill: {
+        let best = 0;
+        let bestErr = Infinity;
+        for (let f = 0; f <= wsSpare.length; f++) {
+            const err = Math.abs(_openDiff(f) - restDiff);
+            if (err < bestErr - 0.5) {
+                best = f;
+                bestErr = err;
+            }
+        }
+        return best;
+    }
+    readonly property real openResidual: collapsed ? 0 : restDiff - _openDiff(openFill)
+    readonly property real openExtraL: Math.max(0, openResidual)
+    readonly property real openExtraR: Math.max(0, -openResidual)
+    readonly property real openHalfL: clockHalf + openSpan(leftPieces, wsSide < 0 ? openFill : 0).total + pad + openExtraL
+    readonly property real openHalfR: clockHalf + openSpan(rightPieces, wsSide > 0 ? openFill : 0).total + pad + openExtraR
 
     // En la compacta no hay nada que equilibrar: solo los que hay que
     // mostrar.
@@ -911,8 +934,8 @@ MaquetaWindow {
     readonly property var spanL: span(leftPieces, n => animWidth(n), n => animOn(n))
     readonly property var spanR: span(rightPieces, n => animWidth(n), n => animOn(n))
     // Cada lado, del centro de la hora a su borde.
-    readonly property real halfL: clockW.value / 2 + spanL.total + sidePad
-    readonly property real halfR: clockW.value / 2 + spanR.total + sidePad
+    readonly property real halfL: clockW.value / 2 + spanL.total + sidePad + openExtraL * progress
+    readonly property real halfR: clockW.value / 2 + spanR.total + sidePad + openExtraR * progress
     readonly property real pillW: halfL + halfR
     // El centro de la hora: la pastilla centrada en el monitor deja el
     // borde izquierdo en `cx - pillW / 2` y la hora a `halfL` de ahí.
