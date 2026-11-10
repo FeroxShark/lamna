@@ -37,11 +37,12 @@ Singleton {
 
     // Las piezas de la pastilla que se pueden sacar, en el orden en que se
     // ven (de izquierda a derecha), con su nombre para la Configuración.
-    readonly property var pillNames: ["workspaces", "bandeja", "campanita", "volumen", "ajustes", "apagado"]
+    readonly property var pillNames: ["workspaces", "bandeja", "campanita", "bateria", "volumen", "ajustes", "apagado"]
     readonly property var pillLabels: ({
             workspaces: "Workspaces",
             bandeja: "Apps en segundo plano",
             campanita: "Notificaciones",
+            bateria: "Batería",
             volumen: "Volumen",
             ajustes: "Configuración",
             apagado: "Apagado"
@@ -50,6 +51,7 @@ Singleton {
             workspaces: "Los escritorios y sus ventanas",
             bandeja: "La bandeja del sistema, con su flechita",
             campanita: "La campanita (sin ella, el panel se abre con ipc call notifs)",
+            bateria: "La batería del mouse u otro inalámbrico, al pasar el mouse",
             volumen: "El control de volumen, al pasar el mouse",
             ajustes: "La tuerca que abre Configuración, al pasar el mouse",
             apagado: "El botón de apagado, al pasar el mouse"
@@ -140,7 +142,7 @@ Singleton {
         })
     readonly property var barModes: ["flotante", "reservada", "muesca"]
     readonly property var barCollapses: ["rayita", "compacta", "nada"]
-    readonly property var barOrderDefault: ["workspaces", "reloj", "bandeja", "campanita", "volumen", "ajustes", "apagado"]
+    readonly property var barOrderDefault: ["workspaces", "reloj", "bandeja", "campanita", "bateria", "volumen", "ajustes", "apagado"]
     readonly property var barDefaults: ({
             principal: {
                 modo: barModes.indexOf(Quickshell.env("SHELL_BARRA") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA") : "flotante",
