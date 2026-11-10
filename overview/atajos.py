@@ -75,7 +75,8 @@ for line in lines:
     # adentro del comando (systemctl --user) no cuenta.
     cm = re.search(r"\)\s*--\s*(.*)$", resto)
     comentario = cm.group(1) if cm else ""
-    label = limpio(comentario)
+    # Las del shell tienen nombre fijo; si no, el comentario; si no, la acción.
+    label = next((n for p, n in ACCIONES if "ipc call" in p and re.search(p, resto)), "") or limpio(comentario)
     if not label:
         a = re.search(r'app\("([^" ]+)', resto)
         if a:
