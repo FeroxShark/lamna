@@ -83,6 +83,18 @@ Singleton {
         return false;
     }
 
+    // Hay una ventana en pantalla completa (no maximizada) en `output`. Las
+    // capas overlay del shell se desmapean ahí: mapeadas, aunque sean
+    // transparentes, Hyprland no hace direct scanout ni tearing
+    // (`solitaryBlockedBy: OVERLAYS`) y el juego pierde rendimiento.
+    function fullscreenOn(output: string): bool {
+        const list = of(output);
+        for (let i = 0; i < list.length; i++)
+            if (list[i].fullscreen >= 2)
+                return true;
+        return false;
+    }
+
     function describe(output: string): string {
         return of(output).map(c => `${c.x},${c.y} ${c.w}x${c.h}${c.floating ? " flot" : ""}${c.fullscreen ? " fs=" + c.fullscreen : ""}`).join(" | ") || "-";
     }

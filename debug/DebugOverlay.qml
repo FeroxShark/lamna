@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.motion
 import qs.theme
+import qs.services as Services
 
 // Overlay de instrumentación (SMOOTHNESS §8) y control por IPC:
 //
@@ -135,7 +136,10 @@ Scope {
         id: win
 
         screen: root.screen
-        // Siempre mapeada (oculto es transparente): mapear y desmapear
+        // Con un fullscreen en el monitor, desmapeada mientras no se muestre
+        // (Clients.fullscreenOn: bloquearía el direct scanout del juego).
+        visible: root.showing || !Services.Clients.fullscreenOn(root.screen?.name ?? "")
+        // Fuera de eso, siempre mapeada (oculto es transparente): mapear y desmapear
         // cuesta decenas de ms, y eso le hacía perder frames a lo que se
         // estuviera animando en ese momento.
         color: "transparent"

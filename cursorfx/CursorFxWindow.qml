@@ -18,7 +18,8 @@ PanelWindow {
     property int next: 0
     readonly property var slots: [a, b]
 
-    visible: Services.CursorFx.enabled
+    // Con un fullscreen en esta pantalla tampoco (Clients.fullscreenOn).
+    visible: Services.CursorFx.enabled && !Services.Clients.fullscreenOn(screen?.name ?? "")
     color: "transparent"
     anchors {
         top: true

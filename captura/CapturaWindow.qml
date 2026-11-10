@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.motion
 import qs.theme
+import qs.services as Services
 
 // La capa del selector de capturas en un monitor: el congelado de ese
 // monitor, el oscurecido alrededor del realce y el marco del realce. El
@@ -22,6 +23,9 @@ PanelWindow {
         return Qt.vector4d(r.x - screen.x, r.y - screen.y, r.width, r.height);
     }
 
+    // Con un fullscreen en este monitor se desmapea hasta que el selector se
+    // abre (Clients.fullscreenOn): mapeada bloquea el direct scanout del juego.
+    visible: on || !Services.Clients.fullscreenOn(screen?.name ?? "")
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     // Fuera de ^shell-.*$ a propósito: la layerrule de vidrio le ponía blur, y

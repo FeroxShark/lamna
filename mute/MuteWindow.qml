@@ -14,6 +14,9 @@ import qs.services as Services
 PanelWindow {
     id: root
 
+    // Con un fullscreen en esta pantalla se desmapea (Clients.fullscreenOn),
+    // salvo mientras haya marco que mostrar: el mute es un aviso que importa.
+    visible: !Services.Clients.fullscreenOn(screen?.name ?? "") || Services.MicMute.muted || edge.value > 0
     color: "transparent"
     anchors {
         top: true
