@@ -12,7 +12,8 @@ Singleton {
 
     readonly property string home: Quickshell.env("HOME")
     // El archivo (o la carpeta) con que se lanzó: lo pasa el script `visor`.
-    readonly property string start: Quickshell.env("VISOR_ARCHIVO") ?? ""
+    // Cambia con `abrir()`: un `visor` nuevo reusa esta ventana (como VLC).
+    property string start: Quickshell.env("VISOR_ARCHIVO") ?? ""
 
     readonly property list<string> videoExt: ["mp4", "mkv", "webm", "mov", "m4v", "avi"]
     // Lo que Qt no sabe leer y se convierte a PNG antes (`visor-convertir`).
@@ -115,6 +116,22 @@ Singleton {
         _apps.command = [Quickshell.shellPath("visor-acciones"), "apps", p];
         _apps.running = true;
     }
+    // Otro archivo en esta misma ventana (lo pide el script `visor` por IPC
+    // cuando ya hay uno abierto): se ve enseguida y su carpeta llega después.
+    function abrir(p: string) {
+        if (p === "")
+            return;
+        _batch = true;
+        start = p;
+        files = [p];
+        index = 0;
+        _batch = false;
+        _sync();
+        _listar.running = false;
+        _listar.command = ["python3", Quickshell.shellPath("visor-listar"), p];
+        _listar.running = true;
+    }
+
     // Saca de la lista un archivo que ya no está (la papelera) y muestra el
     // que quedó en su lugar.
     function quitar(p: string) {
@@ -165,8 +182,14 @@ Singleton {
     }
 
     Process {
-        running: root.start !== ""
-        command: ["python3", Quickshell.shellPath("visor-listar"), root.start]
+        id: _listar
+
+        Component.onCompleted: {
+            if (root.start === "")
+                return;
+            command = ["python3", Quickshell.shellPath("visor-listar"), root.start];
+            running = true;
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.split("\n").filter(l => l !== "");
