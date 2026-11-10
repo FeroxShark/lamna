@@ -19,6 +19,7 @@ import qs.grabacion
 import qs.notifs
 import qs.mute
 import qs.cursorfx
+import qs.overview
 import qs.configuracion
 import qs.services as Services
 
@@ -169,6 +170,18 @@ ShellRoot {
         }
     }
     CursorFxIpc {}
+
+    // Vista de workspaces (Super sostenida ~1 s o ipc call overview abrir): una
+    // capa Top por monitor, mapeada desde el arranque, se abre en el enfocado.
+    Variants {
+        model: Quickshell.screens
+
+        OverviewWindow {
+            required property ShellScreen modelData
+            screen: modelData
+        }
+    }
+    OverviewIpc {}
 
     // Pantalla de bloqueo (ipc call bloqueo bloquear): un WlSessionLock, que
     // crea una superficie por monitor solo mientras está bloqueado. La demo
