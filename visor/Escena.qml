@@ -26,6 +26,11 @@ FocusScope {
     property bool osd: false
     // Controles a la vista.
     property bool hot: true
+    // Escondidos a pedido (click en el vacío): mover el mouse o tocar una
+    // tecla no los trae; vuelven con otro click o al llevar el mouse a un
+    // borde, donde están los botones (Ferox 2026-11-10).
+    property bool stashed: false
+    readonly property real wakeBand: Theme.hitTarget + Theme.space.xl
     readonly property bool cursorHidden: !hot && !controls.hovered && !menu.open
 
     // Cambia el volumen en `delta` y muestra el indicador.
@@ -58,8 +63,19 @@ FocusScope {
         Visor.accion(accion, wantedSlot.path, extra);
     }
     function poke() {
+        if (stashed)
+            return;
         hot = true;
         hideTimer.restart();
+    }
+    function wake() {
+        stashed = false;
+        poke();
+    }
+    function stash() {
+        stashed = true;
+        hideTimer.stop();
+        hot = false;
     }
     function show(p: string) {
         if (p === "" || wantedSlot.path === p)
@@ -76,7 +92,7 @@ FocusScope {
         if (wantedSlot.path === "")
             return;
         menu.show(x, y, wantedSlot.path, wantedSlot.isVideo);
-        poke();
+        wake();
     }
     // Arrastrar hacia afuera saca una copia (sin zoom; con zoom arrastrar
     // mueve la foto). Lo arrastrado es el archivo (text/uri-list).
@@ -282,6 +298,8 @@ FocusScope {
             mayDragOut = root.canDragOut;
         }
         onPositionChanged: mouse => {
+            if (root.stashed && !pressed && (mouse.x < root.wakeBand || mouse.y < root.wakeBand || mouse.x > width - root.wakeBand || mouse.y > height - root.wakeBand))
+                root.wake();
             root.poke();
             if (pressed && mayDragOut && (pressedButtons & Qt.LeftButton) && Math.hypot(mouse.x - startX, mouse.y - startY) >= Qt.styleHints.startDragDistance) {
                 mayDragOut = false;
@@ -292,6 +310,17 @@ FocusScope {
                 root.viewer.dragBy(mouse.x - lastX, mouse.y - lastY);
             lastX = mouse.x;
             lastY = mouse.y;
+        }
+        // Click en el vacío (sin arrastrar) esconde los controles hasta otro
+        // click o hasta ir a un borde. El segundo click de un doble click no
+        // llega acá: la pantalla completa no los vuelve a alternar.
+        onClicked: mouse => {
+            if (mouse.button !== Qt.LeftButton || Math.hypot(mouse.x - startX, mouse.y - startY) >= Qt.styleHints.startDragDistance)
+                return;
+            if (root.stashed)
+                root.wake();
+            else
+                root.stash();
         }
         onDoubleClicked: mouse => {
             if (mouse.button === Qt.LeftButton)

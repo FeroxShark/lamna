@@ -78,4 +78,29 @@ TestCase {
         e.grabToImage(function(r) { r.saveToFile("/tmp/visor-prueba/menu.png"); });
         wait(300);
     }
+
+    function test_esconder() {
+        Visor.files = ["/tmp/visor-prueba/fotos/4-ultima.png", "/tmp/visor-prueba/fotos/3-otra.png"];
+        Visor.index = 0;
+        var e = createTemporaryObject(comp, tc);
+        wait(600);
+        mouseMove(e, 450, 280); wait(50);
+        verify(e.hot, "mover muestra los controles");
+        mouseClick(e, 450, 280); wait(100);
+        verify(e.stashed && !e.hot, "click en el vacío los esconde");
+        mouseMove(e, 470, 300); wait(50);
+        mouseMove(e, 430, 260); wait(50);
+        verify(!e.hot, "mover en el medio no los trae");
+        keyClick(Qt.Key_Right); wait(100);
+        verify(!e.hot, "una tecla tampoco");
+        mouseClick(e, 450, 280); wait(100);
+        verify(!e.stashed && e.hot, "otro click los trae");
+        mouseClick(e, 450, 280); wait(100);
+        verify(e.stashed, "y otro los vuelve a esconder");
+        mouseMove(e, 450, 555); wait(50);
+        verify(!e.stashed && e.hot, "ir al borde de abajo los trae");
+        mouseMove(e, 450, 280); wait(50);
+        mouseDoubleClickSequence(e, 450, 280); wait(100);
+        verify(e.stashed, "doble click: el segundo click no los alterna");
+    }
 }
