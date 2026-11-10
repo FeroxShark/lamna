@@ -15,17 +15,27 @@ import Quickshell.Io
 //     ./run.sh ipc call fondos aleatorio 5m|15m|30m|1h|3h|off|status|ya   fondo aleatorio (ya = cambia ahora)
 //     ./run.sh ipc call fondos spam 10 3                 10 toggles por segundo, 3 s
 //     ./run.sh ipc call fondos status | list
+//     ./run.sh ipc call fondos acento                    el acento sacado del fondo
 //
 //     qs -p ~/Proyectos/shell ipc call fondo poner RUTA [SALIDA]   lo mismo que fondo-poner
 //     ./run.sh ipc call fondo status
 Scope {
     // El fondo aleatorio tiene que estar vivo aunque nadie abra el selector
-    // (lee su intervalo guardado y arma el reloj al arrancar).
-    Component.onCompleted: Aleatorio.describe()
+    // (lee su intervalo guardado y arma el reloj al arrancar), y el acento
+    // del fondo también (fondo/Acento).
+    Component.onCompleted: {
+        Aleatorio.describe();
+        Acento.describe();
+    }
 
     IpcHandler {
         target: "fondos"
 
+        // El acento sacado del fondo (fondo/Acento): de qué imagen, qué color
+        // y si se usa (Configuración → Colores, "Seguir al fondo").
+        function acento(): string {
+            return Acento.describe();
+        }
         function toggle(): string {
             Fondos.toggle("");
             return Fondos.describe();

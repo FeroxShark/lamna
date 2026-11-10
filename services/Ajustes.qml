@@ -27,6 +27,13 @@ Singleton {
 
     // "#rrggbb", o "" = el de Theme.
     property string accent: ""
+    // "fondo": el acento sigue al color dominante del fondo del principal
+    // (fondo/Acento lo escribe en `wallAccent`); "manual": el de `accent`.
+    // Elegir un color (muestra, gotero, rueda) pasa a manual (Ferox
+    // 2026-11-10). Sin la clave en el archivo, "fondo".
+    property string accentMode: "fondo"
+    property string wallAccent: ""
+    readonly property bool followsWall: accentMode === "fondo"
 
     // Las piezas de la pastilla que se pueden sacar, en el orden en que se
     // ven (de izquierda a derecha), con su nombre para la Configuración.
@@ -430,8 +437,13 @@ Singleton {
         }
         lastError = "";
         accent = hex.toLowerCase();
+        accentMode = "manual";
         save();
         return true;
+    }
+    function setFollowWall(on: bool) {
+        accentMode = on ? "fondo" : "manual";
+        save();
     }
     function setPill(name: string, on: bool): bool {
         if (pillNames.indexOf(name) < 0) {
@@ -498,12 +510,12 @@ Singleton {
     }
 
     function describe(): string {
-        return `acento=${accent || "por defecto"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize}/${cursorDuration} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
+        return `acento=${accent || "por defecto"} modo=${accentMode} fondo=${wallAccent || "-"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize}/${cursorDuration} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
     }
 
     // El acento cambia con un fundido de color (Motion.standard), no de
     // golpe: todo lo que lo usa se cruza junto.
-    property color accentShown: validAccent(accent) ? accent : Theme.accentDefault
+    property color accentShown: followsWall && validAccent(wallAccent) ? wallAccent : validAccent(accent) ? accent : Theme.accentDefault
     Behavior on accentShown {
         enabled: !root._snap
 
@@ -544,6 +556,7 @@ Singleton {
             return;
         }
         accent = typeof data.accent === "string" && validAccent(data.accent) ? data.accent.toLowerCase() : "";
+        accentMode = data.acentoModo === "manual" ? "manual" : "fondo";
         const next = {};
         if (data.pills && typeof data.pills === "object")
             for (const n of pillNames)
@@ -594,7 +607,7 @@ Singleton {
         general = gen;
     }
     function save() {
-        file.setText(JSON.stringify({ accent: accent, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars, notifOutput: notifOutput, cursor: { modo: cursorMode, color: cursorColor, intensidad: cursorIntensity, tamano: cursorSize, duracion: cursorDuration } }, null, 2) + "\n");
+        file.setText(JSON.stringify({ accent: accent, acentoModo: accentMode, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars, notifOutput: notifOutput, cursor: { modo: cursorMode, color: cursorColor, intensidad: cursorIntensity, tamano: cursorSize, duracion: cursorDuration } }, null, 2) + "\n");
     }
 
     Process {

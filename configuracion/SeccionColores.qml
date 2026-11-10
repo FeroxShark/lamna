@@ -23,6 +23,9 @@ Flickable {
     readonly property int customIndex: Theme.accentSwatches.length
     readonly property bool custom: current !== "" && !Theme.accentSwatches.some(c => Qt.colorEqual(c, current))
     readonly property int currentIndex: {
+        // Siguiendo al fondo no hay muestra elegida: el anillo se va.
+        if (Services.Ajustes.followsWall)
+            return -1;
         if (custom)
             return customIndex;
         const list = Theme.accentSwatches;
@@ -132,7 +135,7 @@ Flickable {
                         }
                         Text {
                             anchors.right: parent.right
-                            text: root.custom ? "De la pantalla" : root.current ? "Elegido" : "El neutro de siempre"
+                            text: Services.Ajustes.followsWall ? "Del fondo de pantalla" : root.custom ? "De la pantalla" : root.current ? "Elegido" : "El neutro de siempre"
                             font: Theme.type.caption
                             color: Theme.textMuted
                             renderType: Theme.textRenderType
@@ -156,12 +159,29 @@ Flickable {
         Tarjeta {
             width: root.width
             title: "Acento"
-            note: "Hasta que salga del fondo de pantalla"
+            note: "Elegir un color deja de seguir al fondo"
             inset: Theme.space.lg
 
             Column {
                 width: parent.width
                 spacing: Theme.space.lg
+
+                // Seguir al fondo (Ferox 2026-11-10): el color dominante del
+                // fondo del principal (fondo/Acento), con fundido al cambiar.
+                Fila {
+                    width: parent.width
+                    symbol: "wallpaper"
+                    name: "Seguir al fondo de pantalla"
+                    detail: "Toma el color dominante del fondo y cambia con él"
+                    interactive: true
+                    onActivated: Services.Ajustes.setFollowWall(!Services.Ajustes.followsWall)
+
+                    Interruptor {
+                        objectName: "colores.seguirFondo"
+                        checked: Services.Ajustes.followsWall
+                        onToggled: on => Services.Ajustes.setFollowWall(on)
+                    }
+                }
 
                 Item {
                     width: parent.width
@@ -234,7 +254,7 @@ Flickable {
                         objectName: "colores.restablecer"
                         symbol: "restart_alt"
                         label: "Restablecer"
-                        enabled: Services.Ajustes.accent !== ""
+                        enabled: Services.Ajustes.accent !== "" || Services.Ajustes.followsWall
                         onClicked: Services.Ajustes.setAccent("")
                     }
                 }
