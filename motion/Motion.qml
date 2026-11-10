@@ -169,6 +169,15 @@ Singleton {
     // Más corto que el aviso de volumen: es un dato de un vistazo, no un
     // nivel que se está ajustando. Espera: no sigue a speedScale.
     readonly property int glanceHoldMs: 1000
+    // Cuánto tiene que seguir apretada Super, sin que pase nada en Hyprland
+    // (otra tecla, otro workspace, otra ventana activa), para que se abra la
+    // vista de workspaces (overview/). Antes de eso, Super solo asoma la
+    // pastilla. Espera: no sigue a speedScale.
+    readonly property int overviewHoldMs: 1000
+    // Cuánto se espera a que deje de cambiar un archivo vigilado antes de
+    // releerlo (un guardado dispara varios eventos): los atajos de Super que
+    // lee overview/ de hyprland.lua. Espera: no sigue a speedScale.
+    readonly property int fileDebounceMs: 300
     // Lo que baja una lista por cada muesca de la ruedita (ui/WheelScroll):
     // unas tres filas. El shell recibe la rueda cruda (±120 por muesca, sin
     // inercia: ~/.config/smooth-scroll/rueda-cruda.conf) y el paso lo anima

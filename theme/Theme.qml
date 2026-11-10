@@ -45,6 +45,19 @@ Singleton {
     readonly property color shadow: alpha("#000000", tuning.shadow)
     // Oscurecido de lo que no está elegido (el selector de capturas).
     readonly property color scrim: alpha("#000000", tuning.scrim)
+    // El velo de detrás de la vista de workspaces (overview/): oscurece apenas
+    // el escritorio entero. Tiene que quedar por debajo del `ignore_alpha` de
+    // la layerrule `shell-vidrio` (0,1 en los dotfiles): por encima, Hyprland
+    // desenfocaría la pantalla entera y el blur aparecería de golpe a mitad
+    // del fade.
+    readonly property real veilAlpha: 0.09
+    readonly property color veil: alpha("#000000", veilAlpha)
+    // La vista de workspaces: qué parte del ancho de la pantalla ocupa el
+    // panel (la franja de atajos mide lo mismo), qué parte del alto puede
+    // ocupar todo junto, y hasta cuántas filas puede tener la grilla.
+    readonly property real overviewWidth: 0.8
+    readonly property real overviewHeight: 0.84
+    readonly property int overviewMaxRows: 3
     // Capas de feedback de Pressable (§4). Se suman: presionado = hover + press.
     readonly property color hoverTint: alpha("#ffffff", tuning.feedback.hover)
     readonly property color pressTint: alpha("#ffffff", tuning.feedback.press)
