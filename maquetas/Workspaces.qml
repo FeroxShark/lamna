@@ -25,6 +25,16 @@ import qs.services as Services
 // botón que va a ese workspace. La geometría es la misma en los dos casos:
 // nada se mueve bajo el mouse al revelar ni al cambiar de workspace.
 //
+// Agrandados (`expanded`, la vista de Super, Ferox 2026-11-11): cada ranura
+// crece en su lugar a la miniatura en vivo de su workspace (WorkspaceTile, con
+// la proporción del monitor), la fila se estira hacia abajo y el que está
+// activo lleva el acento como anillo. Los íconos se apagan y la ranura entera
+// vuelve a ser un botón que va a ese workspace. El ancho que suman las
+// miniaturas sobre lo normal es `extraWidth`: quien contiene esto lo tiene que
+// sumar al lado (la hora no se mueve). Las miniaturas nacen de la ranura: la
+// ranura crece con resortes y las descubre (recorte), sin escalar desde 0 ni
+// relayoutear. Solo capturan con la vista a la vista (cero costo en reposo).
+//
 // Click derecho sobre un ícono (en cualquier workspace, no solo el activo)
 // pide el menú de esa ventana, `windowMenuRequested(zona)`; sobre el "+N", el
 // de las que resume (pedido 2026-10-11, "Finalizar tarea"; el menú es
@@ -47,6 +57,14 @@ Item {
     // Dirección de la ventana enfocada ("" ninguna): si es del activo, su
     // ícono lleva el círculo.
     property string focused: ""
+
+    // La vista de Super: las ranuras se agrandan a miniaturas. El monitor al
+    // que pertenece esto (tamaño lógico, densidad y nombre) da la proporción
+    // y la escala de las ventanas en cada miniatura.
+    property bool expanded: false
+    property string screenName: ""
+    property size screenSize: Qt.size(0, 0)
+    property real dpr: 1
 
     signal picked(int id)
     signal windowPicked(string address)
@@ -102,18 +120,97 @@ Item {
     // Círculo de la enfocada: concéntrico con el relleno del activo.
     readonly property int focusSize: iconSize + iconGap
 
-    implicitWidth: widthSpring.value
-    implicitHeight: slot
+    // --- Agrandado (la vista de Super) ---------------------------------------
+
+    // La miniatura: el alto es del tema y el ancho sale de la proporción del
+    // monitor. Un anillo de `ring` la rodea (el acento del activo).
+    readonly property real aspect: screenSize.height > 0 ? screenSize.width / screenSize.height : 16 / 9
+    // Con más workspaces de los que entran en `maxWidth` (0 = sin límite), las
+    // miniaturas se achican hasta Theme.wsTileMinHeight: la fila no se sale
+    // de la pantalla ni mueve la hora.
+    property real maxWidth: 0
+    readonly property int tileH: {
+        if (maxWidth <= 0 || alive <= 0)
+            return Theme.wsTileHeight;
+        const w = (maxWidth - (alive - 1) * boxGap) / alive - ring * 2;
+        return Math.max(Theme.wsTileMinHeight, Math.min(Theme.wsTileHeight, Math.floor(w / aspect)));
+    }
+    readonly property int tileW: Math.round(tileH * aspect)
+    readonly property int ring: Theme.focusWidth
+    readonly property int boxW: tileW + ring * 2
+    readonly property int boxH: tileH + ring * 2
+    // Lo que la caja se separa de arriba y de abajo de la fila (el mismo
+    // aire que el relleno del activo) y entre una y otra.
+    readonly property int boxTop: Math.round((slot - fillH) / 2)
+    readonly property int boxGap: Theme.space.xs
+    // Alto de la fila agrandada, y el máximo que puede llegar a tener.
+    readonly property int expandedH: boxH + boxTop * 2
+    readonly property int expandedMaxH: Theme.wsTileHeight + ring * 2 + boxTop * 2
+    // Radio de la caja: concéntrico con el vidrio de la pastilla (xl), a
+    // `boxTop` del borde de la fila y otro tanto de la fila al borde.
+    readonly property real boxRadius: Theme.innerRadius(Theme.radius.xl, boxTop * 2)
+
+    // 0 = chips, 1 = miniaturas (puede pasarse un poco por el rebote). Mueve
+    // geometría: con reducedMotion salta, y lo que se ve cruza con `exFade`.
+    Spring {
+        id: exSpring
+        objectName: "workspaces.agrandado"
+        token: root.expanded ? Motion.smooth : Motion.smoothExit
+        to: root.expanded ? 1 : 0
+    }
+    Spring {
+        id: exFadeSpring
+        token: exSpring.token
+        to: exSpring.to
+        fade: true
+    }
+    readonly property real exV: exSpring.value
+    readonly property real exFade: Math.max(0, Math.min(1, Motion.reducedMotion ? exFadeSpring.value : exSpring.value))
+    readonly property bool exRunning: exSpring.running || exFadeSpring.running
+    // Hay miniaturas (o salen): captura en vivo.
+    readonly property bool capturing: expanded || exSpring.value > 0.001
+    // Lo que se mueve al agrandar va con el resorte de la vista, no con el
+    // de los cambios de siempre.
+    readonly property SpringToken moveToken: expanded ? Motion.smooth : (capturing ? Motion.smoothExit : Motion.snappy)
+
+    function lerp(a: real, b: real, t: real): real {
+        return a + (b - a) * t;
+    }
+    // Ancho de la ranura de un workspace con `n` ventanas, según esté
+    // agrandado o no, y lo que se separa de la siguiente.
+    function cellW(n: int): real {
+        return expanded ? boxW : slotWidth(n);
+    }
+    readonly property real cellGap: expanded ? boxGap : 0
+
+    // Lo que ocupa la fila y cuánto más que sin agrandar (destinos): lo que
+    // la pastilla le suma al lado, y cuánto más alto es.
+    property real totalW: 0
+    property real extraTarget: 0
+    readonly property real extraHeightTarget: expanded ? expandedH - slot : 0
+    // Los resortes de arriba, para quien contiene esto: cuánto más ancho
+    // (`extraWidth`) y alto (`implicitHeight - slot`) que sin agrandar.
+    readonly property real extraWidth: extraSpring.value
+
+    implicitWidth: widthSpring.value + extraSpring.value
+    implicitHeight: slot + (expandedH - slot) * exV
 
     // El ancho pasa por un resorte, así la píldora que contiene esto se
-    // acomoda al ritmo de las ranuras.
+    // acomoda al ritmo de las ranuras. Lo que suma agrandar va aparte
+    // (`extraWidth`): la pastilla tiene que poder separarlo para que la hora
+    // no se mueva.
     Spring {
         id: widthSpring
         objectName: "workspaces.width"
         token: Motion.snappy
         to: root.totalW
     }
-    property real totalW: 0
+    Spring {
+        id: extraSpring
+        objectName: "workspaces.extra"
+        token: root.moveToken
+        to: root.extraTarget
+    }
 
     // El "+N" se mide una vez por largo (dígitos tabulares): el layout lo
     // necesita antes de que exista el texto.
@@ -149,6 +246,8 @@ Item {
     onItemsChanged: sync()
     onCurrentChanged: layout()
     onFocusedChanged: layout()
+    onExpandedChanged: layout()
+    onBoxWChanged: layout()
     Component.onCompleted: sync()
 
     function sync() {
@@ -183,9 +282,9 @@ Item {
                 rows.setProperty(i, "classes", classes);
                 rows.setProperty(i, "addresses", addresses);
             } else {
-                rows.insert(i, { wsId: id, targetX: x, targetW: slotWidth(n), alive: true, count: n, classes: classes, addresses: addresses });
+                rows.insert(i, { wsId: id, targetX: x, targetW: cellW(n), alive: true, count: n, classes: classes, addresses: addresses });
             }
-            x += slotWidth(n);
+            x += cellW(n) + cellGap;
             i++;
         }
         for (; i < rows.count; i++)
@@ -195,13 +294,15 @@ Item {
 
     function layout() {
         let x = 0;
+        // Lo mismo sin agrandar: de ahí sale lo que suma agrandar.
+        let plain = 0;
         let n = 0;
         let found = false;
         let foundAlive = false;
         let focusAt = -1;
         for (let i = 0; i < rows.count; i++) {
             const row = rows.get(i);
-            const w = slotWidth(row.count);
+            const w = cellW(row.count);
             rows.setProperty(i, "targetX", x);
             rows.setProperty(i, "targetW", w);
             // El que vale es el vivo: uno que se está yendo con el mismo id
@@ -209,7 +310,14 @@ Item {
             if (row.wsId === current && !foundAlive) {
                 found = true;
                 foundAlive = row.alive;
-                if (row.count > 0) {
+                if (expanded) {
+                    // La caja entera de la miniatura; el relleno se apaga y
+                    // queda el anillo.
+                    activeX = x;
+                    activeW = w;
+                    activeH = boxH;
+                    activeFill = 0;
+                } else if (row.count > 0) {
                     const k = focused === "" ? -1 : row.addresses.split("\n").indexOf(focused);
                     if (k >= 0) {
                         const shown = Math.min(row.count, maxIcons);
@@ -227,15 +335,21 @@ Item {
                 }
             }
             if (row.alive) {
-                x += w;
+                x += w + cellGap;
+                plain += slotWidth(row.count);
                 n += 1;
             }
         }
         alive = n;
-        totalW = x;
+        // Agrandado, la fila mide lo que sus cajas y las separaciones entre
+        // ellas (sin la de la punta).
+        const filled = expanded && n > 0 ? x - cellGap : x;
+        totalW = plain;
+        extraTarget = expanded ? filled - plain : 0;
         hasCurrent = found;
         // Si la enfocada no es del activo, el círculo se apaga donde estaba.
-        focusOn = focusAt >= 0;
+        // Agrandado no hay íconos: no hay círculo.
+        focusOn = focusAt >= 0 && !expanded;
         if (focusOn)
             focusX = focusAt;
     }
@@ -255,17 +369,17 @@ Item {
     Spring {
         id: ax
         objectName: "workspaces.active"
-        token: Motion.snappy
+        token: root.moveToken
         to: root.activeX
     }
     Spring {
         id: aw
-        token: Motion.snappy
+        token: root.moveToken
         to: root.activeW
     }
     Spring {
         id: ah
-        token: Motion.snappy
+        token: root.moveToken
         to: root.activeH
     }
     Spring {
@@ -274,16 +388,34 @@ Item {
         to: root.activeFill
         fade: true
     }
-    Rectangle {
-        readonly property bool moving: ax.running || aw.running || ah.running
+    // Agrandado, el mismo rectángulo es la caja de la miniatura: el relleno
+    // se apaga y queda su borde de acento, un anillo alrededor de ella.
+    Item {
+        id: activeBox
+
+        readonly property bool moving: ax.running || aw.running || ah.running || root.exRunning
+        readonly property real topY: root.lerp((root.slot - height) / 2, root.boxTop, root.exV)
 
         x: moving ? ax.value : Math.round(ax.value)
-        y: moving ? (root.slot - height) / 2 : Math.round((root.slot - height) / 2)
+        y: moving ? topY : Math.round(topY)
         width: moving ? aw.value : Math.round(aw.value)
         height: moving ? ah.value : Math.round(ah.value)
-        radius: height / 2
-        color: root._mix(Theme.accent, Theme.activeFill, afill.value)
         visible: root.hasCurrent
+
+        Rectangle {
+            anchors.fill: parent
+            radius: root.lerp(height / 2, root.boxRadius, root.exFade)
+            color: root._mix(Theme.accent, Theme.activeFill, afill.value)
+            opacity: 1 - root.exFade
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: root.lerp(height / 2, root.boxRadius, root.exFade)
+            color: "transparent"
+            border.width: root.ring
+            border.color: Theme.accent
+            opacity: root.exFade
+        }
     }
 
     // La enfocada: el mismo relleno otra vez, en círculo detrás de su ícono.
@@ -348,9 +480,12 @@ Item {
             }
 
             x: px.running ? px.value : Math.round(px.value)
+            // Agrandada es la caja de la miniatura, que nace del chip: la
+            // ranura crece y la miniatura (de tamaño fijo) la descubre.
+            y: root.exRunning ? root.boxTop * root.exV : Math.round(root.boxTop * root.exV)
             width: pw.running ? pw.value : Math.round(pw.value)
-            height: root.slot
-            radius: root.slot / 2
+            height: root.exRunning ? root.lerp(root.slot, root.boxH, root.exV) : Math.round(root.lerp(root.slot, root.boxH, root.exV))
+            radius: root.lerp(root.slot / 2, root.boxRadius, root.exFade)
             padding: 0
             opacity: presence.value
             scale: Motion.scaleAt(presence.value)
@@ -362,13 +497,13 @@ Item {
 
             Spring {
                 id: px
-                token: Motion.snappy
+                token: root.moveToken
                 to: cell.targetX
             }
             Spring {
                 id: pw
                 objectName: "workspaces.slot"
-                token: Motion.snappy
+                token: root.moveToken
                 to: cell.targetW
             }
             Spring {
@@ -403,8 +538,39 @@ Item {
                 fade: true
             }
 
+            // La miniatura, de su tamaño final y centrada: la ranura, al
+            // crecer, la descubre; el recorte es redondo, concéntrico con la
+            // caja. Entra con el cuadrado del progreso (como lo revelado de
+            // la pastilla): el vidrio ya hizo lugar.
+            ClippingRectangle {
+                id: thumb
+
+                anchors.fill: parent
+                anchors.margins: root.ring * root.exFade
+                radius: Math.max(0, cell.radius - anchors.margins)
+                color: "transparent"
+                opacity: root.exFade * root.exFade
+                visible: opacity > 0
+
+                WorkspaceTile {
+                    anchors.centerIn: parent
+                    width: root.tileW
+                    height: root.tileH
+                    wsId: cell.wsId
+                    addresses: cell.addressList
+                    active: cell.active
+                    screenName: root.screenName
+                    screenSize: root.screenSize
+                    dpr: root.dpr
+                    capturing: root.capturing && cell.alive
+                }
+            }
+
+            // Los chips: el punto y los íconos, que se apagan al agrandar.
             Item {
                 anchors.fill: parent
+                opacity: 1 - root.exFade
+                visible: opacity > 0
 
                 Rectangle {
                     anchors.centerIn: parent
@@ -437,7 +603,7 @@ Item {
                         padding: 0
                         hitWidth: root.pitch
                         hitHeight: root.slot
-                        enabled: cell.active && cell.alive && present
+                        enabled: cell.active && cell.alive && present && !root.expanded
                         opacity: iconPresence.value * dim.value
                         scale: Motion.scaleAt(iconPresence.value)
                         visible: opacity > 0
@@ -507,7 +673,7 @@ Item {
                     padding: 0
                     hitWidth: root.pitch
                     hitHeight: root.slot
-                    enabled: cell.active && cell.alive && cell.extra > 0
+                    enabled: cell.active && cell.alive && cell.extra > 0 && !root.expanded
                     opacity: plusFade.value * dim.value
                     visible: opacity > 0
                     onClicked: {
@@ -557,7 +723,7 @@ Item {
                         width: root.pitch
                         height: cell.height
                         acceptedButtons: Qt.RightButton
-                        enabled: cell.alive && key !== ""
+                        enabled: cell.alive && key !== "" && !root.expanded
                         onClicked: root.windowMenuRequested(zone)
                     }
                 }
@@ -571,7 +737,7 @@ Item {
                     width: root.pitch
                     height: cell.height
                     acceptedButtons: Qt.RightButton
-                    enabled: cell.alive && key !== ""
+                    enabled: cell.alive && key !== "" && !root.expanded
                     onClicked: root.windowMenuRequested(plusZone)
                 }
             }

@@ -2,22 +2,19 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Hyprland
 import qs.motion
 import qs.maquetas
-import qs.services as Services
 
-// Estado de la vista de workspaces: los workspaces del monitor enfocado como
-// una grilla de miniaturas con sus ventanas en vivo, y debajo los atajos de
-// Super. La vista es OverviewWindow (una por monitor, mapeada desde el
-// arranque); el IPC, OverviewIpc; el detalle, docs/overview.md.
+// Estado de la vista de workspaces: mientras está abierta, los workspaces de
+// la pastilla del monitor `screenName` se agrandan a miniaturas en vivo (la
+// vista es la propia pastilla: MaquetaA mira `open` y `screenName` y se lo
+// pasa a Workspaces; no hay ventana aparte). El IPC, OverviewIpc; el detalle,
+// docs/overview.md.
 //
 //     Overview.open             la vista está abierta (en `screenName`)
 //     Overview.show("DP-1")     la abre en ese monitor ("" = el enfocado)
 //     Overview.hide()           la cierra
-//     Overview.workspaceIds     los ids de la grilla, congelados al abrir
-//     Overview.atajos           [{ keys, label }] de overview/atajos.py
 //
 // Cómo se abre con Super: Barra.peekHeld (el atajo global `shell:asomar`)
 // arma un temporizador de Motion.overviewHoldMs. Si en ese tiempo Hyprland
@@ -42,12 +39,6 @@ Singleton {
     property int opens: 0
     property int cancels: 0
 
-    // Los ids de la grilla: los workspaces del monitor (ocupados y activo) y
-    // un vacío más para llevar cosas. Se calculan al abrir y se congelan: si
-    // la lista cambiara con la vista abierta (por ejemplo al ir al vacío), la
-    // grilla se reacomodaría de golpe.
-    property var workspaceIds: []
-
     // Eventos de Hyprland que cancelan la espera de Super.
     readonly property list<string> cancelEvents: ["activewindow", "activewindowv2", "workspace", "workspacev2", "focusedmon", "focusedmonv2", "openwindow", "closewindow", "movewindow", "movewindowv2", "fullscreen", "changefloatingmode", "pin", "togglegroup", "moveintogroup", "moveoutofgroup", "submap", "createworkspace", "createworkspacev2", "destroyworkspace", "destroyworkspacev2", "moveworkspace", "moveworkspacev2", "activespecial", "activespecialv2", "minimized"]
 
@@ -56,10 +47,10 @@ Singleton {
         if (name === "")
             return;
         screenName = name;
-        _refreshIds();
-        // Que las posiciones de las ventanas estén al día (Services.Clients
-        // ya las refresca con cada evento de geometría).
-        Hyprland.refreshToplevels();
+        // Las posiciones de las ventanas ya están al día: Services.Clients
+        // refresca los toplevels con cada evento de geometría. No se piden de
+        // nuevo al abrir: refreshToplevels rehace los datos de todas las
+        // ventanas y costaba un frame perdido (~25 ms) en cada apertura.
         if (!open)
             opens += 1;
         open = true;
@@ -77,24 +68,8 @@ Singleton {
             show(output);
     }
 
-    // Los ids que tocan a `screenName`: los que muestra la pastilla (ocupados
-    // y activo) más el primer vacío después del último, o el menor si no hay.
-    function _refreshIds() {
-        const m = Services.Workspaces.of(screenName);
-        const ids = m.shown.map(s => s.id);
-        if (ids.length > 0) {
-            const max = Math.max(...ids);
-            const extra = m.spare.find(i => i > max) ?? m.spare[0];
-            if (extra !== undefined)
-                ids.push(extra);
-        }
-        ids.sort((a, b) => a - b);
-        if (JSON.stringify(ids) !== JSON.stringify(workspaceIds))
-            workspaceIds = ids;
-    }
-
     function describe(): string {
-        return `abierta=${open} monitor=${screenName} porSuper=${byHold} armada=${armed} workspaces=${workspaceIds.join(",")} atajos=${atajos.length} aperturas=${opens} canceladas=${cancels}`;
+        return `abierta=${open} monitor=${screenName} porSuper=${byHold} armada=${armed} aperturas=${opens} canceladas=${cancels}`;
     }
 
     // Spam test (SMOOTHNESS §11): abre y cierra `perSecond` veces por
@@ -149,54 +124,6 @@ Singleton {
                 root.armed = false;
                 root.cancels += 1;
             }
-        }
-    }
-
-    // --- Los atajos de Super ----------------------------------------------
-
-    // [{ keys, label }]: los lee overview/atajos.py de hyprland.lua, al
-    // arrancar y cada vez que el archivo cambia (Motion.fileDebounceMs después del
-    // último cambio: un guardado dispara varios eventos).
-    property var atajos: []
-    readonly property string configPath: Quickshell.env("HOME") + "/.config/hypr/hyprland.lua"
-
-    Process {
-        id: reader
-
-        command: ["python3", Quickshell.shellPath("overview/atajos.py"), root.configPath]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const list = JSON.parse(text);
-                    if (Array.isArray(list))
-                        root.atajos = list;
-                } catch (e) {
-                    console.warn("Overview: atajos.py dio algo ilegible:", e);
-                }
-            }
-        }
-        onExited: code => {
-            if (code !== 0)
-                console.warn(`Overview: atajos.py terminó con código ${code}`);
-        }
-    }
-
-    FileView {
-        path: root.configPath
-        watchChanges: true
-        printErrors: false
-        onFileChanged: debounce.restart()
-    }
-    Timer {
-        id: debounce
-
-        interval: Motion.fileDebounceMs
-        onTriggered: {
-            if (reader.running)
-                debounce.restart();
-            else
-                reader.running = true;
         }
     }
 }
