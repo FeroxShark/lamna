@@ -38,6 +38,12 @@ Singleton {
 
     // Pedido de bloqueo: BloqueoLock lo sigue con `locked`.
     property bool locked: false
+    // Con la sesión bloqueada el shell no se recarga al guardar un archivo:
+    // recargar destruye el WlSessionLock y Hyprland queda en la pantalla roja
+    // (pasó el 2026-11-11 con un merge mientras Ferox no estaba). Al
+    // desbloquear vuelve a vigilar; lo guardado mientras tanto vale desde el
+    // próximo cambio o reinicio.
+    onLockedChanged: Quickshell.watchFiles = !locked
     // El compositor confirmó el lock (todas las superficies dibujadas): lo
     // escribe BloqueoLock.
     property bool secure: false
