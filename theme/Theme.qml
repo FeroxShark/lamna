@@ -53,6 +53,11 @@ Singleton {
     readonly property int wsTileHeight: 100
     // Lo más chicas que se achican si no entran todas (muchos workspaces).
     readonly property int wsTileMinHeight: 56
+    // El activo de la vista de Super se tiene que ver de un vistazo (Ferox
+    // 2026-11-11): anillo de acento más grueso que el foco común, y las
+    // demás miniaturas bajo un velo de `scrim` con esta opacidad.
+    readonly property int wsActiveRing: 3
+    readonly property real wsInactiveDim: 0.5
     // Capas de feedback de Pressable (§4). Se suman: presionado = hover + press.
     readonly property color hoverTint: alpha("#ffffff", tuning.feedback.hover)
     readonly property color pressTint: alpha("#ffffff", tuning.feedback.press)

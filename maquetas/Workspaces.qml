@@ -136,7 +136,7 @@ Item {
         return Math.max(Theme.wsTileMinHeight, Math.min(Theme.wsTileHeight, Math.floor(w / aspect)));
     }
     readonly property int tileW: Math.round(tileH * aspect)
-    readonly property int ring: Theme.focusWidth
+    readonly property int ring: Theme.wsActiveRing
     readonly property int boxW: tileW + ring * 2
     readonly property int boxH: tileH + ring * 2
     // Lo que la caja se separa de arriba y de abajo de la fila (el mismo

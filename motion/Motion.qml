@@ -172,8 +172,9 @@ Singleton {
     // Cuánto tiene que seguir apretada Super, sin que pase nada en Hyprland
     // (otra tecla, otro workspace, otra ventana activa), para que se abra la
     // vista de workspaces (overview/). Antes de eso, Super solo asoma la
-    // pastilla. Espera: no sigue a speedScale.
-    readonly property int overviewHoldMs: 1000
+    // pastilla. Espera: no sigue a speedScale. 500 ms (Ferox 2026-11-11: 1 s
+    // era lento).
+    readonly property int overviewHoldMs: 500
     // Lo que baja una lista por cada muesca de la ruedita (ui/WheelScroll):
     // unas tres filas. El shell recibe la rueda cruda (±120 por muesca, sin
     // inercia: ~/.config/smooth-scroll/rueda-cruda.conf) y el paso lo anima

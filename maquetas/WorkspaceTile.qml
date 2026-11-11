@@ -147,8 +147,18 @@ Item {
         }
     }
 
+    // Las que no son el activo, apagadas: el activo resalta sin buscarlo.
+    Rectangle {
+        anchors.fill: parent
+        z: 2000
+        color: Theme.scrim
+        opacity: Theme.wsInactiveDim * (1 - Math.max(0, Math.min(1, activeFade.value)))
+        visible: opacity > 0
+    }
+
     // El número del workspace; el del activo, sobre el acento.
     Rectangle {
+        z: 2001
         x: Theme.space.sm
         y: Theme.space.sm
         width: Math.max(height, label.implicitWidth + Theme.space.md)
