@@ -8,10 +8,11 @@ import Quickshell.Services.UPower
 // La batería de los periféricos inalámbricos (Ferox 2026-11-10: el mouse
 // Logitech PRO X y los auriculares HyperX), de dos fuentes:
 //   - UPower, por eventos de D-Bus, sin polling. La de una notebook no cuenta.
-//   - `headsetcontrol -b -o json` para los auriculares USB que UPower no ve
-//     (HyperX Cloud Flight S, 0951:16ea): un Process asíncrono al arrancar y
-//     cada `headsetPollMs`. Si el binario no está instalado se descubre una
-//     vez (sin WARN) y no se vuelve a consultar hasta reiniciar el shell.
+//   - `services/auriculares.py` para los auriculares USB que UPower no ve:
+//     el JSON de `headsetcontrol -b -o json` más los que headsetcontrol no
+//     soporta, leídos por hidraw (HyperX Cloud Flight S, 0951:16ea). Un
+//     Process asíncrono al arrancar y cada `headsetPollMs`; un auricular
+//     apagado no aparece.
 // La pastilla revelada muestra todos (la pieza "bateria" de MaquetaA) y, al
 // bajar de `low` y de `critical`, sale una notificación por dispositivo, una
 // vez por descarga: se rearma al cargar o al pasar `rearm`.
@@ -40,8 +41,6 @@ Singleton {
 
     // Los de headsetcontrol: { name, kind: "headset", level, charging, key }.
     property var headsets: []
-    // true si `headsetcontrol` no está instalado: se deja de consultar.
-    property bool headsetMissing: false
 
     function kindOf(type: int): string {
         switch (type) {
@@ -164,23 +163,18 @@ Singleton {
             headsets = out;
     }
 
-    // exit 3 = no está instalado; el 2>/dev/null evita ruido en el log.
     Process {
         id: hs
 
-        command: ["sh", "-c", "command -v headsetcontrol >/dev/null 2>&1 || exit 3; exec headsetcontrol -b -o json 2>/dev/null"]
+        command: ["python3", "-I", Quickshell.shellPath("services/auriculares.py")]
         stdout: StdioCollector {
             onStreamFinished: root._parseHeadsets(text)
-        }
-        onExited: code => {
-            if (code === 3)
-                root.headsetMissing = true;
         }
     }
     Timer {
         interval: root.headsetPollMs
         repeat: true
-        running: !root.headsetMissing && root.fakeCount === 0
+        running: root.fakeCount === 0
         triggeredOnStart: true
         onTriggered: {
             if (!hs.running)
