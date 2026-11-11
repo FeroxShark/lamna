@@ -6,11 +6,12 @@ import Quickshell.Hyprland
 import qs.motion
 import qs.maquetas
 
-// Estado de la vista de workspaces: mientras está abierta, los workspaces de
-// la pastilla del monitor `screenName` se agrandan a miniaturas en vivo (la
-// vista es la propia pastilla: MaquetaA mira `open` y `screenName` y se lo
-// pasa a Workspaces; no hay ventana aparte). El IPC, OverviewIpc; el detalle,
-// docs/overview.md.
+// Estado de la vista de workspaces: mientras está abierta, debajo de la
+// pastilla del monitor `screenName` cuelga una tira de vidrio con las
+// miniaturas en vivo de sus workspaces con ventanas (OverviewStrip, una
+// ventana por monitor). La pastilla no cambia: MaquetaA mira `open` y
+// `screenName` solo para quedar revelada, y publica dónde termina su vidrio
+// (`setBottom`). El IPC, OverviewIpc; el detalle, docs/overview.md.
 //
 //     Overview.open             la vista está abierta (en `screenName`)
 //     Overview.show("DP-1")     la abre en ese monitor ("" = el enfocado)
@@ -35,6 +36,21 @@ Singleton {
     property bool byHold: false
     // Super está apretada, sin que haya pasado nada desde entonces.
     property bool armed: false
+    // { monitor: y }: dónde termina el vidrio de la pastilla revelada de cada
+    // monitor (desde el borde de arriba), o -1 si la vista no puede colgar de
+    // ella. Lo publica MaquetaA; de ahí cuelga OverviewStrip. Un solo objeto
+    // que se rehace entero, así un binding sobre `bottomOf` se entera.
+    property var bottoms: ({})
+    function setBottom(name: string, y: real) {
+        if ((bottoms[name] ?? -1) === y)
+            return;
+        const next = Object.assign({}, bottoms);
+        next[name] = y;
+        bottoms = next;
+    }
+    function bottomOf(name: string): real {
+        return bottoms[name] ?? -1;
+    }
     // Para `status`.
     property int opens: 0
     property int cancels: 0

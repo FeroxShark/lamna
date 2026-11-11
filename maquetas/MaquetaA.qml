@@ -88,14 +88,11 @@ import qs.services as Services
 // hover: mismo contenido, tamaño y resortes), saliendo de lo replegado si
 // hacía falta; al soltar vuelve, como al irse el mouse (Ferox, 2026-10-07).
 //
-// La vista de workspaces (Overview, mantener Super ~1 s, Ferox 2026-11-11):
-// los workspaces de esta pastilla crecen en su lugar a miniaturas en vivo
-// (Workspaces `expanded`, `wsExpanded`) y el vidrio se estira hacia abajo
-// para contenerlas, solo en el monitor enfocado. Es la pastilla revelada (Super
-// ya la tiene así) con el lado de los workspaces más ancho y más alto. Nada se
-// corre: la hora y lo demás quedan donde estaban (`wsExtra`: el vidrio crece
-// solo hacia el lado de los workspaces, sin centrarse) y lo que no es de los
-// workspaces mide y se ubica igual (`bar.baseH`).
+// La vista de workspaces (Overview, mantener Super ~0,5 s, Ferox 2026-11-11):
+// la pastilla no cambia, queda revelada como con Super (`peeked`, `ovHere`) y
+// debajo cuelga la tira de miniaturas, una ventana aparte (overview/
+// OverviewStrip). Esta pastilla solo le dice dónde termina su vidrio
+// (`ovBottom`, vía Overview.bottoms) para que la tira cuelgue de ahí.
 //
 // - reservada: a la vista siempre y reserva su franja (lo de los laterales).
 //
@@ -131,7 +128,7 @@ MaquetaWindow {
     windowGap: muesca ? 0 : edgeGap
     subtractGaps: !muesca
     reservable: !flotante
-    peeked: Barra.peeking || wsExpanded
+    peeked: Barra.peeking || ovHere
 
     // El cambio de modo mueve la pastilla y le cambia el aire: por resorte,
     // como todo. Lo que reserva no se anima (sería un reconfigure del
@@ -186,7 +183,7 @@ MaquetaWindow {
     // Con el hover apagado en el principal (Ajustes.hoverReveal), el mouse
     // tampoco la saca de la rayita.
     hoverReveals: !main || Services.Ajustes.hoverReveal
-    collapsed: shown && covered && !(linger && hoverReveals) && !holding && !pinned && !picking && !Barra.peeking && !wsExpanded && !glancing
+    collapsed: shown && covered && !(linger && hoverReveals) && !holding && !pinned && !picking && !Barra.peeking && !ovHere && !glancing
     property int collapses: 0
 
     onCollapsedChanged: {
@@ -392,11 +389,19 @@ MaquetaWindow {
     // Services.Ajustes): sin una, no ocupa lugar y su separación se va con
     // ella. La hora y la fecha están siempre.
     readonly property bool wsOn: Services.Ajustes.barPiece(profile, "workspaces")
+    // La vista de workspaces puede colgar de esta pastilla: está a la vista,
+    // sin el launcher ni el apagado encima y sin workspaces de mentira
+    // (`wsspam`). `ovHere` = además está abierta en este monitor: la
+    // pastilla se revela aunque Super no esté apretada (por IPC), como
+    // `peeked`, y sale de la rayita.
+    readonly property bool ovAllowed: shown && !holding && wsOverride === null
+    readonly property bool ovHere: ovAllowed && Overview.open && Overview.screenName === screen.name
+    // Dónde termina el vidrio de la pastilla revelada (desde el borde de
+    // arriba del monitor), o -1 si la vista no puede colgar de ella.
+    readonly property real ovBottom: ovAllowed ? edgeGap + barH : -1
+    onOvBottomChanged: Overview.setBottom(screen.name, ovBottom)
+    Component.onCompleted: Overview.setBottom(screen.name, ovBottom)
     readonly property var wsList: wsOn ? ws.shown : []
-    // La vista de workspaces está abierta en este monitor (Overview): los
-    // workspaces se agrandan. No con el launcher o el apagado encima, ni con
-    // los workspaces de mentira de `wsspam`.
-    readonly property bool wsExpanded: wsOn && shown && !holding && wsOverride === null && Overview.open && Overview.screenName === screen.name
     // La separación entre los workspaces y el reloj, al ritmo de su ancho.
     readonly property real wsGapAnim: wsGap * Math.min(1, workspaces.implicitWidth / workspaces.slot)
     // Sacados (Services.Ajustes), la marca del activo se va con un fade: sin
@@ -527,7 +532,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: workspaces.exRunning || launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || batW.running || battery.animating
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || batW.running || battery.animating
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -760,6 +765,7 @@ MaquetaWindow {
     Component.onDestruction: {
         if (statsShown)
             Services.Gamer.viewers -= 1;
+        Overview.setBottom(screen.name, -1);
     }
 
     // --- Geometría: todo alrededor del centro ----------------------------
@@ -921,9 +927,7 @@ MaquetaWindow {
 
     // En la compacta no hay nada que equilibrar: solo los que hay que
     // mostrar.
-    // Agrandados no hay vacíos de más: cada workspace es una miniatura.
-    readonly property int fillNormal: collapsed && !rayitaHere ? 0 : revealed ? openFill : restFill
-    readonly property int fill: wsExpanded ? 0 : fillNormal
+    readonly property int fill: collapsed && !rayitaHere ? 0 : revealed ? openFill : restFill
     // Lo que ve la vista de workspaces: los que hay que mostrar más los
     // vacíos del equilibrador, en orden numérico.
     readonly property var wsItems: {
@@ -940,31 +944,6 @@ MaquetaWindow {
         }
         return out.sort((a, b) => a.id - b.id);
     }
-    // Lo que el lado de los workspaces mide de más agrandado, contra lo que
-    // mediría con el reposo o la pastilla revelada de siempre (los vacíos del
-    // equilibrador incluidos). La hora tiene que quedar en el mismo lugar:
-    // el vidrio no se centra, crece de ese lado. `wsNormalW` es el resorte
-    // del ancho de siempre (el mismo que el de los workspaces sin agrandar),
-    // `wsExtra` la diferencia con lo que se ve y `wsExtraTarget` la de los
-    // destinos (la zona de input).
-    Spring {
-        id: wsNormalW
-        objectName: "workspaces.normal"
-        token: Motion.snappy
-        to: root.wsBaseW + root.fillNormal * workspaces.slot
-    }
-    readonly property real wsExtra: workspaces.capturing ? workspaces.implicitWidth - wsNormalW.value : 0
-    readonly property real wsExtraTarget: wsExpanded ? workspaces.totalW + workspaces.extraTarget - (wsBaseW + openFill * workspaces.slot) : 0
-    // Lo que la pastilla se estira hacia abajo.
-    readonly property real wsExtraH: workspaces.implicitHeight - workspaces.slot
-    // Lo que entra de miniaturas del lado de los workspaces sin mover la hora
-    // ni salirse de la pantalla: del borde de la hora (donde está en reposo)
-    // al del monitor, menos lo que haya entre los dos y el aire de la punta.
-    readonly property real wsRoom: {
-        const clockAt = cx + restDiff / 2;
-        const side = wsSide < 0 ? clockAt - clockHalf : width - (clockAt + clockHalf);
-        return Math.max(0, side - (openSpan(wsPieces, 0).at.workspaces ?? 0) - pad - Theme.space.xl);
-    }
     readonly property real restW: restHalfL + restHalfR
     readonly property real openW: openHalfL + openHalfR
     // Borde izquierdo de la píldora en reposo.
@@ -980,9 +959,7 @@ MaquetaWindow {
     readonly property real pillW: halfL + halfR
     // El centro de la hora: la pastilla centrada en el monitor deja el
     // borde izquierdo en `cx - pillW / 2` y la hora a `halfL` de ahí.
-    // La pastilla se centra en el monitor, salvo lo que crece agrandar los
-    // workspaces: eso sale solo de su lado y la hora no se mueve.
-    readonly property real clockCx: cx + (halfL - halfR) / 2 + wsSide * wsExtra / 2
+    readonly property real clockCx: cx + (halfL - halfR) / 2
     // Dónde empieza (desde el centro de la hora) cada pieza que se ve.
     function pieceAt(n: string): real {
         const sp = leftPieces.indexOf(n) >= 0 ? spanL : spanR;
@@ -1024,7 +1001,7 @@ MaquetaWindow {
     restExtent: Math.max(clock.implicitHeight + padVTarget * 2, Theme.hitTarget)
     openExtent: restExtent
     restZone: edgeRectAt(restX, restW, edgeGap + barH)
-    openZone: edgeRectAt(cx + wsSide * wsExtraTarget / 2 - (openW + wsExtraTarget) / 2 - slack, openW + wsExtraTarget + slack * 2, edgeGap + barH + (wsExpanded ? workspaces.expandedH - workspaces.slot : 0) + slack)
+    openZone: edgeRectAt(cx - openW / 2 - slack, openW + slack * 2, edgeGap + barH + slack)
 
     // De borde a borde: así la ventana no cambia de tamaño cada vez que
     // aparece o se va un workspace (eso es un reconfigure del compositor
@@ -1037,7 +1014,7 @@ MaquetaWindow {
     // El selector de salida cuelga debajo de la pastilla: también entra.
     // El aviso de volumen crecido, el calendario y el panel de
     // notificaciones, también.
-    implicitHeight: Math.ceil(edgeGap + Math.max(barH + (workspaces.expandedMaxH - workspaces.slot) + slack, barH * Theme.osdScale, launcherPanel.maxHeight, powerPanel.maxHeight, barH + picker.gap + picker.maxHeight, barH + Theme.space.sm + calendar.implicitHeight, barH + Theme.space.sm + notifPanel.maxHeight, barH + Theme.muteDropReach) + Theme.shadowMargin)
+    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, barH * Theme.osdScale, launcherPanel.maxHeight, powerPanel.maxHeight, barH + picker.gap + picker.maxHeight, barH + Theme.space.sm + calendar.implicitHeight, barH + Theme.space.sm + notifPanel.maxHeight, barH + Theme.muteDropReach) + Theme.shadowMargin)
 
     Surface {
         id: bar
@@ -1046,9 +1023,9 @@ MaquetaWindow {
         // el aviso de volumen la pastilla y lo replegado crecen (`grow`)
         // desde su centro, con el borde de arriba quieto; los paneles no.
         readonly property real openW: root.lerp(root.lerp(root.pillW * root.grow, root.launcherW, root.lProgress), root.powerW, root.pProgress)
-        readonly property real pillX: root.cx + root.wsSide * root.wsExtra / 2 - root.pillW * root.grow / 2
+        readonly property real pillX: root.cx - root.pillW * root.grow / 2
         readonly property real openX: root.lerp(root.lerp(pillX, root.cx - root.launcherW / 2, root.lProgress), root.cx - root.powerW / 2, root.pProgress)
-        readonly property real openH: root.lerp(root.lerp((root.barH + root.wsExtraH) * root.grow, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress)
+        readonly property real openH: root.lerp(root.lerp(root.barH * root.grow, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress)
         // El alto sin el aviso: lo que va adentro se centra en esto, así el
         // crecimiento no lo mueve.
         readonly property real baseH: root.px(root.lerp(root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress), root.collapsedH, root.cProgress))
@@ -1057,7 +1034,7 @@ MaquetaWindow {
         x: root.px(root.lerp(openX, root.collapsedX - root.collapsedW * (root.grow - 1) / 2, root.cProgress))
         y: root.px(root.lerp(root.fromEdge(edgeGapSpring.value, openH), root.collapsedY, root.cProgress))
         // Pastilla: redonda. Paneles: el radio grande.
-        radius: root.lerp(height / 2, Theme.radius.xl, Math.max(root.panelFade, workspaces.exFade))
+        radius: root.lerp(height / 2, Theme.radius.xl, root.panelFade)
         // La compacta y la rayita son el mismo vidrio fino de la pastilla
         // (Ferox, 2026-10-07: la rayita sólida, negra con borde blanco, no).
         // En modo gamer, el sólido (también el launcher y el apagado, que
@@ -1308,11 +1285,6 @@ MaquetaWindow {
         id: workspaces
 
         items: root.wsItems
-        expanded: root.wsExpanded
-        maxWidth: root.wsRoom
-        screenName: root.screen.name
-        screenSize: Qt.size(root.screen.width, root.screen.height)
-        dpr: root.screen.devicePixelRatio
         current: root.ws.active
         focused: root.wsOverride ? (root.wsOverride.focused ?? "") : Services.Workspaces.focused
         onPicked: id => {
@@ -1328,9 +1300,7 @@ MaquetaWindow {
         opacity: root.restFade * (1 - root.cFade * (1 - root.compactOn)) * root.osdOut * wsShow.value
         enabled: root.wsOn && !root.holding && !(root.collapsed && root.rayitaHere)
         x: root.px(root.lerp(root.pieceX("workspaces", width), root.wsSide < 0 ? root.compactX + root.compactPadH : root.compactClockCx + compactClockW.value / 2 + root.wsGapAnim, root.cFade * root.compactOn))
-        // Agrandada la fila crece hacia abajo: el borde de arriba queda donde
-        // estaba (el de la fila de siempre, `slot`).
-        y: root.px(bar.y + (bar.baseH - slot) / 2)
+        y: root.px(bar.y + (bar.baseH - height) / 2)
         width: implicitWidth
         height: implicitHeight
     }

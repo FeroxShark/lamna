@@ -171,8 +171,17 @@ ShellRoot {
     }
     CursorFxIpc {}
 
-    // Vista de workspaces (Super sostenida ~1 s o ipc call overview abrir): no
-    // tiene ventana propia; la pastilla (MaquetaA) agranda sus workspaces.
+    // Vista de workspaces (Super sostenida ~0,5 s o ipc call overview abrir):
+    // una tira de vidrio por monitor que cuelga de la pastilla, mapeada desde
+    // el arranque y se abre en el enfocado.
+    Variants {
+        model: Quickshell.screens
+
+        OverviewStrip {
+            required property ShellScreen modelData
+            screen: modelData
+        }
+    }
     OverviewIpc {}
 
     // Pantalla de bloqueo (ipc call bloqueo bloquear): un WlSessionLock, que

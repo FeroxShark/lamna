@@ -6,8 +6,8 @@ import Quickshell.Widgets
 import qs.motion
 import qs.theme
 
-// La miniatura en vivo de un workspace: lo que ve Workspaces cuando se
-// agranda (la vista de Super, `overview/`). El monitor entero achicado a
+// La miniatura en vivo de un workspace: lo que muestra la tira de la vista de
+// Super (`overview/OverviewStrip`). El monitor entero achicado a
 // `width` x `height` (la proporción del monitor, la fija quien la usa), con
 // las ventanas del workspace en su lugar y el número arriba a la izquierda.
 // Cada ventana es un ScreencopyView que captura solo con `capturing`: con la
@@ -16,7 +16,7 @@ import qs.theme
 // siempre pero invisible y sin captura: abrir no crea nada.
 //
 // Sin fondo ni esquinas propias: el recorte redondo lo pone quien la aloja
-// (un ClippingRectangle). El activo lleva el número sobre el acento.
+// (un ClippingRectangle) y el anillo del activo, la tira. El activo lleva el número sobre el acento.
 //
 //     WorkspaceTile {
 //         wsId: 3; addresses: ["0x55…", "0x56…"]; active: true

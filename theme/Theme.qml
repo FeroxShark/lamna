@@ -45,14 +45,14 @@ Singleton {
     readonly property color shadow: alpha("#000000", tuning.shadow)
     // Oscurecido de lo que no está elegido (el selector de capturas).
     readonly property color scrim: alpha("#000000", tuning.scrim)
-    // La vista de workspaces (Super sostenida, `overview/`): los workspaces de
-    // la propia pastilla se agrandan a miniaturas en vivo. Alto de cada
-    // miniatura; el ancho sale de la proporción del monitor. Chico a
-    // propósito: tienen que entrar en el lado de los workspaces sin mover la
-    // hora (Ferox 2026-11-11).
+    // La vista de workspaces (Super sostenida, `overview/`): una tira de vidrio
+    // debajo de la pastilla con una miniatura en vivo por workspace. Alto de
+    // cada miniatura; el ancho sale de la proporción del monitor.
     readonly property int wsTileHeight: 100
     // Lo más chicas que se achican si no entran todas (muchos workspaces).
     readonly property int wsTileMinHeight: 56
+    // Qué parte del ancho del monitor puede ocupar la tira entera.
+    readonly property real wsStripMaxWidth: 0.9
     // El activo de la vista de Super se tiene que ver de un vistazo (Ferox
     // 2026-11-11): anillo de acento más grueso que el foco común, y las
     // demás miniaturas bajo un velo de `scrim` con esta opacidad.

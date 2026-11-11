@@ -1,3 +1,4 @@
 module qs.overview
 singleton Overview 1.0 Overview.qml
 OverviewIpc 1.0 OverviewIpc.qml
+OverviewStrip 1.0 OverviewStrip.qml
