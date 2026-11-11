@@ -44,8 +44,10 @@ Singleton {
     readonly property real critical: 0.05
     readonly property real rearm: 0.20
     readonly property int headsetPollMs: 60000
-    // La estimación del widget cambia despacio: cada 5 minutos alcanza.
-    readonly property int estimatePollMs: 300000
+    // Lo del widget (última lectura y estimación): cada minuto.
+    readonly property int estimatePollMs: 60000
+    // El mismo corte que el widget: 40 min sin lectura = apagado.
+    readonly property int widgetFreshS: 2400
 
     readonly property int fakeCount: Math.max(0, parseInt(Quickshell.env("SHELL_BATERIA_FALSA") || "0", 10) || 0)
     readonly property var kindOrder: ["mouse", "headset", "keyboard", "gamepad", "phone", "other"]
@@ -159,8 +161,12 @@ Singleton {
                     out.push(Object.assign({}, seen[key], { off: true, charging: false }));
             for (const kind in widget) {
                 const w = widget[kind];
+                // El widget lee cada 2 min (el mouse por solaar, que UPower
+                // no ve): una lectura de hace menos de `widgetFreshS` es de
+                // un dispositivo prendido.
+                const fresh = typeof w.ts === "number" && Date.now() / 1000 - w.ts < widgetFreshS;
                 if (typeof w.level === "number" && !out.some(d => d.kind === kind))
-                    out.push({ name: kindNames[kind] ?? kind, kind: kind, level: Math.max(0, Math.min(1, w.level / 100)), charging: false, key: `widget:${kind}`, off: true });
+                    out.push({ name: kindNames[kind] ?? kind, kind: kind, level: Math.max(0, Math.min(1, w.level / 100)), charging: false, key: `widget:${kind}`, off: !fresh });
             }
         }
         for (const d of out)
