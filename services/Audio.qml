@@ -166,7 +166,8 @@ Singleton {
     // Cada cambio del servidor (default, nuevo sink...) relee el default.
     Process {
         id: subscriber
-        command: ["pactl", "subscribe"]
+        // Envuelto: el hijo muere con el shell (ver services/pactl_subscribe.py).
+        command: ["python3", "-I", Quickshell.shellPath("services/pactl_subscribe.py")]
         running: true
         stdout: SplitParser {
             onRead: line => {
