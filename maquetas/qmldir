@@ -10,6 +10,7 @@ SwapText 1.0 SwapText.qml
 Icon 1.0 Icon.qml
 IconButton 1.0 IconButton.qml
 Workspaces 1.0 Workspaces.qml
+WorkspaceTile 1.0 WorkspaceTile.qml
 Tray 1.0 Tray.qml
 TrayMenu 1.0 TrayMenu.qml
 TrayMenuPanel 1.0 TrayMenuPanel.qml

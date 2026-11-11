@@ -632,7 +632,7 @@ Scope {
             // `mitadIzq` / `mitadDer`, lo que mide el vidrio de cada lado
             // del centro, y `horaCorrida`, cuánto se corre la hora.
             function describeA(): string {
-                return `horaCentro=${a.clockCenter.toFixed(1)} centro=${a.cx.toFixed(1)} horaCorrida=${(a.clockCenter - a.cx).toFixed(1)} pastillaDesvio=${root.pillDrift.toFixed(2)} mitadIzq=${a.pillLeftHalf.toFixed(1)} mitadDer=${a.pillRightHalf.toFixed(1)} relleno=${a.fill} bandejaBorde=${a.trayToEdge.toFixed(1)} wsBorde=${a.wsToEdge.toFixed(1)} pastilla=${a.pillW.toFixed(1)} bandejaX=${a.trayX.toFixed(1)} campanaX=${a.bellX.toFixed(1)} bandejaAbierta=${a.trayOpen} despliegues=${a.trayOpens}`;
+                return `horaCentro=${a.clockCenter.toFixed(1)} centro=${a.cx.toFixed(1)} horaCorrida=${(a.clockCenter - a.cx).toFixed(1)} pastillaDesvio=${root.pillDrift.toFixed(2)} mitadIzq=${a.pillLeftHalf.toFixed(1)} mitadDer=${a.pillRightHalf.toFixed(1)} relleno=${a.fill} bandejaBorde=${a.trayToEdge.toFixed(1)} wsBorde=${a.wsToEdge.toFixed(1)} pastilla=${a.pillW.toFixed(1)} bandejaX=${a.trayX.toFixed(1)} campanaX=${a.bellX.toFixed(1)} bandejaAbierta=${a.trayOpen} despliegues=${a.trayOpens} wsAgrandados=${a.wsExpanded} wsExtra=${a.wsExtra.toFixed(1)} wsExtraAlto=${a.wsExtraH.toFixed(1)}`;
             }
             function toggleTray() {
                 a.trayOpen = !a.trayOpen;
