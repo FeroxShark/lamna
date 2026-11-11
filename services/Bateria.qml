@@ -17,7 +17,16 @@ import Quickshell.Services.UPower
 // bajar de `low` y de `critical`, sale una notificación por dispositivo, una
 // vez por descarga: se rearma al cargar o al pasar `rearm`.
 //
-//     Bateria.devices      [{ name, kind, level (0..1), charging, key }], en
+// Además (Ferox 2026-11-11, como el widget de pilas de widgets-reactivos):
+//   - un periférico que se apaga sigue en la lista con `off: true` y su
+//     última lectura (la pastilla lo muestra atenuado). Lo último de cada
+//     uno sale de lo visto en esta sesión o, si no, de lo que guardó el
+//     widget (services/pilas.py);
+//   - `hours`: horas de uso hasta la próxima carga, la estimación del widget
+//     (services/pilas.py importa la suya; acá no se recalcula), por `kind`.
+//
+//     Bateria.devices      [{ name, kind, level (0..1), charging, key, off,
+//                          hours (o -1) }], en
 //                          orden estable: por `kind` (mouse, headset,
 //                          keyboard, gamepad, phone, other) y nombre, nunca
 //                          por nivel, para que no salten de lugar
@@ -35,6 +44,8 @@ Singleton {
     readonly property real critical: 0.05
     readonly property real rearm: 0.20
     readonly property int headsetPollMs: 60000
+    // La estimación del widget cambia despacio: cada 5 minutos alcanza.
+    readonly property int estimatePollMs: 300000
 
     readonly property int fakeCount: Math.max(0, parseInt(Quickshell.env("SHELL_BATERIA_FALSA") || "0", 10) || 0)
     readonly property var kindOrder: ["mouse", "headset", "keyboard", "gamepad", "phone", "other"]
@@ -112,7 +123,8 @@ Singleton {
         return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
     }
 
-    readonly property var devices: {
+    // Los prendidos ahora.
+    readonly property var live: {
         if (fakeCount > 0)
             return _fake(fakeCount);
         const out = _fromUPower();
@@ -122,6 +134,37 @@ Singleton {
             if (!out.some(d => d.kind === "headset" && (d.name.toLowerCase().indexOf(mine) >= 0 || mine.indexOf(d.name.toLowerCase()) >= 0)))
                 out.push(h);
         }
+        out.sort(_byKind);
+        return out;
+    }
+    // key -> la última lectura de cada uno visto en esta sesión.
+    property var seen: ({})
+    function _remember() {
+        const next = Object.assign({}, seen);
+        for (const d of live)
+            next[d.key] = d;
+        seen = next;
+    }
+    // Lo que sabe el widget de pilas: { headset: { level (%), ts, hours }, ... }.
+    property var widget: ({})
+    readonly property var kindNames: ({ headset: "Auriculares", mouse: "Mouse" })
+
+    readonly property var devices: {
+        const out = live.map(d => Object.assign({}, d, { off: false }));
+        if (fakeCount === 0) {
+            // Apagados: los vistos que ya no están y, para los tipos que no
+            // aparecen, la última lectura del widget.
+            for (const key in seen)
+                if (!out.some(d => d.key === key))
+                    out.push(Object.assign({}, seen[key], { off: true, charging: false }));
+            for (const kind in widget) {
+                const w = widget[kind];
+                if (typeof w.level === "number" && !out.some(d => d.kind === kind))
+                    out.push({ name: kindNames[kind] ?? kind, kind: kind, level: Math.max(0, Math.min(1, w.level / 100)), charging: false, key: `widget:${kind}`, off: true });
+            }
+        }
+        for (const d of out)
+            d.hours = typeof widget[d.kind]?.hours === "number" ? widget[d.kind].hours : -1;
         out.sort(_byKind);
         return out;
     }
@@ -182,13 +225,41 @@ Singleton {
         }
     }
 
-    // nativePath → el último aviso dado ("", "low", "critical").
+    Process {
+        id: est
+
+        command: ["python3", "-I", Quickshell.shellPath("services/pilas.py")]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const w = JSON.parse(text);
+                    if (JSON.stringify(w) !== JSON.stringify(root.widget))
+                        root.widget = w;
+                } catch (e) {
+                    // Sin widget: nada.
+                }
+            }
+        }
+    }
+    Timer {
+        interval: root.estimatePollMs
+        repeat: true
+        running: root.fakeCount === 0
+        triggeredOnStart: true
+        onTriggered: {
+            if (!est.running)
+                est.running = true;
+        }
+    }
+
+    // key → el último aviso dado ("", "low", "critical"). Solo los prendidos.
     property var warned: ({})
-    onDevicesChanged: {
+    onLiveChanged: {
+        _remember();
         if (fakeCount > 0)
             return;
         const next = Object.assign({}, warned);
-        for (const d of devices) {
+        for (const d of live) {
             const was = next[d.key] ?? "";
             if (d.charging || d.level >= rearm) {
                 next[d.key] = "";
@@ -208,6 +279,6 @@ Singleton {
     }
 
     function describe(): string {
-        return devices.map(d => `${d.name} ${Math.round(d.level * 100)} %${d.charging ? " cargando" : ""} aviso=${warned[d.key] || "-"}`).join(" | ") || "sin periféricos con batería";
+        return devices.map(d => `${d.name} ${Math.round(d.level * 100)} %${d.off ? " apagado" : ""}${d.charging ? " cargando" : ""} horas=${d.hours >= 0 ? d.hours.toFixed(1) : "-"} aviso=${warned[d.key] || "-"}`).join(" | ") || "sin periféricos con batería";
     }
 }
