@@ -173,14 +173,6 @@ ShellRoot {
 
     // Vista de workspaces (Super sostenida ~1 s o ipc call overview abrir): una
     // capa Top por monitor, mapeada desde el arranque, se abre en el enfocado.
-    Variants {
-        model: Quickshell.screens
-
-        OverviewWindow {
-            required property ShellScreen modelData
-            screen: modelData
-        }
-    }
     OverviewIpc {}
 
     // Pantalla de bloqueo (ipc call bloqueo bloquear): un WlSessionLock, que
