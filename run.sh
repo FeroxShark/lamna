@@ -200,6 +200,19 @@ export SHELL_GAMER_FPS_DIR="${SHELL_GAMER_FPS_DIR:-/tmp/shell-fps}"
 # `./run.sh ipc call discos host NOMBRE`.
 export SHELL_DISCOS_SERVIDOR="${SHELL_DISCOS_SERVIDOR:-servidor}"
 
+# Recolector de basura de JavaScript de Qt (QV4). Desde Qt 6.8 marca en
+# rebanadas de 5 ms (incremental) y el de Qt 6.12.0 tiene un defecto: un
+# objeto que cambia de dueño en medio del ciclo queda sin marcar y se libera
+# vivo. La memoria liberada la reusa otro y el proceso se cae lejos de la
+# causa: SIGSEGV en QObjectWrapper::create al crear una entrada del
+# historial de notificaciones (2026-11-12 05:06, el caché de propiedades de
+# QQuickPath ya liberado y pisado por datos de un certificado SSL; volcado en
+# coredumpctl) y, en el overlay de Shark con el mismo Qt, 24 caídas en 6 h
+# en QV4::MarkStack::drain. 0 = cada ciclo termina de un tirón, como antes de
+# Qt 6.8 (ver docs/gc-qt612.md y debug/notifs-estres.py). Sacarlo solo cuando
+# Qt lo arregle (6.12.1+) y la prueba con --sin-arreglo no se caiga.
+export QV4_GC_TIMELIMIT="${QV4_GC_TIMELIMIT:-0}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 #   CLIPHIST_DB_PATH=/tmp/cliphist-prueba/db   la base de cliphist que usa el
