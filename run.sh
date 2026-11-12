@@ -209,7 +209,7 @@ export SHELL_DISCOS_SERVIDOR="${SHELL_DISCOS_SERVIDOR:-servidor}"
 # QQuickPath ya liberado y pisado por datos de un certificado SSL; volcado en
 # coredumpctl) y, en el overlay de Shark con el mismo Qt, 24 caídas en 6 h
 # en QV4::MarkStack::drain. 0 = cada ciclo termina de un tirón, como antes de
-# Qt 6.8 (ver docs/gc-qt612.md y debug/notifs-estres.py). Sacarlo solo cuando
+# Qt 6.8 (prueba: debug/notifs-estres.py). Sacarlo solo cuando
 # Qt lo arregle (6.12.1+) y la prueba con --sin-arreglo no se caiga.
 export QV4_GC_TIMELIMIT="${QV4_GC_TIMELIMIT:-0}"
 
