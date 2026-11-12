@@ -211,7 +211,17 @@ export SHELL_DISCOS_SERVIDOR="${SHELL_DISCOS_SERVIDOR:-servidor}"
 # en QV4::MarkStack::drain. 0 = cada ciclo termina de un tirón, como antes de
 # Qt 6.8 (prueba: debug/notifs-estres.py). Sacarlo solo cuando
 # Qt lo arregle (6.12.1+) y la prueba con --sin-arreglo no se caiga.
-export QV4_GC_TIMELIMIT="${QV4_GC_TIMELIMIT:-0}"
+# Medido el 2026-11-12 (debug/notifs-estres.py, instancia aislada, 10 min en
+# reposo + 2 min con 1 notificación cada 10 s; ciclos tras el arranque):
+#   QV4_GC_TIMELIMIT=0   4 ciclos en 12 min, pausa mediana 195 ms, máx 220 ms
+#                        (los 4 de >=50 ms: uno cada ~3 min, congela el shell)
+#   QV4_GC_TIMELIMIT=5   1 ciclo en 12 min, 68 ms (en rebanadas de 5 ms)
+# Con estrés (300 s, ráfagas + recargas cada 20 s, 0 y 5 en paralelo): ninguno
+# se cayó (14 recargas, ~6600 notificaciones cada uno), así que la prueba no
+# reproduce la caída. Con 0 el tirón en uso normal pasa la regla (>=50 ms más
+# de una vez cada 5 min): el export queda comentado, o sea Qt de fábrica,
+# hasta que Ferox decida entre el tirón y el riesgo del defecto de Qt.
+# export QV4_GC_TIMELIMIT="${QV4_GC_TIMELIMIT:-0}"
 
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
