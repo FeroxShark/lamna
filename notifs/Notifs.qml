@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs.debug
 import qs.motion
@@ -34,7 +35,9 @@ import qs.services as Services
 // no estaba a la vista, vuelve a salir).
 //
 // El historial (`history`, otro ListModel) son copias planas, de la más
-// nueva a la más vieja, hasta `historyLimit`. Que la tarjeta se vaya sola no
+// nueva a la más vieja, hasta `historyLimit`. Sobrevive a un reinicio del
+// shell: se guarda en ~/.local/state/shell/notifs-historial.json (ver
+// "Persistencia" abajo). Que la tarjeta se vaya sola no
 // cierra la notificación: el objeto sigue vivo (`live`) y sus botones andan
 // desde el panel hasta que se descarte, la cierre la app o se caiga del
 // historial. Una notificación queda sin leer si expiró sola o llegó con no
@@ -259,8 +262,10 @@ Singleton {
     // El panel avisa que la entrada terminó de salir del historial.
     function _purge(key: int) {
         const i = _entryIndex(key);
-        if (i >= 0 && history.get(i).gone)
+        if (i >= 0 && history.get(i).gone) {
             history.remove(i);
+            _scheduleSave();
+        }
     }
 
     // Edad de una entrada para el panel: "ahora", "hace 5 min", "hace 2 h" o
@@ -275,6 +280,100 @@ Singleton {
         if (hours < 24)
             return `hace ${hours} h`;
         return Qt.formatDateTime(new Date(time), "dd/MM HH:mm");
+    }
+
+    // --- Persistencia ---------------------------------------------------------
+
+    // Archivo del historial: run.sh lo define (SHELL_NOTIFS_HISTORIAL); la
+    // instancia de prueba lo apunta a /tmp.
+    readonly property string historyPath: Quickshell.env("SHELL_NOTIFS_HISTORIAL") || (Quickshell.env("HOME") + "/.local/state/shell/notifs-historial.json")
+    // Hasta que el archivo se leyó, no se escribe: si no, un historial a
+    // medias pisaría lo guardado.
+    property bool _historyLoaded: false
+
+    Process {
+        command: ["mkdir", "-p", root.historyPath.slice(0, root.historyPath.lastIndexOf("/")) || "/"]
+        running: true
+    }
+    FileView {
+        id: historyFile
+
+        path: root.historyPath
+        // Escribe a un temporal y lo renombra: un corte a mitad de escritura
+        // no deja el archivo a medias.
+        atomicWrites: true
+        printErrors: false
+        onLoaded: root._restoreHistory(text())
+        onLoadFailed: error => {
+            // Ausente: historial vacío, sin ruido. Otro error (permisos, E/S):
+            // no se escribe encima de un archivo que no se pudo leer.
+            if (error === FileViewError.FileNotFound)
+                root._historyLoaded = true;
+            else
+                console.warn("Notifs: no se pudo leer el historial:", FileViewError.toString(error));
+        }
+        onSaveFailed: error => console.warn("Notifs: no se pudo guardar el historial:", FileViewError.toString(error))
+    }
+    // Agrupa los cambios: se escribe 1 s después del último.
+    Timer {
+        id: historySaveTimer
+
+        interval: 1000
+        onTriggered: root._saveHistory()
+    }
+    function _scheduleSave() {
+        if (_historyLoaded)
+            historySaveTimer.restart();
+    }
+    // Las entradas que se están yendo (gone) no se guardan.
+    function _saveHistory() {
+        const out = [];
+        for (let i = 0; i < history.count; i++) {
+            const e = history.get(i);
+            if (e.gone)
+                continue;
+            out.push({ appName: e.appName, summary: e.summary, body: e.body, icon: e.icon, system: e.system, urgency: e.urgency, time: e.time, read: e.read });
+        }
+        historyFile.setText(JSON.stringify(out, null, 2) + "\n");
+    }
+    // Carga lo guardado como copias sin objeto (live: false, sin acciones).
+    // Va al final de `history`: lo que llegó antes de leer el archivo es más
+    // nuevo. Archivo corrupto o con otra forma = historial vacío, sin aviso.
+    function _restoreHistory(text: string) {
+        _historyLoaded = true;
+        let saved = [];
+        try {
+            const parsed = JSON.parse(text);
+            if (Array.isArray(parsed))
+                saved = parsed;
+        } catch (err) {
+            saved = [];
+        }
+        const urgencies = [0, 1, 2];
+        let room = historyLimit - history.count;
+        for (let i = 0; i < saved.length && room > 0; i++) {
+            const e = saved[i];
+            if (!e || typeof e !== "object" || typeof e.time !== "number")
+                continue;
+            history.append({
+                key: _nextKey++,
+                nid: 0,
+                time: e.time,
+                read: e.read === true,
+                live: false,
+                gone: false,
+                appName: String(e.appName ?? ""),
+                summary: String(e.summary ?? ""),
+                body: String(e.body ?? ""),
+                icon: String(e.icon ?? ""),
+                system: e.system === true,
+                urgency: urgencies.indexOf(e.urgency) >= 0 ? e.urgency : 1,
+                actions: "[]",
+                hasDefault: false
+            });
+            room -= 1;
+        }
+        _recount();
     }
 
     // --- Llegada --------------------------------------------------------------
@@ -580,6 +679,7 @@ Singleton {
         }
         unread = u;
         kept = k;
+        _scheduleSave();
     }
 
     // Las keys del historial que cumplen `test` (copiadas: el que llama

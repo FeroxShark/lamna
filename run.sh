@@ -134,6 +134,11 @@ export SHELL_GRABACION_AUDIO="${SHELL_GRABACION_AUDIO:-1}"
 # Ferox lo tenga (si no, lo pide igual y no lo consigue).
 export SHELL_NOTIFS="${SHELL_NOTIFS:-1}"
 
+# Archivo del historial de notificaciones (notifs/Notifs.qml): sobrevive a un
+# reinicio del shell. Una instancia de prueba lo apunta a /tmp para no pisar
+# el de Ferox.
+export SHELL_NOTIFS_HISTORIAL="${SHELL_NOTIFS_HISTORIAL:-$HOME/.local/state/shell/notifs-historial.json}"
+
 # Pantalla de bloqueo (bloqueo/), solo para una instancia de prueba. Nunca en
 # el shell de Ferox:
 #   SHELL_BLOQUEO_PRUEBA=N   se desbloquea sola N segundos después de
