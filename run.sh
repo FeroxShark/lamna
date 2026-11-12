@@ -211,7 +211,8 @@ export SHELL_DISCOS_SERVIDOR="${SHELL_DISCOS_SERVIDOR:-servidor}"
 # en QV4::MarkStack::drain. 0 = cada ciclo termina de un tirón, como antes de
 # Qt 6.8 (prueba: debug/notifs-estres.py). Sacarlo solo cuando
 # Qt lo arregle (6.12.1+) y la prueba con --sin-arreglo no se caiga.
-export QV4_GC_TIMELIMIT="${QV4_GC_TIMELIMIT:-0}"
+# En espera (2026-11-12): sin medir la pausa en reposo, queda el de fábrica.
+# Para activarlo: QV4_GC_TIMELIMIT=0 ./run.sh
 
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
