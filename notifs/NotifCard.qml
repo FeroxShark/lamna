@@ -120,7 +120,12 @@ Item {
         to: card.slot.stacked ? card.slot.frontH : card.implicitHeight
         precision: 0.05
     }
-    onLeavingChanged: Qt.callLater(card._maybeGone)
+    onLeavingChanged: {
+        // Se va con el mouse encima: el HoverHandler no avisa que salió.
+        if (leaving && hover.hovered)
+            card.hoverMove(card.group, false);
+        Qt.callLater(card._maybeGone);
+    }
     function _maybeGone() {
         if (leaving && !presenceFade.running && presenceFade.value <= 0)
             Notifs._drop(key);
@@ -145,6 +150,13 @@ Item {
         id: hover
 
         onHoveredChanged: card.hoverMove(card.group, hovered)
+    }
+    // Destruida con el mouse encima, el HoverHandler nunca avisa que salió:
+    // sin esto la pausa del grupo queda trabada y las próximas tarjetas de
+    // la app no se van solas.
+    Component.onDestruction: {
+        if (hover.hovered)
+            card.hoverMove(card.group, false);
     }
 
     Item {
