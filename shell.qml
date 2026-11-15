@@ -36,6 +36,9 @@ ShellRoot {
     // (Comportamiento) elija otro monitor conectado.
     readonly property string notifOutput: Services.Ajustes.notifOutput
     readonly property ShellScreen notifScreen: Quickshell.screens.find(s => s.name === notifOutput) ?? mainScreen
+    // Los programas de afuera que faltan (dependencias.sh): se revisan al
+    // arrancar y avisan con una notificación. Nombrarlo acá lo crea.
+    readonly property bool dependenciasRevisadas: Services.Dependencias.revisado
 
     DebugOverlay {
         id: debugOverlay

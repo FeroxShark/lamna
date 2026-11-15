@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.motion
+import qs.services as Services
 import qs.theme
 
 // Selector de capturas de pantalla (Fase 4, "Capturas"). Reemplaza al
@@ -383,7 +384,12 @@ Scope {
             _close();
             return;
         }
-        const geometry = `${x1 - x0}x${y1 - y0}+${x0 - m.x}+${y0 - m.y}`;
+        // El congelado está en píxeles físicos: con escala != 1 (la laptop,
+        // 1.25) recortar con los lógicos sacaba un pedazo chico de arriba a
+        // la izquierda. Se pasan los bordes a físicos y se ajustan al monitor.
+        const fx0 = Math.max(0, Math.round((x0 - m.x) * m.scale)), fy0 = Math.max(0, Math.round((y0 - m.y) * m.scale));
+        const fx1 = Math.min(m.physW, Math.round((x1 - m.x) * m.scale)), fy1 = Math.min(m.physH, Math.round((y1 - m.y) * m.scale));
+        const geometry = `${fx1 - fx0}x${fy1 - fy0}+${fx0}+${fy0}`;
         lastFile = `${outDir}/screenshot_${Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH-mm-ss")}.png`;
         saver.command = ["bash", "-c", `set -e; mkdir -p "$3"; magick "$1" -crop "$2" +repage "$4"; wl-copy --type image/png < "$4"; timeout 3 notify-send -a captura -i "$4" "Captura guardada" "$(basename "$4") · copiada al portapapeles" 2>/dev/null || true`, "captura", frozenPath(m.name), geometry, outDir, lastFile];
         saver.running = true;
@@ -478,17 +484,24 @@ Scope {
     }
     Process {
         id: saver
+        property string err: ""
         stderr: StdioCollector {
             onStreamFinished: {
-                if (text.trim() !== "")
-                    console.warn("captura: guardar:", text.trim());
+                saver.err = text.trim();
+                if (saver.err !== "")
+                    console.warn("captura: guardar:", saver.err);
             }
         }
+        // Que no falle callado: un programa que falta (127) o un recorte
+        // que no sale se avisa con una notificación, además del log.
         onExited: code => {
-            if (code !== 0) {
-                root.lastError = `guardar terminó con código ${code}`;
-                console.warn("captura:", root.lastError);
-            }
+            if (code === 0)
+                return;
+            root.lastError = `guardar terminó con código ${code}`;
+            console.warn("captura:", root.lastError);
+            const falta = (saver.err.match(/([\w.-]+): command not found/) || [])[1];
+            const cuerpo = falta ? `Falta el programa ${falta}${Services.Dependencias.paqueteDe(falta) ? " (paquete " + Services.Dependencias.paqueteDe(falta) + ")" : ""}.` : (saver.err.split("\n").pop() || root.lastError);
+            Quickshell.execDetached(["notify-send", "-a", "captura", "-u", "critical", "-i", "dialog-error", "No se pudo guardar la captura", cuerpo]);
         }
     }
 
@@ -506,8 +519,16 @@ Scope {
                     ws.push(m.specialWorkspace.id);
             }
             _visibleWorkspaces = ws;
-            // Con transform impar el ancho y el alto vienen sin girar.
-            monitors = ms.map(m => ({ name: m.name, x: m.x, y: m.y, width: m.transform % 2 ? m.height : m.width, height: m.transform % 2 ? m.width : m.height }));
+            // hyprctl da el modo en píxeles físicos (y sin girar si el
+            // transform es impar), pero x/y, las ventanas y el puntero van en
+            // lógicos: width/height son lógicos (físicos / scale) y physW/
+            // physH, el tamaño del congelado de grim, que es físico.
+            monitors = ms.map(m => {
+                const pw = m.transform % 2 ? m.height : m.width;
+                const ph = m.transform % 2 ? m.width : m.height;
+                const s = m.scale > 0 ? m.scale : 1;
+                return { name: m.name, x: m.x, y: m.y, width: Math.round(pw / s), height: Math.round(ph / s), scale: s, physW: pw, physH: ph };
+            });
         } catch (e) {
             console.warn("captura: monitors:", e);
             monitors = [];

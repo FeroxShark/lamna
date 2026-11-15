@@ -104,7 +104,9 @@ Singleton {
         wheelAcc = 0;
         opens += 1;
         open = true;
-        if (!watcher.running)
+        // Sin vigía, o con la lista vacía (por si la carpeta apareció de una
+        // forma que el vigía no vio), se relee al abrir.
+        if (!watcher.running || count === 0)
             rescan();
     }
     // Cerrar sin aplicar: el preview se suelta y el fondo vuelve.

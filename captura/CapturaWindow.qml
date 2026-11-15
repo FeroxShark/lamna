@@ -61,8 +61,9 @@ PanelWindow {
 
             anchors.fill: parent
             source: root.captura.frozen ? "file://" + root.captura.frozenPath(root.screen.name) : ""
-            sourceSize.width: root.screen.width
-            sourceSize.height: root.screen.height
+            // En físicos: con escala != 1 el congelado no se ve borroso.
+            sourceSize.width: Math.round(root.screen.width * root.screen.devicePixelRatio)
+            sourceSize.height: Math.round(root.screen.height * root.screen.devicePixelRatio)
             asynchronous: true
             cache: false
             smooth: false
