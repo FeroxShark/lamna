@@ -398,7 +398,7 @@ MaquetaWindow {
     readonly property bool ovHere: ovAllowed && Overview.open && Overview.screenName === screen.name
     // Dónde termina el vidrio de la pastilla revelada (desde el borde de
     // arriba del monitor), o -1 si la vista no puede colgar de ella.
-    readonly property real ovBottom: ovAllowed ? edgeGap + barH : -1
+    readonly property real ovBottom: ovAllowed ? edgeGap + barH + captionH : -1
     onOvBottomChanged: Overview.setBottom(screen.name, ovBottom)
     Component.onCompleted: Overview.setBottom(screen.name, ovBottom)
     readonly property var wsList: wsOn ? ws.shown : []
@@ -532,7 +532,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || batW.running || battery.animating
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || batW.running || battery.animating || nbW.running || nbFade.running || captionSpring.running
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -713,6 +713,33 @@ MaquetaWindow {
         token: Motion.smooth
         to: root.batteryOn ? battery.implicitWidth : 0
     }
+    // La batería de la notebook (Services.BateriaPropia, NotebookBattery):
+    // junto a la fecha, en reposo y revelada; sin batería propia no está.
+    readonly property bool notebookOn: Services.Ajustes.barPiece(profile, "notebook") && Services.BateriaPropia.presente
+    Spring {
+        id: nbW
+        objectName: "notebook"
+        token: root.notebookOn ? Motion.smooth : Motion.smoothExit
+        to: root.notebookOn ? notebook.implicitWidth : 0
+    }
+    Spring {
+        id: nbFade
+        token: nbW.token
+        to: root.notebookOn ? 1 : 0
+        fade: true
+    }
+    // Revelada, la pastilla crece hacia abajo (Theme.pillCaption, Ferox
+    // 2026-11-15: "más gorda, no más ancha") y debajo de la notebook, la
+    // campanita y el volumen va su leyenda. Solo si alguna de las tres está.
+    // `captionH` es el destino (la ventana y las zonas); lo que se ve es
+    // `tallH`, al ritmo del reveal.
+    readonly property real captionH: notebookOn || bellOn || volumeOn ? Theme.pillCaption : 0
+    Spring {
+        id: captionSpring
+        token: Motion.smooth
+        to: root.captionH
+    }
+    readonly property real tallH: captionSpring.value * Math.max(0, progress)
     Spring {
         id: volW
         token: Motion.smooth
@@ -812,6 +839,7 @@ MaquetaWindow {
     readonly property real trayButtonW: tray.present ? tray.slot : 0
     readonly property real bellRestW: bellPinned ? bellSlot : 0
     readonly property real bellOpenW: bellOn ? bellSlot : 0
+    readonly property real notebookW: notebookOn ? notebook.implicitWidth : 0
 
     function isControl(n: string): bool {
         return n === "bateria" || n === "volumen" || n === "ajustes" || n === "apagado";
@@ -861,14 +889,14 @@ MaquetaWindow {
     // Anchos de destino: en reposo (la bandeja plegada, la campanita solo
     // si está fija) y revelada. `f` = vacíos del equilibrador.
     function restWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : n === "notebook" ? notebookW : 0;
     }
     function openWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "ajustes" ? (settingsOn ? Theme.hitTarget : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : n === "bateria" ? (batteryOn ? battery.implicitWidth : 0) : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "notebook" ? notebookW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "ajustes" ? (settingsOn ? Theme.hitTarget : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : n === "bateria" ? (batteryOn ? battery.implicitWidth : 0) : 0;
     }
     // Anchos animados (lo que se ve).
     function animWidth(n: string): real {
-        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "volumen" ? volW.value * progress : n === "ajustes" ? cfgW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : n === "bateria" ? batW.value * progress : 0;
+        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "notebook" ? nbW.value : n === "volumen" ? volW.value * progress : n === "ajustes" ? cfgW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : n === "bateria" ? batW.value * progress : 0;
     }
     function animOn(n: string): real {
         const ref = n === "workspaces" ? workspaces.slot : Theme.hitTarget;
@@ -1001,7 +1029,7 @@ MaquetaWindow {
     restExtent: Math.max(clock.implicitHeight + padVTarget * 2, Theme.hitTarget)
     openExtent: restExtent
     restZone: edgeRectAt(restX, restW, edgeGap + barH)
-    openZone: edgeRectAt(cx - openW / 2 - slack, openW + slack * 2, edgeGap + barH + slack)
+    openZone: edgeRectAt(cx - openW / 2 - slack, openW + slack * 2, edgeGap + barH + captionH + slack)
 
     // De borde a borde: así la ventana no cambia de tamaño cada vez que
     // aparece o se va un workspace (eso es un reconfigure del compositor
@@ -1014,7 +1042,8 @@ MaquetaWindow {
     // El selector de salida cuelga debajo de la pastilla: también entra.
     // El aviso de volumen crecido, el calendario y el panel de
     // notificaciones, también.
-    implicitHeight: Math.ceil(edgeGap + Math.max(barH + slack, barH * Theme.osdScale, launcherPanel.maxHeight, powerPanel.maxHeight, barH + picker.gap + picker.maxHeight, barH + Theme.space.sm + calendar.implicitHeight, barH + Theme.space.sm + notifPanel.maxHeight, barH + Theme.muteDropReach) + Theme.shadowMargin)
+    // Lo que cuelga, de la pastilla revelada (con la franja de leyendas).
+    implicitHeight: Math.ceil(edgeGap + Math.max(barH + captionH + slack, barH * Theme.osdScale, launcherPanel.maxHeight, powerPanel.maxHeight, barH + captionH + Theme.space.sm + picker.maxHeight, barH + captionH + Theme.space.sm + calendar.implicitHeight, barH + captionH + Theme.space.sm + notifPanel.maxHeight, barH + captionH + Theme.muteDropReach) + Theme.shadowMargin)
 
     Surface {
         id: bar
@@ -1025,10 +1054,13 @@ MaquetaWindow {
         readonly property real openW: root.lerp(root.lerp(root.pillW * root.grow, root.launcherW, root.lProgress), root.powerW, root.pProgress)
         readonly property real pillX: root.cx - root.pillW * root.grow / 2
         readonly property real openX: root.lerp(root.lerp(pillX, root.cx - root.launcherW / 2, root.lProgress), root.cx - root.powerW / 2, root.pProgress)
-        readonly property real openH: root.lerp(root.lerp(root.barH * root.grow, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress)
+        readonly property real openH: root.lerp(root.lerp(root.barH * root.grow + root.tallH, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress)
         // El alto sin el aviso: lo que va adentro se centra en esto, así el
         // crecimiento no lo mueve.
         readonly property real baseH: root.px(root.lerp(root.lerp(root.lerp(root.barH, launcherPanel.implicitHeight, root.lProgress), powerPanel.implicitHeight, root.pProgress), root.collapsedH, root.cProgress))
+        // De dónde cuelgan los popups: el borde de abajo sin el aviso, con
+        // la franja de leyendas de la revelada.
+        readonly property real hangH: baseH + root.tallH * root.restFade * (1 - root.cProgress)
         width: root.lerp(openW, root.collapsedW * root.grow, root.cProgress)
         height: root.px(root.lerp(openH, root.collapsedH * root.grow, root.cProgress))
         x: root.px(root.lerp(openX, root.collapsedX - root.collapsedW * (root.grow - 1) / 2, root.cProgress))
@@ -1182,6 +1214,100 @@ MaquetaWindow {
             width: implicitWidth
             height: implicitHeight
         }
+
+        // Las leyendas, en la franja que suma la revelada (Theme.pillCaption):
+        // cada una centrada debajo de su pieza. Si dos se pisan van juntas,
+        // a Theme.space.sm, y el grupo se centra entre sus piezas (ninguna
+        // se va lejos de la suya); nunca se salen del vidrio. El vidrio las
+        // descubre al crecer.
+        readonly property real captionY: Math.round(bar.baseH + (Theme.pillCaption - nbCaption.height) / 2 - Theme.space.xs)
+        // Lo más ancho que puede ser la del volumen: el control más su aire.
+        readonly property real volCaptionMax: volume.implicitWidth + Theme.space.lg * 2
+        // Borde izquierdo de cada leyenda: [notebook, campanita, volumen].
+        readonly property var captionX: {
+            // Cerrada no se ven: no se calculan.
+            if (root.contentFade <= 0)
+                return [0, 0, 0];
+            const items = [
+                { c: nbCaption, center: root.pieceX("notebook", nbW.value) + nbW.value / 2 - uncover.x },
+                { c: bellCaption, center: bell.x + bell.width / 2 - uncover.x },
+                { c: volCaption, center: volume.x + volume.width / 2 }
+            ];
+            const live = items.filter(it => it.c.on > 0);
+            live.sort((a, b) => a.center - b.center);
+            const sep = Theme.space.sm;
+            const lo = root.sidePad;
+            const hi = uncover.width - root.sidePad;
+            // Grupos de leyendas pegadas: { list, w, sum }, donde `sum` es
+            // la suma de los bordes izquierdos ideales de cada una menos su
+            // lugar en el grupo (el promedio es dónde va el grupo).
+            const groups = [];
+            const leftOf = g => Math.max(lo, Math.min(g.sum / g.list.length, hi - g.w));
+            for (const it of live) {
+                let g = { list: [it], w: it.c.width, sum: it.center - it.c.width / 2 };
+                while (groups.length > 0) {
+                    const prev = groups[groups.length - 1];
+                    if (leftOf(prev) + prev.w + sep <= leftOf(g))
+                        break;
+                    groups.pop();
+                    const shift = prev.w + sep;
+                    g = { list: prev.list.concat(g.list), w: shift + g.w, sum: prev.sum + g.sum - shift * g.list.length };
+                }
+                groups.push(g);
+            }
+            for (const g of groups) {
+                let x = leftOf(g);
+                for (const it of g.list) {
+                    it.x = x;
+                    x += it.c.width + sep;
+                }
+            }
+            return items.map(it => Math.round(it.x ?? it.center - it.c.width / 2));
+        }
+
+        SwapText {
+            id: nbCaption
+
+            readonly property real on: notebook.on
+            x: uncover.captionX[0]
+            y: uncover.captionY
+            width: implicitWidth
+            height: implicitHeight
+            opacity: on
+            visible: on > 0
+            text: Services.BateriaPropia.leyenda
+            font: Theme.type.caption
+            color: Theme.textMuted
+        }
+        SwapText {
+            id: bellCaption
+
+            readonly property real on: root.bellOn ? bell.on : 0
+            x: uncover.captionX[1]
+            y: uncover.captionY
+            width: implicitWidth
+            height: implicitHeight
+            opacity: on
+            visible: on > 0
+            text: Notifs.dnd ? "No molestar" : Notifs.unread === 1 ? "1 nueva" : Notifs.unread > 1 ? `${Notifs.unread} nuevas` : "Sin nuevas"
+            font: Theme.type.caption
+            color: Theme.textMuted
+        }
+        SwapText {
+            id: volCaption
+
+            readonly property real on: root.volumeOn ? Math.max(0, Math.min(1, volume.implicitWidth > 0 ? volW.value / volume.implicitWidth : 0)) : 0
+            x: uncover.captionX[2]
+            y: uncover.captionY
+            width: Math.min(implicitWidth, uncover.volCaptionMax)
+            height: implicitHeight
+            elide: Text.ElideRight
+            opacity: on
+            visible: on > 0
+            text: Services.Audio.defaultSink ? Services.Audio.labelOf(Services.Audio.defaultSink) : ""
+            font: Theme.type.caption
+            color: Theme.textMuted
+        }
         onXChanged: picker.place()
     }
 
@@ -1191,6 +1317,8 @@ MaquetaWindow {
         id: picker
 
         origin: volume.sliderItem
+        // Debajo de la leyenda del volumen.
+        gap: Theme.space.sm + Math.round(root.tallH)
         register: root.main
         solid: root.gamerOn
         onOpenChanged: {
@@ -1269,7 +1397,7 @@ MaquetaWindow {
         radius: Theme.radius.md
         padding: Theme.space.sm
         solid: root.gamerOn
-        gap: Math.round(bar.y + bar.baseH - tray.y - tray.height) + Theme.space.sm
+        gap: Math.round(bar.y + bar.hangH - tray.y - tray.height) + Theme.space.sm
         onOriginChanged: place()
 
         SwapText {
@@ -1342,7 +1470,7 @@ MaquetaWindow {
         today: root.fake.clock.date
         register: root.main
         solid: root.gamerOn
-        gap: Math.round(bar.y + bar.baseH - clock.y - clock.height) + Theme.space.sm
+        gap: Math.round(bar.y + bar.hangH - clock.y - clock.height) + Theme.space.sm
         onOpenChanged: {
             if (open) {
                 picker.open = false;
@@ -1351,6 +1479,27 @@ MaquetaWindow {
                 root.hideNotifs();
             }
         }
+    }
+    // La batería de la notebook, junto a la fecha (Ferox 2026-11-15): en
+    // reposo y revelada, nunca en lo replegado. Centrada en su lugar
+    // animado, crece desde ahí como la campanita. Click: el perfil de
+    // energía.
+    NotebookBattery {
+        id: notebook
+
+        readonly property real on: Math.max(0, Math.min(1, nbFade.value))
+
+        objectName: "notebook"
+        baseColor: clock.dateColor
+        strong: root.gamer
+        x: root.px(root.pieceX("notebook", nbW.value) + (nbW.value - width) / 2)
+        y: root.px(bar.y + (bar.baseH - height) / 2)
+        width: implicitWidth
+        height: implicitHeight
+        scale: Motion.scaleAt(on)
+        opacity: on * root.restFade * (1 - root.cFade) * root.osdOut
+        visible: opacity > 0
+        enabled: root.notebookOn && !root.holding && !root.collapsed
     }
     // La campanita (pedido de Ferox 2026-10-07): a la derecha de la flechita
     // de la bandeja, contra el borde derecho de la pastilla (Ferox
@@ -1446,7 +1595,7 @@ MaquetaWindow {
         origin: bell
         open: root.notifsOn
         solid: root.gamerOn
-        gap: Math.round(bar.y + bar.baseH - bell.y - bell.height) + Theme.space.sm
+        gap: Math.round(bar.y + bar.hangH - bell.y - bell.height) + Theme.space.sm
     }
     // El reloj de la pastilla compacta (hora y fecha corta), en el mismo
     // lugar: con el repliegue los dos se cruzan.
@@ -1558,7 +1707,7 @@ MaquetaWindow {
         id: trayMenu
 
         anchors.fill: parent
-        under: Math.round(bar.y + bar.baseH) + Theme.space.sm
+        under: Math.round(bar.y + bar.hangH) + Theme.space.sm
         tracking: root.animating
         spammable: root.main
         tray: tray
@@ -1571,7 +1720,7 @@ MaquetaWindow {
         id: windowMenu
 
         anchors.fill: parent
-        under: Math.round(bar.y + bar.baseH) + Theme.space.sm
+        under: Math.round(bar.y + bar.hangH) + Theme.space.sm
         tracking: root.animating
         spammable: root.main
         solid: root.gamerOn

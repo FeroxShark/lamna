@@ -23,6 +23,7 @@ Flickable {
     readonly property var symbols: ({
             workspaces: "space_dashboard",
             reloj: "schedule",
+            notebook: "laptop",
             bandeja: "expand_circle_down",
             campanita: "notifications",
             bateria: "battery_5_bar",

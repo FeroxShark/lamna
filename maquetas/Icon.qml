@@ -22,13 +22,16 @@ Shape {
     // inicio: play en un círculo), "palette" (colores), "barra" (una
     // ventana con su franja de arriba) y "picker" (el gotero); y los de los
     // periféricos de la batería: "battery", "mouse", "headset" (auriculares
-    // con micrófono), "keyboard", "gamepad" y "phone".
+    // con micrófono), "keyboard", "gamepad" y "phone"; y los de la batería
+    // de la notebook: "bolt" (cargando) y "plug" (enchufada, sin cargar).
     property string name
     property color color: Theme.text
 
     // Las rutas están dibujadas en una caja de este tamaño.
     readonly property int box: 16
     readonly property real stroke: 1.5
+    // El hueco de adentro de "battery", donde va el nivel (en la caja).
+    readonly property rect batteryWell: Qt.rect(3.25, 6.25, 8, 3.5)
 
     readonly property var paths: ({
         power: "M 8 1.75 L 8 7.5 M 4.92 3.94 A 5.5 5.5 0 1 0 11.08 3.94",
@@ -65,6 +68,9 @@ Shape {
         // La batería de un periférico (la pieza "bateria"): el cuerpo y el
         // borne; el nivel lo pinta BatteryChip adentro (x 3..11, y 6.5..9.5).
         battery: "M 2.75 4.75 H 11.75 A 1 1 0 0 1 12.75 5.75 V 10.25 A 1 1 0 0 1 11.75 11.25 H 2.75 A 1 1 0 0 1 1.75 10.25 V 5.75 A 1 1 0 0 1 2.75 4.75 Z M 14.25 7 V 9",
+        // La batería de la notebook (NotebookBattery): cargando y enchufada.
+        bolt: "M 9 1.75 L 4.25 8.75 H 7.75 L 7 14.25 L 11.75 7.25 H 8.25 Z",
+        plug: "M 6 1.75 V 4.75 M 10 1.75 V 4.75 M 4.5 4.75 H 11.5 V 7.75 A 3.5 3.5 0 0 1 4.5 7.75 Z M 8 11.25 V 14.25",
         // Los periféricos de la pieza "bateria" (el de tipo desconocido usa "battery").
         mouse: "M 8 1.75 A 4.25 4.25 0 0 1 12.25 6 V 10 A 4.25 4.25 0 0 1 3.75 10 V 6 A 4.25 4.25 0 0 1 8 1.75 Z M 8 4.25 V 6.5",
         headset: "M 2.5 11.5 V 8 A 5.5 5.5 0 0 1 13.5 8 V 11.5 M 2.5 9.5 H 4.75 V 13.25 H 2.5 Z M 11.25 9.5 H 13.5 V 13.25 H 11.25 Z M 12.4 13.25 C 12.4 14.5 11 14.75 9 14.75",
