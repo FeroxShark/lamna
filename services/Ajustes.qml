@@ -37,7 +37,7 @@ Singleton {
 
     // Las piezas de la pastilla que se pueden sacar, en el orden en que se
     // ven (de izquierda a derecha), con su nombre para la Configuración.
-    readonly property var pillNames: ["workspaces", "notebook", "bandeja", "campanita", "bateria", "volumen", "ajustes", "apagado"]
+    readonly property var pillNames: ["workspaces", "notebook", "bandeja", "campanita", "bateria", "volumen", "subtitulos", "ajustes", "apagado"]
     readonly property var pillLabels: ({
             workspaces: "Workspaces",
             notebook: "Batería de la notebook",
@@ -45,6 +45,7 @@ Singleton {
             campanita: "Notificaciones",
             bateria: "Batería",
             volumen: "Volumen",
+            subtitulos: "Subtítulos en vivo",
             ajustes: "Configuración",
             apagado: "Apagado"
         })
@@ -55,6 +56,7 @@ Singleton {
             campanita: "La campanita (sin ella, el panel se abre con ipc call notifs)",
             bateria: "La batería del mouse u otro inalámbrico, al pasar el mouse",
             volumen: "El control de volumen, al pasar el mouse",
+            subtitulos: "Prende y apaga los subtítulos en vivo (Alt+T), al pasar el mouse; sin el script instalado no aparece",
             ajustes: "La tuerca que abre Configuración, al pasar el mouse",
             apagado: "El botón de apagado, al pasar el mouse"
         })
@@ -146,7 +148,7 @@ Singleton {
     readonly property var barCollapses: ["rayita", "compacta", "nada"]
     // Las baterías de los periféricos, del lado de los workspaces (Ferox
     // 2026-11-15: los dos lados parejos, la pastilla centrada).
-    readonly property var barOrderDefault: ["bateria", "workspaces", "reloj", "notebook", "bandeja", "campanita", "volumen", "ajustes", "apagado"]
+    readonly property var barOrderDefault: ["bateria", "workspaces", "reloj", "notebook", "bandeja", "campanita", "volumen", "subtitulos", "ajustes", "apagado"]
     readonly property var barDefaults: ({
             principal: {
                 modo: barModes.indexOf(Quickshell.env("SHELL_BARRA") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA") : "flotante",
@@ -163,7 +165,13 @@ Singleton {
         if (name === "reloj")
             return true;
         const v = bars[profile]?.piezas?.[name];
-        return typeof v === "boolean" ? v : pill(name);
+        if (typeof v === "boolean")
+            return v;
+        // Los subtítulos son de la pastilla del principal (Ferox 2026-11-15):
+        // en las laterales arrancan apagados, hasta que se prendan en la Configuración.
+        if (profile === "laterales" && name === "subtitulos" && pills[name] !== true)
+            return false;
+        return pill(name);
     }
     // El orden guardado, sin repetidos ni nombres raros; lo que falta entra
     // en su lugar de siempre.

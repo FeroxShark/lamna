@@ -709,6 +709,8 @@ MaquetaWindow {
     readonly property bool volumeOn: Services.Ajustes.barPiece(profile, "volumen")
     readonly property bool powerButtonOn: Services.Ajustes.barPiece(profile, "apagado")
     readonly property bool settingsOn: Services.Ajustes.barPiece(profile, "ajustes")
+    // Los subtítulos en vivo: sin el script instalado (laptop) no hay botón.
+    readonly property bool subsOn: Services.Ajustes.barPiece(profile, "subtitulos") && Services.Subtitulos.present
     // La batería de los periféricos (Services.Bateria): solo si hay alguno.
     readonly property bool batteryOn: Services.Ajustes.barPiece(profile, "bateria") && Services.Bateria.present
     Spring {
@@ -740,6 +742,11 @@ MaquetaWindow {
         id: powW
         token: Motion.smooth
         to: root.powerButtonOn ? Theme.hitTarget : 0
+    }
+    Spring {
+        id: subW
+        token: Motion.smooth
+        to: root.subsOn ? Theme.hitTarget : 0
     }
     Spring {
         id: cfgW
@@ -832,7 +839,7 @@ MaquetaWindow {
     readonly property real notebookW: notebookOn ? notebook.implicitWidth : 0
 
     function isControl(n: string): bool {
-        return n === "bateria" || n === "volumen" || n === "ajustes" || n === "apagado";
+        return n === "bateria" || n === "volumen" || n === "subtitulos" || n === "ajustes" || n === "apagado";
     }
     // La separación entre una pieza y la anterior (la más cerca de la
     // hora): la de los workspaces y la bandeja con la hora, nada entre la
@@ -882,16 +889,16 @@ MaquetaWindow {
         return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : n === "notebook" ? notebookW : 0;
     }
     function openWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "notebook" ? notebookW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "ajustes" ? (settingsOn ? Theme.hitTarget : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : n === "bateria" ? (batteryOn ? battery.implicitWidth : 0) : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "notebook" ? notebookW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "subtitulos" ? (subsOn ? Theme.hitTarget : 0) : n === "ajustes" ? (settingsOn ? Theme.hitTarget : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : n === "bateria" ? (batteryOn ? battery.implicitWidth : 0) : 0;
     }
     // Anchos animados (lo que se ve).
     function animWidth(n: string): real {
-        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "notebook" ? nbW.value : n === "volumen" ? volW.value * progress : n === "ajustes" ? cfgW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : n === "bateria" ? batW.value * progress : 0;
+        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "notebook" ? nbW.value : n === "volumen" ? volW.value * progress : n === "subtitulos" ? subW.value * progress : n === "ajustes" ? cfgW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : n === "bateria" ? batW.value * progress : 0;
     }
     function animOn(n: string): real {
         const ref = n === "workspaces" ? workspaces.slot : Theme.hitTarget;
         const hidden = isControl(n) || n === "datos";
-        const base = n === "volumen" ? volW.value : n === "ajustes" ? cfgW.value : n === "apagado" ? powW.value : n === "datos" ? statsW.value : n === "bateria" ? batW.value : animWidth(n);
+        const base = n === "volumen" ? volW.value : n === "subtitulos" ? subW.value : n === "ajustes" ? cfgW.value : n === "apagado" ? powW.value : n === "datos" ? statsW.value : n === "bateria" ? batW.value : animWidth(n);
         return Math.max(0, Math.min(1, base / ref)) * (hidden ? Math.max(0, Math.min(1, progress)) : 1);
     }
     function restSpan(list: var, f: int): var {
@@ -1191,6 +1198,19 @@ MaquetaWindow {
             // El slider se mueve con la pastilla: el popup lo sigue.
             onXChanged: picker.place()
         }
+        // Los subtítulos en vivo (Alt+T): el CC, lleno con el acento mientras
+        // están prendidos; el click corre el mismo script que la tecla.
+        IconButton {
+            id: subs
+
+            icon: "subtitulos"
+            objectName: "subtitulos"
+            checked: Services.Subtitulos.on
+            visible: root.subsOn
+            x: Math.round(root.pieceX("subtitulos", width)) - uncover.x
+            y: Math.round((bar.baseH - height) / 2)
+            onClicked: Services.Subtitulos.toggle()
+        }
         // La tuerca: abre la Configuración (lo mismo que Super+I) en este monitor.
         IconButton {
             icon: "settings"
@@ -1286,6 +1306,8 @@ MaquetaWindow {
     onRevealedChanged: {
         if (!revealed)
             tray.open = false;
+        else
+            Services.Subtitulos.refresh(false);
     }
     // El nombre de la app del ícono de la bandeja que tiene el mouse
     // encima, en un cartelito de vidrio que cuelga debajo de la pastilla.
@@ -1366,6 +1388,47 @@ MaquetaWindow {
         SwapText {
             text: Services.BateriaPropia.leyenda
             font: Theme.type.label
+        }
+    }
+
+    // El cartelito del botón de subtítulos: el nombre y la tecla, con el
+    // mouse quieto Motion.lingerMs encima (el mismo mecanismo que el del
+    // chip de la notebook).
+    property bool subsTipReady: false
+    Timer {
+        id: subsTipDelay
+        interval: Motion.scaled(Motion.lingerMs)
+        onTriggered: root.subsTipReady = true
+    }
+    Connections {
+        target: subs
+        function onHoveredChanged() {
+            if (subs.hovered) {
+                subsTipDelay.restart();
+            } else {
+                subsTipDelay.stop();
+                root.subsTipReady = false;
+            }
+        }
+    }
+    Popup {
+        id: subsTip
+
+        objectName: "subtitulos.cartel"
+        origin: subs
+        open: root.subsTipReady && subs.hovered && root.revealed && !root.picking
+        edge: Qt.BottomEdge
+        material: Theme.material.regular
+        radius: Theme.radius.md
+        padding: Theme.space.sm
+        solid: root.gamerOn
+        gap: Math.round(bar.baseH - subs.y - subs.height) + Theme.space.sm
+
+        Text {
+            text: "Subtítulos en vivo (Alt+T)"
+            font: Theme.type.label
+            color: Theme.text
+            renderType: Theme.textRenderType
         }
     }
 

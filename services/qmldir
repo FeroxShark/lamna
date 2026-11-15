@@ -24,3 +24,4 @@ singleton BateriaPropia 1.0 BateriaPropia.qml
 singleton Reposo 1.0 Reposo.qml
 singleton Clima 1.0 Clima.qml
 singleton Dependencias 1.0 Dependencias.qml
+singleton Subtitulos 1.0 Subtitulos.qml

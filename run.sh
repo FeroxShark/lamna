@@ -83,6 +83,15 @@ export SHELL_POWER_DRY="${SHELL_POWER_DRY:-0}"
 # (services/Bateria.qml).
 export SHELL_BATERIA_FALSA="${SHELL_BATERIA_FALSA:-0}"
 
+# El botón de subtítulos en vivo de la pastilla (services/Subtitulos.qml) corre
+# SHELL_SUBTITULOS_TOGGLE (por defecto ~/.local/bin/subtitulos-toggle.sh, el de
+# Alt+T) y mira la unit de usuario SHELL_SUBTITULOS_UNIT (por defecto
+# subtitulos.service). Sin el script el botón no aparece. Una instancia de
+# prueba apunta las dos a un script y una unit de mentira para no prender los
+# subtítulos de verdad.
+export SHELL_SUBTITULOS_TOGGLE="${SHELL_SUBTITULOS_TOGGLE:-}"
+export SHELL_SUBTITULOS_UNIT="${SHELL_SUBTITULOS_UNIT:-}"
+
 # 0 = no registra los atajos globales de Hyprland (hl.dsp.global, appid
 # `shell`: `shell:asomar`, Super apretada asoma las barras). Un appid:nombre
 # lo puede registrar un solo cliente y el segundo es un error de protocolo
