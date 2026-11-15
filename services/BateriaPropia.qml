@@ -26,8 +26,8 @@ import Quickshell.Services.UPower
 //                                     todavía no lo estima o está llena
 //     BateriaPropia.aviso             el último aviso de esta descarga:
 //                                     "", "bajo" o "critico"
-//     BateriaPropia.leyenda           lo que va debajo del chip en la pastilla
-//                                     revelada: "2 h 10 · Equilibrado"
+//     BateriaPropia.leyenda           el cartelito del chip (mouse encima):
+//                                     "Quedan 2 h 10 min · Equilibrado"
 //     BateriaPropia.describe()
 //
 // Perfil de energía (power-profiles-daemon por D-Bus, el singleton
@@ -114,17 +114,6 @@ Singleton {
         return s > 0 ? Math.round(s / 60) : -1;
     }
 
-    // "2 h 10", "45 min", "2 h": lo corto, para la leyenda.
-    function duracionCorta(min: int): string {
-        if (min < 0)
-            return "";
-        if (min < 60)
-            return `${min} min`;
-        const h = Math.floor(min / 60);
-        const m = min % 60;
-        return m > 0 ? `${h} h ${m < 10 ? "0" : ""}${m}` : `${h} h`;
-    }
-
     // "1 h 20 min", "45 min": para los avisos y para el que quiera texto.
     function duracion(min: int): string {
         if (min < 0)
@@ -192,15 +181,15 @@ Singleton {
         onTriggered: root.perfilFallo = ""
     }
 
-    // Debajo del chip, revelada: cuánto queda (o cuánto falta para
-    // llenarse) y el perfil.
+    // El cartelito del chip: cuánto queda (o cuánto falta para llenarse)
+    // y el perfil, que es lo que cambia el click.
     readonly property string leyenda: {
         if (!presente)
             return "";
         if (perfilFallo)
             return perfilFallo;
-        const t = duracionCorta(minutosRestantes);
-        const est = cargando ? (t ? `Llena en ${t}` : "Cargando") : enchufada ? (porcentaje >= 100 ? "Llena" : "Enchufada") : t;
+        const t = duracion(minutosRestantes);
+        const est = cargando ? (t ? `Llena en ${t}` : "Cargando") : enchufada ? (porcentaje >= 100 ? "Llena" : "Enchufada") : (t ? `Quedan ${t}` : "");
         return est ? `${est} · ${perfilNombre}` : perfilNombre;
     }
 
