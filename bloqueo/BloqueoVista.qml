@@ -135,6 +135,13 @@ Item {
         function onUnlockingChanged() {
             root.armed = "";
         }
+        // Dormida, los botones de apagado se deshabilitan: si uno tenía el
+        // foco de Tab, el foco vuelve a la vista (si no, las teclas no
+        // llegarían a ningún lado y no la despertarían).
+        function onDespiertoChanged() {
+            if (!Bloqueo.despierto)
+                root._toField();
+        }
     }
 
     // Entrada del fondo y del resto; el resto (y el blur) también sale al
