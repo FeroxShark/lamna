@@ -1,0 +1,155 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// El clima de ahora, para la pantalla de bloqueo (Ferox 2026-11-15: "clima
+// sí"). Sale de Open-Meteo (gratis, sin cuenta ni clave) para tu ciudad, la
+// misma ciudad del widget de clima de widgets-reactivos; `SHELL_CLIMA` la
+// cambia ("lat,lon", en run.sh). Se pide con curl en otro proceso al
+// arrancar y cada `cadaMin`; si falla, se reintenta a los `reintentoMin` y
+// queda lo último que se supo mientras tenga menos de `vigenciaMin`.
+//
+//     Clima.listo        hay un dato vigente
+//     Clima.grados       la temperatura, redondeada
+//     Clima.texto        "Nublado", "Lluvia leve"…
+//     Clima.simbolo      un nombre de Material Symbols ("cloud", "rainy"…)
+//     Clima.describe()
+//
+//     ./run.sh ipc call clima status | ya
+Singleton {
+    id: root
+
+    readonly property string lugar: Quickshell.env("SHELL_CLIMA") || "51.48,0.00"
+    readonly property int cadaMin: 30
+    readonly property int reintentoMin: 5
+    readonly property int vigenciaMin: 180
+
+    property bool _hay: false
+    property real _cuando: 0
+    property int grados: 0
+    property int codigo: -1
+    property bool dia: true
+    property string error: ""
+    // Se reevalúa con cada pedido (y con el reloj de afuera, si hace falta).
+    property real _ahora: Date.now()
+    readonly property bool listo: _hay && _ahora - _cuando < vigenciaMin * 60000
+
+    readonly property string texto: _texto(codigo)
+    readonly property string simbolo: _simbolo(codigo, dia)
+
+    function _texto(c: int): string {
+        if (c === 0)
+            return "Despejado";
+        if (c === 1)
+            return "Casi despejado";
+        if (c === 2)
+            return "Algo nublado";
+        if (c === 3)
+            return "Nublado";
+        if (c === 45 || c === 48)
+            return "Niebla";
+        if (c >= 51 && c <= 57)
+            return "Llovizna";
+        if (c === 61 || c === 80)
+            return "Lluvia leve";
+        if (c === 63 || c === 81)
+            return "Lluvia";
+        if (c === 65 || c === 82)
+            return "Lluvia fuerte";
+        if (c === 66 || c === 67)
+            return "Lluvia helada";
+        if (c >= 71 && c <= 77 || c === 85 || c === 86)
+            return "Nieve";
+        if (c === 95)
+            return "Tormenta";
+        if (c === 96 || c === 99)
+            return "Tormenta con granizo";
+        return "";
+    }
+    function _simbolo(c: int, d: bool): string {
+        if (c === 0 || c === 1)
+            return d ? "sunny" : "clear_night";
+        if (c === 2)
+            return d ? "partly_cloudy_day" : "partly_cloudy_night";
+        if (c === 45 || c === 48)
+            return "foggy";
+        if (c >= 51 && c <= 67 || c >= 80 && c <= 82)
+            return "rainy";
+        if (c >= 71 && c <= 77 || c === 85 || c === 86)
+            return "weather_snowy";
+        if (c >= 95)
+            return "thunderstorm";
+        return "cloud";
+    }
+
+    function pedir() {
+        if (proc.running)
+            return;
+        const ll = lugar.split(",");
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(ll[0])}&longitude=${encodeURIComponent(ll[1] ?? "")}&current=temperature_2m,weather_code,is_day&timezone=auto`;
+        proc.exec(["curl", "-sf", "--max-time", "15", url]);
+    }
+
+    Process {
+        id: proc
+
+        stdout: StdioCollector {
+            id: out
+        }
+        onExited: code => {
+            root._ahora = Date.now();
+            let d = null;
+            try {
+                d = code === 0 ? JSON.parse(out.text) : null;
+            } catch (e) {
+                d = null;
+            }
+            const c = d?.current;
+            if (!c || typeof c.temperature_2m !== "number") {
+                root.error = code === 0 ? "respuesta rara" : `curl salió con ${code}`;
+                cada.interval = root.reintentoMin * 60000;
+                cada.restart();
+                return;
+            }
+            root.error = "";
+            root.grados = Math.round(c.temperature_2m);
+            root.codigo = typeof c.weather_code === "number" ? c.weather_code : -1;
+            root.dia = c.is_day !== 0;
+            root._cuando = root._ahora;
+            root._hay = true;
+            cada.interval = root.cadaMin * 60000;
+            cada.restart();
+        }
+    }
+    Timer {
+        id: cada
+        interval: root.cadaMin * 60000
+        onTriggered: root.pedir()
+    }
+    // Al arrancar, un rato después: que no compita con el inicio del shell.
+    Timer {
+        interval: 5000
+        running: true
+        onTriggered: root.pedir()
+    }
+
+    IpcHandler {
+        target: "clima"
+
+        function status(): string {
+            return root.describe();
+        }
+        // Lo pide de nuevo ahora (la respuesta llega en unos segundos).
+        function ya(): string {
+            root.pedir();
+            return root.describe();
+        }
+    }
+
+    function describe(): string {
+        const edad = _hay ? Math.round((Date.now() - _cuando) / 60000) : -1;
+        return `clima=${_hay ? `${grados}° ${texto} (${simbolo}, hace ${edad} min)` : "sin dato"} lugar=${lugar}${error ? " error=" + error : ""}`;
+    }
+}

@@ -186,6 +186,10 @@ else
     export SHELL_REPOSO_DRY="${SHELL_REPOSO_DRY:-0}"
 fi
 
+# El clima de la pantalla de bloqueo (services/Clima, Open-Meteo, sin cuenta):
+#   SHELL_CLIMA="lat,lon"   de dónde (vacío = tu ciudad, 51.48,0.00).
+export SHELL_CLIMA="${SHELL_CLIMA:-}"
+
 # Archivo de los ajustes de la Configuración (configuracion/, Super+I): el
 # acento y qué se ve en la pastilla (services/Ajustes). Vacío =
 # ~/.config/shell/ajustes.json. Una instancia de prueba lo apunta a /tmp

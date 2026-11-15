@@ -79,6 +79,10 @@ Singleton {
     //   actions (JSON), hasDefault, read, live, gone }
     readonly property ListModel history: ListModel {}
     property int unread: 0
+    // Las sin leer por app, de la que tiene la más nueva a la más vieja:
+    // [{ app, icon, system, count }] (la pantalla de bloqueo: ícono y cuántas,
+    // nunca el contenido).
+    property var unreadApps: []
     // En el historial, sin contar lo que está saliendo.
     property int kept: 0
 
@@ -669,16 +673,24 @@ Singleton {
 
     function _recount() {
         let u = 0, k = 0;
+        const apps = [];
         for (let i = 0; i < history.count; i++) {
             const e = history.get(i);
             if (e.gone)
                 continue;
             k += 1;
-            if (!e.read)
+            if (!e.read) {
                 u += 1;
+                const a = apps.find(x => x.app === e.appName);
+                if (a)
+                    a.count += 1;
+                else
+                    apps.push({ app: e.appName, icon: e.icon, system: e.system, count: 1 });
+            }
         }
         unread = u;
         kept = k;
+        unreadApps = apps;
         _scheduleSave();
     }
 
