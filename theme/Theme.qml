@@ -285,6 +285,15 @@ Singleton {
     readonly property real lockBlur: 1.0
     readonly property int lockBlurMax: 48
     readonly property color lockDim: alpha("#000000", 0.3)
+    // Fantasma (sin desenfoque): una sombra redonda y suave detrás del reloj
+    // y la info, para que se lean sobre un fondo claro sin tapar el fondo.
+    readonly property color lockShade: alpha("#000000", 0.3)
+    // Hasta dónde llega esa sombra, en anchos del monitor (el radio donde
+    // ya es transparente).
+    readonly property real lockShadeReach: 0.42
+    // Las pastillas de info del bloqueo (batería, notificaciones, clima):
+    // el alto de la pastilla de la barra.
+    readonly property int lockChipHeight: hitTarget + space.xs
     // Ancho del campo y de la tarjeta de la música, que van en columna.
     readonly property int lockFieldWidth: space.xxl * 11
     // Puntos del campo de contraseña: diámetro y separación.
@@ -341,10 +350,12 @@ Singleton {
         readonly property font bodyStrong: root.font(13, root.weight.semibold)
         readonly property font title: root.font(16, root.weight.semibold)
         readonly property font display: root.font(32, root.weight.semibold)
-        // El reloj grande de la pantalla de bloqueo (provisorio, lo ve Ferox).
-        readonly property font hero: root.font(96, root.weight.medium)
         // El de los monitores sin campo: chico, ahí lo que se ve es el fondo.
         readonly property font heroSmall: root.font(48, root.weight.medium)
+        // El reloj enorme del bloqueo Fantasma y su fecha (Ferox 2026-11-15,
+        // la composición A: 168 px en el centro).
+        readonly property font lockHero: root.font(168, root.weight.medium)
+        readonly property font lockDate: root.font(22, root.weight.medium)
     }
 
     // Íconos de la Configuración (configuracion/Simbolo): Material Symbols

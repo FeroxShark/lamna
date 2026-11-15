@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Widgets
 import qs.motion
@@ -12,32 +13,45 @@ import qs.notifs
 import qs.configuracion
 import qs.services as Services
 
-// Lo que se ve en un monitor bloqueado. En todos, el fondo de escritorio de
-// ese monitor (Fondo.pathOf) desenfocado y con un velo (Theme.lockBlur,
-// Theme.lockDim). En el monitor del campo (Bloqueo.fieldScreen), el reloj
-// grande con la fecha larga; el campo de contraseña, una pastilla de vidrio
-// con la inicial (o ~/.face) de quien bloqueó y los puntos; debajo, el
-// estado (contraseña incorrecta, verificando, Bloq Mayús); arriba, cuántas
-// notificaciones llegaron sin leer (sin su contenido); abajo, la música que
-// suena con sus tres botones; abajo a la derecha, apagar y reiniciar (con
-// confirmación: ver "Apagado"). En los otros, solo el reloj chico. La usan
-// BloqueoLock (una por superficie del lock) y BloqueoDemo.
+// Lo que se ve en un monitor bloqueado: el bloqueo Fantasma (Ferox
+// 2026-11-15, composición A). Bloqueada y quieta (Bloqueo.despierto en
+// falso), el fondo de escritorio de ese monitor (Fondo.pathOf) nítido, y si
+// es un video, andando (BloqueoVideo), con una sombra redonda y suave detrás
+// del texto (Theme.lockShade). En el monitor del campo (Bloqueo.fieldScreen),
+// el reloj enorme en el centro (Theme.type.lockHero), la fecha larga y una
+// fila de pastillas de info: la batería de la notebook, las notificaciones
+// sin leer agrupadas por app (ícono y cuántas, nunca el contenido) y el
+// clima (Services.Clima). En los otros, el reloj chico y la fecha.
+//
+// Despierta (una tecla, un click, mover el mouse) entra el desenfoque con el
+// velo (Theme.lockBlur, Theme.lockDim) y aparecen, sin mover nada de lo de
+// arriba: el campo de contraseña, una pastilla de vidrio con la inicial (o
+// ~/.face) de quien bloqueó y los puntos; debajo, el estado (contraseña
+// incorrecta, verificando, Bloq Mayús); abajo, la música que suena con sus
+// tres botones; abajo a la derecha, apagar y reiniciar (con confirmación:
+// ver "Apagado"). Sin input Motion.lockGhostMs vuelve a fantasma (Bloqueo).
+// La usan BloqueoLock (una por superficie del lock) y BloqueoDemo.
 //
 // Entra cuando el fondo terminó de decodificarse: el fondo llega
-// acercándose desde el tinte (Motion.zoomAt, `gentle`) mientras se
-// desenfoca, y el resto con él (fade + scaleAt + offsetAt, cada cosa desde
-// su lado). Al desbloquear sale todo (`smoothExit`) y el fondo vuelve a
-// estar nítido, como en el escritorio; recién ahí se suelta el lock
-// (Bloqueo._finish). Un rechazo sacude el campo (Motion.shakeSteps sobre un
-// `snappy`) y le enciende el contorno en `critical`; con reducedMotion no hay
-// sacudida ni desplazamientos, quedan los fades y el mensaje.
+// acercándose desde el tinte (Motion.zoomAt, `gentle`), el reloj vuela desde
+// el de la pastilla (traslado y escala, `gentle`) y la fecha y la info
+// llegan con él (fade + offsetAt). Despertar y dormir van con `smooth` /
+// `smoothExit`. Al desbloquear sale todo (`smoothExit`), el fondo queda
+// nítido y el reloj vuelve volando a la pastilla; recién cuando los dos
+// llegaron se suelta el lock (Bloqueo._finish) y aparece la pastilla de
+// verdad en el mismo lugar. Un rechazo sacude el campo (Motion.shakeSteps
+// sobre un `snappy`) y le enciende el contorno en `critical`; con
+// reducedMotion no hay sacudida, vuelo ni desplazamientos, quedan los fades
+// y el mensaje.
 //
-// Teclado: cualquier monitor que tenga el foco escribe en Bloqueo.buffer.
-// Enter verifica, Esc vacía el campo, Backspace borra (Ctrl+Backspace, todo).
-// Bloq Mayús le pide a Bloqueo que mire el estado del teclado. Tab lleva a
-// los botones de apagado; escribir con el foco ahí lo devuelve al campo.
+// Teclado: cualquier monitor que tenga el foco escribe en Bloqueo.buffer;
+// toda tecla despierta (y la letra se escribe igual). Enter verifica, Esc
+// vacía el campo, Backspace borra (Ctrl+Backspace, todo). Bloq Mayús le pide
+// a Bloqueo que mire el estado del teclado. Tab lleva a los botones de
+// apagado; escribir con el foco ahí lo devuelve al campo.
 // El blur se hace en QML (MultiEffect, una vez por imagen; entrar y salir
-// solo cambia cuánto): Hyprland no le pone blur a las superficies del lock.
+// solo cambia cuánto; el video se pausa despierto, así el desenfoque no se
+// rehace por cuadro): Hyprland no le pone blur a las superficies del lock.
 Item {
     id: root
 
@@ -49,8 +63,29 @@ Item {
     // lock: los ?. evitan los TypeError del desarmado.
     readonly property bool withField: !lateral && screen?.name === Bloqueo.fieldScreen
     readonly property string wallpaper: screen ? Fondo.pathOf(screen.name) : ""
-    // Fondo listo para entrar (o no hay: entra el tinte solo).
-    readonly property bool loaded: wallpaper === "" || wall.status === Image.Ready || wall.status === Image.Error
+    readonly property bool isVideo: Fondo.isVideo(wallpaper)
+    // Fondo listo para entrar (o no hay: entra el tinte solo). De un video,
+    // su póster (el cuadro que sacó miniaturas.sh) hasta que arranca.
+    // Recién después del primer frame: con la imagen ya en el caché, el
+    // Image está listo al crearse y los resortes nacerían en su destino (sin
+    // entrada ni vuelo del reloj).
+    readonly property bool loaded: _born && (wallpaper === "" || wall.status === Image.Ready || wall.status === Image.Error)
+    property bool _born: false
+    Component.onCompleted: Qt.callLater(() => _born = true)
+
+    // Despierta: el desenfoque, el velo y lo que se toca. Al desbloquear se
+    // va con el resto.
+    readonly property bool awake: Bloqueo.despierto && !Bloqueo.unlocking
+    Spring {
+        id: wake
+        objectName: "bloqueo.despierto"
+        token: root.awake ? Motion.smooth : Motion.smoothExit
+        fade: true
+        to: root.loaded && root.awake ? 1 : 0
+    }
+    readonly property real awakeShown: Math.max(0, Math.min(1, wake.value))
+    // Lo que solo está despierta: el campo, el estado, la música, apagar.
+    readonly property real controlsShown: uiShown * awakeShown
 
     readonly property int fieldW: Theme.lockFieldWidth
     readonly property int fieldH: Theme.hitTarget + Theme.space.lg
@@ -117,12 +152,22 @@ Item {
         token: Bloqueo.unlocking ? Motion.smoothExit : Motion.gentle
         fade: true
         to: root.loaded && !Bloqueo.unlocking ? 1 : 0
-        onSettled: {
-            if (Bloqueo.unlocking && value === 0)
-                Bloqueo._finish();
-        }
+        onSettled: root._maybeFinish()
     }
     readonly property real uiShown: Math.max(0, Math.min(1, ui.value))
+    // El vuelo del reloj: 0 = en la pastilla, 1 = en su lugar.
+    Spring {
+        id: fly
+        objectName: "bloqueo.reloj"
+        token: Bloqueo.unlocking ? Motion.smoothExit : Motion.gentle
+        to: root.loaded && !Bloqueo.unlocking ? 1 : 0
+        onSettled: root._maybeFinish()
+    }
+    // El lock se suelta cuando salió todo y el reloj llegó a la pastilla.
+    function _maybeFinish() {
+        if (Bloqueo.unlocking && !ui.running && ui.value === 0 && !fly.running && fly.value === 0)
+            Bloqueo._finish();
+    }
     // Sacudida del campo, en píxeles.
     Spring {
         id: shake
@@ -173,11 +218,15 @@ Item {
             forceActiveFocus();
     }
     Keys.onPressed: event => {
+        // Toda tecla despierta; la primera, dormida, se escribe igual.
+        const wasAwake = Bloqueo.despierto;
+        Bloqueo.despertar();
         event.accepted = true;
         switch (event.key) {
         case Qt.Key_Escape:
             _toField();
-            Bloqueo.limpiar();
+            if (wasAwake)
+                Bloqueo.limpiar();
             return;
         case Qt.Key_Return:
         case Qt.Key_Enter:
@@ -216,10 +265,35 @@ Item {
         anchors.fill: parent
         color: Theme.surface
     }
-    // Tocar cualquier otra cosa desarma el botón de apagado.
+    // Tocar cualquier otra cosa desarma el botón de apagado; tocar
+    // despierta.
     MouseArea {
         anchors.fill: parent
-        onPressed: root.armed = ""
+        onPressed: {
+            root.armed = "";
+            Bloqueo.despertar();
+        }
+    }
+    // Mover el mouse despierta (y la mantiene despierta). El primer evento
+    // es la superficie apareciendo debajo del cursor, no un movimiento; los
+    // que siguen cuentan desde Theme.space.sm, por el temblor de un sensor.
+    HoverHandler {
+        property point last: Qt.point(-1, -1)
+
+        onPointChanged: {
+            const p = point.position;
+            if (!hovered)
+                return;
+            if (last.x < 0) {
+                last = p;
+                return;
+            }
+            if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < Theme.space.sm)
+                return;
+            last = p;
+            Bloqueo.despertar();
+        }
+        onHoveredChanged: if (!hovered) last = Qt.point(-1, -1)
     }
 
     Item {
@@ -229,53 +303,167 @@ Item {
         opacity: bgIn.value
         scale: Motion.zoomAt(bgIn.value)
 
-        Image {
-            id: wall
+        // El fondo nítido: la imagen (o el póster del video) y el video
+        // encima. Sin desenfoque se dibuja tal cual; con desenfoque lo
+        // dibuja el MultiEffect de abajo y este se esconde.
+        Item {
+            id: media
 
             anchors.fill: parent
-            visible: false
-            source: root.wallpaper === "" ? "" : "file://" + root.wallpaper
-            fillMode: Image.PreserveAspectCrop
-            // El mismo tamaño que FondoWindow: con el fondo del shell la
-            // imagen ya está decodificada en el caché.
-            sourceSize: Qt.size(root.screen?.width ?? 0, root.screen?.height ?? 0)
-            asynchronous: true
-            cache: true
+            visible: !blurOn.visible
+
+            Image {
+                id: wall
+
+                anchors.fill: parent
+                source: root.wallpaper === "" ? "" : "file://" + Fondo.imageOf(root.wallpaper)
+                fillMode: Image.PreserveAspectCrop
+                // El mismo tamaño que FondoWindow: con el fondo del shell la
+                // imagen ya está decodificada en el caché.
+                sourceSize: Qt.size(root.screen?.width ?? 0, root.screen?.height ?? 0)
+                asynchronous: true
+                cache: true
+            }
+            Loader {
+                anchors.fill: parent
+                active: root.isVideo
+                asynchronous: true
+                sourceComponent: BloqueoVideo {
+                    path: root.wallpaper
+                    // Despierta se pausa: el desenfoque va sobre un cuadro
+                    // quieto.
+                    playing: !root.awake && !Bloqueo.unlocking
+                }
+            }
         }
-        // El desenfoque sigue a la vista: entra con ella y se va al
-        // desbloquear, así lo último que se ve es el fondo del escritorio.
+        // El desenfoque sigue a despierta: entra con ella y se va al dormir o
+        // al desbloquear, así lo último que se ve es el fondo del escritorio.
         MultiEffect {
+            id: blurOn
+
             anchors.fill: parent
-            source: wall
-            visible: wall.status === Image.Ready
+            source: media
+            visible: wall.status === Image.Ready && root.awakeShown > 0.001
             blurEnabled: true
-            blur: Theme.lockBlur * root.uiShown
+            blur: Theme.lockBlur * root.awakeShown
             blurMax: Theme.lockBlurMax
             autoPaddingEnabled: false
+        }
+    }
+
+    // Fantasma: una sombra redonda y suave detrás del reloj y la info, para
+    // que se lean sobre un fondo claro sin tapar el fondo. Despierta la
+    // reemplaza el velo.
+    Shape {
+        anchors.fill: parent
+        opacity: root.uiShown * (1 - root.awakeShown)
+        visible: opacity > 0
+
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: RadialGradient {
+                centerX: root.width / 2
+                centerY: root.withField ? root.blockTop + root.blockH / 2 : root.height / 2
+                centerRadius: root.width * Theme.lockShadeReach
+                focalX: centerX
+                focalY: centerY
+
+                GradientStop {
+                    position: 0
+                    color: Theme.lockShade
+                }
+                GradientStop {
+                    position: 1
+                    color: Theme.alpha(Theme.lockShade, 0)
+                }
+            }
+            startX: 0
+            startY: 0
+            PathLine {
+                x: root.width
+                y: 0
+            }
+            PathLine {
+                x: root.width
+                y: root.height
+            }
+            PathLine {
+                x: 0
+                y: root.height
+            }
+            PathLine {
+                x: 0
+                y: 0
+            }
         }
     }
 
     Rectangle {
         anchors.fill: parent
         color: Theme.lockDim
-        opacity: root.uiShown
+        opacity: root.awakeShown
     }
 
-    // --- Reloj -----------------------------------------------------------
+    // --- Reloj, fecha e info ---------------------------------------------
 
-    // En el monitor del campo, grande y arriba del centro; en los otros,
-    // chico y en el centro.
-    Column {
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: root.withField ? Math.round(root.height / 2) - Theme.space.xxl * 2 - height : Math.round((root.height - height) / 2)
-        spacing: root.withField ? Theme.space.xs : 0
-        opacity: root.uiShown
-        scale: Motion.scaleAt(root.uiShown)
-        transform: Translate {
-            y: -Motion.offsetAt(root.uiShown)
-        }
-        // Una sombra suave detrás de los números: sobre un fondo claro el
-        // velo solo no alcanza. Se rehace al cambiar la hora, no por frame.
+    // La composición A: el reloj, la fecha y la fila de info en un bloque
+    // centrado, un poco arriba del medio; el campo aparece debajo sin mover
+    // nada. El alto del bloque reserva la fila de info aunque esté vacía.
+    readonly property font heroFont: withField ? Theme.type.lockHero : Theme.type.heroSmall
+    TextMetrics {
+        id: digit
+        font: root.heroFont
+        text: "0"
+    }
+    // Del borde de arriba de la caja del reloj al de los números.
+    readonly property real heroInk: hero.baselineOffset + digit.tightBoundingRect.y
+    readonly property real digitH: -digit.tightBoundingRect.y
+    readonly property real blockH: digitH + Theme.space.lg + date.height + (withField ? Theme.space.xl + Theme.lockChipHeight : 0)
+    readonly property real blockTop: Math.round((height - blockH) / 2) - (withField ? Theme.space.xxl * 2 : 0)
+    readonly property real blockBottom: blockTop + blockH
+
+    // De dónde nace el reloj: la hora de la pastilla (Theme.type.title, en
+    // reposo centrada con la fecha al lado), arriba en el centro del monitor.
+    TextMetrics {
+        id: pillTime
+        font: Theme.type.title
+        text: Services.Time.time
+    }
+    TextMetrics {
+        id: pillDate
+        font: Theme.type.body
+        text: Services.Time.date
+    }
+    readonly property real pillCx: (width - pillTime.advanceWidth - Theme.space.sm - pillDate.advanceWidth) / 2 + pillTime.advanceWidth / 2
+    readonly property real pillCy: Math.round(HyprlandGaps.top * Theme.lateralGap) + Theme.lockChipHeight / 2
+    readonly property real flyShown: Motion.reducedMotion ? 1 : fly.value
+    readonly property real flyScale: Theme.type.title.pixelSize / heroFont.pixelSize
+
+    SwapText {
+        id: hero
+
+        x: Math.round((root.width - width) / 2)
+        y: Math.round(root.blockTop - root.heroInk)
+        width: implicitWidth
+        height: implicitHeight
+        text: Services.Time.time
+        font: root.heroFont
+        // Con reducedMotion no vuela: entra y sale con un fade.
+        opacity: Motion.reducedMotion ? root.uiShown : 1
+        transform: [
+            Scale {
+                origin.x: hero.width / 2
+                origin.y: hero.height / 2
+                xScale: root.flyScale + (1 - root.flyScale) * root.flyShown
+                yScale: xScale
+            },
+            Translate {
+                x: (1 - root.flyShown) * (root.pillCx - (hero.x + hero.width / 2))
+                y: (1 - root.flyShown) * (root.pillCy - (hero.y + hero.height / 2))
+            }
+        ]
+        // Una sombra suave detrás de los números: sin desenfoque el fondo
+        // puede ser claro. Se rehace al cambiar la hora, no por frame.
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
@@ -284,70 +472,142 @@ Item {
             shadowVerticalOffset: Theme.shadowOffset / 2
             autoPaddingEnabled: true
         }
+    }
 
-        SwapText {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Services.Time.time
-            font: root.withField ? Theme.type.hero : Theme.type.heroSmall
-        }
-        SwapText {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: root.withField ? Services.Time.longDate : Services.Time.date
-            font: root.withField ? Theme.type.title : Theme.type.body
-            color: Theme.textMuted
+    SwapText {
+        id: date
+
+        x: Math.round((root.width - width) / 2)
+        y: Math.round(root.blockTop + root.digitH + Theme.space.lg) + Motion.offsetAt(root.uiShown)
+        width: implicitWidth
+        height: implicitHeight
+        text: root.withField ? Services.Time.longDate : Services.Time.date
+        font: root.withField ? Theme.type.lockDate : Theme.type.body
+        // Sin desenfoque el fondo puede ser claro: el tono pleno, con sombra.
+        color: Theme.text
+        opacity: root.uiShown
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: Theme.shadow
+            shadowBlur: 1.0
+            shadowVerticalOffset: Theme.shadowOffset / 4
+            autoPaddingEnabled: true
         }
     }
 
-    // --- Notificaciones sin leer -----------------------------------------
+    // La info: pastillas de vidrio en fila, centradas. Cada una entra y sale
+    // con su ancho (resorte, recortada), así las otras se corren de a poco.
+    Row {
+        id: info
 
-    // Arriba, donde vive la pastilla: cuántas, nunca de quién ni qué dicen.
-    Spring {
-        id: notifIn
-        token: Notifs.unread > 0 ? Motion.smooth : Motion.smoothExit
-        fade: true
-        to: Notifs.unread > 0 ? 1 : 0
-    }
-    Surface {
-        id: notifChip
+        visible: root.withField
+        x: Math.round((root.width - width) / 2)
+        y: root.blockBottom - Theme.lockChipHeight + Motion.offsetAt(root.uiShown)
+        opacity: root.uiShown
 
-        // El último número que hubo, para que la salida no lo cambie a 0.
-        property int count: 0
+        // La batería de la notebook: la pila con su nivel y el porcentaje
+        // (la misma de la barra, sin el click) y cuánto queda.
+        BloqueoChip {
+            active: Services.BateriaPropia.presente && Services.BateriaPropia.listo
 
-        visible: root.withField && opacity > 0
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Theme.space.xxl - Motion.offsetAt(root.uiShown * Math.max(0, notifIn.value))
-        width: notifRow.implicitWidth + Theme.space.lg * 2
-        height: Theme.hitTarget
-        radius: height / 2
-        material: Theme.material.regular
-        outline: Theme.outline
-        sheen: Theme.sheen
-        opacity: root.uiShown * Math.max(0, Math.min(1, notifIn.value))
-        scale: Motion.scaleAt(root.uiShown * Math.max(0, Math.min(1, notifIn.value)))
+            Row {
+                spacing: Theme.space.xs
 
-        Binding on count {
-            when: Notifs.unread > 0
-            restoreMode: Binding.RestoreNone
-            value: Notifs.unread
-        }
-
-        Row {
-            id: notifRow
-
-            anchors.centerIn: parent
-            spacing: Theme.space.sm
-
-            Simbolo {
-                anchors.verticalCenter: parent.verticalCenter
-                name: "notifications"
-                size: Theme.space.lg + Theme.space.xs
-                filled: true
-                color: Theme.accent
+                NotebookBattery {
+                    anchors.verticalCenter: parent.verticalCenter
+                    enabled: false
+                    baseColor: Theme.text
+                }
+                SwapText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    readonly property var bp: Services.BateriaPropia
+                    readonly property string t: bp.duracion(bp.minutosRestantes)
+                    visible: text !== ""
+                    text: bp.cargando ? (t ? `llena en ${t}` : "") : bp.enchufada ? "" : t
+                    font: Theme.type.body
+                    color: Theme.textMuted
+                }
             }
-            SwapText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: notifChip.count === 1 ? "1 notificación" : `${notifChip.count} notificaciones`
-                font: Theme.type.body
+        }
+
+        // Las notificaciones sin leer, por app: el ícono y cuántas, nunca
+        // de quién ni qué dicen. Hasta tres apps; el resto, "+N".
+        BloqueoChip {
+            active: Notifs.unread > 0
+
+            Row {
+                spacing: Theme.space.sm
+
+                Repeater {
+                    model: Math.min(3, Notifs.unreadApps.length)
+
+                    Row {
+                        id: app
+
+                        required property int index
+                        readonly property var entry: Notifs.unreadApps[index] ?? ({})
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.space.xs
+                        opacity: appIn.value
+
+                        Spring {
+                            id: appIn
+                            token: Motion.smooth
+                            fade: true
+                        }
+                        Component.onCompleted: appIn.to = 1
+
+                        NotifArt {
+                            anchors.verticalCenter: parent.verticalCenter
+                            size: Theme.space.lg + Theme.space.xs
+                            radius: Theme.radius.xs
+                            image: ""
+                            icon: app.entry.icon ?? ""
+                            system: app.entry.system ?? false
+                            appName: app.entry.app ?? ""
+                        }
+                        SwapText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: String(app.entry.count ?? "")
+                            font: Theme.type.bodyStrong
+                        }
+                    }
+                }
+                SwapText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: Notifs.unreadApps.length > 3
+                    text: `+${Notifs.unreadApps.length - 3}`
+                    font: Theme.type.body
+                    color: Theme.textMuted
+                }
+            }
+        }
+
+        // El clima de ahora (Open-Meteo, Services.Clima).
+        BloqueoChip {
+            active: Services.Clima.listo
+
+            Row {
+                spacing: Theme.space.sm
+
+                Simbolo {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: Services.Clima.simbolo
+                    size: Theme.space.lg + Theme.space.xs
+                }
+                SwapText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: `${Services.Clima.grados}°`
+                    font: Theme.type.body
+                }
+                SwapText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Services.Clima.texto
+                    font: Theme.type.body
+                    color: Theme.textMuted
+                }
             }
         }
     }
@@ -357,13 +617,13 @@ Item {
     Surface {
         id: field
 
-        visible: root.withField
+        visible: root.withField && opacity > 0
         x: Math.round((root.width - width) / 2) + shake.value
-        y: Math.round(root.height / 2) + Theme.space.xl + Motion.offsetAt(root.uiShown)
+        y: Math.round(root.blockBottom + Theme.space.xxl * 3) + Motion.offsetAt(root.controlsShown)
         width: root.fieldW
         height: root.fieldH
-        opacity: root.uiShown
-        scale: Motion.scaleAt(root.uiShown)
+        opacity: root.controlsShown
+        scale: Motion.scaleAt(root.controlsShown)
         material: Theme.material.thick
         radius: height / 2
         outline: Theme.mix(Theme.outline, Theme.criticalOutline, errorTint.value)
@@ -481,12 +741,12 @@ Item {
     Item {
         id: statusLine
 
-        visible: root.withField
+        visible: root.withField && opacity > 0
         anchors.horizontalCenter: parent.horizontalCenter
         y: field.y + field.height + Theme.space.md
         width: root.fieldW
         height: Theme.hitTarget
-        opacity: root.uiShown
+        opacity: root.controlsShown
 
         StatusRow {
             id: errorRow
@@ -534,7 +794,7 @@ Item {
     Surface {
         id: music
 
-        readonly property real shown: root.uiShown * Math.max(0, Math.min(1, musicIn.value))
+        readonly property real shown: root.controlsShown * Math.max(0, Math.min(1, musicIn.value))
         readonly property int artSize: Theme.hitTarget + Theme.space.lg
         readonly property int pad: Theme.space.sm
         // El reproductor mientras está; al irse, la salida usa el último.
@@ -708,10 +968,10 @@ Item {
         readonly property int pad: Theme.space.xs
         readonly property real armedShown: Math.max(0, armedIn.value)
 
-        visible: root.withField
+        visible: root.withField && opacity > 0
         anchors.right: parent.right
         anchors.rightMargin: Theme.space.xxl
-        y: root.height - Theme.space.xxl - height + Motion.offsetAt(root.uiShown)
+        y: root.height - Theme.space.xxl - height + Motion.offsetAt(root.controlsShown)
         // Crece hacia la izquierda con el aviso: un ancho explícito, fuera
         // de cualquier Layout, y el aviso recortado adentro.
         width: powerButtons.width + pad * 2 + (armedLabel.implicitWidth + Theme.space.md) * armedShown
@@ -720,8 +980,8 @@ Item {
         material: Theme.material.regular
         outline: Theme.mix(Theme.outline, Theme.criticalOutline, armedShown)
         sheen: Theme.sheen
-        opacity: root.uiShown
-        scale: Motion.scaleAt(root.uiShown)
+        opacity: root.controlsShown
+        scale: Motion.scaleAt(root.controlsShown)
 
         Item {
             anchors.left: parent.left
@@ -772,7 +1032,8 @@ Item {
         width: Theme.hitTarget
         height: Theme.hitTarget
         radius: width / 2
-        enabled: !Bloqueo.unlocking
+        // Dormida no se ve: tampoco se toca ni toma el foco.
+        enabled: !Bloqueo.unlocking && root.awake
         onClicked: root.tocarEnergia(action)
 
         Spring {

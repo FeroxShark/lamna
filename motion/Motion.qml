@@ -232,6 +232,10 @@ Singleton {
     // para apagar") esperando el segundo click; después se desarma solo.
     // Espera: no sigue a speedScale.
     readonly property int powerArmMs: 4000
+    // Lo que la pantalla de bloqueo queda despierta sin input (el campo, el
+    // desenfoque) antes de volver a fantasma (Ferox 2026-11-15, la maqueta:
+    // 8 s). Espera: no sigue a speedScale.
+    readonly property int lockGhostMs: 8000
 
     // --- Helpers ----------------------------------------------------------
 

@@ -11,6 +11,8 @@ import Quickshell.Io
 //     ./run.sh ipc call bloqueo status
 //     ./run.sh ipc call bloqueo foto /tmp/bloqueo.png        guarda lo que dibuja la demo
 //     ./run.sh ipc call bloqueo autolock true|false|status   reanuda, pausa o muestra el autolock
+//     ./run.sh ipc call bloqueo despertar                    como tocar una tecla: sale de fantasma
+//     ./run.sh ipc call bloqueo dormir                       vuelve a fantasma ya (demo o SHELL_BLOQUEO_PRUEBA)
 //
 // No hay `desbloquear`: solo desbloquea la contraseña. Para probar sin
 // teclado (el input inyectado no pasa por el foco del compositor), solo en
@@ -49,6 +51,16 @@ Scope {
                 Bloqueo.abrirDemo("", true);
             return Bloqueo.describe();
         }
+        function despertar(): string {
+            Bloqueo.despertar();
+            return Bloqueo.describe();
+        }
+        function dormir(): string {
+            if (!testable())
+                return refused();
+            Bloqueo.dormir();
+            return Bloqueo.describe();
+        }
         function mayus(on: bool): string {
             if (!testable())
                 return refused();
@@ -58,6 +70,7 @@ Scope {
         function probar(password: string): string {
             if (!testable())
                 return refused();
+            Bloqueo.despertar();
             Bloqueo.limpiar();
             Bloqueo.escribir(password);
             Bloqueo.enviar();
@@ -66,6 +79,7 @@ Scope {
         function escribir(text: string): string {
             if (!testable())
                 return refused();
+            Bloqueo.despertar();
             Bloqueo.escribir(text);
             return Bloqueo.describe();
         }

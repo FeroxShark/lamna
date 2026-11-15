@@ -77,6 +77,38 @@ Singleton {
     // La vista sacude el campo.
     signal rejected()
 
+    // Fantasma (Ferox 2026-11-15): bloqueada y quieta, la vista muestra el
+    // fondo nítido (el video sigue andando), el reloj y la info; una tecla,
+    // un click o mover el mouse la despiertan: entra el desenfoque y sube el
+    // campo. Sin tocar nada Motion.lockGhostMs, vuelve a fantasma y lo
+    // escrito se borra. Mientras PAM verifica no se duerme.
+    property bool despierto: false
+    // El clima de la info (Services.Clima) arranca con el shell, no con el
+    // primer bloqueo: al bloquear ya hay un dato.
+    readonly property bool climaListo: Services.Clima.listo
+    function despertar() {
+        if (!active || unlocking)
+            return;
+        despierto = true;
+        ghost.restart();
+    }
+    // Vuelve a fantasma ya (lo que hace la espera; para probar).
+    function dormir() {
+        if (!active || unlocking || busy)
+            return;
+        _reset();
+    }
+    property Timer ghost: Timer {
+        interval: Motion.lockGhostMs
+        onTriggered: {
+            if (root.busy || root.unlocking) {
+                restart();
+                return;
+            }
+            root._reset();
+        }
+    }
+
     // Bloq Mayús prendido: el aviso debajo del campo. Qt no da el estado de
     // las luces, así que se le pregunta a Hyprland (`hyprctl devices`, el
     // teclado principal, asíncrono) al bloquear y cada vez que la vista ve
@@ -294,6 +326,8 @@ Singleton {
         rejected();
     }
     function _reset() {
+        ghost.stop();
+        despierto = false;
         _pending = "";
         buffer = "";
         message = "";
@@ -301,7 +335,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `bloqueo=${locked ? "on" : "off"} seguro=${secure} demo=${demo ? (demoLateral ? "lateral" : "on") : "off"} monitor=${fieldScreen || "-"} enfocado=${focusedOutput()} campo=${buffer.length} verificando=${busy} mayus=${capsLock} saliendo=${unlocking} mensaje=${message || "-"} bloqueos=${locks} fallos=${failures} ultimo=${lastResult || "-"} energia=${powerRequests} prueba=${testSeconds} pam=${pamDir} ${describeAutolock()}`;
+        return `bloqueo=${locked ? "on" : "off"} seguro=${secure} despierto=${despierto} demo=${demo ? (demoLateral ? "lateral" : "on") : "off"} monitor=${fieldScreen || "-"} enfocado=${focusedOutput()} campo=${buffer.length} verificando=${busy} mayus=${capsLock} saliendo=${unlocking} mensaje=${message || "-"} bloqueos=${locks} fallos=${failures} ultimo=${lastResult || "-"} energia=${powerRequests} prueba=${testSeconds} pam=${pamDir} ${describeAutolock()}`;
     }
 
     property string _pending: ""
