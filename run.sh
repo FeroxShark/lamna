@@ -168,6 +168,24 @@ else
 fi
 export SHELL_AUTOLOCK_SEG="${SHELL_AUTOLOCK_SEG:-0}"
 
+# Apagado de la pantalla sin uso (services/Reposo, Configuración → Pantalla y
+# energía; Ferox 2026-11-15). Con presencia (~/.config/presencia/config, la
+# PC) lo cumple su modo ausente y el shell no apaga nada; sin presencia (la
+# notebook) el shell hace dpms off a los minutos elegidos y atenúa antes.
+#   SHELL_REPOSO=propio|ausente   pisa la detección (vacío = detectar).
+#   SHELL_REPOSO_SEG=N   solo para una instancia de prueba: N segundos en vez
+#                de los minutos de la Configuración.
+#   SHELL_REPOSO_DRY=1   loguea el dpms en vez de correrlo. Una instancia de
+#   prueba (SHELL_ATAJOS=0 o SHELL_POWER_DRY=1) arranca así salvo que se le
+#   pase SHELL_REPOSO_DRY=0: si no, apagaría las pantallas de Ferox.
+export SHELL_REPOSO="${SHELL_REPOSO:-}"
+export SHELL_REPOSO_SEG="${SHELL_REPOSO_SEG:-0}"
+if [ "$SHELL_ATAJOS" = 0 ] || [ "$SHELL_POWER_DRY" = 1 ]; then
+    export SHELL_REPOSO_DRY="${SHELL_REPOSO_DRY:-1}"
+else
+    export SHELL_REPOSO_DRY="${SHELL_REPOSO_DRY:-0}"
+fi
+
 # Archivo de los ajustes de la Configuración (configuracion/, Super+I): el
 # acento y qué se ve en la pastilla (services/Ajustes). Vacío =
 # ~/.config/shell/ajustes.json. Una instancia de prueba lo apunta a /tmp

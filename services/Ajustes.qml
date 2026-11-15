@@ -401,6 +401,27 @@ Singleton {
             label: "Bloqueo automático",
             detail: "Sin actividad; nunca suspende ni apaga pantallas"
         },
+        // Apagado de la pantalla sin uso (Ferox 2026-11-15, sección Pantalla
+        // y energía): lo cumple services/Reposo en la máquina sin presencia
+        // (la notebook); en la PC manda el modo ausente (Services.Presencia).
+        {
+            name: "pantallaMinutos",
+            kind: "int",
+            def: 10,
+            min: 0,
+            max: 240,
+            steps: [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120],
+            unit: "min",
+            label: "Apagar la pantalla",
+            detail: "Sin uso. Un video en pantalla completa lo frena"
+        },
+        {
+            name: "pantallaAtenuar",
+            kind: "bool",
+            def: false,
+            label: "Atenuar antes de apagar",
+            detail: "Un minuto antes se oscurece; tocá algo y vuelve"
+        },
         // Pantalla (Ferox 2026-11-10): vienen apagados y solo se prenden a
         // mano; services/Pantalla los aplica con la matriz de color.
         {

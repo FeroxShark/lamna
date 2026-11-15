@@ -21,3 +21,4 @@ singleton Bateria 1.0 Bateria.qml
 singleton Pantalla 1.0 Pantalla.qml
 singleton Buscador 1.0 Buscador.qml
 singleton BateriaPropia 1.0 BateriaPropia.qml
+singleton Reposo 1.0 Reposo.qml

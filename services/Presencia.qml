@@ -30,6 +30,10 @@ Singleton {
     property bool _loaded: false
     property bool _missing: true
     property string lastError: ""
+    // Ya se miró el archivo (esté o no) y si existe: con presencia, el
+    // apagado de pantalla lo cumple su modo ausente (services/Reposo).
+    property bool leido: false
+    readonly property bool existe: leido && !_missing
 
     function setAusente(value: int): bool {
         if (!Number.isInteger(value) || value < min || value > max) {
@@ -110,11 +114,15 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.parse(text())
+        onLoaded: {
+            root.parse(text());
+            root.leido = true;
+        }
         onLoadFailed: error => {
             root._loaded = false;
             root._missing = error === FileViewError.FileNotFound;
             root.ausenteMin = root.def;
+            root.leido = true;
             if (!root._missing)
                 console.warn("Presencia: no se pudo leer", root.path, FileViewError.toString(error));
         }

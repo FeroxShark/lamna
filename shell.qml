@@ -18,6 +18,7 @@ import qs.colorpicker
 import qs.grabacion
 import qs.notifs
 import qs.mute
+import qs.reposo
 import qs.cursorfx
 import qs.overview
 import qs.configuracion
@@ -157,6 +158,20 @@ ShellRoot {
         }
     }
     MuteIpc {}
+
+    // Apagado de la pantalla sin uso (Services.Reposo; Configuración →
+    // Pantalla y energía): en la máquina sin presencia (la notebook), el velo
+    // de "Atenuar antes de apagar", una capa overlay por monitor sin input,
+    // mapeada desde el arranque. IPC: ipc call reposo status.
+    Variants {
+        model: Services.Reposo.propio ? Quickshell.screens : []
+
+        AtenuarWindow {
+            required property ShellScreen modelData
+            screen: modelData
+        }
+    }
+    ReposoIpc {}
 
     // El efecto del cursor al pasar de un monitor a otro (Services.CursorFx;
     // modo, color y demás en Configuración > Comportamiento): una capa overlay

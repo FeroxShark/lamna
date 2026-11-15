@@ -86,6 +86,11 @@ Singleton {
     // response, sin rebote, para quedarse unos 600 ms.
     readonly property real cursorFadeFactor: 2
     readonly property SpringToken cursorFade: SpringToken { response: root.gentle.response * root.cursorFadeFactor }
+    // El velo de antes de apagar la pantalla (reposo/AtenuarWindow): entra
+    // despacio, un `gentle` a `dimFactor` veces su response (unos segundos,
+    // que no sobresalte), y sale con `snappyExit` al primer input.
+    readonly property real dimFactor: 5
+    readonly property SpringToken dimIn: SpringToken { response: root.gentle.response * root.dimFactor }
     // La duración del efecto (slider "Duración", en %): escala el `response`
     // de todos sus resortes, nunca el amortiguamiento, así el rebote de la
     // membrana conserva su forma. 100 % = lo que dura hoy, `cursorFxMs`
