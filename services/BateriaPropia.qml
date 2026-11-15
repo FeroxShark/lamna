@@ -26,7 +26,23 @@ import Quickshell.Services.UPower
 //                                     todavía no lo estima o está llena
 //     BateriaPropia.aviso             el último aviso de esta descarga:
 //                                     "", "bajo" o "critico"
+//     BateriaPropia.leyenda           lo que va debajo del chip en la pastilla
+//                                     revelada: "2 h 10 · Equilibrado"
 //     BateriaPropia.describe()
+//
+// Perfil de energía (power-profiles-daemon por D-Bus, el singleton
+// PowerProfiles de Quickshell; solo se toca si hay batería propia):
+//
+//     BateriaPropia.perfil            PowerProfile.PowerSaver | Balanced |
+//                                     Performance (el pedido, optimista)
+//     BateriaPropia.perfilNombre      "Ahorro", "Equilibrado", "Rendimiento"
+//     BateriaPropia.cambiarPerfil()   al siguiente (ahorro → equilibrado →
+//                                     rendimiento → ahorro; sin rendimiento
+//                                     si la máquina no lo tiene)
+//     BateriaPropia.perfilFallo       "" o por qué no se pudo (vuelve solo)
+//
+// El cambio es optimista: `perfil` pasa ya al pedido y, si el daemon no lo
+// confirma en `perfilEsperaMs`, vuelve al real y `perfilFallo` lo dice.
 //
 // Avisos (la lógica vive acá, nunca en la vista): una notificación al
 // `bajo` (20 %) y otra crítica al `critico` (5 %), una vez por descarga; se
@@ -38,6 +54,7 @@ import Quickshell.Services.UPower
 //     bateria simular 60 cargando      también: enchufada | llena
 //     bateria real                     vuelve a UPower
 //     bateria status
+//     bateria perfil                   como el click: al siguiente perfil
 // Lo simulado pasa por los mismos avisos que lo real.
 Singleton {
     id: root
@@ -97,6 +114,17 @@ Singleton {
         return s > 0 ? Math.round(s / 60) : -1;
     }
 
+    // "2 h 10", "45 min", "2 h": lo corto, para la leyenda.
+    function duracionCorta(min: int): string {
+        if (min < 0)
+            return "";
+        if (min < 60)
+            return `${min} min`;
+        const h = Math.floor(min / 60);
+        const m = min % 60;
+        return m > 0 ? `${h} h ${m < 10 ? "0" : ""}${m}` : `${h} h`;
+    }
+
     // "1 h 20 min", "45 min": para los avisos y para el que quiera texto.
     function duracion(min: int): string {
         if (min < 0)
@@ -106,6 +134,74 @@ Singleton {
         const h = Math.floor(min / 60);
         const m = min % 60;
         return m > 0 ? `${h} h ${m} min` : `${h} h`;
+    }
+
+    // ---- Perfil de energía ----
+    // Sin batería propia no se toca PowerProfiles (en la PC no hay daemon).
+    // Simulada, el perfil también es de mentira (`perfilSim`).
+    readonly property bool _perfilReal: bat !== null && sim === null
+    property int perfilSim: PowerProfile.Balanced
+    readonly property int perfilDaemon: _perfilReal ? PowerProfiles.profile : perfilSim
+    readonly property bool hayRendimiento: _perfilReal ? PowerProfiles.hasPerformanceProfile : true
+    // El pedido mientras el daemon no contesta; -1 = ninguno.
+    property int _pedido: -1
+    readonly property int perfil: _pedido >= 0 ? _pedido : perfilDaemon
+    readonly property string perfilNombre: nombreDe(perfil)
+    property string perfilFallo: ""
+    readonly property int perfilEsperaMs: 2000
+
+    function nombreDe(p: int): string {
+        return p === PowerProfile.PowerSaver ? "Ahorro" : p === PowerProfile.Performance ? "Rendimiento" : "Equilibrado";
+    }
+    function cambiarPerfil() {
+        if (!presente)
+            return;
+        const orden = hayRendimiento ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced];
+        const i = orden.indexOf(perfil);
+        const sig = orden[(i + 1) % orden.length];
+        perfilFallo = "";
+        _pedido = sig;
+        if (_perfilReal) {
+            PowerProfiles.profile = sig;
+            _espera.restart();
+        } else {
+            perfilSim = sig;
+        }
+    }
+    onPerfilDaemonChanged: {
+        if (perfilDaemon === _pedido) {
+            _pedido = -1;
+            _espera.stop();
+        }
+    }
+    Timer {
+        id: _espera
+        interval: root.perfilEsperaMs
+        onTriggered: {
+            if (root._pedido < 0 || root.perfilDaemon === root._pedido)
+                return;
+            root.perfilFallo = `No se pudo pasar a ${root.nombreDe(root._pedido)}`;
+            root._pedido = -1;
+            _falloVisto.restart();
+        }
+    }
+    // El fallo se lee un rato y la leyenda vuelve a lo de siempre.
+    Timer {
+        id: _falloVisto
+        interval: root.perfilEsperaMs * 2
+        onTriggered: root.perfilFallo = ""
+    }
+
+    // Debajo del chip, revelada: cuánto queda (o cuánto falta para
+    // llenarse) y el perfil.
+    readonly property string leyenda: {
+        if (!presente)
+            return "";
+        if (perfilFallo)
+            return perfilFallo;
+        const t = duracionCorta(minutosRestantes);
+        const est = cargando ? (t ? `Llena en ${t}` : "Cargando") : enchufada ? (porcentaje >= 100 ? "Llena" : "Enchufada") : t;
+        return est ? `${est} · ${perfilNombre}` : perfilNombre;
     }
 
     // ---- Avisos ----
@@ -151,7 +247,7 @@ Singleton {
             return "sin batería propia";
         const est = cargando ? "cargando" : enchufada ? "enchufada" : "descargando";
         const queda = minutosRestantes >= 0 ? ` queda=${duracion(minutosRestantes)}` : "";
-        return `${porcentaje} % ${est}${queda} aviso=${aviso || "-"}${sim ? " (simulada)" : ""}`;
+        return `${porcentaje} % ${est}${queda} aviso=${aviso || "-"} perfil=${perfilNombre}${_pedido >= 0 ? "(pedido)" : ""}${perfilFallo ? " fallo=" + perfilFallo : ""}${sim ? " (simulada)" : ""}`;
     }
 
     IpcHandler {
@@ -173,6 +269,11 @@ Singleton {
             return root.describe();
         }
         function status(): string {
+            return root.describe();
+        }
+        // Lo mismo que el click en el chip.
+        function perfil(): string {
+            root.cambiarPerfil();
             return root.describe();
         }
     }
