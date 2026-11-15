@@ -13,6 +13,19 @@ en `SMOOTHNESS.md` y `CLAUDE.md`; el índice de `docs/`, en `CLAUDE.md`.
 necesita, y es el único lugar donde están documentadas. Quickshell recarga
 solo al guardar cualquier `.qml`.
 
+## Instalarlo en otra máquina
+
+```sh
+./dependencias.sh            # los programas que faltan (programa, paquete, para qué)
+./dependencias.sh --pacman   # el comando para instalarlos
+./instalar.sh                # enlaces y unit; también avisa lo que falta
+```
+
+`dependencias.sh` es la lista de todos los programas de afuera que llama el
+shell (`magick`, `grim`, `wl-copy`, `ffmpeg`, `mpvpaper`, `socat`…); los
+paquetes están en `proyecto.toml`. Si al arrancar falta alguno, el shell lo
+avisa con una notificación (`docs/dependencias.md`).
+
 ## Herramientas de debug
 
 Con el shell corriendo, desde otra terminal:
