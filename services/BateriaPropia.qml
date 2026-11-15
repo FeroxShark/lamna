@@ -1,0 +1,179 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.UPower
+
+// La batería propia de la máquina (la notebook, mi-notebook; tarea
+// docs/tarea-bateria-de-la-notebook.md). Los periféricos siguen en
+// services/Bateria.qml, que la descarta a propósito.
+//
+// Por eventos de UPower (D-Bus), sin polling: los números salen de
+// `UPower.displayDevice` (lo que UPower arma para mostrar; con una sola
+// batería es la misma BAT0 de `upower -i`) y `presente` de que haya un
+// dispositivo `isLaptopBattery`. En la PC no hay ninguno: `presente` queda
+// en false y la vista no crea nada.
+//
+//     BateriaPropia.presente          hay batería propia (o simulada)
+//     BateriaPropia.porcentaje        0..100, entero (como `upower -i`)
+//     BateriaPropia.nivel             0..1
+//     BateriaPropia.cargando          está cargando ahora
+//     BateriaPropia.enchufada         con cargador (cargando, llena o en
+//                                     espera); desenchufada = descargando
+//     BateriaPropia.minutosRestantes  para vaciarse (desenchufada) o para
+//                                     llenarse (cargando); -1 si UPower
+//                                     todavía no lo estima o está llena
+//     BateriaPropia.aviso             el último aviso de esta descarga:
+//                                     "", "bajo" o "critico"
+//     BateriaPropia.describe()
+//
+// Avisos (la lógica vive acá, nunca en la vista): una notificación al
+// `bajo` (20 %) y otra crítica al `critico` (5 %), una vez por descarga; se
+// rearman al enchufar. Enchufar o desenchufar no saca nada visual aparte
+// del chip.
+//
+// Para probar sin descargarla (IPC, en el shell que corre):
+//     bateria simular 18 descargando   presente, 18 %, sin cargador
+//     bateria simular 60 cargando      también: enchufada | llena
+//     bateria real                     vuelve a UPower
+//     bateria status
+// Lo simulado pasa por los mismos avisos que lo real.
+Singleton {
+    id: root
+
+    readonly property int bajo: 20
+    readonly property int critico: 5
+
+    // La simulada: { porcentaje, estado } o null.
+    property var sim: null
+
+    // El primer dispositivo que es la batería de la máquina.
+    readonly property var bat: {
+        const list = UPower.devices.values;
+        for (let i = 0; i < list.length; i++) {
+            const d = list[i];
+            if (d && d.isLaptopBattery && d.isPresent)
+                return d;
+        }
+        return null;
+    }
+    // De dónde salen los números: el agregado de UPower si es una batería, si
+    // no la batería misma.
+    readonly property var dev: {
+        const dd = UPower.displayDevice;
+        if (!bat)
+            return null;
+        return dd && dd.isPresent && dd.type === UPowerDeviceType.Battery ? dd : bat;
+    }
+
+    readonly property bool presente: sim !== null || bat !== null
+    readonly property real nivel: {
+        if (sim)
+            return Math.max(0, Math.min(1, sim.porcentaje / 100));
+        if (!dev)
+            return 0;
+        // Quickshell da 0..1; por las dudas, como en Bateria.qml.
+        const p = dev.percentage > 1 ? dev.percentage / 100 : dev.percentage;
+        return Math.max(0, Math.min(1, p));
+    }
+    readonly property int porcentaje: Math.round(nivel * 100)
+    readonly property int estado: dev ? dev.state : UPowerDeviceState.Unknown
+    readonly property bool cargando: sim ? sim.estado === "cargando" : estado === UPowerDeviceState.Charging
+    readonly property bool enchufada: sim ? sim.estado !== "descargando" : presente && (!UPower.onBattery || cargando || estado === UPowerDeviceState.FullyCharged || estado === UPowerDeviceState.PendingCharge)
+    readonly property int minutosRestantes: {
+        if (sim) {
+            // Una estimación inventada pero creíble: ~3 h la carga entera
+            // descargando, ~1,5 h para llenarse.
+            if (sim.estado === "descargando")
+                return Math.round(sim.porcentaje * 1.8);
+            if (sim.estado === "cargando")
+                return Math.round((100 - sim.porcentaje) * 0.9);
+            return -1;
+        }
+        if (!dev)
+            return -1;
+        const s = cargando ? dev.timeToFull : enchufada ? 0 : dev.timeToEmpty;
+        return s > 0 ? Math.round(s / 60) : -1;
+    }
+
+    // "1 h 20 min", "45 min": para los avisos y para el que quiera texto.
+    function duracion(min: int): string {
+        if (min < 0)
+            return "";
+        if (min < 60)
+            return `${min} min`;
+        const h = Math.floor(min / 60);
+        const m = min % 60;
+        return m > 0 ? `${h} h ${m} min` : `${h} h`;
+    }
+
+    // ---- Avisos ----
+    // Los datos ya llegaron: UPower registra el dispositivo antes de mandar
+    // sus propiedades (hasta entonces el porcentaje es 0 y saldría un aviso
+    // crítico falso al arrancar).
+    readonly property bool listo: sim !== null || (dev !== null && dev.ready)
+    property string aviso: ""
+    // Al terminar el evento: varias propiedades cambian juntas (porcentaje,
+    // estado, minutos) y el aviso tiene que leerlas ya asentadas.
+    function _pedirRevision() {
+        Qt.callLater(_revisar);
+    }
+    function _revisar() {
+        if (!listo)
+            return;
+        if (!presente || enchufada) {
+            aviso = "";
+            return;
+        }
+        if (porcentaje <= critico && aviso !== "critico") {
+            aviso = "critico";
+            _notificar(true);
+        } else if (porcentaje <= bajo && aviso === "") {
+            aviso = "bajo";
+            _notificar(false);
+        }
+    }
+    onPorcentajeChanged: _pedirRevision()
+    onEnchufadaChanged: _pedirRevision()
+    onListoChanged: _pedirRevision()
+    Component.onCompleted: _pedirRevision()
+
+    function _notificar(crit: bool) {
+        const queda = duracion(minutosRestantes);
+        const titulo = `Batería al ${porcentaje} %`;
+        const cuerpo = crit ? (queda ? `Se apaga en ~${queda}: enchufala ya.` : "Está por apagarse: enchufala ya.") : (queda ? `Quedan ~${queda}. Enchufala cuando puedas.` : "Enchufala cuando puedas.");
+        Quickshell.execDetached(["notify-send", "-a", "Batería", "-i", crit ? "battery-empty" : "battery-caution", "-u", crit ? "critical" : "normal", titulo, cuerpo]);
+    }
+
+    function describe(): string {
+        if (!presente)
+            return "sin batería propia";
+        const est = cargando ? "cargando" : enchufada ? "enchufada" : "descargando";
+        const queda = minutosRestantes >= 0 ? ` queda=${duracion(minutosRestantes)}` : "";
+        return `${porcentaje} % ${est}${queda} aviso=${aviso || "-"}${sim ? " (simulada)" : ""}`;
+    }
+
+    IpcHandler {
+        target: "bateria"
+
+        // estado: descargando | cargando | enchufada | llena
+        function simular(porcentaje: int, estado: string): string {
+            const e = estado || "descargando";
+            if (["descargando", "cargando", "enchufada", "llena"].indexOf(e) < 0)
+                return "uso: simular <0..100> descargando|cargando|enchufada|llena";
+            root.sim = {
+                porcentaje: Math.max(0, Math.min(100, porcentaje)),
+                estado: e
+            };
+            return root.describe();
+        }
+        function real(): string {
+            root.sim = null;
+            return root.describe();
+        }
+        function status(): string {
+            return root.describe();
+        }
+    }
+}
