@@ -345,6 +345,13 @@ PanelWindow {
                     }
                 }
                 Pagina {
+                    section: "pantalla"
+
+                    SeccionPantalla {
+                        anchors.fill: parent
+                    }
+                }
+                Pagina {
                     section: "sistema"
 
                     SeccionSistema {

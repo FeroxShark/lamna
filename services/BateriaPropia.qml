@@ -39,6 +39,7 @@ import Quickshell.Services.UPower
 //     BateriaPropia.cambiarPerfil()   al siguiente (ahorro → equilibrado →
 //                                     rendimiento → ahorro; sin rendimiento
 //                                     si la máquina no lo tiene)
+//     BateriaPropia.elegirPerfil(p)   uno de `perfiles`
 //     BateriaPropia.perfilFallo       "" o por qué no se pudo (vuelve solo)
 //
 // El cambio es optimista: `perfil` pasa ya al pedido y, si el daemon no lo
@@ -142,12 +143,17 @@ Singleton {
     function nombreDe(p: int): string {
         return p === PowerProfile.PowerSaver ? "Ahorro" : p === PowerProfile.Performance ? "Rendimiento" : "Equilibrado";
     }
+    readonly property var perfiles: hayRendimiento ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced]
     function cambiarPerfil() {
         if (!presente)
             return;
-        const orden = hayRendimiento ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced];
-        const i = orden.indexOf(perfil);
-        const sig = orden[(i + 1) % orden.length];
+        const i = perfiles.indexOf(perfil);
+        elegirPerfil(perfiles[(i + 1) % perfiles.length]);
+    }
+    // Uno en particular (Configuración → Pantalla y energía).
+    function elegirPerfil(sig: int) {
+        if (!presente || perfiles.indexOf(sig) < 0 || sig === perfil)
+            return;
         perfilFallo = "";
         _pedido = sig;
         if (_perfilReal) {

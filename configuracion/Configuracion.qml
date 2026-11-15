@@ -57,6 +57,12 @@ Singleton {
             detail: "Lo que el shell hace solo: vistazos, avisos, notificaciones y bloqueo."
         },
         {
+            id: "pantalla",
+            label: "Pantalla y energía",
+            icon: "brightness_medium",
+            detail: "Cuándo se apaga la pantalla, el perfil de energía y el color."
+        },
+        {
             id: "sistema",
             label: "Sistema",
             icon: "info",

@@ -8,7 +8,7 @@ import qs.services as Services
 //     qs -p ~/Proyectos/shell ipc call configuracion toggle    en el monitor enfocado
 //     ./run.sh ipc call configuracion abrir | cerrar
 //     ./run.sh ipc call configuracion en DP-2                  abre en ese monitor
-//     ./run.sh ipc call configuracion seccion colores          inicio | colores | barra | comportamiento | sistema
+//     ./run.sh ipc call configuracion seccion colores          inicio | colores | barra | comportamiento | pantalla | sistema
 //     ./run.sh ipc call configuracion perfil laterales          la pastilla que se edita en Barra
 //     ./run.sh ipc call configuracion status
 //
