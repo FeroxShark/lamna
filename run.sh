@@ -103,6 +103,14 @@ export SHELL_FONDO="${SHELL_FONDO:-0}"
 # (fondo/FondoVideo). SHELL_MPVPAPER cambia el binario (una prueba).
 export SHELL_FONDO_VIDEO="${SHELL_FONDO_VIDEO:-1}"
 export SHELL_MPVPAPER="${SHELL_MPVPAPER:-mpvpaper}"
+# Decodificación por hardware de los videos de fondo (hwdec de mpv). nvdec
+# con el driver de NVIDIA (la PC: auto elige nvidia-vaapi y mpvpaper aborta);
+# vaapi en otra GPU (la laptop, AMD: con nvdec decodificaba por CPU, ~190%
+# de un 4K h264, Ferox 2026-11-15).
+if [[ -z "${SHELL_FONDO_HWDEC:-}" ]]; then
+    if [[ -d /proc/driver/nvidia ]]; then SHELL_FONDO_HWDEC=nvdec; else SHELL_FONDO_HWDEC=vaapi; fi
+fi
+export SHELL_FONDO_HWDEC
 
 # De dónde saca el selector las imágenes (jpg, jpeg, png; sin recursión).
 export SHELL_FONDOS_DIR="${SHELL_FONDOS_DIR:-$HOME/Pictures/Wallpapers}"

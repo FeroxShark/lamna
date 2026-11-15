@@ -10,7 +10,8 @@ import qs.services as Services
 // Los fondos de video: cuando el fondo de un monitor es un .mp4 (Fondo.poner
 // con la ruta del video; el selector lo hace solo), corre un mpvpaper en
 // ese monitor, en loop y sin audio, con decodificación por hardware
-// (hwdec=nvdec). Una instancia por monitor; al pasar a una imagen se mata.
+// (hwdec=nvdec en NVIDIA, vaapi en otra GPU: SHELL_FONDO_HWDEC). Una
+// instancia por monitor; al pasar a una imagen se mata.
 // Solo con SHELL_FONDO=1 (y SHELL_FONDO_VIDEO distinto de 0).
 //
 //     FondoVideo.readyPath("DP-1")   el video que ya mueve ese monitor, o ""
@@ -59,7 +60,10 @@ Singleton {
     // gpu-hwdec-interop=cuda: libmpv prueba TODAS las interops al arrancar
     // (vaapi abre el driver nvdec de VA-API: ~430 ms, y después cuda, vdpau,
     // drmprime...) y el arranque pasa de ~820 ms a ~530 ms con solo la de cuda.
-    readonly property string mpvOptions: "no-audio loop hwdec=nvdec gpu-hwdec-interop=cuda scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
+    // Fuera de NVIDIA (SHELL_FONDO_HWDEC, lo elige run.sh) la interop es la
+    // que mpv elija para ese hwdec.
+    readonly property string hwdec: Quickshell.env("SHELL_FONDO_HWDEC") || "nvdec"
+    readonly property string mpvOptions: "no-audio loop hwdec=" + hwdec + (hwdec === "nvdec" ? " gpu-hwdec-interop=cuda" : "") + " scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
     // Fracción del monitor tapada por ventanas a partir de la cual se pausa.
     // Dos ventanas pegadas dejan los gaps de Hyprland (10 px afuera, 5 entre
     // ellas): ~96% para una maximizada.
