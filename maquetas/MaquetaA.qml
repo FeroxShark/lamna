@@ -743,10 +743,17 @@ MaquetaWindow {
         token: Motion.smooth
         to: root.powerButtonOn ? Theme.hitTarget : 0
     }
+    // Ancho con la pastilla revelada (siempre que haya botón) y en reposo
+    // (solo con los subtítulos prendidos: es el indicador de estado).
     Spring {
         id: subW
         token: Motion.smooth
         to: root.subsOn ? Theme.hitTarget : 0
+    }
+    Spring {
+        id: subRestW
+        token: Motion.smooth
+        to: root.subsOn && Services.Subtitulos.on ? Theme.hitTarget : 0
     }
     Spring {
         id: cfgW
@@ -886,19 +893,19 @@ MaquetaWindow {
     // Anchos de destino: en reposo (la bandeja plegada, la campanita solo
     // si está fija) y revelada. `f` = vacíos del equilibrador.
     function restWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : n === "notebook" ? notebookW : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : n === "notebook" ? notebookW : n === "subtitulos" ? (subsOn && Services.Subtitulos.on ? Theme.hitTarget : 0) : 0;
     }
     function openWidth(n: string, f: int): real {
         return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "notebook" ? notebookW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "subtitulos" ? (subsOn ? Theme.hitTarget : 0) : n === "ajustes" ? (settingsOn ? Theme.hitTarget : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : n === "bateria" ? (batteryOn ? battery.implicitWidth : 0) : 0;
     }
     // Anchos animados (lo que se ve).
     function animWidth(n: string): real {
-        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "notebook" ? nbW.value : n === "volumen" ? volW.value * progress : n === "subtitulos" ? subW.value * progress : n === "ajustes" ? cfgW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : n === "bateria" ? batW.value * progress : 0;
+        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "notebook" ? nbW.value : n === "volumen" ? volW.value * progress : n === "subtitulos" ? Math.max(subRestW.value, subW.value * progress) : n === "ajustes" ? cfgW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : n === "bateria" ? batW.value * progress : 0;
     }
     function animOn(n: string): real {
         const ref = n === "workspaces" ? workspaces.slot : Theme.hitTarget;
-        const hidden = isControl(n) || n === "datos";
-        const base = n === "volumen" ? volW.value : n === "subtitulos" ? subW.value : n === "ajustes" ? cfgW.value : n === "apagado" ? powW.value : n === "datos" ? statsW.value : n === "bateria" ? batW.value : animWidth(n);
+        const hidden = (isControl(n) && n !== "subtitulos") || n === "datos";
+        const base = n === "volumen" ? volW.value : n === "ajustes" ? cfgW.value : n === "apagado" ? powW.value : n === "datos" ? statsW.value : n === "bateria" ? batW.value : animWidth(n);
         return Math.max(0, Math.min(1, base / ref)) * (hidden ? Math.max(0, Math.min(1, progress)) : 1);
     }
     function restSpan(list: var, f: int): var {
@@ -1198,19 +1205,6 @@ MaquetaWindow {
             // El slider se mueve con la pastilla: el popup lo sigue.
             onXChanged: picker.place()
         }
-        // Los subtítulos en vivo (Alt+T): el CC, lleno con el acento mientras
-        // están prendidos; el click corre el mismo script que la tecla.
-        IconButton {
-            id: subs
-
-            icon: "subtitulos"
-            objectName: "subtitulos"
-            checked: Services.Subtitulos.on
-            visible: root.subsOn
-            x: Math.round(root.pieceX("subtitulos", width)) - uncover.x
-            y: Math.round((bar.baseH - height) / 2)
-            onClicked: Services.Subtitulos.toggle()
-        }
         // La tuerca: abre la Configuración (lo mismo que Super+I) en este monitor.
         IconButton {
             icon: "settings"
@@ -1391,6 +1385,27 @@ MaquetaWindow {
         }
     }
 
+    // Los subtítulos en vivo (Alt+T): el CC, lleno con el acento mientras
+    // están prendidos; el click corre el mismo script que la tecla. Se ve
+    // siempre con los subtítulos prendidos (indicador de estado) y, apagados,
+    // solo con la pastilla revelada. Fuera de `uncover`: en reposo también se dibuja.
+    IconButton {
+        id: subs
+
+        readonly property real shown: Math.max(0, Math.min(1, root.animWidth("subtitulos") / Theme.hitTarget))
+
+        icon: "subtitulos"
+        objectName: "subtitulos"
+        checked: Services.Subtitulos.on
+        x: root.px(root.pieceX("subtitulos", root.animWidth("subtitulos")) + (root.animWidth("subtitulos") - width) / 2)
+        y: root.px(bar.y + (bar.baseH - height) / 2)
+        scale: Motion.scaleAt(shown)
+        opacity: shown * root.restFade * (1 - root.cFade) * root.osdOut
+        visible: opacity > 0
+        enabled: root.subsOn && shown > 0.5 && !root.holding && !root.collapsed
+        onClicked: Services.Subtitulos.toggle()
+    }
+
     // El cartelito del botón de subtítulos: el nombre y la tecla, con el
     // mouse quieto Motion.lingerMs encima (el mismo mecanismo que el del
     // chip de la notebook).
@@ -1416,13 +1431,13 @@ MaquetaWindow {
 
         objectName: "subtitulos.cartel"
         origin: subs
-        open: root.subsTipReady && subs.hovered && root.revealed && !root.picking
+        open: root.subsTipReady && subs.hovered && subs.enabled && !root.picking
         edge: Qt.BottomEdge
         material: Theme.material.regular
         radius: Theme.radius.md
         padding: Theme.space.sm
         solid: root.gamerOn
-        gap: Math.round(bar.baseH - subs.y - subs.height) + Theme.space.sm
+        gap: Math.round(bar.y + bar.baseH - subs.y - subs.height) + Theme.space.sm
 
         Text {
             text: "Subtítulos en vivo (Alt+T)"
