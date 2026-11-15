@@ -24,7 +24,8 @@
 #     eligió Ferox en ~/.config/mimeapps.list; no se toca acá.
 #
 # Lo que NO hace, porque pide sudo o es de Ferox:
-#   - los paquetes (la lista está en proyecto.toml; avisa los que faltan);
+#   - los paquetes (la lista está en proyecto.toml, y programa por programa en
+#     dependencias.sh; avisa los que faltan con el comando para instalarlos);
 #   - el tema de SDDM: sddm/instalar.sh lo arma e imprime los comandos;
 #   - los atajos y las layerrules de ~/.config/hypr/hyprland.lua.
 #
@@ -111,6 +112,15 @@ print("\n".join(r.get("paquetes", []) + r.get("aur", [])))
 EOF
 )"
     [[ -z "$faltan" ]] || echo "faltan paquetes: sudo pacman -S --needed $faltan" >&2
+fi
+# Y programa por programa (dependencias.sh, la lista que revisa el shell al
+# arrancar): sirve también donde no hay pacman o el paquete se llama distinto.
+if ! progs="$("$repo/dependencias.sh")"; then
+    echo "faltan programas que llama el shell (programa, paquete, para qué):" >&2
+    printf '%s\n' "$progs" | sed 's/^/  /' >&2
+    "$repo/dependencias.sh" --pacman >&2
+else
+    echo "ok      programas que llama el shell (dependencias.sh)"
 fi
 
 if [[ ! -e /usr/share/sddm/themes/ferox/Main.qml ]]; then

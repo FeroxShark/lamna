@@ -5,6 +5,9 @@
 [instalar]
 host = ["mi-pc"]
 
+# Los programas que llama el código, programa por programa, están en
+# dependencias.sh (la misma lista que revisa el shell al arrancar): un
+# programa nuevo va allá y su paquete acá.
 paquetes = [
   # Lo que corre el shell.
   "quickshell",
@@ -13,6 +16,7 @@ paquetes = [
   "qt6-declarative",
   "qt6-wayland",
   "qt6-shadertools",              # qsb: recompilar un .frag
+  "qt6-multimedia",               # QtMultimedia: los videos del visor
   "python",                       # los scripts de services/
   # Audio: Quickshell.Services.Pipewire, pactl y wpctl.
   "wireplumber",
@@ -22,8 +26,15 @@ paquetes = [
   "cliphist",                     # portapapeles
   "wl-clipboard",
   "hyprpicker",                   # selector de color
-  "grim",                         # capturas
+  "grim",                         # capturas: congelar la pantalla
   "slurp",
+  "imagemagick",                  # magick: recortar la captura, miniaturas de fondos y del visor
+  "ffmpeg",                       # el cuadro de los videos de fondo
+  "mpvpaper",                     # los videos de fondo
+  "socat",                        # pausar y seguir los videos de fondo
+  "curl",                         # el clima del bloqueo
+  "glib2",                        # gio: abrir archivos (buscador, visor)
+  "upower",                       # baterías (periféricos y la de la notebook)
   "gpu-screen-recorder",          # grabación de pantalla
   "libnotify",                    # notify-send
   "xdg-utils",
@@ -34,8 +45,6 @@ paquetes = [
   "openssh",                      # ssh: los discos del servidor en Discos
   # Tema de SDDM (sddm/instalar.sh).
   "sddm",
-  "imagemagick",
-  "ffmpeg",
   "jq",
   # Fuentes.
   "inter-font",
