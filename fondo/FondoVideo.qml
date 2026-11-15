@@ -235,7 +235,7 @@ Singleton {
         // Las flotantes grandes cuentan; los widgets transparentes de DP-1
         // (root.ignorar) no: el fondo se ve por entre ellos.
         readonly property var rects: Services.Clients.of(output).filter(c => c.fullscreen > 0 || !root.esWidget(c))
-        readonly property real covered: root.coverage(rects, modelData?.width ?? 0, modelData?.height ?? 0)
+        readonly property real covered: root.coverage(rects, modelData?.width ?? 0, modelData?.height ?? 0) ?? 0
         readonly property string pauseReason: Services.Gamer.active ? "gamer" : Bloqueo.locked ? "bloqueo" : covered >= root.coverMin ? "tapado" : ""
         readonly property bool paused: pauseReason !== ""
         onPausedChanged: sendPause()
