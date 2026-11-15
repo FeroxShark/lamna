@@ -231,11 +231,6 @@ Singleton {
 
     // Zona de click mínima en la barra (§4).
     readonly property int hitTarget: 32
-    // Lo que la pastilla revelada crece hacia abajo para la franja de
-    // leyendas (Ferox 2026-11-15: "más gorda, no más ancha"; 36 → 56 px):
-    // debajo de la batería de la notebook, la campanita y el volumen, en
-    // `type.caption`.
-    readonly property int pillCaption: space.lg + space.xs
 
     // Modo "muesca" de la pastilla (maquetas/Barra): lo que la separa del
     // borde de arriba y de la primera ventana. Un píxel: pegada, no apoyada.

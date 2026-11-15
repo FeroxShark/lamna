@@ -144,7 +144,9 @@ Singleton {
         })
     readonly property var barModes: ["flotante", "reservada", "muesca"]
     readonly property var barCollapses: ["rayita", "compacta", "nada"]
-    readonly property var barOrderDefault: ["workspaces", "reloj", "notebook", "bandeja", "campanita", "bateria", "volumen", "ajustes", "apagado"]
+    // Las baterías de los periféricos, del lado de los workspaces (Ferox
+    // 2026-11-15: los dos lados parejos, la pastilla centrada).
+    readonly property var barOrderDefault: ["bateria", "workspaces", "reloj", "notebook", "bandeja", "campanita", "volumen", "ajustes", "apagado"]
     readonly property var barDefaults: ({
             principal: {
                 modo: barModes.indexOf(Quickshell.env("SHELL_BARRA") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA") : "flotante",

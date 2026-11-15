@@ -15,8 +15,8 @@ import qs.services as Services
 // enchufe. Todo se cruza por resorte, nada cambia seco.
 //
 // Click: el perfil de energía siguiente (BateriaPropia.cambiarPerfil). El
-// tiempo y el perfil no van acá: van en la leyenda de la pastilla revelada
-// (MaquetaA).
+// tiempo y el perfil no van acá: van en el cartelito que sale con el mouse
+// encima (MaquetaA, `nbTip`).
 //
 //     NotebookBattery { baseColor: clock.dateColor; onClicked: ... }
 Pressable {

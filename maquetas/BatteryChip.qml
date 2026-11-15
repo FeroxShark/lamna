@@ -63,7 +63,10 @@ Item {
     // a `extraAnimating`).
     readonly property bool animating: expand.running || dotsSlide.running || dotsFade.running || dotsOn.running
 
-    implicitWidth: overflow ? dotsFor(slots) + Theme.hitTarget : count > 0 ? endOf(slots) : lead
+    // La punta lejana lleva el mismo aire que la quieta (`lead`): en la punta
+    // de la pastilla, el anillo queda a la misma distancia del borde que de
+    // arriba y abajo (Ferox 2026-11-15).
+    implicitWidth: overflow ? dotsFor(slots) + Theme.hitTarget : count > 0 ? endOf(slots) + lead : lead
     implicitHeight: Theme.hitTarget
 
     onOpenChanged: {

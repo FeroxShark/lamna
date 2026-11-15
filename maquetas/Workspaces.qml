@@ -87,6 +87,10 @@ Item {
     readonly property int maxIcons: 4
     // Alto del relleno del activo con ventanas: los íconos con su aire.
     readonly property int fillH: slot - Theme.space.xs * 2
+    // Aire de más entre ranura y ranura: el equilibrio de MaquetaA, para que
+    // el lado de los workspaces mida justo lo que el otro.
+    property real between: 0
+    onBetweenChanged: layout()
     // Ranuras a la vista (las que se están yendo no cuentan).
     property int alive: 0
     // El activo está entre las ranuras.
@@ -194,6 +198,11 @@ Item {
     }
 
     function layout() {
+        let live = 0;
+        for (let i = 0; i < rows.count; i++) {
+            if (rows.get(i).alive)
+                live += 1;
+        }
         let x = 0;
         let n = 0;
         let found = false;
@@ -229,6 +238,8 @@ Item {
             if (row.alive) {
                 x += w;
                 n += 1;
+                if (n < live)
+                    x += between;
             }
         }
         alive = n;
