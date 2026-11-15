@@ -132,8 +132,14 @@ Singleton {
     // de cada monitor, así de verdad aplica a todos). El preview de esa
     // salida se suelta solo cuando el archivo ya dice lo mismo (ver
     // FondoWindow), o pasado commitTtlMs.
+    // Se emite en cada poner, aunque la ruta sea la misma que ya estaba:
+    // elegir de nuevo un video que falló es pedir que se reintente
+    // (FondoVideo, Ferox 2026-11-15: instaló mpvpaper y el video no arrancaba).
+    signal puesto(string path, string output)
+
     function poner(path: string, output: string) {
         const salida = output || "todos";
+        puesto(path, salida);
         queue.push({ path: path, output: salida });
         _next();
     }

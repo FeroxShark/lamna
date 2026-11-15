@@ -42,6 +42,11 @@ import qs.services as Services
 //
 // Trampa: si mpvpaper muere solo no se relanza (un bucle de arranques fue
 // justo lo que fugó superficies): el frame fijo queda y `status` lo dice.
+// Se reintenta una vez cuando se elige un fondo para ese monitor (aunque sea
+// el mismo video: Fondo.puesto) o cuando Dependencias ve que mpvpaper ya está
+// (Ferox 2026-11-15: lo instaló con el shell andando y el video seguía quieto
+// hasta reiniciar). setpriv busca el binario en el PATH en cada arranque, así
+// que uno recién instalado se encuentra sin reiniciar el shell.
 Singleton {
     id: root
 
@@ -187,6 +192,29 @@ Singleton {
         onTargetChanged: reconcile()
         onSettledOnChanged: reconcile()
         Component.onCompleted: reconcile()
+
+        // Reintento: el que falló se olvida y se vuelve a intentar.
+        function retry() {
+            if (failedFor === "")
+                return;
+            failedFor = "";
+            reconcile();
+        }
+        Connections {
+            target: Fondo
+            // Solo si es justo el que falló: otro video no lo frena failedFor.
+            function onPuesto(path: string, salida: string) {
+                if ((salida === "todos" || salida === p.output) && path === p.failedFor)
+                    p.retry();
+            }
+        }
+        Connections {
+            target: Services.Dependencias
+            function onFaltanChanged() {
+                if (Services.Dependencias.paqueteDe("mpvpaper") === "")
+                    p.retry();
+            }
+        }
 
         function reconcile() {
             const want = wantNow();

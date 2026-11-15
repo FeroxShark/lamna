@@ -10,6 +10,7 @@ import Quickshell.Io
 // vez, un rato después de arrancar (que el demonio de notificaciones, que es
 // el propio shell, ya esté), y si falta algo avisa con una notificación con
 // el comando para instalarlo, además de un WARN por programa en el log.
+// Mientras falte algo se vuelve a mirar cada minuto (sin avisar de nuevo).
 //
 //     Dependencias.faltan          [{ programa, paquete, para }]
 //     Dependencias.paqueteDe(p)    el paquete de un programa que falta, o ""
@@ -44,12 +45,21 @@ Singleton {
                 if (c.length >= 3)
                     lista.push({ programa: c[0], paquete: c[1], para: c[2] });
             }
-            root.faltan = lista;
+            const antes = root.faltan.map(f => f.programa);
+            const ahora = lista.map(f => f.programa);
+            // Asignar solo si cambió: cada minuto se revisa de nuevo y
+            // faltanChanged es lo que hace reintentar a FondoVideo.
+            if (antes.join(" ") !== ahora.join(" "))
+                root.faltan = lista;
             root.revisado = true;
             if (code !== 0 && lista.length === 0)
                 console.warn(`Dependencias: dependencias.sh salió con ${code}`);
             for (const f of lista)
-                console.warn(`Dependencias: falta ${f.programa} (paquete ${f.paquete}): ${f.para}`);
+                if (antes.indexOf(f.programa) < 0)
+                    console.warn(`Dependencias: falta ${f.programa} (paquete ${f.paquete}): ${f.para}`);
+            for (const a of antes)
+                if (ahora.indexOf(a) < 0)
+                    console.info(`Dependencias: ${a} ya está`);
             if (lista.length > 0 && root._avisar)
                 root._notificar(lista);
             root._avisar = false;
@@ -66,6 +76,16 @@ Singleton {
     Timer {
         interval: 8000
         running: true
+        onTriggered: root.revisar()
+    }
+
+    // Mientras falte algo se revisa de nuevo cada tanto, callado: lo que se
+    // instala con el shell andando (mpvpaper, Ferox 2026-11-15) deja de
+    // figurar como faltante y FondoVideo reintenta sin reiniciar el shell.
+    Timer {
+        interval: 60000
+        repeat: true
+        running: root.faltan.length > 0
         onTriggered: root.revisar()
     }
 
