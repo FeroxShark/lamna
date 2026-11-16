@@ -13,7 +13,7 @@ import qs.services as Services
 // protocolo ext-session-lock-v1: una superficie por monitor, que pone el
 // compositor encima de todo); la vista, BloqueoVista; el IPC, BloqueoIpc.
 //
-//     Bloqueo.bloquear("")        bloquea; el campo va en el monitor enfocado
+//     Bloqueo.bloquear("")        bloquea; el campo va en el monitor principal
 //     Bloqueo.escribir("a")       suma al campo (lo llaman las teclas)
 //     Bloqueo.enviar()            verifica con PAM; si está bien, desbloquea
 //     Bloqueo.limpiar()           vacía el campo (Esc)
@@ -50,10 +50,11 @@ Singleton {
     // PAM dijo que sí: la vista hace la salida y al terminar llama a
     // _finish(), que suelta el lock.
     property bool unlocking: false
-    // Monitor donde va el campo: el enfocado al bloquear. Los otros muestran
+    // Monitor donde va el campo: siempre el principal (Ajustes.mainScreenName,
+    // el del centro; Ferox 2026-11-15), salvo `en SALIDA`. Los otros muestran
     // solo el fondo y el reloj.
     property string screenName: ""
-    readonly property string fieldScreen: Quickshell.screens.some(s => s.name === screenName) ? screenName : (Quickshell.screens[0]?.name ?? "")
+    readonly property string fieldScreen: Quickshell.screens.some(s => s.name === screenName) ? screenName : Services.Ajustes.mainScreenName
 
     // La vista de prueba (BloqueoDemo): la misma UI en una ventana normal,
     // sin tomar el lock. Verifica con PAM igual; si está bien, se cierra.
@@ -209,9 +210,8 @@ Singleton {
         return `autolock=${autolockSeconds <= 0 ? "apagado" : autolockPaused ? "pausado" : "on"} espera=${autolockSeconds} s inactivo=${idle.isIdle} autobloqueos=${autolocks}`;
     }
 
-    readonly property string mainOutput: Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1"
     function focusedOutput(): string {
-        return Hyprland.focusedMonitor?.name ?? mainOutput;
+        return Hyprland.focusedMonitor?.name ?? Services.Ajustes.mainScreenName;
     }
 
     function bloquear(screen: string) {
@@ -219,7 +219,7 @@ Singleton {
             return;
         demo = false;
         _reset();
-        screenName = screen || focusedOutput();
+        screenName = screen || Services.Ajustes.mainScreenName;
         locks += 1;
         unlocking = false;
         locked = true;
@@ -231,7 +231,7 @@ Singleton {
             return;
         _reset();
         demoLateral = lateral;
-        screenName = screen || focusedOutput();
+        screenName = screen || Services.Ajustes.mainScreenName;
         unlocking = false;
         demo = true;
     }
