@@ -17,6 +17,9 @@ import qs.services as Services
 //     Recorte.mascara(ruta, w, h)   la máscara (PNG con alfa, al tamaño con
 //                                   que Qt carga el fondo) si el reloj va
 //                                   detrás; "" si va adelante
+//     Recorte.luz(ruta, w, h)       qué tan claro es el fondo detrás de los
+//                                   números que se ven (0..1), o -1 si no se
+//                                   sabe: decide el color del reloj
 //     Recorte.describe()            estado para el IPC (fondos recorte)
 Singleton {
     id: root
@@ -49,9 +52,16 @@ Singleton {
             return "";
         return e.tapa >= tapaMin && e.tapa <= tapaMax ? e.mascara : "";
     }
+    function luz(path: string, w: int, h: int): real {
+        const e = entries[`${path}|${w}x${h}`];
+        if (!e || e.luz === undefined)
+            return -1;
+        // Con el reloj detrás, lo que tapa el personaje no cuenta.
+        return mascara(path, w, h) !== "" ? e.luz : e.luzTodo;
+    }
     function describe(): string {
         const e = entries[`${source}|${size}`];
-        const what = !source ? "sin fondo (o es un video)" : !e ? (proc.running ? "recortando" : "pendiente") : e.sin ? "sin rembg (fondo/recorte-instalar.sh)" : e.error ? `error ${e.error}` : `tapa=${e.tapa} sujeto=${e.sujeto} reloj=${e.tapa >= tapaMin && e.tapa <= tapaMax ? "detrás" : "adelante"}`;
+        const what = !source ? "sin fondo (o es un video)" : !e ? (proc.running ? "recortando" : "pendiente") : e.sin ? "sin rembg (fondo/recorte-instalar.sh)" : e.error ? `error ${e.error}` : `tapa=${e.tapa} sujeto=${e.sujeto} luz=${luz(source, screen?.width ?? 0, screen?.height ?? 0)} reloj=${e.tapa >= tapaMin && e.tapa <= tapaMax ? "detrás" : "adelante"}${luz(source, screen?.width ?? 0, screen?.height ?? 0) >= Theme.lockInkFrom ? " tinta=acento" : ""}`;
         return `recorte fondo=${source || "-"} tam=${size || "-"} ${what} corridas=${runs}`;
     }
 

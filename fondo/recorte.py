@@ -10,7 +10,9 @@ PreserveAspectCrop que el del fondo y calza píxel por píxel.
     recorte.py --tam 1920x1080 --reloj 0.137,0.37,-0.035 --cache DIR RUTA...
 
 Por cada RUTA una línea JSON:
-    {"path": RUTA, "mascara": PNG, "tapa": 0.31, "sujeto": 0.22}   (la máscara, en el alfa)
+    {"path": RUTA, "mascara": PNG, "tapa": 0.31, "sujeto": 0.22, "luz": 0.04, "luzTodo": 0.2}
+                                         (la máscara va en el alfa; luz: qué tan claro
+                                         es el fondo detrás de los números)
     {"path": RUTA, "sin": "rembg"}       no está instalado (fondo/recorte-instalar.sh)
     {"path": RUTA, "error": "..."}
 
@@ -38,7 +40,7 @@ MUESTRA = "00:00"
 # Un píxel con menos que esto en la máscara es fondo (el modelo deja un velo
 # muy tenue en todo el cuadro, que oscurecería el reloj entero).
 PISO = 16
-VERSION = "2"
+VERSION = "3"
 
 
 def args():
@@ -106,6 +108,21 @@ def glifos(w, h, reloj):
     return img.point(lambda v: 255 if v > 127 else 0)
 
 
+def claridad(img, glifos_, sujeto_):
+    """Qué tan claro es el fondo detrás de los números (luminancia relativa
+    media, 0..1): `luz` sin lo que tapa el personaje (el reloj detrás) y
+    `luz_todo` con todo (el reloj adelante)."""
+    import numpy as np
+    a = np.asarray(img, dtype=np.float32) / 255
+    a = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+    lum = a @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    g = np.asarray(glifos_) > 127
+    s = np.asarray(sujeto_) > 127
+    libre = g & ~s
+    luz = float(lum[libre].mean()) if libre.any() else float(lum[g].mean())
+    return round(luz, 3), round(float(lum[g].mean()), 3)
+
+
 def hacer(paths, w, h, reloj, reloj_s, cache):
     os.environ.setdefault("OMP_NUM_THREADS", "2")
     os.environ["U2NET_HOME"] = DATA
@@ -135,11 +152,12 @@ def hacer(paths, w, h, reloj, reloj_s, cache):
             vista = m.crop((left, top, left + w, top + h)).point(lambda v: 255 if v > 127 else 0)
             tapa = ImageChops.multiply(g, vista).histogram()[255] / total
             sujeto = vista.histogram()[255] / (w * h)
+            luz, luz_todo = claridad(im.crop((left, top, left + w, top + h)), g, vista)
             png = os.path.join(cache, k + ".png")
             # La máscara va en el alfa (MultiEffect enmascara con el alfa).
             Image.merge("LA", (Image.new("L", m.size, 255), m)).save(png + ".tmp", "PNG", compress_level=6)
             os.replace(png + ".tmp", png)
-            info = {"tapa": round(tapa, 3), "sujeto": round(sujeto, 3)}
+            info = {"tapa": round(tapa, 3), "sujeto": round(sujeto, 3), "luz": luz, "luzTodo": luz_todo}
             with open(os.path.join(cache, k + ".json"), "w") as f:
                 json.dump(info, f)
             emit({"path": p, "mascara": png, **info})

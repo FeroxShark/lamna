@@ -97,6 +97,25 @@ Item {
     }
     readonly property real depthShown: Math.max(0, Math.min(1, depthIn.value))
 
+    // Tinta: sobre un fondo claro (lo que se ve detrás de los números llega
+    // a Theme.lockInkFrom) el reloj y la fecha toman el acento del fondo
+    // oscurecido hasta contrastar (Theme.lockInk), sin sombra; si no, el
+    // blanco con sombra. Cruza con `smooth` si cambia el fondo con el lock
+    // puesto.
+    readonly property real behindLuma: withField && !isVideo && wallpaper !== "" ? Recorte.luz(Fondo.imageOf(wallpaper), screen?.width ?? 0, screen?.height ?? 0) : -1
+    readonly property bool inkOn: behindLuma >= Theme.lockInkFrom
+    onInkOnChanged: if (!_entered) inkIn.jump(inkOn ? 1 : 0)
+    Spring {
+        id: inkIn
+        objectName: "bloqueo.tinta"
+        token: Motion.smooth
+        fade: true
+        to: root.inkOn ? 1 : 0
+    }
+    readonly property real inkShown: Math.max(0, Math.min(1, inkIn.value))
+    readonly property color inkBase: Services.Ajustes.validAccent(Services.Ajustes.wallAccent) ? Services.Ajustes.wallAccent : Theme.surface
+    readonly property color clockColor: Theme.mix(Theme.text, Theme.lockInk(inkBase, Math.max(0, behindLuma)), inkShown)
+
     // Despierta: el desenfoque, el velo y lo que se toca. Al desbloquear se
     // va con el resto.
     readonly property bool awake: Bloqueo.despierto && !Bloqueo.unlocking
@@ -387,8 +406,9 @@ Item {
     // reemplaza el velo.
     Shape {
         anchors.fill: parent
-        // Con el personaje adelante no va: le marcaría el borde.
-        opacity: root.uiShown * (1 - root.awakeShown) * (1 - root.depthShown)
+        // Con el personaje adelante no va (le marcaría el borde), ni con la
+        // tinta (oscurecería lo que tiene que contrastar).
+        opacity: root.uiShown * (1 - root.awakeShown) * (1 - root.depthShown) * (1 - root.inkShown)
         visible: opacity > 0
 
         ShapePath {
@@ -482,6 +502,7 @@ Item {
         height: implicitHeight
         text: Services.Time.time
         font: root.heroFont
+        color: root.clockColor
         // Con reducedMotion no vuela: entra y sale con un fade.
         opacity: Motion.reducedMotion ? root.uiShown : 1
         transform: [
@@ -497,11 +518,13 @@ Item {
             }
         ]
         // Una sombra suave detrás de los números: sin desenfoque el fondo
-        // puede ser claro. Se rehace al cambiar la hora, no por frame.
+        // puede ser claro. Se rehace al cambiar la hora, no por frame. Con
+        // la tinta no va.
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: Theme.shadow
+            shadowOpacity: 1 - root.inkShown
             shadowBlur: 1.0
             shadowVerticalOffset: Theme.shadowOffset / 2
             autoPaddingEnabled: true
@@ -556,14 +579,16 @@ Item {
         height: implicitHeight
         text: root.withField ? Services.Time.longDate : Services.Time.date
         font: root.withField ? Theme.type.lockDate : Theme.type.body
-        // Sin desenfoque el fondo puede ser claro: el tono pleno, con sombra.
-        color: Theme.text
+        // Sin desenfoque el fondo puede ser claro: el tono pleno, con sombra
+        // (o la tinta del reloj, sin sombra).
+        color: root.withField ? root.clockColor : Theme.text
         // Despierta se va (en el del campo): queda el reloj solo.
         opacity: root.uiShown * (root.withField ? 1 - root.awakeShown : 1)
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: Theme.shadow
+            shadowOpacity: root.withField ? 1 - root.inkShown : 1
             shadowBlur: 1.0
             shadowVerticalOffset: Theme.shadowOffset / 4
             autoPaddingEnabled: true

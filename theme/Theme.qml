@@ -320,6 +320,31 @@ Singleton {
             features: { "tnum": 1 }
         });
     }
+    // Sobre un fondo claro (Ferox 2026-11-15) el reloj y la fecha del
+    // bloqueo dejan el blanco y toman el acento del fondo, oscurecido hasta
+    // contrastar lockInkContrast con lo que tienen detrás (lockInk). Claro =
+    // la luminancia relativa media detrás de los números (fondo/recorte.py)
+    // llega a lockInkFrom.
+    readonly property real lockInkFrom: 0.35
+    readonly property real lockInkContrast: 4.5
+    function lockInk(base: color, bgLuma: real): color {
+        const target = (bgLuma + 0.05) / lockInkContrast - 0.05;
+        const h = Math.max(0, base.hslHue);
+        const s = base.hslHue < 0 ? 0 : base.hslSaturation;
+        let lo = 0;
+        let hi = base.hslLightness;
+        if (relLuma(Qt.hsla(h, s, hi, 1)) <= target)
+            return Qt.hsla(h, s, hi, 1);
+        // La luminosidad más alta (el tono más vivo) que todavía contrasta.
+        for (let i = 0; i < 14; i++) {
+            const mid = (lo + hi) / 2;
+            if (relLuma(Qt.hsla(h, s, mid, 1)) <= target)
+                lo = mid;
+            else
+                hi = mid;
+        }
+        return Qt.hsla(h, s, lo, 1);
+    }
     // Puntos del campo de contraseña: diámetro y separación.
     readonly property int lockDot: space.sm
     readonly property int lockDotGap: space.sm
@@ -395,6 +420,13 @@ Singleton {
 
     function alpha(c: color, a: real): color {
         return Qt.rgba(c.r, c.g, c.b, a);
+    }
+
+    // Luminancia relativa de verdad (sRGB linealizado, la de WCAG), para
+    // calcular contraste.
+    function relLuma(c: color): real {
+        const f = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
     }
 
     // De `a` a `b` (t de 0 a 1), canal por canal.
