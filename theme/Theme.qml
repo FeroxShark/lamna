@@ -296,6 +296,30 @@ Singleton {
     readonly property int lockChipHeight: hitTarget + space.xs
     // Ancho del campo y de la tarjeta de la música, que van en columna.
     readonly property int lockFieldWidth: space.xxl * 11
+    // El reloj gigante del bloqueo (Ferox 2026-11-15, dirección A
+    // "Profundidad": detrás del personaje del fondo, fondo/Recorte). Va en
+    // Inter Display Bold, con la letra apretada; el tamaño y el lugar, en
+    // fracciones del alto del monitor: lockHeroSize el de la fuente,
+    // lockHeroTop el borde de arriba de los números. Despierto se achica a
+    // lockHeroAwake y sube lockHeroLift.
+    readonly property string lockHeroFamily: "Inter Display"
+    readonly property real lockHeroSize: 0.37
+    readonly property real lockHeroTop: 0.137
+    // El espaciado entre letras, en em.
+    readonly property real lockHeroTracking: -0.035
+    readonly property real lockHeroAwake: 0.62
+    readonly property int lockHeroLift: space.xxl + space.sm
+    function lockHeroFont(screenHeight: real): font {
+        const px = Math.max(1, Math.round(screenHeight * lockHeroSize));
+        return Qt.font({
+            family: lockHeroFamily,
+            pixelSize: px,
+            weight: weight.bold,
+            letterSpacing: px * lockHeroTracking,
+            variableAxes: { "wght": weight.bold },
+            features: { "tnum": 1 }
+        });
+    }
     // Puntos del campo de contraseña: diámetro y separación.
     readonly property int lockDot: space.sm
     readonly property int lockDotGap: space.sm
@@ -337,6 +361,7 @@ Singleton {
         readonly property int regular: Font.Normal
         readonly property int medium: Font.Medium
         readonly property int semibold: Font.DemiBold
+        readonly property int bold: Font.Bold
     }
 
     // Para `font: Theme.type.body`. Todas traen dígitos tabulares.
@@ -352,10 +377,8 @@ Singleton {
         readonly property font display: root.font(32, root.weight.semibold)
         // El de los monitores sin campo: chico, ahí lo que se ve es el fondo.
         readonly property font heroSmall: root.font(48, root.weight.medium)
-        // El reloj enorme del bloqueo Fantasma y su fecha (Ferox 2026-11-15,
-        // la composición A: 168 px en el centro).
-        readonly property font lockHero: root.font(168, root.weight.medium)
-        readonly property font lockDate: root.font(22, root.weight.medium)
+        // La fecha del bloqueo, arriba del reloj gigante (lockHeroFont).
+        readonly property font lockDate: root.font(28, root.weight.semibold)
     }
 
     // Íconos de la Configuración (configuracion/Simbolo): Material Symbols

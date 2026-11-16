@@ -7,3 +7,4 @@ FondosWindow 1.0 FondosWindow.qml
 FondoIpc 1.0 FondoIpc.qml
 singleton Aleatorio 1.0 Aleatorio.qml
 singleton Acento 1.0 Acento.qml
+singleton Recorte 1.0 Recorte.qml

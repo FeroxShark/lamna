@@ -16,16 +16,19 @@ import Quickshell.Io
 //     ./run.sh ipc call fondos spam 10 3                 10 toggles por segundo, 3 s
 //     ./run.sh ipc call fondos status | list
 //     ./run.sh ipc call fondos acento                    el acento sacado del fondo
+//     ./run.sh ipc call fondos recorte                   el personaje recortado (reloj del bloqueo detrás)
 //
 //     qs -p ~/Proyectos/shell ipc call fondo poner RUTA [SALIDA]   lo mismo que fondo-poner
 //     ./run.sh ipc call fondo status
 Scope {
     // El fondo aleatorio tiene que estar vivo aunque nadie abra el selector
     // (lee su intervalo guardado y arma el reloj al arrancar), y el acento
-    // del fondo también (fondo/Acento).
+    // del fondo también (fondo/Acento), y el recorte del personaje para el
+    // bloqueo (fondo/Recorte), así está hecho antes de bloquear.
     Component.onCompleted: {
         Aleatorio.describe();
         Acento.describe();
+        Recorte.describe();
     }
 
     IpcHandler {
@@ -35,6 +38,11 @@ Scope {
         // y si se usa (Configuración → Colores, "Seguir al fondo").
         function acento(): string {
             return Acento.describe();
+        }
+        // El personaje recortado del fondo del principal (fondo/Recorte): si
+        // el reloj del bloqueo va detrás o adelante, y por qué.
+        function recorte(): string {
+            return Recorte.describe();
         }
         function toggle(): string {
             Fondos.toggle("");

@@ -14,18 +14,24 @@ import qs.configuracion
 import qs.services as Services
 
 // Lo que se ve en un monitor bloqueado: el bloqueo Fantasma (Ferox
-// 2026-11-15, composición A). Bloqueada y quieta (Bloqueo.despierto en
-// falso), el fondo de escritorio de ese monitor (Fondo.pathOf) nítido, y si
-// es un video, andando (BloqueoVideo), con una sombra redonda y suave detrás
-// del texto (Theme.lockShade). En el monitor del campo (Bloqueo.fieldScreen),
-// el reloj enorme en el centro (Theme.type.lockHero), la fecha larga y una
-// fila de pastillas de info: la batería de la notebook, las notificaciones
-// sin leer agrupadas por app (ícono y cuántas, nunca el contenido) y el
-// clima (Services.Clima). En los otros, el reloj chico y la fecha.
+// 2026-11-15, dirección A "Profundidad"). Bloqueada y quieta
+// (Bloqueo.despierto en falso), el fondo de escritorio de ese monitor
+// (Fondo.pathOf) nítido, y si es un video, andando (BloqueoVideo). En el
+// monitor del campo (Bloqueo.fieldScreen), arriba, el reloj gigante
+// (Theme.lockHeroFont) detrás del personaje del fondo: encima del reloj va
+// el mismo fondo enmascarado con el recorte del personaje (fondo/Recorte),
+// así el personaje queda adelante. Si no hay recorte (un video, rembg sin
+// instalar, sin personaje, o uno que taparía la hora) el reloj va adelante,
+// con una sombra redonda y suave detrás (Theme.lockShade). La fecha larga va
+// arriba del reloj y abajo, una fila de pastillas de info: la batería de la
+// notebook, las notificaciones sin leer agrupadas por app (ícono y cuántas,
+// nunca el contenido) y el clima (Services.Clima). En los otros monitores,
+// el reloj chico y la fecha, en el centro.
 //
 // Despierta (una tecla, un click, mover el mouse) entra el desenfoque con el
-// velo (Theme.lockBlur, Theme.lockDim) y aparecen, sin mover nada de lo de
-// arriba: el campo de contraseña, una pastilla de vidrio con la inicial (o
+// velo (Theme.lockBlur, Theme.lockDim), el personaje se funde (el reloj
+// queda adelante), el reloj se achica (Theme.lockHeroAwake) y sube, la fecha
+// y la info se van, y aparecen: el campo de contraseña, una pastilla de vidrio con la inicial (o
 // ~/.face) de quien bloqueó y los puntos; debajo, el estado (contraseña
 // incorrecta, verificando, Bloq Mayús); abajo, la música que suena con sus
 // tres botones; abajo a la derecha, apagar y reiniciar (con confirmación:
@@ -69,9 +75,27 @@ Item {
     // Recién después del primer frame: con la imagen ya en el caché, el
     // Image está listo al crearse y los resortes nacerían en su destino (sin
     // entrada ni vuelo del reloj).
-    readonly property bool loaded: _born && (wallpaper === "" || wall.status === Image.Ready || wall.status === Image.Error)
+    // La primera entrada también espera la máscara del personaje (si hay),
+    // así el reloj nace detrás; una que llega después (cambió el fondo con
+    // el lock puesto) entra con su fundido, sin rehacer la entrada.
+    readonly property bool loaded: _born && (wallpaper === "" || wall.status === Image.Ready || wall.status === Image.Error) && (_entered || mask.status !== Image.Loading)
     property bool _born: false
+    property bool _entered: false
+    // Fuera del cambio de `loaded` (si no, es un binding loop).
+    onLoadedChanged: if (loaded) Qt.callLater(() => root._entered = true)
     Component.onCompleted: Qt.callLater(() => _born = true)
+
+    // Profundidad: la máscara del personaje de este fondo (fondo/Recorte), o
+    // "" si el reloj va adelante.
+    readonly property string depthMask: withField && !isVideo && wallpaper !== "" ? Recorte.mascara(Fondo.imageOf(wallpaper), screen?.width ?? 0, screen?.height ?? 0) : ""
+    Spring {
+        id: depthIn
+        objectName: "bloqueo.profundidad"
+        token: Motion.smooth
+        fade: true
+        to: root.depthMask !== "" && mask.status === Image.Ready ? 1 : 0
+    }
+    readonly property real depthShown: Math.max(0, Math.min(1, depthIn.value))
 
     // Despierta: el desenfoque, el velo y lo que se toca. Al desbloquear se
     // va con el resto.
@@ -363,14 +387,15 @@ Item {
     // reemplaza el velo.
     Shape {
         anchors.fill: parent
-        opacity: root.uiShown * (1 - root.awakeShown)
+        // Con el personaje adelante no va: le marcaría el borde.
+        opacity: root.uiShown * (1 - root.awakeShown) * (1 - root.depthShown)
         visible: opacity > 0
 
         ShapePath {
             strokeWidth: -1
             fillGradient: RadialGradient {
                 centerX: root.width / 2
-                centerY: root.withField ? root.blockTop + root.blockH / 2 : root.height / 2
+                centerY: root.withField ? root.digitTop + root.digitH / 2 : root.height / 2
                 centerRadius: root.width * Theme.lockShadeReach
                 focalX: centerX
                 focalY: centerY
@@ -413,10 +438,11 @@ Item {
 
     // --- Reloj, fecha e info ---------------------------------------------
 
-    // La composición A: el reloj, la fecha y la fila de info en un bloque
-    // centrado, un poco arriba del medio; el campo aparece debajo sin mover
-    // nada. El alto del bloque reserva la fila de info aunque esté vacía.
-    readonly property font heroFont: withField ? Theme.type.lockHero : Theme.type.heroSmall
+    // En el monitor del campo, el reloj gigante arriba (el borde de arriba
+    // de los números en Theme.lockHeroTop), la fecha encima y la info abajo
+    // de todo. En los otros, el reloj chico y la fecha en un bloque
+    // centrado.
+    readonly property font heroFont: withField ? Theme.lockHeroFont(height) : Theme.type.heroSmall
     TextMetrics {
         id: digit
         font: root.heroFont
@@ -425,9 +451,10 @@ Item {
     // Del borde de arriba de la caja del reloj al de los números.
     readonly property real heroInk: hero.baselineOffset + digit.tightBoundingRect.y
     readonly property real digitH: -digit.tightBoundingRect.y
-    readonly property real blockH: digitH + Theme.space.lg + date.height + (withField ? Theme.space.xl + Theme.lockChipHeight : 0)
-    readonly property real blockTop: Math.round((height - blockH) / 2) - (withField ? Theme.space.xxl * 2 : 0)
-    readonly property real blockBottom: blockTop + blockH
+    readonly property real blockH: digitH + Theme.space.lg + date.height
+    readonly property real digitTop: withField ? Math.round(height * Theme.lockHeroTop) : Math.round((height - blockH) / 2)
+    // Despierta (en el del campo) el reloj se achica y sube.
+    readonly property real heroAwake: withField && !Motion.reducedMotion ? awakeShown : 0
 
     // De dónde nace el reloj: la hora de la pastilla (Theme.type.title, en
     // reposo centrada con la fecha al lado), arriba en el centro del monitor.
@@ -450,7 +477,7 @@ Item {
         id: hero
 
         x: Math.round((root.width - width) / 2)
-        y: Math.round(root.blockTop - root.heroInk)
+        y: Math.round(root.digitTop - root.heroInk)
         width: implicitWidth
         height: implicitHeight
         text: Services.Time.time
@@ -461,12 +488,12 @@ Item {
             Scale {
                 origin.x: hero.width / 2
                 origin.y: hero.height / 2
-                xScale: root.flyScale + (1 - root.flyScale) * root.flyShown
+                xScale: (root.flyScale + (1 - root.flyScale) * root.flyShown) * (1 - (1 - Theme.lockHeroAwake) * root.heroAwake)
                 yScale: xScale
             },
             Translate {
                 x: (1 - root.flyShown) * (root.pillCx - (hero.x + hero.width / 2))
-                y: (1 - root.flyShown) * (root.pillCy - (hero.y + hero.height / 2))
+                y: (1 - root.flyShown) * (root.pillCy - (hero.y + hero.height / 2)) - Theme.lockHeroLift * root.heroAwake
             }
         ]
         // Una sombra suave detrás de los números: sin desenfoque el fondo
@@ -481,18 +508,56 @@ Item {
         }
     }
 
+    // El personaje adelante del reloj: el mismo fondo (wall) enmascarado con
+    // su recorte, con el movimiento del fondo para que calce. La máscara se
+    // carga igual que el fondo (sourceSize y PreserveAspectCrop), así
+    // coinciden píxel por píxel. Despierta se funde y el reloj queda
+    // adelante, sobre el desenfoque.
+    Item {
+        anchors.fill: parent
+        opacity: bgIn.value * root.depthShown * (1 - root.awakeShown)
+        scale: bg.scale
+        visible: opacity > 0.001
+
+        Image {
+            id: mask
+
+            anchors.fill: parent
+            visible: false
+            source: root.depthMask === "" ? "" : "file://" + root.depthMask
+            fillMode: Image.PreserveAspectCrop
+            sourceSize: wall.sourceSize
+            asynchronous: true
+            // Lista antes de entrar: nace en su lugar, sin fundido.
+            onStatusChanged: if (status === Image.Ready && !root._entered) depthIn.jump(1)
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: wall
+            maskEnabled: true
+            maskSource: mask
+            // El borde suave del recorte: con el umbral en 0,5 y el
+            // derrame en 1 el alfa pasa por un smoothstep(0, 1), sin cortar.
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1
+            autoPaddingEnabled: false
+        }
+    }
+
     SwapText {
         id: date
 
         x: Math.round((root.width - width) / 2)
-        y: Math.round(root.blockTop + root.digitH + Theme.space.lg) + Motion.offsetAt(root.uiShown)
+        // En el del campo, arriba del reloj; en los otros, debajo.
+        y: (root.withField ? Math.round(root.digitTop - Theme.space.xxl * 2 - height) : Math.round(root.digitTop + root.digitH + Theme.space.lg)) + Motion.offsetAt(root.uiShown)
         width: implicitWidth
         height: implicitHeight
         text: root.withField ? Services.Time.longDate : Services.Time.date
         font: root.withField ? Theme.type.lockDate : Theme.type.body
         // Sin desenfoque el fondo puede ser claro: el tono pleno, con sombra.
         color: Theme.text
-        opacity: root.uiShown
+        // Despierta se va (en el del campo): queda el reloj solo.
+        opacity: root.uiShown * (root.withField ? 1 - root.awakeShown : 1)
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
@@ -503,15 +568,16 @@ Item {
         }
     }
 
-    // La info: pastillas de vidrio en fila, centradas. Cada una entra y sale
-    // con su ancho (resorte, recortada), así las otras se corren de a poco.
+    // La info: pastillas de vidrio en fila, centradas abajo. Cada una entra y
+    // sale con su ancho (resorte, recortada), así las otras se corren de a
+    // poco. Despierta se va: abajo aparece la música.
     Row {
         id: info
 
-        visible: root.withField
+        visible: root.withField && opacity > 0
         x: Math.round((root.width - width) / 2)
-        y: root.blockBottom - Theme.lockChipHeight + Motion.offsetAt(root.uiShown)
-        opacity: root.uiShown
+        y: root.height - Theme.space.xxl * 2 - Theme.lockChipHeight + Motion.offsetAt(root.uiShown)
+        opacity: root.uiShown * (1 - root.awakeShown)
 
         // La batería de la notebook: la pila con su nivel y el porcentaje
         // (la misma de la barra, sin el click) y cuánto queda.
@@ -626,7 +692,7 @@ Item {
 
         visible: root.withField && opacity > 0
         x: Math.round((root.width - width) / 2) + shake.value
-        y: Math.round(root.blockBottom + Theme.space.xxl * 3) + Motion.offsetAt(root.controlsShown)
+        y: Math.round(root.height / 2 + Theme.space.xxl * 2) + Motion.offsetAt(root.controlsShown)
         width: root.fieldW
         height: root.fieldH
         opacity: root.controlsShown
