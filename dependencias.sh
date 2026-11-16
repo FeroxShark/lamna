@@ -41,6 +41,8 @@ xdg-open|xdg-utils|si|abrir la grabación terminada
 busctl|systemd|si|la bandeja
 uwsm|uwsm|si|lanzar apps y cerrar sesión
 jq|jq|si|tema de SDDM
+nice|coreutils|si|recortar el personaje del fondo sin quitarle CPU a nada (fondo/Recorte)
+fc-match|fontconfig|si|la fuente del reloj del bloqueo, para medir cuánto lo tapa el personaje
 ssh|openssh|opcional|los discos del servidor en Discos
 ping|iputils|opcional|el ping del modo gamer
 nvidia-smi|nvidia-utils|opcional|los datos de la GPU NVIDIA en el modo gamer

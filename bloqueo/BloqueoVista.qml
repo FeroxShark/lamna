@@ -512,10 +512,12 @@ Item {
     // su recorte, con el movimiento del fondo para que calce. La máscara se
     // carga igual que el fondo (sourceSize y PreserveAspectCrop), así
     // coinciden píxel por píxel. Despierta se funde y el reloj queda
-    // adelante, sobre el desenfoque.
+    // adelante, sobre el desenfoque. Entra con la vista (uiShown y el fondo
+    // usan el mismo resorte) y al desbloquear no vuelve: el reloj regresa a
+    // la pastilla por delante.
     Item {
         anchors.fill: parent
-        opacity: bgIn.value * root.depthShown * (1 - root.awakeShown)
+        opacity: root.uiShown * root.depthShown * (1 - root.awakeShown)
         scale: bg.scale
         visible: opacity > 0.001
 

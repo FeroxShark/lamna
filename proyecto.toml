@@ -42,6 +42,8 @@ paquetes = [
   "iputils",                      # ping del modo gamer
   "mangohud",                     # fps del modo gamer
   "util-linux",                   # lsblk: la ventana Discos
+  "coreutils",                    # nice: el recorte del personaje del fondo (fondo/Recorte)
+  "fontconfig",                   # fc-match: la fuente del reloj del bloqueo (fondo/recorte.py)
   "openssh",                      # ssh: los discos del servidor en Discos
   # Tema de SDDM (sddm/instalar.sh).
   "sddm",
