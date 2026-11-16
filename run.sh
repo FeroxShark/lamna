@@ -34,7 +34,16 @@ if [[ -n "$QS_ICON_THEME" ]]; then
     export QS_ICON_THEME
 fi
 
-# Salida donde vive el shell (CLAUDE.md §3).
+# Salida donde vive el shell (CLAUDE.md §3). Sin valor, la elegida en la
+# Configuración (`mainOutput` de ajustes.json), y si no hay, HDMI-A-1. Tiene
+# que coincidir con la elegida: en una recarga en caliente la generación
+# nueva arranca con esta hasta leer ajustes.json, y mover de monitor una
+# ventana reusada hace caer a Quickshell 0.3.2 en QWindow::setScreen
+# (2026-11-15). Si Ferox cambia el principal en la Configuración, hasta el
+# próximo reinicio del shell una recarga en caliente lo hace caer una vez.
+if [[ -z "${SHELL_MAIN_OUTPUT:-}" ]]; then
+    SHELL_MAIN_OUTPUT="$(sed -n 's/.*"mainOutput": *"\([^"]*\)".*/\1/p' "${SHELL_AJUSTES:-${XDG_CONFIG_HOME:-$HOME/.config}/shell/ajustes.json}" 2>/dev/null | head -n 1 || true)"
+fi
 export SHELL_MAIN_OUTPUT="${SHELL_MAIN_OUTPUT:-HDMI-A-1}"
 
 # 1 = arrancar con el overlay de debug a la vista.
