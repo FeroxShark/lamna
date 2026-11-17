@@ -86,6 +86,13 @@ Singleton {
         if (testSource)
             testSourceNode = Array.from(all).find(n => n.name === testSource && !n.isStream && !n.isSink && !!n.audio) ?? null;
         rebuildMixer(all);
+        const src = [];
+        for (let i = 0; i < all.length; i++) {
+            const n = all[i];
+            if (!n.isStream && !n.isSink && !!n.audio && !!n.name)
+                src.push(n);
+        }
+        sourceNodes = src;
         if (configured)
             rememberLabels();
     }
@@ -675,10 +682,20 @@ Singleton {
     readonly property PwNode defaultSource: findMic(defaultSourceName)
     property int sourceSets: 0
 
+    // Todas las fuentes de audio (no solo las placas de `mics`): el micrófono por
+    // defecto puede ser virtual (deepfilter_mic, un filter-chain de PipeWire) y
+    // sin ese respaldo el mute del micrófono por defecto nunca se enteraba
+    // (el marco rojo no salía, 2026-11-16).
+    property list<PwNode> sourceNodes: []
+
     function findMic(name: string): PwNode {
         for (let i = 0; i < mics.length; i++) {
             if (mics[i].name === name)
                 return mics[i];
+        }
+        for (let i = 0; i < sourceNodes.length; i++) {
+            if (sourceNodes[i].name === name)
+                return sourceNodes[i];
         }
         return null;
     }
