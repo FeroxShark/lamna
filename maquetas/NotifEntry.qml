@@ -40,6 +40,7 @@ Item {
     required property string summary
     required property string body
     required property string icon
+    required property string image
     required property bool system
     required property int urgency
     required property string actions
@@ -238,6 +239,7 @@ Item {
                         y: Math.round((content.implicitHeight - entry.art) / 2)
                         size: entry.art
                         radius: Theme.innerRadius(entry.radius, entry.pad)
+                        image: entry.image
                         icon: entry.icon
                         system: entry.system
                         critical: entry.critical

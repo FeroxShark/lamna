@@ -357,7 +357,7 @@ Singleton {
             const e = history.get(i);
             if (e.gone)
                 continue;
-            out.push({ appName: e.appName, summary: e.summary, body: e.body, icon: e.icon, system: e.system, urgency: e.urgency, time: e.time, read: e.read });
+            out.push({ appName: e.appName, summary: e.summary, body: e.body, icon: e.icon, image: e.image, system: e.system, urgency: e.urgency, time: e.time, read: e.read });
         }
         historyFile.setText(JSON.stringify(out, null, 2) + "\n");
     }
@@ -391,6 +391,7 @@ Singleton {
                 summary: String(e.summary ?? ""),
                 body: String(e.body ?? ""),
                 icon: String(e.icon ?? ""),
+                image: typeof e.image === "string" && e.image.startsWith("file://") ? e.image : "",
                 system: e.system === true,
                 urgency: urgencies.indexOf(e.urgency) >= 0 ? e.urgency : 1,
                 actions: "[]",
@@ -525,10 +526,11 @@ Singleton {
             timeout: n.expireTimeout > 0 ? Math.round(n.expireTimeout) : -1
         };
     }
-    // Lo que va al historial: sin imagen y el cuerpo sin marcado. Las
+    // Lo que va al historial: la miniatura solo si es un archivo (una
+    // captura), y el cuerpo sin marcado. Las
     // acciones valen mientras el objeto viva (`live`).
     function _plain(data: var): var {
-        return { appName: data.appName, summary: data.summary, body: _stripMarkup(data.body), icon: data.icon, system: data.system, urgency: data.urgency, actions: data.actions, hasDefault: data.hasDefault };
+        return { appName: data.appName, summary: data.summary, body: _stripMarkup(data.body), icon: data.icon, image: data.image.startsWith("file://") ? data.image : "", system: data.system, urgency: data.urgency, actions: data.actions, hasDefault: data.hasDefault };
     }
     function _stripMarkup(s: string): string {
         return s.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&amp;/g, "&");
@@ -549,15 +551,23 @@ Singleton {
     // sino un ícono (`_iconOfImage`), así que acá da "".
     function _imageOf(n: Notification): string {
         const image = n.image || "";
-        return image.startsWith("image://icon/") ? "" : image;
+        if (image.startsWith("image://icon/")) {
+            const name = image.slice(13);
+            return name.startsWith("/") ? "file://" + name : "";
+        }
+        return image.startsWith("/") ? "file://" + image : image;
     }
-    // El ícono que pidió la notificación con `-i nombre` (o con una ruta que
-    // el tema resuelve): el más específico, antes que el de la app. "" si no
-    // vino uno o el tema no lo tiene.
+    // El ícono que pidió la notificación con `-i nombre`: el más específico,
+    // antes que el de la app. "" si no vino uno, si el tema no lo tiene o si
+    // es una ruta (eso es una imagen: la miniatura de una captura).
     function _iconOfImage(n: Notification): string {
         const image = n.image || "";
-        return image.startsWith("image://icon/") ? _resolve(image.slice(13)) : "";
+        if (!image.startsWith("image://icon/"))
+            return "";
+        const name = image.slice(13);
+        return name.startsWith("/") ? "" : _resolve(name);
     }
+
     // El ícono de la app: app_icon (nombre del tema, ruta o URL), el de su
     // .desktop (el hint desktop-entry, o el que DesktopEntries le adivina al
     // nombre de la app), el del tema con el nombre de la app normalizado
@@ -643,8 +653,10 @@ Singleton {
     //   - si no, el mínimo de la Configuración (Ajustes.notifSeconds, 4 s de
     //     entrada) y, por cada palabra más allá de las que entran en ese
     //     mínimo (Motion.notifFreeWords), Motion.notifPerWordMs más, hasta
-    //     Motion.notifMaxMs (o el mínimo, si es mayor).
-    function holdMs(timeout: int, urgency: int, summary: string, body: string): int {
+    //     Motion.notifMaxMs (o el mínimo, si es mayor); con botones de
+    //     acción, Motion.notifActionsMs más; el tiempo que pide una app, a lo
+    //     sumo Motion.notifAppMaxMs.
+    function holdMs(timeout: int, urgency: int, summary: string, body: string, hasActions: bool): int {
         if (urgency === 2)
             return 0;
         const base = Services.Ajustes.notifSeconds * 1000;
@@ -654,7 +666,7 @@ Singleton {
             return Math.min(Math.max(timeout, base), Math.max(base, Motion.notifMaxMs));
         const words = _stripMarkup(`${summary} ${body}`).split(/\s+/).filter(w => w !== "").length;
         const extra = Math.max(0, words - Motion.notifFreeWords) * Motion.notifPerWordMs;
-        return Math.min(base + extra, Math.max(base, Motion.notifMaxMs));
+        return Math.min(base + extra, Math.max(base, Motion.notifMaxMs)) + (hasActions ? Motion.notifActionsMs : 0);
     }
 
     // El sonido (Configuración → Comportamiento → "Sonido al llegar", apagado

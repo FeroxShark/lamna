@@ -150,11 +150,23 @@ Item {
     // Tiempo a la vista: el que pidió la app o el adaptativo (más largo con
     // más texto, mínimo de Ajustes.notifSeconds; las críticas, hasta que se
     // descarten). Notifs.holdMs.
-    readonly property int holdMs: Notifs.holdMs(timeout, urgency, summary, body)
+    readonly property int holdMs: Notifs.holdMs(timeout, urgency, summary, body, buttons.length > 0)
+    // El mouse encima (de ella o de su pila) pausa, pero a lo sumo
+    // Motion.notifHoverCapMs: si el HoverHandler nunca avisa que salió, no
+    // queda trabada.
+    readonly property bool held: hover.hovered || groupHeld
+    property bool capped: false
+    onHeldChanged: if (!held)
+        capped = false
+    Timer {
+        interval: Motion.notifHoverCapMs
+        running: card.held && !card.capped
+        onTriggered: card.capped = true
+    }
     Timer {
         id: hold
         interval: Math.max(1, card.holdMs)
-        running: card.arrived && !card.leaving && card.holdMs > 0 && !hover.hovered && !card.groupHeld && !card.replying
+        running: card.arrived && !card.leaving && card.holdMs > 0 && (!card.held || card.capped) && !card.replying
         onTriggered: Notifs.expire(card.key)
     }
     // Reemplazada por la app: vuelve a contar.

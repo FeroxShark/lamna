@@ -403,9 +403,10 @@ MaquetaWindow {
     // arriba del monitor), o -1 si la vista no puede colgar de ella.
     readonly property real ovBottom: ovAllowed ? edgeGap + barH : -1
     onOvBottomChanged: Overview.setBottom(screen.name, ovBottom)
-    // Dónde termina en reposo (sin crecer por revelar o por el aviso de
-    // volumen): de ahí se despegan las notificaciones (Barra.restBottomOf).
-    readonly property real restBottom: shown ? Math.round(edgeGap + barH) : -1
+    // Dónde termina el vidrio ahora, también replegado a rayita o a compacta
+    // (Ferox 2026-11-19: con la pastilla colapsada la tarjeta salía más
+    // abajo): de ahí se despegan las notificaciones (Barra.restBottomOf).
+    readonly property real restBottom: shown ? Math.round(bar.y + bar.baseH) : -1
     onRestBottomChanged: Barra.setRestBottom(screen.name, restBottom)
     Component.onCompleted: {
         Overview.setBottom(screen.name, ovBottom);

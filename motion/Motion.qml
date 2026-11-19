@@ -210,6 +210,14 @@ Singleton {
     readonly property int notifFreeWords: 12
     readonly property int notifPerWordMs: 300
     readonly property int notifMaxMs: 12000
+    // Con botones de acción se quedan un poco más; si la app pide su tiempo,
+    // nunca más de `notifAppMaxMs` (Ferox 2026-11-19: duraban muchísimo). El
+    // mouse encima pausa a lo sumo `notifHoverCapMs`: si el HoverHandler no
+    // avisa que el mouse salió (la tarjeta se corrió de abajo), vuelve a
+    // contar igual.
+    readonly property int notifActionsMs: 2000
+    readonly property int notifAppMaxMs: 12000
+    readonly property int notifHoverCapMs: 12000
     // La gotita de una notificación (notifs/NotifCard): el resorte de
     // presencia (0..1) tiene dos tramos. Hasta `notifDropStage` la gotita se
     // despega de la pastilla (cae su hueco y se muestra); de ahí a 1 se
