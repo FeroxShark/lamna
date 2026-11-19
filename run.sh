@@ -276,6 +276,11 @@ export SHELL_DISCOS_SERVIDOR="${SHELL_DISCOS_SERVIDOR:-servidor}"
 # hasta que Ferox decida entre el tirón y el riesgo del defecto de Qt.
 # export QV4_GC_TIMELIMIT="${QV4_GC_TIMELIMIT:-0}"
 
+# El archivo de atajos que lee la hoja de atajos (atajos/, `ipc call atajos
+# toggle`) con overview/atajos.py y vigila para releer. Vacío =
+# ~/.config/hypr/hyprland.lua. Una instancia de prueba lo apunta a una copia.
+export SHELL_ATAJOS_ARCHIVO="${SHELL_ATAJOS_ARCHIVO:-}"
+
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.
 #   CLIPHIST_DB_PATH=/tmp/cliphist-prueba/db   la base de cliphist que usa el

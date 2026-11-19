@@ -21,6 +21,7 @@ import qs.mute
 import qs.reposo
 import qs.cursorfx
 import qs.overview
+import qs.atajos
 import qs.configuracion
 import qs.services as Services
 
@@ -120,6 +121,18 @@ ShellRoot {
         }
     }
     PortapapelesIpc {}
+
+    // Hoja de atajos (ipc call atajos toggle): lista buscable de los atajos
+    // de hyprland.lua, una capa por monitor, mapeada desde el arranque.
+    Variants {
+        model: Quickshell.screens
+
+        AtajosWindow {
+            required property ShellScreen modelData
+            screen: modelData
+        }
+    }
+    AtajosIpc {}
 
     // Selector de color (ipc call colorpicker pick): hyprpicker en un proceso
     // aparte, copia el hex y avisa con una muestra.
