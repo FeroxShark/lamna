@@ -39,6 +39,9 @@ PanelWindow {
     // Compacta (Ferox 2026-11-19: tapaban cosas).
     readonly property int cardW: Theme.space.xxl * 10
     readonly property int gap: Theme.space.sm
+    // Lugar a cada lado para que la tarjeta deslice hacia la derecha sin que
+    // la ventana la corte (la ventana queda centrada, la pila también).
+    readonly property int slideRoom: Math.round(cardW * 0.45)
     // Dónde termina la pastilla en reposo (desde el borde de arriba del
     // monitor), o -1 si no hay (la pasa shell.qml; Barra.restBottomOf), y el
     // gaps_out de Hyprland de arriba por si no hay pastilla.
@@ -145,21 +148,21 @@ PanelWindow {
     // Arriba y al centro, bajo la pastilla: sin anclas a los lados el
     // compositor la centra.
     anchors.top: true
-    implicitWidth: Theme.shadowMargin * 2 + cardW
+    implicitWidth: (Theme.shadowMargin + slideRoom) * 2 + cardW
     implicitHeight: Math.round(screen.height / 2)
 
     // Lo que recibe input: la pila entera.
     Item {
         id: stackBox
 
-        x: Theme.shadowMargin
+        x: Theme.shadowMargin + win.slideRoom
         y: win.stackTop
         width: win.cardW
         height: Math.min(win.stackBottom, win.height - y)
     }
 
     Item {
-        x: Theme.shadowMargin
+        x: Theme.shadowMargin + win.slideRoom
         y: win.stackTop
         width: win.cardW
         height: win.height - y

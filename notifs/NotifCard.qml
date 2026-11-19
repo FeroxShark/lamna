@@ -21,6 +21,9 @@ import qs.ui
 // El alto que ocupa en la pila lo mide la ventana; la y viaja con `smooth`,
 // así las de abajo se corren en vez de saltar.
 //
+// Deslizar de izquierda a derecha (ui/Deslizar) la descarta: la tarjeta
+// sigue al dedo, se apaga a medida que se va y, pasado el umbral, sale.
+//
 // Click en la tarjeta: corre la acción "default" si la app la ofrece, y la
 // descarta. Con el mouse encima no expira (al irse, vuelve a contar), ni ella
 // ni las de su pila. Las críticas duran el doble y llevan el borde del lado
@@ -193,7 +196,8 @@ Item {
 
         width: card.width
         height: card.height
-        opacity: Math.max(0, Math.min(1, presenceFade.value))
+        x: swipe.offset
+        opacity: Math.max(0, Math.min(1, presenceFade.value)) * (1 - swipe.progress)
         visible: opacity > 0
 
         // Las placas de una pila solo muestran su borde de abajo (`peek`): un
@@ -520,6 +524,17 @@ Item {
                 }
             }
         }
+    }
+
+    // Deslizar hacia la derecha la descarta (Ferox 2026-11-19); un click
+    // normal sigue andando.
+    Deslizar {
+        id: swipe
+
+        anchors.fill: parent
+        preview: Notifs.swipePreview
+        active: !card.leaving && card.depth < 0.5 && !card.replying
+        onSwiped: Notifs.dismiss(card.key)
     }
 
     // Respuesta abierta: los botones dan paso al campo, que toma el teclado.

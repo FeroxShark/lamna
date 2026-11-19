@@ -122,6 +122,8 @@ Item {
         }
     }
     onInViewChanged: {
+        if (inView)
+            swipe.reset();
         if (inView && presenceFade.value <= 0) {
             ySpring.jump(targetY);
             depthSpring.jump(depthSpring.to);
@@ -140,12 +142,21 @@ Item {
             Notifs._purge(key);
     }
 
+    // Deslizar hacia la derecha la descarta (como la cruz).
+    Deslizar {
+        id: swipe
+
+        anchors.fill: parent
+        active: entry.inView && entry.depth < 0.5
+        onSwiped: entry.discard()
+    }
     Item {
         id: visual
 
         width: entry.width
         height: entry.height
-        opacity: Math.max(0, Math.min(1, presenceFade.value))
+        x: swipe.offset
+        opacity: Math.max(0, Math.min(1, presenceFade.value)) * (1 - swipe.progress)
         visible: opacity > 0
         scale: Motion.scaleAt(presence.value)
         transform: Translate {

@@ -89,6 +89,8 @@ Singleton {
     // /usr/share/sounds/freedesktop, no uno sintetizado).
     readonly property bool soundOn: Services.Ajustes.notifSound
     property int sounds: 0
+    // Solo para probar el deslizar sin mouse (NotifsIpc `deslizarPrueba`): px.
+    property real swipePreview: -1
 
     // { key, appName, summary, body, image, icon, system, urgency, actions
     //   (JSON), hasDefault, canReply, replyHint, timeout (ms, -1 = holdMs),

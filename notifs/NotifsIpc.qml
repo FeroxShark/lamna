@@ -23,6 +23,7 @@ import qs.launcher
 //     ./run.sh ipc call notifs cancelarRespuesta       lo mismo que Esc en el campo
 //     ./run.sh ipc call notifs expirar KEY      le acaba el tiempo a esa tarjeta (las keys, en status: aVista)
 //     ./run.sh ipc call notifs descartarUna KEY la descarta, como el click en una tarjeta suelta
+//     ./run.sh ipc call notifs deslizarPrueba PX   fija cuánto corrió el deslizar de las tarjetas (-1 = el real), para probar sin mouse
 //     ./run.sh ipc call notifs status
 Scope {
     IpcHandler {
@@ -105,6 +106,10 @@ Scope {
                     break;
                 }
             }
+            return Notifs.describe();
+        }
+        function deslizarPrueba(px: int): string {
+            Notifs.swipePreview = px;
             return Notifs.describe();
         }
         function status(): string {
