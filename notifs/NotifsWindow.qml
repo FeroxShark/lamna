@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.motion
@@ -151,6 +152,18 @@ PanelWindow {
     implicitWidth: (Theme.shadowMargin + slideRoom) * 2 + cardW
     implicitHeight: Math.round(screen.height / 2)
 
+    // Para las capturas de la documentación (`ipc call notifsventana capturar
+    // RUTA`): lo que dibuja la ventana, con fondo transparente.
+    IpcHandler {
+        target: "notifsventana"
+
+        function capturar(path: string): string {
+            stackGrab.grabToImage(r => r.saveToFile(path));
+            // Dónde queda en el monitor (la ventana va centrada arriba).
+            return `${Math.round((win.screen.width - win.width) / 2 + stackGrab.x)},${Math.round(stackGrab.y)}`;
+        }
+    }
+
     // Lo que recibe input: la pila entera.
     Item {
         id: stackBox
@@ -162,6 +175,8 @@ PanelWindow {
     }
 
     Item {
+        id: stackGrab
+
         x: Theme.shadowMargin + win.slideRoom
         y: win.stackTop
         width: win.cardW

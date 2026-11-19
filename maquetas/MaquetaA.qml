@@ -1921,6 +1921,16 @@ MaquetaWindow {
     hoverZoneOn: volPop.open
     hoverZone: Qt.rect(volPop.x, volPop.y, volPop.width, volPop.height)
 
+    // Abre un popup de la pastilla por IPC (`barra abrir clima|volumen|
+    // calendario|cerrar`), para probar y sacar capturas sin mouse.
+    function abrirPopup(name: string) {
+        climaPop.open = name === "clima";
+        calendar.open = name === "calendario";
+        volOpen = name === "volumen";
+        if (name !== "volumen")
+            volTimer.stop();
+    }
+
     // La batería de la notebook, junto a la fecha (Ferox 2026-11-15): en
     // reposo y revelada, nunca en lo replegado. Centrada en su lugar
     // animado, crece desde ahí como la campanita. Click: el perfil de

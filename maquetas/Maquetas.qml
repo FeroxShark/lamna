@@ -64,6 +64,18 @@ Scope {
     // Workspaces de mentira para la A del monitor principal mientras corre
     // `wsspam`; null = los reales.
     property var wsOverride: null
+    // Con SHELL_PASTILLA_DEMO=1 (solo capturas): workspaces de mentira fijos.
+    readonly property var wsDemo: ({
+            ids: [1, 2, 3, 4],
+            active: 1,
+            focused: "0x1",
+            shown: [
+                { id: 1, windows: [{ class: "firefox", address: "0x1" }, { class: "kitty", address: "0x2" }] },
+                { id: 2, windows: [{ class: "steam", address: "0x3" }] },
+                { id: 3, windows: [] },
+                { id: 4, windows: [{ class: "spotify", address: "0x4" }] }
+            ]
+        })
     property real maxStep: 0
     property real lastProgress: 0
     // Desvío máximo del centro del vidrio respecto del centro del monitor
@@ -450,6 +462,14 @@ Scope {
             return root.describeBarra();
         }
         // A qué se repliega la pastilla cubierta: rayita, compacta o nada.
+        function abrir(name: string): string {
+            if (!loader.item?.a)
+                return "la maqueta A no está cargada";
+            if (["clima", "volumen", "calendario", "cerrar"].indexOf(name) < 0)
+                return "uso: abrir <clima|volumen|calendario|cerrar>";
+            loader.item.a.abrirPopup(name);
+            return root.describeBarra();
+        }
         function forma(name: string): string {
             if (Barra.formas.indexOf(name) < 0)
                 return `uso: forma <${Barra.formas.join("|")}>  (actual: ${Barra.forma})`;
@@ -748,7 +768,7 @@ Scope {
                     shown: root.variant === "a"
                     pinned: main && root.pinned
                     reserve: root.reserve
-                    wsOverride: main ? root.wsOverride : null
+                    wsOverride: main ? (root.wsOverride ?? (Barra.demo ? root.wsDemo : null)) : null
                 }
             }
             MaquetaB {
