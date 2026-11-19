@@ -199,7 +199,7 @@ Singleton {
     // otro tiempo, sin contar el rato con el mouse encima (lo pausa). Lo
     // pisa Ajustes.notifSeconds (Configuración). Espera: no sigue a
     // speedScale.
-    readonly property int notifHoldMs: 4000
+    readonly property int notifHoldMs: 6000
     // Duración adaptativa (Ferox 2026-11-19, Notifs.holdMs): lo de
     // Configuración es el mínimo; por cada palabra más allá de
     // `notifFreeWords` suma `notifPerWordMs`, hasta `notifMaxMs` (lo que se
@@ -207,7 +207,7 @@ Singleton {
     // no siguen a speedScale.
     readonly property int notifFreeWords: 12
     readonly property int notifPerWordMs: 300
-    readonly property int notifMaxMs: 10000
+    readonly property int notifMaxMs: 12000
     // La gotita de una notificación (notifs/NotifCard): el resorte de
     // presencia (0..1) tiene dos tramos. Hasta `notifDropStage` la gotita se
     // despega de la pastilla (cae su hueco y se muestra); de ahí a 1 se

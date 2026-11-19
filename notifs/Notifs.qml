@@ -647,9 +647,11 @@ Singleton {
     function holdMs(timeout: int, urgency: int, summary: string, body: string): int {
         if (urgency === 2)
             return 0;
-        if (timeout > 0)
-            return timeout;
         const base = Services.Ajustes.notifSeconds * 1000;
+        // Lo que pide la app, nunca menos que el mínimo de Configuración ni más
+        // que el tope (Ferox 2026-11-19: apps que piden 2-3 s pasaban sin verse).
+        if (timeout > 0)
+            return Math.min(Math.max(timeout, base), Math.max(base, Motion.notifMaxMs));
         const words = _stripMarkup(`${summary} ${body}`).split(/\s+/).filter(w => w !== "").length;
         const extra = Math.max(0, words - Motion.notifFreeWords) * Motion.notifPerWordMs;
         return Math.min(base + extra, Math.max(base, Motion.notifMaxMs));
