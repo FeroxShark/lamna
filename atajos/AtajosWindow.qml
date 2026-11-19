@@ -343,6 +343,7 @@ PanelWindow {
                             Column {
                                 x: win.textX
                                 width: caps.x - x - Theme.space.lg
+                                spacing: 2
                                 anchors.verticalCenter: parent.verticalCenter
 
                                 Text {
@@ -367,19 +368,22 @@ PanelWindow {
                     }
                 }
             }
+        }
 
-            Text {
-                anchors.centerIn: parent
-                width: parent.width - win.textX * 2
-                horizontalAlignment: Text.AlignHCenter
-                text: `Nada coincide con «${Atajos.query}»`
-                font: Theme.type.body
-                color: Theme.textMuted
-                renderType: Theme.textRenderType
-                elide: Text.ElideRight
-                opacity: emptyFade.value
-                visible: opacity > 0
-            }
+        // Sin coincidencias (afuera del Flickable: ahí `parent` es el
+        // contenido, no la vista).
+        Text {
+            x: win.textX
+            y: win.fieldH + (list.height - height) / 2
+            width: parent.width - win.textX * 2
+            horizontalAlignment: Text.AlignHCenter
+            text: `Nada coincide con «${Atajos.query}»`
+            font: Theme.type.body
+            color: Theme.textMuted
+            renderType: Theme.textRenderType
+            elide: Text.ElideRight
+            opacity: emptyFade.value
+            visible: opacity > 0
         }
     }
 }
