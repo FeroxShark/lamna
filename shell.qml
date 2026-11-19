@@ -59,7 +59,17 @@ ShellRoot {
 
     // Fase 3: las maquetas del elemento siempre visible (SHELL_MAQUETA).
     Maquetas {
+        id: maquetas
+
         screen: root.mainScreen
+    }
+
+    // Propuestas de pastilla dividida (SHELL_PROPUESTA, ipc call propuesta):
+    // apagadas por defecto, no cambian la pastilla real. Al prenderse una,
+    // apagan la maqueta elegida.
+    Propuestas {
+        screen: root.mainScreen
+        onActivada: maquetas.variant = ""
     }
 
     // Fase 4: selector de capturas (ipc call captura iniciar).

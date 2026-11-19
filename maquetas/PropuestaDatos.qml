@@ -52,7 +52,7 @@ QtObject {
     readonly property bool noMolestar: demo ? false : Notifs.quiet
 
     // --- Derecha -----------------------------------------------------------------
-    property bool demoSubtitulos: false
+    property bool demoSubtitulos: true
     property bool demoCafeina: false
     property real demoVolumen: 0.62
     property bool demoMute: false
@@ -91,9 +91,9 @@ QtObject {
     // --- Workspaces --------------------------------------------------------------
     readonly property var workspaces: demo ? [
         { id: 1, windows: [{ class: "firefox", address: "0x1" }, { class: "kitty", address: "0x2" }] },
-        { id: 2, windows: [{ class: "code", address: "0x3" }] },
+        { id: 2, windows: [{ class: "steam", address: "0x3" }] },
         { id: 3, windows: [] },
-        { id: 4, windows: [{ class: "discord", address: "0x4" }] }
+        { id: 4, windows: [{ class: "spotify", address: "0x4" }] }
     ] : null
     readonly property int workspaceActivo: demo ? 1 : -1
 }
