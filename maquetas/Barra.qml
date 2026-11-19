@@ -79,6 +79,18 @@ Singleton {
     readonly property bool compacta: collapseMode === "compacta"
     readonly property bool rayita: collapseMode === "rayita"
 
+    // La forma de la pastilla (Ferox 2026-11-19, variante A de la pastilla
+    // dividida): tres pastillas con aire entre ellas (izquierda: baterías y
+    // workspaces; centro: hora, campana y clima; derecha: volumen, subtítulos,
+    // cafeína, ajustes y apagado) o la pastilla única de siempre. Por defecto
+    // la dividida; SHELL_PASTILLA=unica o `ipc call barra forma unica` vuelven
+    // a la anterior. Datos de mentira fijos para sacar capturas:
+    // SHELL_PASTILLA_DEMO=1 (nunca en el shell real).
+    readonly property list<string> formas: ["dividida", "unica"]
+    property string forma: formas.indexOf(Quickshell.env("SHELL_PASTILLA") ?? "") >= 0 ? Quickshell.env("SHELL_PASTILLA") : "dividida"
+    readonly property bool dividida: forma === "dividida"
+    property bool demo: Quickshell.env("SHELL_PASTILLA_DEMO") === "1"
+
     // Flotante: alguna ventana del workspace activo cruza la pastilla.
     property bool covered: false
     // Flotante: la pastilla está (o va) replegada (compacta o rayita).
@@ -235,6 +247,6 @@ Singleton {
     }
 
     function describe(): string {
-        return `modo=${mode} repliegue=${collapseMode} laterales=${Services.Ajustes.barMode("laterales")}/${Services.Ajustes.barCollapse("laterales")} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} mic=${micShown} avisos=${volumeShows} vistazo=${glancing} vistazos=${glances} asomada=${peeking} super=${peekHeld} asomos=${peeks} ${strip}`;
+        return `forma=${forma} modo=${mode} repliegue=${collapseMode} laterales=${Services.Ajustes.barMode("laterales")}/${Services.Ajustes.barCollapse("laterales")} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} mic=${micShown} avisos=${volumeShows} vistazo=${glancing} vistazos=${glances} asomada=${peeking} super=${peekHeld} asomos=${peeks} ${strip}`;
     }
 }

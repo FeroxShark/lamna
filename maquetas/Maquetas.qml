@@ -450,6 +450,20 @@ Scope {
             return root.describeBarra();
         }
         // A qué se repliega la pastilla cubierta: rayita, compacta o nada.
+        function forma(name: string): string {
+            if (Barra.formas.indexOf(name) < 0)
+                return `uso: forma <${Barra.formas.join("|")}>  (actual: ${Barra.forma})`;
+            Barra.forma = name;
+            return root.describeBarra();
+        }
+        // Guarda lo que dibuja la ventana de la pastilla (el principal) en un
+        // PNG, sin fondo: para las capturas de la documentación.
+        function capturar(path: string): string {
+            if (!loader.item?.a)
+                return "la maqueta A no está cargada";
+            loader.item.a.capturar(path);
+            return `capturando ${path}`;
+        }
         function repliegue(name: string): string {
             if (!Barra.setCollapse(name))
                 return `uso: repliegue <${Barra.collapseModes.join("|")}>  (actual: ${Barra.collapseMode})`;

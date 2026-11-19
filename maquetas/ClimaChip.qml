@@ -25,7 +25,10 @@ Pressable {
     radius: height / 2
     padding: 0
     implicitHeight: Theme.hitTarget
-    implicitWidth: lead + icon.width + Theme.space.xs + degrees.implicitWidth + wide * (Theme.space.xs + textW) + lead
+    // Sin el nombre del tiempo y con él (para medir los destinos sin esperar al resorte).
+    readonly property real narrowW: lead + icon.width + Theme.space.xs + degrees.implicitWidth + lead
+    readonly property real wideW: narrowW + Theme.space.xs + textW
+    implicitWidth: narrowW + wide * (Theme.space.xs + textW)
     readonly property real lead: Theme.space.sm
 
     TextMetrics {

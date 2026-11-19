@@ -83,6 +83,11 @@ PanelWindow {
     // Más rectángulos del popup (hasta tres, sueltos: los submenús del menú
     // de la bandeja), que cuentan igual que `pickZone`.
     property var pickExtra: []
+    // Un popup que se abre solo con el mouse encima (el slider del volumen):
+    // suma su rect a la máscara mientras `hoverZoneOn`, sin pedir teclado ni
+    // grab (no es `picking`).
+    property bool hoverZoneOn: false
+    property rect hoverZone
 
     // Modo cafeína (Services.Cafeina): además de frenar el apagado y el
     // bloqueo del shell, un inhibidor de idle de Wayland (esta ventana está
@@ -188,6 +193,11 @@ PanelWindow {
         const k = Math.max(0, Math.min(1, t));
         return Qt.rgba(lerp(a.r, b.r, k), lerp(a.g, b.g, k), lerp(a.b, b.b, k), lerp(a.a, b.a, k));
     }
+    // Para las capturas (`ipc call barra capturar RUTA`): lo que dibuja la
+    // ventana, con fondo transparente.
+    function capturar(path: string) {
+        stage.grabToImage(r => r.saveToFile(path));
+    }
     // Alineado al píxel solo cuando está quieto (SMOOTHNESS §5).
     function px(v: real): real {
         return animating ? v : Math.round(v);
@@ -216,6 +226,9 @@ PanelWindow {
             },
             Region {
                 item: root.shown && root.picking && root.pickExtra.length > 2 ? pickExtra2 : null
+            },
+            Region {
+                item: root.shown && root.hoverZoneOn ? hoverItem : null
             }
         ]
     }
@@ -302,6 +315,14 @@ PanelWindow {
             y: root.pickZone.y
             width: root.pickZone.width
             height: root.pickZone.height
+        }
+        Item {
+            id: hoverItem
+
+            x: root.hoverZone.x
+            y: root.hoverZone.y
+            width: root.hoverZone.width
+            height: root.hoverZone.height
         }
         PickRect {
             id: pickExtra0

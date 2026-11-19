@@ -37,13 +37,14 @@ Singleton {
 
     // Las piezas de la pastilla que se pueden sacar, en el orden en que se
     // ven (de izquierda a derecha), con su nombre para la Configuración.
-    readonly property var pillNames: ["workspaces", "notebook", "cafeina", "bandeja", "campanita", "bateria", "volumen", "subtitulos", "ajustes", "apagado"]
+    readonly property var pillNames: ["workspaces", "notebook", "cafeina", "bandeja", "campanita", "clima", "bateria", "volumen", "subtitulos", "ajustes", "apagado"]
     readonly property var pillLabels: ({
             workspaces: "Workspaces",
             notebook: "Batería de la notebook",
             cafeina: "Modo cafeína",
             bandeja: "Apps en segundo plano",
             campanita: "Notificaciones",
+            clima: "Clima",
             bateria: "Batería",
             volumen: "Volumen",
             subtitulos: "Subtítulos en vivo",
@@ -56,6 +57,7 @@ Singleton {
             cafeina: "Botón del modo cafeína (la taza, junto a los controles): click prende o apaga con el último tiempo, click derecho cambia el tiempo; prendido muestra lo que falta también en reposo",
             bandeja: "La bandeja del sistema, con su flechita",
             campanita: "La campanita (sin ella, el panel se abre con ipc call notifs)",
+            clima: "El clima de afuera (ícono y grados) junto a la hora; click: el pronóstico por horas. Solo en la pastilla dividida",
             bateria: "La batería del mouse u otro inalámbrico, al pasar el mouse",
             volumen: "El control de volumen, al pasar el mouse",
             subtitulos: "Prende y apaga los subtítulos en vivo (Alt+T), al pasar el mouse; sin el script instalado no aparece",
@@ -150,7 +152,7 @@ Singleton {
     readonly property var barCollapses: ["rayita", "compacta", "nada"]
     // Las baterías de los periféricos, del lado de los workspaces (Ferox
     // 2026-11-15: los dos lados parejos, la pastilla centrada).
-    readonly property var barOrderDefault: ["bateria", "workspaces", "reloj", "notebook", "bandeja", "campanita", "volumen", "cafeina", "subtitulos", "ajustes", "apagado"]
+    readonly property var barOrderDefault: ["bateria", "workspaces", "reloj", "notebook", "bandeja", "campanita", "clima", "volumen", "cafeina", "subtitulos", "ajustes", "apagado"]
     readonly property var barDefaults: ({
             principal: {
                 modo: barModes.indexOf(Quickshell.env("SHELL_BARRA") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA") : "flotante",

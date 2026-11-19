@@ -67,6 +67,15 @@ export SHELL_MAQUETA="${SHELL_MAQUETA:-}"
 # probarla sin mover las ventanas del escritorio.
 export SHELL_MAQUETA_RESERVE="${SHELL_MAQUETA_RESERVE:-1}"
 
+# Forma de la pastilla (maquetas/Barra.qml): dividida (tres pastillas con
+# aire, la variante A elegida por Ferox el 2026-11-19; por defecto) o unica
+# (la pastilla de antes). En vivo: `./run.sh ipc call barra forma dividida|unica`.
+export SHELL_PASTILLA="${SHELL_PASTILLA:-dividida}"
+
+# 1 = la pastilla dividida con datos de mentira fijos (lluvia 21°, baterías,
+# 3 notificaciones): SOLO para sacar capturas, nunca en el shell real.
+export SHELL_PASTILLA_DEMO="${SHELL_PASTILLA_DEMO:-0}"
+
 # Cómo convive la pastilla del monitor principal con las ventanas
 # (maquetas/Barra.qml): flotante (sin reserva, se repliega si una ventana la
 # cruza) o muesca (pegada arriba, reserva su alto + 1 px). Se cambia en vivo
