@@ -199,11 +199,15 @@ Singleton {
     // otro tiempo, sin contar el rato con el mouse encima (lo pausa). Lo
     // pisa Ajustes.notifSeconds (Configuración). Espera: no sigue a
     // speedScale.
-    readonly property int notifHoldMs: 5000
-    // Las críticas se quedan esto por el tiempo de las demás (Ferox
-    // 2026-10-09: una de uwsm quedó "casi indefinida"), salvo que la app
-    // pida otro.
-    readonly property int notifCriticalFactor: 2
+    readonly property int notifHoldMs: 4000
+    // Duración adaptativa (Ferox 2026-11-19, Notifs.holdMs): lo de
+    // Configuración es el mínimo; por cada palabra más allá de
+    // `notifFreeWords` suma `notifPerWordMs`, hasta `notifMaxMs` (lo que se
+    // lee a ~200 palabras por minuto). Las críticas no se van solas. Esperas:
+    // no siguen a speedScale.
+    readonly property int notifFreeWords: 12
+    readonly property int notifPerWordMs: 300
+    readonly property int notifMaxMs: 10000
     // La pila de notificaciones (notifs/NotifCard, maquetas/NotifEntry): las
     // de una misma app se apilan, la más nueva adelante y detrás asoman hasta
     // `stackPeek` como cartas. Cada lugar hacia atrás pierde `stackStep` de

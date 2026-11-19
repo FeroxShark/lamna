@@ -1582,7 +1582,8 @@ MaquetaWindow {
     // de la bandeja, contra el borde derecho de la pastilla (Ferox
     // 2026-10-08; revelada, los controles van después). Fantasma: sin nada
     // que decir no está (no ocupa lugar). Sale con no leídas (Notifs.unread,
-    // la campana del acento), con no molestar (tachada) o con el panel
+    // la campana del acento), con no molestar (tachada; manual o automático,
+    // Notifs.quiet: modo gamer, pantalla completa o grabando) o con el panel
     // abierto; con la pastilla revelada sale siempre, aunque el historial
     // esté vacío (Ferox 2026-10-08: el panel se abre igual y lo dice). Entra y sale con snappy, su lugar crece al mismo ritmo (como
     // el botón de la bandeja), y el acento y la tacha se cruzan. Se apaga
@@ -1590,7 +1591,7 @@ MaquetaWindow {
     // monitor.
     readonly property int bellSlot: Theme.hitTarget
     readonly property bool bellOn: Services.Ajustes.barPiece(profile, "campanita")
-    readonly property bool bellPinned: bellOn && (Notifs.unread > 0 || Notifs.dnd || notifsOn)
+    readonly property bool bellPinned: bellOn && (Notifs.unread > 0 || Notifs.quiet || notifsOn)
     readonly property bool bellShown: bellPinned || (bellOn && revealed)
     Spring {
         id: bellW
@@ -1622,7 +1623,7 @@ MaquetaWindow {
     Spring {
         id: bellDnd
         token: Motion.snappy
-        to: Notifs.dnd ? 1 : 0
+        to: Notifs.quiet ? 1 : 0
         fade: true
     }
     Pressable {

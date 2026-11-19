@@ -13,7 +13,8 @@ import qs.theme
 //     de desktop-entry o el del nombre de la app);
 //   - del sistema (notify-send sin app, uwsm, systemd, el propio shell;
 //     Notifs._isSystem) o sin ícono que se encuentre: una baldosa de vidrio
-//     con un símbolo de Material Symbols (Theme.symbolFamily); la de una app
+//     con el símbolo de su pieza (Notifs.symbolFor: la cámara de la captura,
+//     la videocámara de la grabación; la campana si no tiene); la de una app
 //     desconocida lleva su inicial. Las críticas, del lado crítico.
 //
 // Todo entra con un fade `snappy` cuando la imagen termina de cargar
@@ -31,8 +32,9 @@ Item {
     property bool critical: false
     property string appName
 
-    // El símbolo del sistema (provisorio, hasta los detalles de identidad).
-    readonly property string systemSymbol: "memory"
+    // El símbolo de una app del sistema (Notifs.symbolFor): el de su pieza,
+    // la campana si no tiene.
+    readonly property string systemSymbol: Notifs.symbolFor(appName)
     readonly property bool hasPicture: picture.status === Image.Ready
     readonly property bool hasIcon: !system && appIcon.status === Image.Ready
     // Qué va en grande: la imagen, el ícono o la baldosa.

@@ -390,8 +390,15 @@ Singleton {
             max: 60,
             steps: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 60],
             unit: "s",
-            label: "Duración de cada notificación",
-            detail: "Si la app no pide otro tiempo; el mouse encima la pausa"
+            label: "Duración mínima de cada notificación",
+            detail: "Las largas duran más; las críticas no se van solas; el mouse encima la pausa"
+        },
+        {
+            name: "notifSound",
+            kind: "bool",
+            def: false,
+            label: "Sonido al llegar una notificación",
+            detail: "Uno del sistema; no suena con No molestar"
         },
         {
             name: "dndAtStart",
@@ -492,6 +499,7 @@ Singleton {
     readonly property bool wheelVolume: setting("wheelVolume")
     readonly property bool hoverReveal: setting("hoverReveal")
     readonly property int notifSeconds: setting("notifSeconds")
+    readonly property bool notifSound: setting("notifSound")
     readonly property bool dndAtStart: setting("dndAtStart")
     readonly property int autolockMinutes: setting("autolockMinutes")
 

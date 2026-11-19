@@ -148,6 +148,14 @@ ShellRoot {
         rightGap: HyprlandGaps.right
     }
     NotifsIpc {}
+    // No molestar automático (Notifs.autoReason): modo gamer, una ventana en
+    // pantalla completa en el monitor de las notificaciones o grabando. Las
+    // notificaciones entran igual al historial; la pastilla lo muestra.
+    Binding {
+        target: Notifs
+        property: "autoReason"
+        value: Services.Gamer.active ? "gamer" : Services.Clients.fullscreenOn(root.notifScreen.name) ? "pantalla completa" : Grabacion.recording ? "grabando" : ""
+    }
 
     // Configuración (ipc call configuracion toggle, Super+I): una capa por
     // monitor, mapeada desde el arranque, se abre en el enfocado.

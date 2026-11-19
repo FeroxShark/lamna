@@ -131,9 +131,10 @@ Item {
             Notifs._drop(key);
     }
 
-    // Tiempo a la vista: el que pidió la app o el de la Configuración
-    // (Ajustes.notifSeconds; las críticas, el doble). Notifs.holdMs.
-    readonly property int holdMs: Notifs.holdMs(timeout, urgency)
+    // Tiempo a la vista: el que pidió la app o el adaptativo (más largo con
+    // más texto, mínimo de Ajustes.notifSeconds; las críticas, hasta que se
+    // descarten). Notifs.holdMs.
+    readonly property int holdMs: Notifs.holdMs(timeout, urgency, summary, body)
     Timer {
         id: hold
         interval: Math.max(1, card.holdMs)

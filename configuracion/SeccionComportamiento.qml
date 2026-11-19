@@ -20,7 +20,7 @@ Flickable {
         },
         {
             title: "Notificaciones",
-            names: ["notifSeconds", "dndAtStart"]
+            names: ["notifSeconds", "notifSound", "dndAtStart"]
         },
         {
             title: "Bloqueo",
@@ -33,6 +33,7 @@ Flickable {
             wheelVolume: "mouse",
             hoverReveal: "ads_click",
             notifSeconds: "timer",
+            notifSound: "notifications_active",
             dndAtStart: "do_not_disturb_on",
             autolockMinutes: "lock_clock"
         })

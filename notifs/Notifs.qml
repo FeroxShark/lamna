@@ -18,6 +18,7 @@ import qs.services as Services
 //     Notifs.invoke(key, id)     corre una acción (un botón)
 //     Notifs.expire(key)         a la tarjeta se le acabó el tiempo
 //     Notifs.setDnd(true)        no molestar: no sale nada salvo las críticas
+//     Notifs.quiet               no molestar manual (`dnd`) o automático (`autoReason`)
 //     Notifs.markRead()          todo el historial leído (apaga la campanita)
 //     Notifs.dismissUnread()     descarta las no leídas ("borrar todo" del panel)
 //     Notifs.clearHistory()      vacía el historial
@@ -70,6 +71,24 @@ Singleton {
     readonly property int historyLimit: 50
 
     property bool dnd: false
+    // No molestar automático (Ferox 2026-11-19): por qué rige ahora ("" =
+    // no rige). Lo escribe shell.qml desde Gamer, Clients y Grabacion: modo
+    // gamer ("gamer"), una ventana en pantalla completa en el monitor de las
+    // notificaciones ("pantalla completa") o grabando ("grabando"). Se
+    // apaga solo al terminar; el manual (`dnd`) no lo toca.
+    property string autoReason: ""
+    // No sale ninguna tarjeta (salvo las críticas): manual o automático. La
+    // pastilla lo muestra (la campanita tachada, MaquetaA).
+    readonly property bool quiet: dnd || autoReason !== ""
+    onQuietChanged: {
+        if (quiet)
+            _hideLoud();
+    }
+    // Con esto en true suena un sonido del sistema al salir una tarjeta
+    // (Ajustes.notifSound, apagado de entrada; el sonido es de
+    // /usr/share/sounds/freedesktop, no uno sintetizado).
+    readonly property bool soundOn: Services.Ajustes.notifSound
+    property int sounds: 0
 
     // { key, appName, summary, body, image, icon, system, urgency, actions
     //   (JSON), hasDefault, canReply, replyHint, timeout (ms, -1 = holdMs),
@@ -186,10 +205,12 @@ Singleton {
 
     function setDnd(on: bool) {
         dnd = on;
-        if (!on)
-            return;
-        // Lo que estaba a la vista se va como si hubiera expirado (queda sin
-        // leer en el historial), menos las críticas.
+        if (on)
+            _hideLoud();
+    }
+    // Lo que estaba a la vista se va como si hubiera expirado (queda sin
+    // leer en el historial), menos las críticas.
+    function _hideLoud() {
         for (let i = 0; i < popups.count; i++) {
             const p = popups.get(i);
             if (!p.leaving && p.urgency !== 2)
@@ -403,8 +424,8 @@ Singleton {
         history.insert(0, Object.assign({ key: key, nid: n.id, time: Date.now(), read: false, live: true, gone: false }, _plain(data)));
         _trim();
         _recount();
-        // Con no molestar solo pasan las críticas.
-        if (dnd && data.urgency !== 2) {
+        // Con no molestar (manual o automático) solo pasan las críticas.
+        if (quiet && data.urgency !== 2) {
             suppressed += 1;
             return;
         }
@@ -421,7 +442,7 @@ Singleton {
         history.insert(0, Object.assign({ key: key, nid: 0, time: Date.now(), read: false, live: false, gone: false }, _plain(data)));
         _trim();
         _recount();
-        if (dnd && !critical) {
+        if (quiet && !critical) {
             suppressed += 1;
             return;
         }
@@ -435,6 +456,7 @@ Singleton {
             toggleStack(group);
         popups.insert(0, Object.assign({ key: key, serial: 0, leaving: false }, data));
         shown += 1;
+        _chime(data.urgency);
         // Lo que ya no entra se va: la más vieja de una pila llena y, con
         // más pilas que lugares, la pila entera de la más vieja.
         const groups = [];
@@ -490,7 +512,7 @@ Singleton {
             summary: n.summary || "",
             body: n.body || "",
             image: _imageOf(n),
-            icon: _iconOf(n),
+            icon: _iconOfImage(n) || _iconOf(n),
             system: system,
             urgency: critical ? 2 : n.urgency === NotificationUrgency.Low ? 0 : 1,
             // "default" es el click en la tarjeta, no un botón.
@@ -520,12 +542,21 @@ Singleton {
         return out;
     }
 
-    // La imagen de la notificación. Un `-i nombre` de notify-send llega
-    // como image-path y Quickshell lo pasa a image://icon/nombre aunque el
-    // tema no lo tenga: se resuelve como un ícono, "" si no está.
+    // La imagen de la notificación: la foto del que escribe, la miniatura de
+    // una captura (image-data o image-path con una ruta). Un `-i nombre` de
+    // notify-send llega como image-path y Quickshell lo pasa a
+    // image://icon/nombre aunque el tema no lo tenga: eso no es una imagen
+    // sino un ícono (`_iconOfImage`), así que acá da "".
     function _imageOf(n: Notification): string {
         const image = n.image || "";
-        return image.startsWith("image://icon/") ? _resolve(image.slice(13)) : image;
+        return image.startsWith("image://icon/") ? "" : image;
+    }
+    // El ícono que pidió la notificación con `-i nombre` (o con una ruta que
+    // el tema resuelve): el más específico, antes que el de la app. "" si no
+    // vino uno o el tema no lo tiene.
+    function _iconOfImage(n: Notification): string {
+        const image = n.image || "";
+        return image.startsWith("image://icon/") ? _resolve(image.slice(13)) : "";
     }
     // El ícono de la app: app_icon (nombre del tema, ruta o URL), el de su
     // .desktop (el hint desktop-entry, o el que DesktopEntries le adivina al
@@ -586,19 +617,54 @@ Singleton {
     function _isSystem(appName: string, desktopEntry: string): bool {
         return desktopEntry === "" && systemApps.indexOf(appName.trim().toLowerCase()) >= 0;
     }
+    // El símbolo (Material Symbols) de la baldosa de una app del sistema:
+    // cada pieza del shell con el suyo; el genérico, la campana, es el último
+    // recurso (era un chip: "memory", que no decía nada).
+    readonly property var systemSymbols: ({
+            "captura": "photo_camera",
+            "grabacion": "videocam",
+            "colorpicker": "colorize",
+            "uwsm": "terminal",
+            "systemd": "settings"
+        })
+    function symbolFor(appName: string): string {
+        return systemSymbols[appName.trim().toLowerCase()] ?? "notifications";
+    }
     // Lo que se lee como app: "Sistema" si no dijo quién es (notify-send
     // pelado da "notify-send").
     function _appLabel(appName: string, system: bool): string {
         const name = appName.trim();
         return system && (name === "" || name === "notify-send") ? "Sistema" : name;
     }
-    // Cuánto queda a la vista una tarjeta: lo que pidió la app o los
-    // segundos de la Configuración (Ajustes.notifSeconds); las críticas, el
-    // doble (Motion.notifCriticalFactor).
-    function holdMs(timeout: int, urgency: int): int {
+    // Cuánto queda a la vista una tarjeta (Ferox 2026-11-19: "a veces mucho,
+    // a veces poco"). 0 = hasta que se descarte:
+    //   - una crítica no se va sola;
+    //   - si la app pide un tiempo (`expire_timeout`), ese;
+    //   - si no, el mínimo de la Configuración (Ajustes.notifSeconds, 4 s de
+    //     entrada) y, por cada palabra más allá de las que entran en ese
+    //     mínimo (Motion.notifFreeWords), Motion.notifPerWordMs más, hasta
+    //     Motion.notifMaxMs (o el mínimo, si es mayor).
+    function holdMs(timeout: int, urgency: int, summary: string, body: string): int {
+        if (urgency === 2)
+            return 0;
         if (timeout > 0)
             return timeout;
-        return Services.Ajustes.notifSeconds * 1000 * (urgency === 2 ? Motion.notifCriticalFactor : 1);
+        const base = Services.Ajustes.notifSeconds * 1000;
+        const words = _stripMarkup(`${summary} ${body}`).split(/\s+/).filter(w => w !== "").length;
+        const extra = Math.max(0, words - Motion.notifFreeWords) * Motion.notifPerWordMs;
+        return Math.min(base + extra, Math.max(base, Motion.notifMaxMs));
+    }
+
+    // El sonido (Configuración → Comportamiento → "Sonido al llegar", apagado
+    // de entrada): uno de los del tema de sonidos de freedesktop que ya está
+    // en el sistema, con pw-play. Solo suena una que sale a la vista: con no
+    // molestar, no.
+    readonly property string soundDir: "/usr/share/sounds/freedesktop/stereo/"
+    function _chime(urgency: int) {
+        if (!soundOn)
+            return;
+        sounds += 1;
+        Quickshell.execDetached(["pw-play", soundDir + (urgency === 2 ? "dialog-warning.oga" : "message-new-instant.oga")]);
     }
 
     // Un nombre del tema, una ruta o una URL, a algo que Image pueda cargar.
@@ -633,7 +699,7 @@ Singleton {
             popups.set(i, Object.assign({ key: key, serial: popups.get(i).serial + 1, leaving: false }, data));
             return;
         }
-        if (dnd && data.urgency !== 2)
+        if (quiet && data.urgency !== 2)
             return;
         // La que sale todavía está en el modelo: se va, y entra una nueva arriba.
         if (i >= 0)
@@ -747,7 +813,7 @@ Singleton {
             const p = popups.get(i);
             live.push(`${p.key}${p.leaving ? "(saliendo)" : ""}:${p.timeout}ms`);
         }
-        return `dnd=${dnd} aVista=${live.join(",") || "-"} historial=${kept} sinLeer=${unread} panel=${panelOpen ? panelScreen : "off"} pilas=${Object.keys(expandedApps).join(",") || "-"} pilasPanel=${Object.keys(panelStacks).join(",") || "-"} respondiendo=${replyKey || "-"} ultimaRespuesta=${lastReply || "-"} recibidas=${received} mostradas=${shown} silenciadas=${suppressed}`;
+        return `dnd=${dnd} auto=${autoReason || "-"} sonidos=${sounds} aVista=${live.join(",") || "-"} historial=${kept} sinLeer=${unread} panel=${panelOpen ? panelScreen : "off"} pilas=${Object.keys(expandedApps).join(",") || "-"} pilasPanel=${Object.keys(panelStacks).join(",") || "-"} respondiendo=${replyKey || "-"} ultimaRespuesta=${lastReply || "-"} recibidas=${received} mostradas=${shown} silenciadas=${suppressed}`;
     }
 
     // SHELL_NOTIFS=0 (run.sh): sin servidor. Para una instancia de prueba
