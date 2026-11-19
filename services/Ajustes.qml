@@ -53,7 +53,7 @@ Singleton {
     readonly property var pillDetails: ({
             workspaces: "Los escritorios y sus ventanas",
             notebook: "La de esta máquina, junto a la fecha (sin batería no aparece); click: el perfil de energía",
-            cafeina: "La taza con el tiempo que falta, solo con el modo cafeína prendido; click: lo apaga",
+            cafeina: "Botón del modo cafeína (la taza, junto a los controles): click prende o apaga con el último tiempo, click derecho cambia el tiempo; prendido muestra lo que falta también en reposo",
             bandeja: "La bandeja del sistema, con su flechita",
             campanita: "La campanita (sin ella, el panel se abre con ipc call notifs)",
             bateria: "La batería del mouse u otro inalámbrico, al pasar el mouse",
@@ -150,7 +150,7 @@ Singleton {
     readonly property var barCollapses: ["rayita", "compacta", "nada"]
     // Las baterías de los periféricos, del lado de los workspaces (Ferox
     // 2026-11-15: los dos lados parejos, la pastilla centrada).
-    readonly property var barOrderDefault: ["bateria", "workspaces", "reloj", "notebook", "cafeina", "bandeja", "campanita", "volumen", "subtitulos", "ajustes", "apagado"]
+    readonly property var barOrderDefault: ["bateria", "workspaces", "reloj", "notebook", "bandeja", "campanita", "volumen", "cafeina", "subtitulos", "ajustes", "apagado"]
     readonly property var barDefaults: ({
             principal: {
                 modo: barModes.indexOf(Quickshell.env("SHELL_BARRA") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA") : "flotante",

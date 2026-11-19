@@ -66,6 +66,27 @@ Singleton {
     }
 
     // "47 min", "1 h 20", "∞"; menos de un minuto, en segundos.
+    // El siguiente tiempo de `steps` después de `duracion` (30 min, 1 h, 2 h,
+    // hasta apagarlo, y vuelta): lo prende así (click derecho del botón de la
+    // pastilla). Uno libre, de Configuración o `ipc call cafeina on N`, cae
+    // en el primero.
+    function siguiente() {
+        const i = steps.indexOf(duracion);
+        activar(steps[(i + 1) % steps.length]);
+    }
+    // "30 min", "1 h", "2 h" o "hasta apagarlo".
+    function duracionTexto(): string {
+        if (duracion <= 0)
+            return "hasta apagarlo";
+        return duracion % 60 === 0 ? `${duracion / 60} h` : `${duracion} min`;
+    }
+    // Lo que dice el cartel del botón de la pastilla.
+    function cartel(): string {
+        if (!activa)
+            return `Modo cafeína: click lo prende ${duracion <= 0 ? "hasta apagarlo" : "por " + duracionTexto()} · click derecho cambia el tiempo`;
+        return `Cafeína ${restante < 0 ? "hasta apagarla" : "· quedan " + etiqueta()} · click la apaga · click derecho cambia el tiempo`;
+    }
+
     function etiqueta(): string {
         if (!activa)
             return "";

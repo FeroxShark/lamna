@@ -740,9 +740,12 @@ MaquetaWindow {
         to: root.notebookOn ? 1 : 0
         fade: true
     }
-    // El modo cafeína (CafeinaChip): solo mientras está prendido, en reposo y
-    // revelada; sale con el mismo resorte que el chip de la batería.
-    readonly property bool cafeinaOn: Services.Ajustes.barPiece(profile, "cafeina") && Services.Cafeina.activa
+    // El modo cafeína (CafeinaChip, Ferox 2026-11-19): un botón con la taza
+    // junto a los controles de la derecha. Prendido, también en reposo (con lo
+    // que falta); apagado, solo con la pastilla revelada. Sale con el mismo
+    // resorte que el chip de la batería.
+    readonly property bool cafeinaPiece: Services.Ajustes.barPiece(profile, "cafeina")
+    readonly property bool cafeinaOn: cafeinaPiece && (Services.Cafeina.activa || revealed)
     Spring {
         id: cafW
         objectName: "cafeina"
@@ -867,7 +870,8 @@ MaquetaWindow {
     readonly property real bellRestW: bellPinned ? bellSlot + bellCountW : 0
     readonly property real bellOpenW: bellOn ? bellSlot + bellCountW : 0
     readonly property real notebookW: notebookOn ? notebook.implicitWidth : 0
-    readonly property real cafeinaW: cafeinaOn ? cafeina.implicitWidth : 0
+    readonly property real cafeinaW: cafeinaPiece && Services.Cafeina.activa ? cafeina.implicitWidth : 0
+    readonly property real cafeinaOpenW: cafeinaPiece ? cafeina.implicitWidth : 0
 
     function isControl(n: string): bool {
         return n === "bateria" || n === "volumen" || n === "subtitulos" || n === "ajustes" || n === "apagado";
@@ -920,7 +924,7 @@ MaquetaWindow {
         return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : n === "notebook" ? notebookW : n === "cafeina" ? cafeinaW : n === "subtitulos" ? (subsOn && Services.Subtitulos.on ? Theme.hitTarget : 0) : 0;
     }
     function openWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "notebook" ? notebookW : n === "cafeina" ? cafeinaW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "subtitulos" ? (subsOn ? Theme.hitTarget : 0) : n === "ajustes" ? (settingsOn ? Theme.hitTarget : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : n === "bateria" ? (batteryOn ? battery.implicitWidth : 0) : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "notebook" ? notebookW : n === "cafeina" ? cafeinaOpenW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "subtitulos" ? (subsOn ? Theme.hitTarget : 0) : n === "ajustes" ? (settingsOn ? Theme.hitTarget : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : n === "bateria" ? (batteryOn ? battery.implicitWidth : 0) : 0;
     }
     // Anchos animados (lo que se ve).
     function animWidth(n: string): real {
@@ -1568,8 +1572,8 @@ MaquetaWindow {
         visible: opacity > 0
         enabled: root.notebookOn && !root.holding && !root.collapsed
     }
-    // El modo cafeína (Ferox 2026-11-19): la taza y lo que falta, junto a la
-    // batería de la notebook, solo mientras está prendido. Click: lo apaga.
+    // El modo cafeína (Ferox 2026-11-19): el botón de la taza (CafeinaChip).
+    // Click: alterna con el último tiempo; click derecho: el siguiente tiempo.
     CafeinaChip {
         id: cafeina
 
@@ -1586,6 +1590,27 @@ MaquetaWindow {
         opacity: on * root.restFade * (1 - root.cFade) * root.osdOut
         visible: opacity > 0
         enabled: root.cafeinaOn && !root.holding && !root.collapsed
+    }
+    // El cartel del botón: el tiempo que queda y qué hace cada click.
+    Popup {
+        id: cafeinaTip
+
+        objectName: "cafeina.cartel"
+        origin: cafeina
+        open: cafeina.hovered && cafeina.enabled && !root.picking
+        edge: Qt.BottomEdge
+        material: Theme.material.regular
+        radius: Theme.radius.md
+        padding: Theme.space.sm
+        solid: root.gamerOn
+        gap: Math.round(bar.y + bar.baseH - cafeina.y - cafeina.height) + Theme.space.sm
+
+        Text {
+            text: Services.Cafeina.cartel()
+            font: Theme.type.label
+            color: Theme.text
+            renderType: Theme.textRenderType
+        }
     }
     // La campanita (pedido de Ferox 2026-10-07): a la derecha de la flechita
     // de la bandeja, contra el borde derecho de la pastilla (Ferox
