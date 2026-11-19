@@ -2,3 +2,4 @@ module qs.atajos
 singleton Atajos 1.0 Atajos.qml
 AtajosIpc 1.0 AtajosIpc.qml
 AtajosWindow 1.0 AtajosWindow.qml
+AtajoCard 1.0 AtajoCard.qml

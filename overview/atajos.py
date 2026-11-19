@@ -13,6 +13,9 @@ teclas multimedia XF86), cada uno con:
             línea recortado
     desc    el comentario de la línea entero (si no tiene, el de la acción)
     cat     shell | ventanas | voz | utilidades
+    corto   el nombre para la tarjeta de la hoja, si el label es largo
+    icon    símbolo (Material Symbols) que representa la acción
+    app     nombre de ícono de la app (tema freedesktop), si es una app
 
 Los que salen de un `for` (workspaces, flechas, Super+Alt+N) van resumidos en
 una línea cada uno. Lo que no se puede nombrar no aparece. Corre en otro
@@ -98,6 +101,63 @@ OVERRIDES = {
     "Alt + Z": ("Grabar con gpu-screen-recorder", "Su overlay; si no corre, lo arranca abierto"),
 }
 
+# Nombre corto para la tarjeta cuando el label es largo (el label entero
+# sigue siendo lo que se busca y lo que dice el tooltip).
+CORTOS = {
+    "Captura de una región a un archivo": "Región a archivo",
+    "Foco al monitor de la izquierda": "Foco al monitor ←",
+    "Foco al monitor de la derecha": "Foco al monitor →",
+    "Mandar la ventana al monitor de la izquierda": "Ventana al monitor ←",
+    "Mandar la ventana al monitor de la derecha": "Ventana al monitor →",
+    "Mover la ventana al workspace del monitor": "Ventana al ws. del monitor",
+    "Mover la ventana al workspace": "Ventana al workspace",
+    "Fijar en todos los workspaces": "Fijar en todos",
+    "Leer el texto de la pantalla": "Leer texto",
+    "Grabar con gpu-screen-recorder": "Grabar con overlay",
+    "Volumen y dispositivos": "Volumen",
+    "Ir al workspace del monitor": "Workspace del monitor",
+    "Bloquear la pantalla": "Bloquear pantalla",
+    "Reconocer la canción": "Reconocer canción",
+}
+
+# Símbolo (Material Symbols Rounded) por nombre de atajo.
+ICONOS = {
+    "Terminal": "terminal", "Navegador": "public", "Archivos": "folder",
+    "Volumen y dispositivos": "volume_up", "Captura de pantalla": "screenshot_region",
+    "Atajos de teclado": "keyboard", "Portapapeles": "content_paste",
+    "Bloquear la pantalla": "lock", "Salir del modo Viaje": "flight_land",
+    "Hablarle a Shark": "mic", "Paleta de Shark": "bolt",
+    "Modelos en la GPU": "memory", "Fondos de pantalla": "wallpaper",
+    "Selector de color": "colorize", "Grabar la pantalla": "videocam",
+    "Grabar una región": "crop_free", "Reiniciar el shell": "restart_alt",
+    "Dictado": "keyboard_voice", "Leer en voz alta": "record_voice_over",
+    "Subtítulos en vivo": "closed_caption", "Reconocer la canción": "music_note",
+    "Descargar un enlace": "download", "Grabar con gpu-screen-recorder": "screen_record",
+    "Cerrar la ventana": "close", "Forzar el cierre": "cancel", "Finalizar tarea": "block",
+    "Pantalla completa": "fullscreen", "Maximizar": "crop_square",
+    "Ventana flotante": "picture_in_picture", "Fijar en todos los workspaces": "push_pin",
+    "Centrar la flotante": "center_focus_strong", "Partir al revés": "vertical_split",
+    "Ventana siguiente": "flip_to_front", "Ventana anterior": "flip_to_back",
+    "Modo tamaño": "tune", "Cambiar el tamaño": "aspect_ratio", "Mover la ventana": "drag_pan",
+    "Foco al monitor de la izquierda": "west", "Foco al monitor de la derecha": "east",
+    "Mandar la ventana al monitor de la izquierda": "arrow_left_alt",
+    "Mandar la ventana al monitor de la derecha": "arrow_right_alt",
+    "Workspace siguiente": "navigate_next", "Workspace anterior": "navigate_before",
+    "Terminal flotante": "call_to_action", "Menú de apagado": "power_settings_new",
+    "Notificaciones": "notifications", "Configuración": "settings",
+    "Buscar apps": "search", "Asomar la barra": "visibility",
+    "Captura de una región a un archivo": "photo_camera",
+    "Leer el texto de la pantalla": "document_scanner",
+    "Ir al workspace": "dashboard", "Mover la ventana al workspace": "input",
+    "Ir al workspace del monitor": "dashboard",
+    "Mover la ventana al workspace del monitor": "input",
+    "Mover el foco": "open_with",
+}
+ICONO_APP = {
+    "Terminal": "kitty", "Archivos": "org.kde.dolphin", "Volumen y dispositivos": "pavucontrol",
+    "Navegador": "google-chrome" if ES_PC else "firefox",
+}
+
 # Teclas especiales que salen sin `mod`.
 ESPECIALES = {
     "F19": ("Super (toque corto)", "Buscar apps", "Abre el buscador de apps que sale de la pastilla", "shell"),
@@ -167,7 +227,12 @@ def agregar(keys: str, label: str, desc: str, cat: str) -> None:
     if not label or keys in seen:
         return
     seen.add(keys)
-    out.append({"keys": keys, "label": label, "desc": desc, "cat": cat})
+    out.append({
+        "keys": keys, "label": label, "desc": desc, "cat": cat,
+        "corto": CORTOS.get(label, ""),
+        "icon": ICONOS.get(label, "keyboard"),
+        "app": ICONO_APP.get(label, ""),
+    })
 
 
 # Bloques `if es_pc then` / `if not es_pc then` de primer nivel, hasta su `end`.

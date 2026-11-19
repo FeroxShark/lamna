@@ -11,7 +11,7 @@ import qs.debug
 // monitor, mapeada desde el arranque); el IPC, AtajosIpc.
 //
 //     Atajos.toggle("")      abre en el monitor enfocado o cierra
-//     Atajos.query           lo que se escribió; `rows` es lo que coincide
+//     Atajos.query           lo que se escribió; `hitInfo` dice cuáles coinciden
 //
 // Los atajos no se escriben acá: los lee overview/atajos.py de
 // ~/.config/hypr/hyprland.lua en un proceso aparte, al arrancar y cada vez
@@ -20,7 +20,9 @@ import qs.debug
 //
 // Buscar: todas las palabras tienen que aparecer (teclas, nombre,
 // descripción o categoría), sin distinguir mayúsculas ni tildes; "+" no
-// cuenta ("super shift s" y "super + shift + s" son lo mismo).
+// cuenta ("super shift s" y "super + shift + s" son lo mismo). Cada tarjeta
+// trae qué resaltar: los tramos del nombre que coinciden (`ranges`) y qué
+// fichas de teclas coinciden (`hits`).
 Singleton {
     id: root
 
@@ -30,11 +32,17 @@ Singleton {
     property string screenName: ""
     property string query: ""
 
-    // Cada una: { keys, label, desc, cat, haystack }.
+    // Cada una: { keys, label, name, desc, cat, icon, app, haystack }.
     property var entries: []
-    // Lo que se ve: encabezados de categoría ({ kind: "cat", name, n }) y
-    // filas ({ kind: "row", keys, label, desc }), en orden.
-    property var rows: []
+    // Lo que coincide con la búsqueda: por teclas del atajo ("Super + K"),
+    // { ranges: tramos del nombre a resaltar, descRanges: los de la
+    // descripción, hits: qué fichas de teclas resaltar }. Un atajo que no coincide no está. La vista tiene una
+    // tarjeta por atajo (siempre las mismas) y solo muestra las que están acá.
+    property var hitInfo: ({})
+    // Cuántos coinciden por categoría, y cuántos tiene cada una sin filtrar
+    // (el alto del panel sale de esto: no se mueve al buscar).
+    property var counts: ({})
+    property var totals: ({})
     // Cuántos atajos coinciden con la búsqueda.
     property int matches: 0
     property bool loaded: false
@@ -49,10 +57,10 @@ Singleton {
     readonly property string script: Quickshell.shellPath("overview/atajos.py")
 
     readonly property var categories: [
-        { id: "shell", name: "Shell" },
-        { id: "ventanas", name: "Ventanas" },
-        { id: "voz", name: "Voz y Shark" },
-        { id: "utilidades", name: "Utilidades" }
+        { id: "shell", name: "Shell", icon: "widgets" },
+        { id: "ventanas", name: "Ventanas", icon: "select_window" },
+        { id: "voz", name: "Voz y Shark", icon: "graphic_eq" },
+        { id: "utilidades", name: "Utilidades", icon: "build" }
     ]
 
     // La vista pide mover la lista (px; el IPC y las teclas).
@@ -111,31 +119,83 @@ Singleton {
             catName[c.id] = c.name;
         entries = data.map(e => ({
                     keys: e.keys ?? "",
+                    chips: (e.keys ?? "").split(" + "),
                     label: e.label ?? "",
+                    name: (e.corto ?? "") !== "" ? e.corto : (e.label ?? ""),
                     desc: e.desc ?? "",
                     cat: e.cat ?? "utilidades",
-                    haystack: _norm(`${e.keys} ${e.label} ${e.desc} ${catName[e.cat] ?? ""}`)
+                    icon: e.icon ?? "keyboard",
+                    app: e.app ?? "",
+                    haystack: _norm(`${e.keys} ${e.label} ${e.corto ?? ""} ${e.desc} ${catName[e.cat] ?? ""}`)
                 }));
+        const t = {};
+        for (const e of entries)
+            t[e.cat] = (t[e.cat] ?? 0) + 1;
+        totals = t;
         lastError = "";
         loaded = true;
         reads += 1;
         _search();
     }
 
+    // Una cadena sin tildes ni mayúsculas, del mismo largo que la original
+    // (se normaliza letra por letra), para marcar los tramos que coinciden.
+    function _flat(s: string): string {
+        let out = "";
+        for (const c of s) {
+            const n = _norm(c);
+            out += n.length === 1 ? n : c.toLowerCase();
+        }
+        return out;
+    }
+
+    // Tramos [desde, hasta) de `text` donde aparece alguna palabra.
+    function _ranges(text: string, words: var): var {
+        if (words.length === 0)
+            return [];
+        const flat = _flat(text);
+        const marks = [];
+        for (const w of words) {
+            let from = 0;
+            for (;;) {
+                const at = flat.indexOf(w, from);
+                if (at < 0)
+                    break;
+                marks.push([at, at + w.length]);
+                from = at + w.length;
+            }
+        }
+        marks.sort((a, b) => a[0] - b[0]);
+        const merged = [];
+        for (const m of marks) {
+            const last = merged[merged.length - 1];
+            if (last && m[0] <= last[1])
+                last[1] = Math.max(last[1], m[1]);
+            else
+                merged.push(m);
+        }
+        return merged;
+    }
+
     function _search() {
         const words = _norm(query).split(/[\s+]+/).filter(w => w !== "");
-        const hit = words.length === 0 ? entries : entries.filter(e => words.every(w => e.haystack.indexOf(w) >= 0));
-        const out = [];
-        for (const c of categories) {
-            const inCat = hit.filter(e => e.cat === c.id);
-            if (inCat.length === 0)
+        const info = {};
+        const n = {};
+        let total = 0;
+        for (const e of entries) {
+            if (!words.every(w => e.haystack.indexOf(w) >= 0))
                 continue;
-            out.push({ kind: "cat", name: c.name, n: inCat.length });
-            for (const e of inCat)
-                out.push({ kind: "row", keys: e.keys, label: e.label, desc: e.desc });
+            info[e.keys] = {
+                ranges: _ranges(e.name, words),
+                descRanges: _ranges(e.desc, words),
+                hits: e.chips.map(k => words.some(w => _norm(k).indexOf(w) === 0))
+            };
+            n[e.cat] = (n[e.cat] ?? 0) + 1;
+            total += 1;
         }
-        matches = hit.length;
-        rows = out;
+        counts = n;
+        matches = total;
+        hitInfo = info;
     }
     onQueryChanged: _search()
 
@@ -147,7 +207,16 @@ Singleton {
         return `abierta=${open} monitor=${screenName} atajos=${entries.length} coinciden=${matches} consulta="${query}" cargados=${loaded} lecturas=${reads} aperturas=${opens} clicksAfuera=${outsideClicks} error=${lastError}`;
     }
     function list(): string {
-        return rows.map(r => r.kind === "cat" ? `[${r.name}] ${r.n}` : `  ${r.keys}  —  ${r.label}${r.desc !== "" ? `  (${r.desc})` : ""}`).join("\n");
+        const lines = [];
+        for (const c of categories) {
+            const inCat = entries.filter(e => e.cat === c.id && hitInfo[e.keys] !== undefined);
+            if (inCat.length === 0)
+                continue;
+            lines.push(`[${c.name}] ${inCat.length}`);
+            for (const e of inCat)
+                lines.push(`  ${e.keys}  —  ${e.label}${e.desc !== "" ? `  (${e.desc})` : ""}`);
+        }
+        return lines.join("\n");
     }
 
     // Spam test (SMOOTHNESS §11): abre y cierra `perSecond` veces por

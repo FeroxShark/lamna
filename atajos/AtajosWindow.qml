@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import qs.configuracion
 import qs.maquetas
 import qs.motion
 import qs.theme
@@ -19,29 +20,47 @@ import qs.ui
 // desplazamiento (como el portapapeles). Interrumpido a mitad, sigue desde
 // donde está a la misma velocidad.
 //
-// Arriba el campo de búsqueda (filtra en vivo) y cuántos atajos hay (o
-// cuántos coinciden). Abajo la lista: un encabezado por categoría y una fila
-// por atajo (el nombre, su descripción y las teclas a la derecha, las
-// modificadoras más apagadas que la tecla). Solo se lee: no hay selección ni
-// acción al elegir.
+// Arriba el campo de búsqueda (filtra en vivo, resalta lo que coincide) y
+// cuántos atajos hay (o cuántos coinciden). Abajo, una grilla densa por
+// categoría (encabezado y tarjetas, AtajoCard): cada atajo es una tarjeta
+// compacta con el ícono de la acción, el nombre corto y las teclas como
+// fichas. Entran todos sin scroll en un monitor de 1440p (en uno más chico, la
+// ruedita mueve la grilla). La descripción larga sale como tooltip al pasar el
+// mouse. Solo se lee: no hay selección ni acción al elegir.
+//
+// El alto del panel sale de la lista entera (no de lo que coincide), así no
+// se mueve mientras se escribe: lo que no coincide desaparece y el resto sube.
 //
 // Teclado (OnDemand solo abierta; el foco lo da el HyprlandFocusGrab):
-// escribir filtra, ↑ ↓ y Re Pág / Av Pág mueven la lista, Esc cierra. Click
-// afuera cierra. La ruedita mueve la lista por pasos con `snappy`.
+// escribir filtra, ↑ ↓ y Re Pág / Av Pág mueven la grilla si no entra, Esc
+// cierra. Click afuera cierra.
 PanelWindow {
     id: win
 
     readonly property bool here: Atajos.screenName === screen.name
     readonly property bool on: Atajos.open && here
 
-    readonly property int pad: Theme.space.sm
-    readonly property int fieldH: Theme.hitTarget + Theme.space.lg
-    readonly property int rowH: Theme.hitTarget + Theme.space.lg + Theme.space.xs
-    readonly property int catH: Theme.hitTarget + Theme.space.sm
-    readonly property int textX: pad * 3
-    readonly property int visibleRows: 9
-    // Ancho del panel (provisorio hasta que lo vea Ferox).
-    readonly property int panelW: Theme.space.xxl * 20
+    readonly property int pad: Theme.space.lg
+    readonly property int gap: Theme.space.sm
+    readonly property int cardH: 56
+    readonly property int minCardW: 240
+    readonly property int catH: 38
+    readonly property int searchH: Theme.hitTarget + Theme.space.sm
+    readonly property int headerH: searchH + pad * 2
+    readonly property int panelW: Math.min(1560, screen.width - Theme.space.xxl * 2)
+    readonly property int cols: Math.max(1, Math.floor((panelW - pad * 2 + gap) / (minCardW + gap)))
+    readonly property int cardW: Math.floor((panelW - pad * 2 - gap * (cols - 1)) / cols)
+    // Alto de la grilla con todos los atajos (las categorías vacías no cuentan).
+    readonly property int fullGridH: {
+        let h = 0;
+        for (const c of Atajos.categories) {
+            const n = Atajos.totals[c.id] ?? 0;
+            if (n > 0)
+                h += catH + Math.ceil(n / cols) * (cardH + gap) - gap + pad;
+        }
+        return h;
+    }
+    readonly property int panelH: Math.min(headerH + fullGridH, screen.height - Theme.space.xxl * 2 - Theme.shadowMargin * 2)
 
     // Progreso de la entrada: 0 cerrado, 1 abierto. Fundido lineal.
     property real reveal: 0
@@ -71,6 +90,8 @@ PanelWindow {
             if (win.here) {
                 list.contentY = 0;
                 wheel.spring.jump(0);
+                tipTimer.stop();
+                tipTimer.shown = false;
             }
         }
         function onScrolled(px: real) {
@@ -107,7 +128,7 @@ PanelWindow {
     Spring {
         id: emptyFade
         token: Motion.snappy
-        to: Atajos.rows.length === 0 && Atajos.loaded ? 1 : 0
+        to: Atajos.matches === 0 && Atajos.loaded ? 1 : 0
         fade: true
     }
 
@@ -139,8 +160,8 @@ PanelWindow {
 
         x: Theme.shadowMargin
         y: Theme.shadowMargin
-        width: Math.min(win.panelW, win.screen.width - Theme.space.xxl * 2)
-        height: win.fieldH + win.visibleRows * win.rowH + win.pad
+        width: win.panelW
+        height: win.panelH
         opacity: win.reveal
         visible: opacity > 0
         enabled: win.on
@@ -151,16 +172,30 @@ PanelWindow {
 
         // --- Campo y cuenta --------------------------------------------------
 
-        Item {
-            id: header
+        Rectangle {
+            id: search
 
-            width: parent.width
-            height: win.fieldH
+            x: win.pad
+            y: win.pad
+            width: parent.width - win.pad * 2
+            height: win.searchH
+            radius: Theme.radius.md
+            color: Theme.card
+
+            Simbolo {
+                id: lens
+
+                x: win.pad
+                anchors.verticalCenter: parent.verticalCenter
+                name: "search"
+                size: 20
+                color: Theme.textMuted
+            }
 
             TextInput {
                 id: field
 
-                x: win.textX
+                x: lens.x + lens.width + Theme.space.sm
                 width: count.x - x - win.pad
                 anchors.verticalCenter: parent.verticalCenter
                 font: Theme.type.title
@@ -189,16 +224,16 @@ PanelWindow {
                 Keys.onPressed: event => {
                     switch (event.key) {
                     case Qt.Key_Down:
-                        win.scrollBy(win.rowH);
+                        win.scrollBy(win.cardH + win.gap);
                         break;
                     case Qt.Key_Up:
-                        win.scrollBy(-win.rowH);
+                        win.scrollBy(-(win.cardH + win.gap));
                         break;
                     case Qt.Key_PageDown:
-                        win.scrollBy(list.height - win.rowH);
+                        win.scrollBy(list.height - win.cardH);
                         break;
                     case Qt.Key_PageUp:
-                        win.scrollBy(-(list.height - win.rowH));
+                        win.scrollBy(-(list.height - win.cardH));
                         break;
                     case Qt.Key_Escape:
                         Atajos.hide();
@@ -211,7 +246,7 @@ PanelWindow {
 
                 Text {
                     anchors.fill: parent
-                    text: "Buscar un atajo"
+                    text: "Buscar un atajo, una tecla o una acción"
                     font: field.font
                     color: Theme.textMuted
                     renderType: Theme.textRenderType
@@ -224,7 +259,7 @@ PanelWindow {
             Text {
                 id: count
 
-                x: parent.width - width - win.textX
+                x: parent.width - width - win.pad
                 anchors.verticalCenter: parent.verticalCenter
                 text: Atajos.query.trim() === "" ? `${Atajos.entries.length} atajos` : `${Atajos.matches} de ${Atajos.entries.length}`
                 font: Theme.type.label
@@ -232,24 +267,17 @@ PanelWindow {
                 renderType: Theme.textRenderType
                 visible: Atajos.loaded
             }
-
-            Rectangle {
-                anchors.bottom: parent.bottom
-                x: win.pad
-                width: parent.width - win.pad * 2
-                height: 1
-                color: Theme.divider
-            }
         }
 
-        // --- Lista -------------------------------------------------------------
+        // --- Grilla ------------------------------------------------------------
 
         Flickable {
             id: list
 
-            y: win.fieldH
-            width: parent.width
-            height: win.visibleRows * win.rowH
+            y: win.headerH
+            x: win.pad
+            width: parent.width - win.pad * 2
+            height: parent.height - win.headerH
             contentWidth: width
             contentHeight: column.height + win.pad
             clip: true
@@ -266,102 +294,69 @@ PanelWindow {
                 id: column
 
                 width: list.width
+                spacing: win.pad
 
                 Repeater {
-                    model: Atajos.rows
+                    model: Atajos.categories
 
-                    Item {
-                        id: item
+                    Column {
+                        id: section
 
                         required property var modelData
-                        readonly property bool isCat: modelData.kind === "cat"
+                        readonly property int n: Atajos.counts[modelData.id] ?? 0
 
                         width: column.width
-                        height: isCat ? win.catH : win.rowH
+                        spacing: 0
+                        visible: n > 0
 
-                        // Encabezado de categoría: el nombre y cuántos hay.
-                        Text {
-                            x: win.textX
-                            y: parent.height - height - Theme.space.xs
-                            visible: item.isCat
-                            text: item.isCat ? item.modelData.name : ""
-                            font: Theme.type.label
-                            color: Theme.textMuted
-                            renderType: Theme.textRenderType
-                        }
-                        Text {
-                            x: parent.width - width - win.textX
-                            y: parent.height - height - Theme.space.xs
-                            visible: item.isCat
-                            text: item.isCat ? String(item.modelData.n) : ""
-                            font: Theme.type.caption
-                            color: Theme.textDisabled
-                            renderType: Theme.textRenderType
-                        }
-
-                        // Fila: nombre y descripción a la izquierda, teclas a la derecha.
+                        // Encabezado: símbolo, nombre y cuántos hay.
                         Item {
-                            anchors.fill: parent
-                            visible: !item.isCat
+                            width: parent.width
+                            height: win.catH
 
-                            Row {
-                                id: caps
+                            Simbolo {
+                                id: catIcon
 
-                                anchors.right: parent.right
-                                anchors.rightMargin: win.textX
+                                x: Theme.space.xs
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.space.xs
-
-                                Repeater {
-                                    model: item.isCat ? [] : item.modelData.keys.split(" + ")
-
-                                    Rectangle {
-                                        id: cap
-
-                                        required property string modelData
-                                        required property int index
-
-                                        height: Theme.space.xl
-                                        width: Math.max(height, capText.implicitWidth + Theme.space.sm * 2)
-                                        radius: Theme.radius.xs
-                                        color: Theme.tile
-
-                                        Text {
-                                            id: capText
-
-                                            anchors.centerIn: parent
-                                            text: cap.modelData
-                                            font: Theme.type.label
-                                            // La tecla es la última; las de antes, modificadoras.
-                                            color: cap.index === item.modelData.keys.split(" + ").length - 1 ? Theme.text : Theme.textMuted
-                                            renderType: Theme.textRenderType
-                                        }
-                                    }
-                                }
+                                name: section.modelData.icon
+                                size: 18
+                                color: Theme.textMuted
                             }
+                            Text {
+                                id: catName
 
-                            Column {
-                                x: win.textX
-                                width: caps.x - x - Theme.space.lg
-                                spacing: 2
+                                x: catIcon.x + catIcon.width + Theme.space.sm
                                 anchors.verticalCenter: parent.verticalCenter
+                                text: section.modelData.name
+                                font: Theme.type.bodyStrong
+                                color: Theme.textMuted
+                                renderType: Theme.textRenderType
+                            }
+                            Text {
+                                x: catName.x + catName.width + Theme.space.sm
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: String(section.n)
+                                font: Theme.type.caption
+                                color: Theme.textDisabled
+                                renderType: Theme.textRenderType
+                            }
+                        }
 
-                                Text {
-                                    width: parent.width
-                                    text: item.isCat ? "" : item.modelData.label
-                                    font: Theme.type.body
-                                    color: Theme.text
-                                    renderType: Theme.textRenderType
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    width: parent.width
-                                    visible: text !== ""
-                                    text: item.isCat ? "" : item.modelData.desc
-                                    font: Theme.type.caption
-                                    color: Theme.textMuted
-                                    renderType: Theme.textRenderType
-                                    elide: Text.ElideRight
+                        Grid {
+                            columns: win.cols
+                            spacing: win.gap
+
+                            Repeater {
+                                model: Atajos.entries.filter(e => e.cat === section.modelData.id)
+
+                                AtajoCard {
+                                    required property var modelData
+
+                                    entry: modelData
+                                    width: win.cardW
+                                    height: win.cardH
+                                    onHoveredChanged: win.tipFor(this, hovered)
                                 }
                             }
                         }
@@ -373,9 +368,9 @@ PanelWindow {
         // Sin coincidencias (afuera del Flickable: ahí `parent` es el
         // contenido, no la vista).
         Text {
-            x: win.textX
-            y: win.fieldH + (list.height - height) / 2
-            width: parent.width - win.textX * 2
+            x: win.pad
+            y: win.headerH + (list.height - height) / 2
+            width: parent.width - win.pad * 2
             horizontalAlignment: Text.AlignHCenter
             text: `Nada coincide con «${Atajos.query}»`
             font: Theme.type.body
@@ -385,5 +380,80 @@ PanelWindow {
             opacity: emptyFade.value
             visible: opacity > 0
         }
+
+        // --- Tooltip -----------------------------------------------------------
+        // La descripción larga de la tarjeta bajo el mouse, con una pausa
+        // para no aparecer al pasar de largo. Va en el panel (no en la
+        // grilla) para que el Flickable no la recorte.
+
+        Rectangle {
+            id: tip
+
+            property var card: null
+            readonly property var entry: card ? card.entry : null
+            readonly property bool wanted: card !== null && entry !== null && (entry.desc !== "" || entry.label !== entry.name)
+
+            z: 10
+            width: Math.min(300, tipText.implicitWidth + Theme.space.md * 2)
+            height: tipText.implicitHeight + Theme.space.sm * 2
+            radius: Theme.radius.sm
+            color: Theme.mix(Theme.surface, "#ffffff", 0.1)
+            border.width: 1
+            border.color: Theme.divider
+            opacity: tipTimer.shown && wanted ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 110
+                }
+            }
+
+            Text {
+                id: tipText
+
+                x: Theme.space.md
+                y: Theme.space.sm
+                width: Math.min(300 - Theme.space.md * 2, implicitWidth)
+                wrapMode: Text.WordWrap
+                text: tip.card ? tip.card.tipHtml() : ""
+                textFormat: Text.StyledText
+                font: Theme.type.body
+                color: Theme.text
+                renderType: Theme.textRenderType
+            }
+        }
+    }
+
+    Timer {
+        id: tipTimer
+
+        property bool shown: false
+
+        interval: 420
+        onTriggered: shown = true
+    }
+
+    // Una tarjeta pasa a estar (o deja de estar) bajo el mouse.
+    function tipFor(card: Item, on: bool) {
+        if (!on) {
+            if (tip.card === card) {
+                tipTimer.stop();
+                tipTimer.shown = false;
+            }
+            return;
+        }
+        tip.card = card;
+        tipTimer.shown = false;
+        tipTimer.restart();
+        // Con el texto nuevo ya medido (el ancho y el alto cambian).
+        Qt.callLater(win.tipPlace);
+    }
+    // Debajo de la tarjeta, o arriba si abajo no entra.
+    function tipPlace() {
+        if (!tip.card)
+            return;
+        const p = tip.card.mapToItem(panel, 0, 0);
+        tip.x = Math.max(win.pad, Math.min(panel.width - win.pad - tip.width, p.x + Theme.space.sm));
+        tip.y = p.y + tip.card.height + 4 + tip.height > panel.height ? p.y - tip.height - 4 : p.y + tip.card.height + 4;
     }
 }
