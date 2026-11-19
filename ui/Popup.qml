@@ -64,6 +64,11 @@ Item {
         Debug.hasta("Popup.place", t0, objectName);
     }
 
+    function _follow() {
+        if (open || animating)
+            place();
+    }
+
     // Esquina del origen, en coordenadas del padre.
     property real _left: 0
     property real _top: 0
@@ -123,10 +128,12 @@ Item {
     Connections {
         target: root.origin
 
-        function onXChanged() { root.place(); }
-        function onYChanged() { root.place(); }
-        function onWidthChanged() { root.place(); }
-        function onHeightChanged() { root.place(); }
+        // Cerrado y quieto no se ve: no se recalcula por cada frame que se
+        // mueve el origen (al abrir, `onOpenChanged` ya lo ubica).
+        function onXChanged() { root._follow(); }
+        function onYChanged() { root._follow(); }
+        function onWidthChanged() { root._follow(); }
+        function onHeightChanged() { root._follow(); }
     }
 
     Spring {
