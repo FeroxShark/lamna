@@ -29,6 +29,9 @@ paquetes = [
   "grim",                         # capturas: congelar la pantalla
   "slurp",
   "imagemagick",                  # magick: recortar la captura, miniaturas de fondos y del visor
+  "tesseract",                    # leer el texto de la pantalla (captura texto)
+  "tesseract-data-spa",
+  "tesseract-data-eng",
   "ffmpeg",                       # el cuadro de los videos de fondo
   "mpvpaper",                     # los videos de fondo
   "socat",                        # pausar y seguir los videos de fondo
@@ -89,6 +92,7 @@ atajos = [
   {tecla = "ipc call bloqueo bloquear", donde = "~/.config/hypr/hyprland.lua"},
   {tecla = "ipc call power toggle", donde = "~/.config/hypr/hyprland.lua"},
   {tecla = "ipc call captura iniciar", donde = "~/.config/hypr/hyprland.lua"},
+  {tecla = "ipc call captura texto", donde = "~/.config/hypr/hyprland.lua"},
   {tecla = "ipc call grabacion toggle", donde = "~/.config/hypr/hyprland.lua"},
   {tecla = "ipc call notifs panel", donde = "~/.config/hypr/hyprland.lua"},
   {tecla = "ipc call fondos toggle", donde = "~/.config/hypr/hyprland.lua"},

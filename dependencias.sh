@@ -26,6 +26,7 @@ wl-copy|wl-clipboard|si|copiar la captura, el color y lo del buscador
 wl-paste|wl-clipboard|si|historial del portapapeles
 cliphist|cliphist|si|historial del portapapeles
 notify-send|libnotify|si|avisos (captura, color, batería)
+tesseract|tesseract tesseract-data-spa tesseract-data-eng|si|leer el texto de la pantalla (captura texto), en español e inglés
 ffmpeg|ffmpeg|si|el cuadro de los videos de fondo
 mpvpaper|mpvpaper|si|reproducir los videos de fondo
 socat|socat|si|pausar y seguir los videos de fondo

@@ -9,6 +9,7 @@ import qs.theme
 // grim + slurp de ~/.local/bin/captura.
 //
 //     ./run.sh ipc call captura iniciar     congela la pantalla y abre el selector
+//     ./run.sh ipc call captura texto       lo mismo, pero lee el texto del área (OCR)
 //     ./run.sh ipc call captura cancelar
 //     ./run.sh ipc call captura status
 //
@@ -26,7 +27,8 @@ import qs.theme
 // con wl-copy. Si el área cruza monitores se recorta al monitor donde está
 // su centro. La grabación de pantalla (grabacion/) usa el mismo selector
 // con pickForRecording(): el área elegida sale por areaPicked, recortada
-// igual, en vez de guardarse.
+// igual, en vez de guardarse. Y con readText() el recorte no se guarda: lo lee
+// tesseract en otro proceso (leer-texto.sh) y el texto va al portapapeles.
 //
 // Las ventanas están mapeadas desde el arranque, transparentes y sin input:
 // abrir es cargar las imágenes y mover resortes.
@@ -64,9 +66,10 @@ Scope {
     // Qué es el target: "ventana", "monitor" o "area".
     property string targetKind: ""
 
-    // Para qué se abrió: "captura" (recorta y guarda) o "grabacion" (el área
-    // elegida se le pasa a grabacion/ con areaPicked, recién cuando la capa
-    // ya se fue, así no sale en el video).
+    // Para qué se abrió: "captura" (recorta y guarda), "texto" (recorta y
+    // lee el texto con tesseract) o "grabacion" (el área elegida se le pasa
+    // a grabacion/ con areaPicked, recién cuando la capa ya se fue, así no
+    // sale en el video).
     property string purpose: "captura"
     property var _picked: null
     signal areaPicked(rect r)
@@ -74,6 +77,8 @@ Scope {
     // Dónde quedó la última captura, y cómo le fue.
     property string lastFile: ""
     property string lastError: ""
+    // El último texto leído (modo "texto").
+    property string lastText: ""
     // Veces que una ventana del selector recibió un movimiento del mouse real.
     property int hovers: 0
 
@@ -288,6 +293,13 @@ Scope {
     function pickForRecording(): string {
         return _startFor("grabacion");
     }
+    // El mismo selector, para leer el texto de lo elegido (tesseract).
+    function readText(): string {
+        // El lector es un solo proceso: mientras lee no se abre otro.
+        if (reader.running)
+            return describe();
+        return _startFor("texto");
+    }
     function _startFor(what: string): string {
         if (state !== "idle")
             return describe();
@@ -390,6 +402,13 @@ Scope {
         const fx0 = Math.max(0, Math.round((x0 - m.x) * m.scale)), fy0 = Math.max(0, Math.round((y0 - m.y) * m.scale));
         const fx1 = Math.min(m.physW, Math.round((x1 - m.x) * m.scale)), fy1 = Math.min(m.physH, Math.round((y1 - m.y) * m.scale));
         const geometry = `${fx1 - fx0}x${fy1 - fy0}+${fx0}+${fy0}`;
+        if (purpose === "texto") {
+            lastText = "";
+            reader.command = [Quickshell.shellPath("captura/leer-texto.sh"), frozenPath(m.name), geometry, tmpDir];
+            reader.running = true;
+            _close();
+            return;
+        }
         lastFile = `${outDir}/screenshot_${Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH-mm-ss")}.png`;
         saver.command = ["bash", "-c", `set -e; mkdir -p "$3"; magick "$1" -crop "$2" +repage "$4"; wl-copy --type image/png < "$4"; timeout 3 notify-send -a captura -i "$4" "Captura guardada" "$(basename "$4") · copiada al portapapeles" 2>/dev/null || true`, "captura", frozenPath(m.name), geometry, outDir, lastFile];
         saver.running = true;
@@ -401,7 +420,7 @@ Scope {
     }
 
     function describe(): string {
-        return `estado=${state} para=${purpose} ventanas=${windows.length} monitores=${monitors.length} puntero=${Math.round(px)},${Math.round(py)} target=${targetKind}:${target.x},${target.y},${target.width}x${target.height} realce=${hole.x.toFixed(1)},${hole.y.toFixed(1)},${hole.width.toFixed(1)}x${hole.height.toFixed(1)} radio=${rounding} luces=${lights.x.toFixed(2)},${lights.y.toFixed(2)},${lights.z.toFixed(2)} salida=${exitFade.toFixed(3)} oscurecido=${dim.toFixed(3)} animando=${animating} apretado=${pressed} arrastre=${dragging} hovers=${hovers} archivo=${lastFile || "-"} error=${lastError || "-"}`;
+        return `estado=${state} para=${purpose} ventanas=${windows.length} monitores=${monitors.length} puntero=${Math.round(px)},${Math.round(py)} target=${targetKind}:${target.x},${target.y},${target.width}x${target.height} realce=${hole.x.toFixed(1)},${hole.y.toFixed(1)},${hole.width.toFixed(1)}x${hole.height.toFixed(1)} radio=${rounding} luces=${lights.x.toFixed(2)},${lights.y.toFixed(2)},${lights.z.toFixed(2)} salida=${exitFade.toFixed(3)} oscurecido=${dim.toFixed(3)} animando=${animating} apretado=${pressed} arrastre=${dragging} hovers=${hovers} texto=${lastText.length} archivo=${lastFile || "-"} error=${lastError || "-"}`;
     }
 
     // --- Procesos ---------------------------------------------------------------
@@ -495,14 +514,39 @@ Scope {
         // Que no falle callado: un programa que falta (127) o un recorte
         // que no sale se avisa con una notificación, además del log.
         onExited: code => {
-            if (code === 0)
-                return;
-            root.lastError = `guardar terminó con código ${code}`;
-            console.warn("captura:", root.lastError);
-            const falta = (saver.err.match(/([\w.-]+): command not found/) || [])[1];
-            const cuerpo = falta ? `Falta el programa ${falta}${Services.Dependencias.paqueteDe(falta) ? " (paquete " + Services.Dependencias.paqueteDe(falta) + ")" : ""}.` : (saver.err.split("\n").pop() || root.lastError);
-            Quickshell.execDetached(["notify-send", "-a", "captura", "-u", "critical", "-i", "dialog-error", "No se pudo guardar la captura", cuerpo]);
+            if (code !== 0)
+                root._failed("guardar", "No se pudo guardar la captura", saver.err, code);
         }
+    }
+    // El modo "texto": recorta, lee con tesseract, copia y avisa
+    // (leer-texto.sh). Por la salida vuelve el texto; si falla, la última
+    // línea del error es la oración que va a la notificación.
+    Process {
+        id: reader
+        property string err: ""
+        stdout: StdioCollector {
+            onStreamFinished: root.lastText = text.trim()
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                reader.err = text.trim();
+                if (reader.err !== "")
+                    console.warn("captura: leer el texto:", reader.err);
+            }
+        }
+        onExited: code => {
+            if (code !== 0)
+                root._failed("leer el texto", "No se pudo leer el texto", reader.err, code);
+        }
+    }
+    // Un proceso de salida que falló: al log y a una notificación, con el
+    // programa que falta y su paquete si fue eso.
+    function _failed(what: string, title: string, err: string, code: int) {
+        lastError = `${what} terminó con código ${code}`;
+        console.warn("captura:", lastError);
+        const falta = (err.match(/([\w.-]+): command not found/) || [])[1];
+        const cuerpo = falta ? `Falta el programa ${falta}${Services.Dependencias.paqueteDe(falta) ? " (paquete " + Services.Dependencias.paqueteDe(falta) + ")" : ""}.` : (err.split("\n").pop() || lastError);
+        Quickshell.execDetached(["notify-send", "-a", "captura", "-u", "critical", "-i", "dialog-error", title, cuerpo]);
     }
 
     // Las ventanas que se ven: mapeadas, no ocultas, en el workspace activo
@@ -570,6 +614,9 @@ Scope {
 
         function iniciar(): string {
             return root.start();
+        }
+        function texto(): string {
+            return root.readText();
         }
         function cancelar(): string {
             return root.cancel();
