@@ -1,14 +1,23 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.configuracion
 import qs.debug
 import qs.motion
+import qs.services as Services
 import qs.theme
 import qs.ui
 
 // Calendario (pedido de Ferox 2026-10-07): un popup que nace del reloj de la
 // pastilla (click) y cuelga debajo. El mes en grilla, la semana empieza el
 // lunes, nombres en español, el día de hoy lleno con el acento. Sin eventos.
+//
+// Debajo del mes, el clima (Services.Clima: ahora y las próximas horas) y un
+// temporizador rápido (Services.Temporizador: unos botones de minutos y un
+// campo para otra duración; mientras corre muestra lo que falta y se cancela
+// con la cruz; la pastilla muestra la cuenta junto a la fecha). Las dos
+// zonas tienen alto fijo: el popup no cambia de tamaño al llegar el clima ni
+// al arrancar el temporizador.
 //
 // Las flechas de la cabecera, la ruedita sobre el popup y ← → del teclado
 // cambian de mes; click en el título vuelve al de hoy. El mes nuevo entra
@@ -42,6 +51,18 @@ Popup {
     readonly property int weekdayH: Theme.space.xl
     readonly property int gridW: cell * 7
     readonly property int gridH: cell * 6
+    readonly property int gridTop: headerH + weekdayH
+    // Clima: la fila de ahora y la tira de horas.
+    readonly property int sectionGap: Theme.space.lg
+    readonly property int nowH: Theme.hitTarget
+    readonly property int hourW: Math.floor(gridW / Services.Clima.horasN)
+    readonly property int hourH: Theme.space.xl * 3
+    readonly property int climaTop: gridTop + gridH + sectionGap
+    readonly property int climaH: nowH + Theme.space.sm + hourH
+    // Temporizador: una fila de botones (o la cuenta) y una de campo (o la barra).
+    readonly property int timerTop: climaTop + climaH + sectionGap
+    readonly property int timerH: Theme.hitTarget * 2 + Theme.space.sm
+    readonly property var presets: [5, 10, 15, 30]
     readonly property real cellRadius: cell / 2
     readonly property var weekdays: ["lu", "ma", "mi", "ju", "vi", "sá", "do"]
     readonly property var locale: Qt.locale("es_AR")
@@ -192,7 +213,7 @@ Popup {
         id: content
 
         width: root.gridW
-        height: root.headerH + root.weekdayH + root.gridH
+        height: root.timerTop + root.timerH
 
         // La ruedita cambia de mes (y no llega al volumen de la pastilla).
         // Un mes por muesca, aunque llegue en pedacitos (ui/WheelNotches).
@@ -354,6 +375,298 @@ Popup {
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // --- Clima ---------------------------------------------------------------
+
+        Rectangle {
+            x: 0
+            y: root.climaTop - root.sectionGap / 2
+            width: content.width
+            height: 1
+            color: Theme.divider
+        }
+
+        // Ahora: ícono, grados y cómo está.
+        Row {
+            id: climaNow
+
+            y: root.climaTop
+            height: root.nowH
+            spacing: Theme.space.sm
+            opacity: Math.max(0, Math.min(1, climaShow.value))
+            visible: opacity > 0
+
+            Spring {
+                id: climaShow
+                token: Motion.smooth
+                to: Services.Clima.listo ? 1 : 0
+                fade: true
+            }
+
+            Simbolo {
+                anchors.verticalCenter: parent.verticalCenter
+                name: Services.Clima.simbolo
+                size: Theme.space.xl
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: `${Services.Clima.grados}°`
+                font: Theme.type.title
+                color: Theme.text
+                renderType: Theme.textRenderType
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Services.Clima.texto
+                font: Theme.type.body
+                color: Theme.textMuted
+                renderType: Theme.textRenderType
+            }
+        }
+        Text {
+            y: root.climaTop
+            height: root.nowH
+            verticalAlignment: Text.AlignVCenter
+            text: "Sin datos del clima"
+            font: Theme.type.body
+            color: Theme.textMuted
+            renderType: Theme.textRenderType
+            visible: !Services.Clima.listo
+        }
+
+        // Las próximas horas: hora, ícono, grados y, si va a llover, la probabilidad.
+        Row {
+            y: root.climaTop + root.nowH + Theme.space.sm
+            opacity: climaNow.opacity
+            visible: opacity > 0
+
+            Repeater {
+                model: Services.Clima.horas
+
+                Column {
+                    id: hour
+
+                    required property var modelData
+
+                    width: root.hourW
+                    height: root.hourH
+                    spacing: Theme.space.xs
+
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: `${parseInt(hour.modelData.hora)} h`
+                        font: Theme.type.caption
+                        color: Theme.textMuted
+                        renderType: Theme.textRenderType
+                    }
+                    Simbolo {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        name: hour.modelData.simbolo
+                        size: Theme.space.lg + Theme.space.xs
+                    }
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: `${hour.modelData.grados}°`
+                        font: Theme.type.label
+                        color: Theme.text
+                        renderType: Theme.textRenderType
+                    }
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: hour.modelData.lluvia >= 20 ? `${hour.modelData.lluvia}%` : " "
+                        font: Theme.type.caption
+                        color: Theme.levelLow
+                        renderType: Theme.textRenderType
+                    }
+                }
+            }
+        }
+
+        // --- Temporizador --------------------------------------------------------
+
+        Rectangle {
+            x: 0
+            y: root.timerTop - root.sectionGap / 2
+            width: content.width
+            height: 1
+            color: Theme.divider
+        }
+
+        Item {
+            id: timer
+
+            readonly property bool running: Services.Temporizador.activo
+
+            y: root.timerTop
+            width: content.width
+            height: root.timerH
+
+            Spring {
+                id: timerMix
+                token: Motion.smooth
+                to: timer.running ? 1 : 0
+                fade: true
+            }
+
+            // Para crear uno: minutos hechos y un campo para otra duración.
+            Item {
+                id: creating
+
+                width: parent.width
+                height: parent.height
+                opacity: 1 - Math.max(0, Math.min(1, timerMix.value))
+                visible: opacity > 0
+                enabled: !timer.running
+
+                Row {
+                    spacing: Theme.space.xs
+
+                    Repeater {
+                        model: root.presets
+
+                        Pressable {
+                            required property int modelData
+
+                            objectName: `calendario.temporizador.${modelData}`
+                            width: Math.floor((creating.width - Theme.space.xs * (root.presets.length - 1)) / root.presets.length)
+                            height: Theme.hitTarget
+                            radius: height / 2
+                            padding: 0
+                            onClicked: Services.Temporizador.iniciar(modelData * 60)
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: `${parent.modelData} min`
+                                font: Theme.type.label
+                                color: Theme.text
+                                renderType: Theme.textRenderType
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    y: Theme.hitTarget + Theme.space.sm
+                    width: creating.width
+                    height: Theme.hitTarget
+                    radius: height / 2
+                    color: Theme.tile
+                    border.width: field.activeFocus || field.bad ? Theme.focusWidth : 0
+                    border.color: field.bad ? Theme.critical : Theme.accent
+
+                    Simbolo {
+                        id: fieldIcon
+
+                        x: Theme.space.md
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "timer"
+                        size: Theme.space.lg
+                        color: Theme.textMuted
+                    }
+                    TextInput {
+                        id: field
+
+                        property bool bad: false
+
+                        objectName: "calendario.temporizador.campo"
+                        anchors.fill: parent
+                        anchors.leftMargin: fieldIcon.x + fieldIcon.width + Theme.space.sm
+                        anchors.rightMargin: Theme.space.md
+                        verticalAlignment: TextInput.AlignVCenter
+                        font: Theme.type.body
+                        color: Theme.text
+                        selectionColor: Theme.activeFill
+                        selectedTextColor: Theme.text
+                        renderType: Theme.textRenderType
+                        selectByMouse: true
+                        maximumLength: 12
+                        onTextChanged: bad = false
+                        onAccepted: {
+                            if (text.trim() === "")
+                                return;
+                            if (Services.Temporizador.start(text)) {
+                                text = "";
+                                root.forceActiveFocus();
+                            } else {
+                                bad = true;
+                            }
+                        }
+                        // Esc borra lo escrito; sin nada, cierra el popup (sube a root).
+                        Keys.onEscapePressed: event => {
+                            event.accepted = text !== "";
+                            text = "";
+                        }
+
+                        Text {
+                            anchors.fill: parent
+                            verticalAlignment: Text.AlignVCenter
+                            visible: field.text === ""
+                            text: "Otra: 20m, 1h30, 1:30"
+                            font: Theme.type.body
+                            color: Theme.textDisabled
+                            renderType: Theme.textRenderType
+                        }
+                    }
+                }
+            }
+
+            // Corriendo: lo que falta, de cuánto era y la cruz; abajo, lo transcurrido.
+            Item {
+                width: parent.width
+                height: parent.height
+                opacity: Math.max(0, Math.min(1, timerMix.value))
+                visible: opacity > 0
+                enabled: timer.running
+
+                Text {
+                    id: left
+
+                    height: Theme.hitTarget
+                    verticalAlignment: Text.AlignVCenter
+                    text: Services.Temporizador.activo ? Services.Temporizador.texto : lastLeft
+                    font: Theme.type.display
+                    color: Theme.text
+                    renderType: Theme.textRenderType
+
+                    property string lastLeft: ""
+                    onTextChanged: {
+                        if (Services.Temporizador.activo)
+                            lastLeft = Services.Temporizador.texto;
+                    }
+                }
+                Text {
+                    anchors.left: left.right
+                    anchors.leftMargin: Theme.space.sm
+                    y: left.y + left.baselineOffset - baselineOffset
+                    text: `de ${Services.Temporizador.formato(Services.Temporizador.totalSeg)}`
+                    font: Theme.type.body
+                    color: Theme.textMuted
+                    renderType: Theme.textRenderType
+                }
+                IconButton {
+                    objectName: "calendario.temporizador.cancelar"
+                    x: parent.width - width
+                    icon: "close"
+                    onClicked: Services.Temporizador.stop()
+                }
+                Rectangle {
+                    y: Theme.hitTarget + Theme.space.sm + (Theme.hitTarget - height) / 2
+                    width: parent.width
+                    height: Theme.space.xs
+                    radius: height / 2
+                    color: Theme.track
+
+                    Rectangle {
+                        width: parent.width * Services.Temporizador.progreso
+                        height: parent.height
+                        radius: height / 2
+                        color: Theme.accent
                     }
                 }
             }

@@ -22,6 +22,7 @@ paquetes = [
   "wireplumber",
   "libpulse",
   "pipewire-pulse",
+  "sound-theme-freedesktop",      # alarm-clock-elapsed.oga: el sonido del temporizador
   # Piezas.
   "cliphist",                     # portapapeles
   "wl-clipboard",

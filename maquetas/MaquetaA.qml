@@ -1504,6 +1504,7 @@ MaquetaWindow {
         id: clock
 
         fake: root.fake
+        countdown: Services.Temporizador.texto
         strong: root.gamer
         timeColor: root.mix(Theme.text, Theme.gamerText, root.gamerOn)
         dateColor: root.mix(Theme.textMuted, Theme.gamerText, root.gamerOn)
@@ -1723,6 +1724,7 @@ MaquetaWindow {
         id: compactClock
 
         fake: root.fake
+        countdown: Services.Temporizador.texto
         strong: root.gamer
         timeColor: clock.timeColor
         dateColor: clock.dateColor

@@ -15,6 +15,9 @@ import Quickshell.Io
 //     Clima.grados       la temperatura, redondeada
 //     Clima.texto        "Nublado", "Lluvia leve"…
 //     Clima.simbolo      un nombre de Material Symbols ("cloud", "rainy"…)
+//     Clima.horas        las próximas horas: [{hora: "14:00", grados, simbolo,
+//                        lluvia (% de probabilidad)}], `horasN` como mucho
+//                        (las del popup del reloj; vienen en el mismo pedido)
 //     Clima.describe()
 //
 //     ./run.sh ipc call clima status | ya
@@ -32,6 +35,8 @@ Singleton {
     property int codigo: -1
     property bool dia: true
     property string error: ""
+    readonly property int horasN: 6
+    property var horas: []
     // Se reevalúa con cada pedido (y con el reloj de afuera, si hace falta).
     property real _ahora: Date.now()
     readonly property bool listo: _hay && _ahora - _cuando < vigenciaMin * 60000
@@ -84,11 +89,30 @@ Singleton {
         return "cloud";
     }
 
+    // Las horas que vienen: la primera es la de ahora (se saltea), con la hora
+    // en "HH:00" tal como la manda Open-Meteo (ya en la zona del lugar).
+    function _horas(h): var {
+        const t = h?.time;
+        if (!Array.isArray(t))
+            return [];
+        const r = [];
+        for (let i = 1; i < t.length && r.length < horasN; i++) {
+            const cod = h.weather_code?.[i] ?? -1;
+            r.push({
+                hora: String(t[i]).slice(11, 16),
+                grados: Math.round(h.temperature_2m?.[i] ?? 0),
+                simbolo: _simbolo(cod, (h.is_day?.[i] ?? 1) !== 0),
+                lluvia: Math.round(h.precipitation_probability?.[i] ?? 0)
+            });
+        }
+        return r;
+    }
+
     function pedir() {
         if (proc.running)
             return;
         const ll = lugar.split(",");
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(ll[0])}&longitude=${encodeURIComponent(ll[1] ?? "")}&current=temperature_2m,weather_code,is_day&timezone=auto`;
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(ll[0])}&longitude=${encodeURIComponent(ll[1] ?? "")}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=${horasN + 1}&timezone=auto`;
         proc.exec(["curl", "-sf", "--max-time", "15", url]);
     }
 
@@ -117,6 +141,7 @@ Singleton {
             root.grados = Math.round(c.temperature_2m);
             root.codigo = typeof c.weather_code === "number" ? c.weather_code : -1;
             root.dia = c.is_day !== 0;
+            root.horas = root._horas(d.hourly);
             root._cuando = root._ahora;
             root._hay = true;
             cada.interval = root.cadaMin * 60000;
@@ -150,6 +175,6 @@ Singleton {
 
     function describe(): string {
         const edad = _hay ? Math.round((Date.now() - _cuando) / 60000) : -1;
-        return `clima=${_hay ? `${grados}° ${texto} (${simbolo}, hace ${edad} min)` : "sin dato"} lugar=${lugar}${error ? " error=" + error : ""}`;
+        return `clima=${_hay ? `${grados}° ${texto} (${simbolo}, hace ${edad} min)` : "sin dato"} lugar=${lugar}${error ? " error=" + error : ""} horas=${horas.length}`;
     }
 }
