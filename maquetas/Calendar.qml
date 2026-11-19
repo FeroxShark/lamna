@@ -12,12 +12,11 @@ import qs.ui
 // pastilla (click) y cuelga debajo. El mes en grilla, la semana empieza el
 // lunes, nombres en español, el día de hoy lleno con el acento. Sin eventos.
 //
-// Debajo del mes, el clima (Services.Clima: ahora y las próximas horas) y un
-// temporizador rápido (Services.Temporizador: unos botones de minutos y un
-// campo para otra duración; mientras corre muestra lo que falta y se cancela
-// con la cruz; la pastilla muestra la cuenta junto a la fecha). Las dos
-// zonas tienen alto fijo: el popup no cambia de tamaño al llegar el clima ni
-// al arrancar el temporizador.
+// Debajo del mes, un temporizador rápido (Services.Temporizador: unos
+// botones de minutos y un campo para otra duración; mientras corre muestra
+// lo que falta y se cancela con la cruz; la pastilla muestra la cuenta junto
+// a la fecha). La zona tiene alto fijo: el popup no cambia de tamaño al
+// arrancar el temporizador.
 //
 // Las flechas de la cabecera, la ruedita sobre el popup y ← → del teclado
 // cambian de mes; click en el título vuelve al de hoy. El mes nuevo entra
@@ -52,19 +51,11 @@ Popup {
     readonly property int gridW: cell * 7
     readonly property int gridH: cell * 6
     readonly property int gridTop: headerH + weekdayH
-    // El clima del popup (la fila de ahora y la tira de horas). Las pastillas
-    // divididas (Propuesta) lo sacan: ahí vive en su propio popup, el del clima
-    // de la pastilla. Apagado, la sección no ocupa nada.
-    property bool conClima: true
-    // Clima: la fila de ahora y la tira de horas.
-    readonly property int sectionGap: Theme.space.lg
-    readonly property int nowH: Theme.hitTarget
-    readonly property int hourW: Math.floor(gridW / Services.Clima.horasN)
-    readonly property int hourH: Theme.space.xl * 3
-    readonly property int climaTop: gridTop + gridH + sectionGap
-    readonly property int climaH: conClima ? nowH + Theme.space.sm + hourH : 0
     // Temporizador: una fila de botones (o la cuenta) y una de campo (o la barra).
-    readonly property int timerTop: conClima ? climaTop + climaH + sectionGap : climaTop
+    // El clima ya no está acá (Ferox 2026-11-19): vive en el chip de la
+    // pastilla y en su propio popup (ClimaPopup).
+    readonly property int sectionGap: Theme.space.lg
+    readonly property int timerTop: gridTop + gridH + sectionGap
     readonly property int timerH: Theme.hitTarget * 2 + Theme.space.sm
     readonly property var presets: [5, 10, 15, 30]
     readonly property real cellRadius: cell / 2
@@ -379,116 +370,6 @@ Popup {
                                 }
                             }
                         }
-                    }
-                }
-            }
-        }
-
-        // --- Clima ---------------------------------------------------------------
-
-        Rectangle {
-            x: 0
-            y: root.climaTop - root.sectionGap / 2
-            width: content.width
-            height: 1
-            color: Theme.divider
-            visible: root.conClima
-        }
-
-        // Ahora: ícono, grados y cómo está.
-        Row {
-            id: climaNow
-
-            y: root.climaTop
-            height: root.nowH
-            spacing: Theme.space.sm
-            opacity: Math.max(0, Math.min(1, climaShow.value))
-            visible: root.conClima && opacity > 0
-
-            Spring {
-                id: climaShow
-                token: Motion.smooth
-                to: Services.Clima.listo ? 1 : 0
-                fade: true
-            }
-
-            Simbolo {
-                anchors.verticalCenter: parent.verticalCenter
-                name: Services.Clima.simbolo
-                size: Theme.space.xl
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: `${Services.Clima.grados}°`
-                font: Theme.type.title
-                color: Theme.text
-                renderType: Theme.textRenderType
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Services.Clima.texto
-                font: Theme.type.body
-                color: Theme.textMuted
-                renderType: Theme.textRenderType
-            }
-        }
-        Text {
-            y: root.climaTop
-            height: root.nowH
-            verticalAlignment: Text.AlignVCenter
-            text: "Sin datos del clima"
-            font: Theme.type.body
-            color: Theme.textMuted
-            renderType: Theme.textRenderType
-            visible: root.conClima && !Services.Clima.listo
-        }
-
-        // Las próximas horas: hora, ícono, grados y, si va a llover, la probabilidad.
-        Row {
-            y: root.climaTop + root.nowH + Theme.space.sm
-            opacity: climaNow.opacity
-            visible: root.conClima && opacity > 0
-
-            Repeater {
-                model: Services.Clima.horas
-
-                Column {
-                    id: hour
-
-                    required property var modelData
-
-                    width: root.hourW
-                    height: root.hourH
-                    spacing: Theme.space.xs
-
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: `${parseInt(hour.modelData.hora)} h`
-                        font: Theme.type.caption
-                        color: Theme.textMuted
-                        renderType: Theme.textRenderType
-                    }
-                    Simbolo {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        name: hour.modelData.simbolo
-                        size: Theme.space.lg + Theme.space.xs
-                    }
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: `${hour.modelData.grados}°`
-                        font: Theme.type.label
-                        color: Theme.text
-                        renderType: Theme.textRenderType
-                    }
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: hour.modelData.lluvia >= 20 ? `${hour.modelData.lluvia}%` : " "
-                        font: Theme.type.caption
-                        color: Theme.levelLow
-                        renderType: Theme.textRenderType
                     }
                 }
             }

@@ -416,7 +416,6 @@ PanelWindow {
             origin: clockBtn
             today: win.fake.clock.date
             register: false
-            conClima: false
             gap: (win.pillH - Theme.hitTarget) / 2 + Theme.space.sm
         }
         ClimaPopup {
