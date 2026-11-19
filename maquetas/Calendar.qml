@@ -532,6 +532,8 @@ Popup {
                         model: root.presets
 
                         Pressable {
+                            id: preset
+
                             required property int modelData
 
                             objectName: `calendario.temporizador.${modelData}`
@@ -543,7 +545,7 @@ Popup {
 
                             Text {
                                 anchors.centerIn: parent
-                                text: `${parent.modelData} min`
+                                text: `${preset.modelData} min`
                                 font: Theme.type.label
                                 color: Theme.text
                                 renderType: Theme.textRenderType
