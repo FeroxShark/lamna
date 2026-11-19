@@ -40,7 +40,7 @@ recorte="$carpeta/texto.png"
 # A tesseract le va mejor el texto oscuro sobre claro y letras más grandes
 # que las de una pantalla: en gris, invertido si el recorte es oscuro, y al
 # doble si no es enorme (un monitor entero de 1080p entra; uno de 4K, no).
-magick "$congelado" -crop "$geometria" +repage -colorspace Gray "$recorte"
+magick "$congelado" -crop "$geometria" +repage -colorspace Gray -depth 8 "$recorte"
 read -r oscuro chico < <(magick "$recorte" -format '%[fx:mean<0.5?1:0] %[fx:w*h<=2200000?1:0]\n' info:)
 ajustes=()
 [[ $oscuro == 1 ]] && ajustes+=(-negate)
@@ -61,9 +61,10 @@ if ! texto="$(nice timeout 30 tesseract "$recorte" - -l "$lista" 2>"$avisos")"; 
 fi
 
 # Sin el salto de página del final, sin espacios colgando ni renglones vacíos
-# en las puntas.
+# en las puntas, ni espacios delante del primero.
 texto="${texto//$'\f'/}"
 texto="$(sed -e 's/[[:space:]]*$//' <<<"$texto" | sed -e '/./,$!d')"
+texto="${texto#"${texto%%[![:space:]]*}"}"
 
 avisar() {
     timeout 3 notify-send -a captura "$@" 2>/dev/null || true
@@ -74,9 +75,14 @@ if [[ -z $texto ]]; then
     exit 0
 fi
 
-# wl-copy queda vivo sirviendo el portapapeles: sin la salida de este script,
-# que si no Captura.qml se queda esperando a que termine.
-printf '%s' "$texto" | wl-copy --type text/plain >/dev/null
+# wl-copy queda vivo sirviendo el portapapeles y se lleva abiertas la salida y
+# el error que herede (medido: el error lo retiene hasta que otro copia). Que
+# no sean los de este script, así Captura.qml no se queda esperándolos.
+printf '%s' "$texto" | wl-copy --type text/plain >/dev/null 2>"$avisos" || {
+    codigo=$?
+    cat "$avisos" >&2
+    exit "$codigo"
+}
 
 # El adelanto: en un renglón, cortado, y sin que el aviso tome un < o un &
 # del texto como marcado.
@@ -85,9 +91,11 @@ adelanto="${adelanto% }"
 if ((${#adelanto} > 140)); then
     adelanto="${adelanto:0:140}…"
 fi
-adelanto="${adelanto//&/&amp;}"
-adelanto="${adelanto//</&lt;}"
-adelanto="${adelanto//>/&gt;}"
+# (Entre comillas: desde bash 5.2 un & suelto en el reemplazo es "lo que
+# coincidió".)
+adelanto="${adelanto//&/"&amp;"}"
+adelanto="${adelanto//</"&lt;"}"
+adelanto="${adelanto//>/"&gt;"}"
 avisar "Texto copiado" "$adelanto"
 
 printf '%s\n' "$texto"
