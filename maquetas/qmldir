@@ -32,3 +32,9 @@ BatteryChip 1.0 BatteryChip.qml
 BatteryDevice 1.0 BatteryDevice.qml
 NotebookBattery 1.0 NotebookBattery.qml
 CafeinaChip 1.0 CafeinaChip.qml
+PropuestaDatos 1.0 PropuestaDatos.qml
+ClimaChip 1.0 ClimaChip.qml
+ClimaPopup 1.0 ClimaPopup.qml
+VolumenChip 1.0 VolumenChip.qml
+VolumenPopup 1.0 VolumenPopup.qml
+CampanaChip 1.0 CampanaChip.qml

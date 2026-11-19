@@ -52,15 +52,19 @@ Popup {
     readonly property int gridW: cell * 7
     readonly property int gridH: cell * 6
     readonly property int gridTop: headerH + weekdayH
+    // El clima del popup (la fila de ahora y la tira de horas). Las pastillas
+    // divididas (Propuesta) lo sacan: ahí vive en su propio popup, el del clima
+    // de la pastilla. Apagado, la sección no ocupa nada.
+    property bool conClima: true
     // Clima: la fila de ahora y la tira de horas.
     readonly property int sectionGap: Theme.space.lg
     readonly property int nowH: Theme.hitTarget
     readonly property int hourW: Math.floor(gridW / Services.Clima.horasN)
     readonly property int hourH: Theme.space.xl * 3
     readonly property int climaTop: gridTop + gridH + sectionGap
-    readonly property int climaH: nowH + Theme.space.sm + hourH
+    readonly property int climaH: conClima ? nowH + Theme.space.sm + hourH : 0
     // Temporizador: una fila de botones (o la cuenta) y una de campo (o la barra).
-    readonly property int timerTop: climaTop + climaH + sectionGap
+    readonly property int timerTop: conClima ? climaTop + climaH + sectionGap : climaTop
     readonly property int timerH: Theme.hitTarget * 2 + Theme.space.sm
     readonly property var presets: [5, 10, 15, 30]
     readonly property real cellRadius: cell / 2
@@ -388,6 +392,7 @@ Popup {
             width: content.width
             height: 1
             color: Theme.divider
+            visible: root.conClima
         }
 
         // Ahora: ícono, grados y cómo está.
@@ -398,7 +403,7 @@ Popup {
             height: root.nowH
             spacing: Theme.space.sm
             opacity: Math.max(0, Math.min(1, climaShow.value))
-            visible: opacity > 0
+            visible: root.conClima && opacity > 0
 
             Spring {
                 id: climaShow
@@ -435,14 +440,14 @@ Popup {
             font: Theme.type.body
             color: Theme.textMuted
             renderType: Theme.textRenderType
-            visible: !Services.Clima.listo
+            visible: root.conClima && !Services.Clima.listo
         }
 
         // Las próximas horas: hora, ícono, grados y, si va a llover, la probabilidad.
         Row {
             y: root.climaTop + root.nowH + Theme.space.sm
             opacity: climaNow.opacity
-            visible: opacity > 0
+            visible: root.conClima && opacity > 0
 
             Repeater {
                 model: Services.Clima.horas
