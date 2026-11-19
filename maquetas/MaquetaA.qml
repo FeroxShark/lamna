@@ -120,6 +120,19 @@ MaquetaWindow {
     readonly property string mode: Services.Ajustes.barMode(profile)
     readonly property bool flotante: mode === "flotante"
     readonly property bool muesca: mode === "muesca"
+    // La forma (Ferox 2026-11-19, variante A de la pastilla dividida): tres
+    // pastillas de vidrio con aire entre ellas, o la única de antes (Barra.forma).
+    // Dividida: izquierda = baterías y workspaces; centro = hora y fecha,
+    // campanita y clima; derecha = bandeja, volumen compacto, subtítulos,
+    // cafeína, ajustes y apagado. Un solo motor: lo de abajo (repliegue,
+    // vistazo, aviso de volumen, launcher, apagado, popups) es el mismo; cambia
+    // la geometría (sección "La pastilla dividida") y el centro es el `bar`.
+    readonly property bool dividida: Barra.dividida
+    // Los datos de las piezas nuevas (clima, volumen compacto): los reales de
+    // los servicios (con SHELL_PASTILLA_DEMO=1, de mentira, para capturas).
+    readonly property PropuestaDatos datos: PropuestaDatos {
+        demo: Barra.demo
+    }
     // A qué se repliega en flotante: "rayita", "compacta" o "nada" (la
     // rayita que se apaga: misma geometría y misma zona de input).
     readonly property string collapseKind: Services.Ajustes.barCollapse(profile)
@@ -186,7 +199,10 @@ MaquetaWindow {
     // Con el hover apagado en el principal (Ajustes.hoverReveal), el mouse
     // tampoco la saca de la rayita.
     hoverReveals: !main || Services.Ajustes.hoverReveal
-    collapsed: shown && covered && !(linger && hoverReveals) && !holding && !pinned && !picking && !Barra.peeking && !ovHere && !glancing
+    // La dividida ya es chica en reposo: con el repliegue "compacta" no hay
+    // nada más que achicar (sigue flotando sobre las ventanas).
+    readonly property bool collapsible: !dividida || collapseKind !== "compacta"
+    collapsed: shown && covered && collapsible && !(linger && hoverReveals) && !holding && !pinned && !picking && !Barra.peeking && !ovHere && !glancing
     property int collapses: 0
 
     onCollapsedChanged: {
@@ -543,7 +559,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || batW.running || battery.animating || nbW.running || nbFade.running || cafW.running || cafFade.running || spreadSpring.running
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || batW.running || battery.animating || nbW.running || nbFade.running || cafW.running || cafFade.running || spreadSpring.running || climaShow.running || climaPop.animating || volPop.animating
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -577,9 +593,12 @@ MaquetaWindow {
     readonly property alias windowMenu: windowMenu
     readonly property alias workspaces: workspaces
     readonly property bool windowMenuOn: shown && windowMenu.open
-    picking: pickerOn || calendarOn || notifsOn || trayMenuOn || windowMenuOn
+    // El pronóstico (ClimaPopup, solo la dividida) nace del chip del clima con
+    // la misma mecánica que el calendario.
+    readonly property bool climaPopOn: shown && climaPop.open
+    picking: pickerOn || calendarOn || notifsOn || trayMenuOn || windowMenuOn || climaPopOn
     pickExtra: trayMenuOn ? trayMenu.extraZones : []
-    pickZone: windowMenuOn ? windowMenu.zone : trayMenuOn ? trayMenu.zone : notifsOn ? Qt.rect(notifPanel.x, notifPanel.y, notifPanel.width, notifPanel.height) : calendarOn ? Qt.rect(calendar.x, calendar.y, calendar.width, calendar.height) : Qt.rect(picker.x, picker.y, picker.width, picker.height)
+    pickZone: windowMenuOn ? windowMenu.zone : trayMenuOn ? trayMenu.zone : notifsOn ? Qt.rect(notifPanel.x, notifPanel.y, notifPanel.width, notifPanel.height) : calendarOn ? Qt.rect(calendar.x, calendar.y, calendar.width, calendar.height) : climaPopOn ? Qt.rect(climaPop.x, climaPop.y, climaPop.width, climaPop.height) : Qt.rect(picker.x, picker.y, picker.width, picker.height)
     function hideNotifs() {
         if (notifsHere)
             Notifs.hidePanel();
@@ -593,6 +612,7 @@ MaquetaWindow {
         if (notifsOn) {
             picker.open = false;
             calendar.open = false;
+            climaPop.open = false;
             trayMenu.close();
             windowMenu.close();
         }
@@ -601,6 +621,7 @@ MaquetaWindow {
         if (trayMenuOn) {
             picker.open = false;
             calendar.open = false;
+            climaPop.open = false;
             windowMenu.close();
             hideNotifs();
         }
@@ -609,6 +630,7 @@ MaquetaWindow {
         if (windowMenuOn) {
             picker.open = false;
             calendar.open = false;
+            climaPop.open = false;
             trayMenu.close();
             hideNotifs();
         }
@@ -616,6 +638,7 @@ MaquetaWindow {
     onPressedOutsidePick: {
         picker.open = false;
         calendar.open = false;
+        climaPop.open = false;
         trayMenu.close();
         windowMenu.close();
         hideNotifs();
@@ -626,6 +649,7 @@ MaquetaWindow {
         if (holding) {
             picker.open = false;
             calendar.open = false;
+            climaPop.open = false;
             trayMenu.close();
             windowMenu.close();
             hideNotifs();
@@ -658,6 +682,7 @@ MaquetaWindow {
             Power.hide();
             picker.open = false;
             calendar.open = false;
+            climaPop.open = false;
             trayMenu.close();
             windowMenu.close();
             root.hideNotifs();
@@ -762,7 +787,7 @@ MaquetaWindow {
     Spring {
         id: volW
         token: Motion.smooth
-        to: root.volumeOn ? volume.implicitWidth : 0
+        to: root.volumeOn ? (root.dividida ? volChip.implicitWidth : volume.implicitWidth) : 0
     }
     Spring {
         id: powW
@@ -1004,11 +1029,11 @@ MaquetaWindow {
 
     // En la compacta no hay nada que equilibrar: solo los que hay que
     // mostrar.
-    readonly property int fill: collapsed && !rayitaHere ? 0 : revealed ? openFill : restFill
+    readonly property int fill: dividida || (collapsed && !rayitaHere) ? 0 : revealed ? openFill : restFill
     // Lo que suma cada separación del lado de los workspaces (el
     // equilibrio): en la vista, por resorte; entre las ranuras, lo hace
     // Workspaces (`between`).
-    readonly property real wsPer: collapsed && !rayitaHere ? 0 : revealed ? openBal.per : restBal.per
+    readonly property real wsPer: dividida || (collapsed && !rayitaHere) ? 0 : revealed ? openBal.per : restBal.per
     Spring {
         id: spreadSpring
         token: Motion.smooth
@@ -1030,10 +1055,11 @@ MaquetaWindow {
         }
         return out.sort((a, b) => a.id - b.id);
     }
-    readonly property real restW: restHalfL + restHalfR
-    readonly property real openW: openHalfL + openHalfR
+    readonly property real restW: dividida ? dRestTotal : restHalfL + restHalfR
+    readonly property real openW: dividida ? dOpenTotal : openHalfL + openHalfR
     // Borde izquierdo de la píldora en reposo.
-    readonly property real restX: cx - restW / 2
+    readonly property real restX: dividida ? dRestX : cx - restW / 2
+    readonly property real openX: dividida ? dOpenX : cx - openW / 2
 
     // --- Lo que se ve (resortes)
     readonly property real sidePad: lerp(restPad, pad, progress)
@@ -1048,7 +1074,7 @@ MaquetaWindow {
     readonly property real airR: wsSide < 0 ? airOther : airWs
     readonly property real halfL: clockW.value / 2 + spanL.total + sidePad + airL
     readonly property real halfR: clockW.value / 2 + spanR.total + sidePad + airR
-    readonly property real pillW: halfL + halfR
+    readonly property real pillW: dividida ? dCW : halfL + halfR
     // El centro de la hora: la pastilla centrada en el monitor deja el
     // borde izquierdo en `cx - pillW / 2` y la hora a `halfL` de ahí. Con
     // los lados equilibrados, el centro del monitor.
@@ -1060,8 +1086,225 @@ MaquetaWindow {
     }
     // El borde izquierdo de una pieza de ancho `w` (en el monitor).
     function pieceX(n: string, w: real): real {
+        if (dividida)
+            return dX(n) + (dW(n) - w) / 2;
         return leftPieces.indexOf(n) >= 0 ? clockCx - pieceAt(n) - w : clockCx + pieceAt(n);
     }
+    // --- La pastilla dividida (Ferox 2026-11-19, variante A) --------------
+    //
+    // Tres pastillas de vidrio con aire entre ellas, cada una con sus piezas
+    // en fila (las piezas son las de siempre, con sus resortes: `dW` es el
+    // ancho animado de cada una y `dOn` cuánto está). El centro es el `bar`
+    // (el launcher, el apagado, el aviso de volumen, la rayita y la gotita
+    // son suyos) y va centrado en el monitor; los costados cuelgan de él.
+    // En reposo cada uno mide lo que tiene; revelada, los dos costados se
+    // igualan al más ancho (el contenido queda centrado en su pastilla).
+    // El orden es fijo (el de la Configuración no cuenta en esta forma); sí
+    // cuenta qué piezas están prendidas.
+    readonly property var divL: ["rec", "datos", "notebook", "bateria", "workspaces"]
+    readonly property var divC: ["reloj", "campanita", "clima"]
+    readonly property var divR: ["bandeja", "volumen", "subtitulos", "cafeina", "ajustes", "apagado"]
+    // Entre piezas de una misma pastilla, el aire de adentro de cada costado
+    // y del centro, y entre pastillas.
+    readonly property real divGap: Theme.space.xs
+    readonly property real phSide: Theme.space.xs + 2
+    readonly property real phCenter: Theme.space.sm
+    readonly property real sectionGap: Theme.space.sm
+
+    // El clima: la pieza "clima" prendida y con datos (el chip se apaga y
+    // se prende por resorte, como la campanita).
+    readonly property bool climaOn: dividida && Services.Ajustes.barPiece(profile, "clima") && datos.climaListo
+    Spring {
+        id: climaShow
+        objectName: "clima"
+        token: root.climaOn ? Motion.smooth : Motion.smoothExit
+        to: root.climaOn ? 1 : 0
+        fade: true
+    }
+    readonly property real climaK: unit(climaShow.value)
+    function unit(v: real): real {
+        return Math.max(0, Math.min(1, v));
+    }
+
+    // Ancho animado de una pieza (lo que se ve) y cuánto está (0..1).
+    function dW(n: string): real {
+        if (n === "rec")
+            return recDot.size * recDot.on;
+        if (n === "datos")
+            return statsW.value * progress;
+        if (n === "notebook")
+            return nbW.value;
+        if (n === "bateria")
+            return batW.value * progress;
+        if (n === "workspaces")
+            return workspaces.implicitWidth;
+        if (n === "reloj")
+            return lerp(compactClockW.value, clockW.value, fadeProgress) + Theme.space.sm * 2;
+        if (n === "campanita")
+            return bellW.value;
+        if (n === "clima")
+            return climaChip.implicitWidth * climaK;
+        if (n === "bandeja")
+            return tray.implicitWidth;
+        if (n === "volumen")
+            return volW.value;
+        if (n === "subtitulos")
+            return Math.max(subRestW.value, subW.value * progress);
+        if (n === "cafeina")
+            return cafW.value;
+        if (n === "ajustes")
+            return cfgW.value * progress;
+        if (n === "apagado")
+            return powW.value * progress;
+        return 0;
+    }
+    function dOn(n: string): real {
+        if (n === "reloj")
+            return 1;
+        if (n === "clima")
+            return climaK;
+        if (n === "rec")
+            return recDot.on;
+        if (n === "volumen")
+            return unit(volW.value / Theme.hitTarget);
+        if (n === "workspaces")
+            return unit(workspaces.implicitWidth / workspaces.slot);
+        return animOn(n);
+    }
+    // Destinos (sin resortes): para las zonas, la reserva y `covered`.
+    function dRestW(n: string): real {
+        if (n === "rec")
+            return recordingHere ? recDot.size : 0;
+        if (n === "notebook")
+            return notebookW;
+        if (n === "workspaces")
+            return wsBaseW;
+        if (n === "reloj")
+            return compactClock.implicitWidth + Theme.space.sm * 2;
+        if (n === "campanita")
+            return bellRestW;
+        if (n === "clima")
+            return climaOn ? climaChip.narrowW : 0;
+        if (n === "bandeja")
+            return trayButtonW;
+        if (n === "volumen")
+            return volumeOn ? volChip.implicitWidth : 0;
+        if (n === "subtitulos")
+            return subsOn && Services.Subtitulos.on ? Theme.hitTarget : 0;
+        if (n === "cafeina")
+            return cafeinaW;
+        return 0;
+    }
+    function dOpenW(n: string): real {
+        if (n === "rec")
+            return recordingHere ? recDot.size : 0;
+        if (n === "datos")
+            return statsOn ? stats.implicitWidth : 0;
+        if (n === "notebook")
+            return notebookW;
+        if (n === "bateria")
+            return batteryOn ? battery.implicitWidth : 0;
+        if (n === "workspaces")
+            return wsBaseW;
+        if (n === "reloj")
+            return clock.implicitWidth + Theme.space.sm * 2;
+        if (n === "campanita")
+            return bellOpenW;
+        if (n === "clima")
+            return climaOn ? climaChip.wideW : 0;
+        if (n === "bandeja")
+            return tray.targetWidth;
+        if (n === "volumen")
+            return volumeOn ? volChip.implicitWidth : 0;
+        if (n === "subtitulos")
+            return subsOn ? Theme.hitTarget : 0;
+        if (n === "cafeina")
+            return cafeinaOpenW;
+        if (n === "ajustes")
+            return settingsOn ? Theme.hitTarget : 0;
+        if (n === "apagado")
+            return powerButtonOn ? Theme.hitTarget : 0;
+        return 0;
+    }
+    // Lo que ocupa una pastilla por dentro y dónde empieza cada pieza.
+    function dSpan(list: var, w: var, k: var): var {
+        let x = 0;
+        let last = 0;
+        const at = {};
+        for (let i = 0; i < list.length; i++) {
+            const n = list[i];
+            const width = w(n);
+            const on = k(n);
+            at[n] = x;
+            if (width > 0) {
+                x += width + divGap * on;
+                last = divGap * on;
+            }
+        }
+        return { total: Math.max(0, x - last), at: at };
+    }
+    function dTotal(list: var, w: var): real {
+        let x = 0;
+        let c = 0;
+        for (let i = 0; i < list.length; i++) {
+            const width = w(list[i]);
+            if (width > 0) {
+                x += width;
+                c += 1;
+            }
+        }
+        return c > 0 ? x + divGap * (c - 1) : 0;
+    }
+    // Lo que se ve (resortes).
+    readonly property var dSpanL: dSpan(divL, n => dW(n), n => dOn(n))
+    readonly property var dSpanC: dSpan(divC, n => dW(n), n => dOn(n))
+    readonly property var dSpanR: dSpan(divR, n => dW(n), n => dOn(n))
+    readonly property real dLNat: dSpanL.total
+    readonly property real dCNat: dSpanC.total
+    readonly property real dRNat: dSpanR.total
+    readonly property real dSide: Math.max(dLNat, dRNat)
+    readonly property real dLIn: dLNat + (dSide - dLNat) * unit(dLNat / Theme.hitTarget) * fadeProgress
+    readonly property real dRIn: dRNat + (dSide - dRNat) * unit(dRNat / Theme.hitTarget) * fadeProgress
+    // Cuánta pastilla hay (un costado vacío no deja un óvalo sin nada).
+    readonly property real dLK: unit(dLIn / Theme.hitTarget)
+    readonly property real dRK: unit(dRIn / Theme.hitTarget)
+    readonly property real dCK: unit(dCNat / Theme.hitTarget)
+    readonly property real dLW: dLIn + phSide * 2 * dLK
+    readonly property real dRW: dRIn + phSide * 2 * dRK
+    readonly property real dCW: dCNat + phCenter * 2 * dCK
+    readonly property real dCX: cx - dCW / 2
+    readonly property real dLX: dCX - sectionGap * dLK - dLW
+    readonly property real dRX: dCX + dCW + sectionGap * dRK
+    // Dónde empieza (en el monitor) cada pieza.
+    function dX(n: string): real {
+        if (divC.indexOf(n) >= 0)
+            return dCX + phCenter * dCK + (dSpanC.at[n] ?? 0);
+        if (divL.indexOf(n) >= 0)
+            return dLX + phSide * dLK + (dLIn - dLNat) / 2 + (dSpanL.at[n] ?? 0);
+        return dRX + phSide * dRK + (dRIn - dRNat) / 2 + (dSpanR.at[n] ?? 0);
+    }
+    // Los destinos: en reposo y revelada.
+    function dPill(nat: real, pad: real): real {
+        return nat > 0 ? nat + pad * 2 : 0;
+    }
+    readonly property real dRestL: dTotal(divL, n => dRestW(n))
+    readonly property real dRestC: dTotal(divC, n => dRestW(n))
+    readonly property real dRestR: dTotal(divR, n => dRestW(n))
+    readonly property real dRestLW: dPill(dRestL, phSide)
+    readonly property real dRestRW: dPill(dRestR, phSide)
+    readonly property real dRestCW: dPill(dRestC, phCenter)
+    readonly property real dRestTotal: dRestLW + (dRestLW > 0 ? sectionGap : 0) + dRestCW + (dRestRW > 0 ? sectionGap : 0) + dRestRW
+    readonly property real dRestX: cx - dRestCW / 2 - (dRestLW > 0 ? sectionGap : 0) - dRestLW
+    readonly property real dOpenL: dTotal(divL, n => dOpenW(n))
+    readonly property real dOpenC: dTotal(divC, n => dOpenW(n))
+    readonly property real dOpenR: dTotal(divR, n => dOpenW(n))
+    readonly property real dOpenSide: Math.max(dOpenL, dOpenR)
+    readonly property real dOpenLW: dPill(dOpenL > 0 ? dOpenSide : 0, phSide)
+    readonly property real dOpenRW: dPill(dOpenR > 0 ? dOpenSide : 0, phSide)
+    readonly property real dOpenCW: dPill(dOpenC, phCenter)
+    readonly property real dOpenTotal: dOpenLW + (dOpenLW > 0 ? sectionGap : 0) + dOpenCW + (dOpenRW > 0 ? sectionGap : 0) + dOpenRW
+    readonly property real dOpenX: cx - dOpenCW / 2 - (dOpenLW > 0 ? sectionGap : 0) - dOpenLW
+
     // Lo dibujado: del borde derecho del vidrio al de la bandeja (en reposo,
     // el padding y nada más) y del izquierdo a los workspaces.
     readonly property real trayToEdge: bar.x + bar.width - (tray.x + tray.width)
@@ -1094,7 +1337,7 @@ MaquetaWindow {
     restExtent: Math.max(clock.implicitHeight + padVTarget * 2, Theme.hitTarget)
     openExtent: restExtent
     restZone: edgeRectAt(restX, restW, edgeGap + barH)
-    openZone: edgeRectAt(cx - openW / 2 - slack, openW + slack * 2, edgeGap + barH + slack)
+    openZone: edgeRectAt(openX - slack, openW + slack * 2, edgeGap + barH + slack)
 
     // De borde a borde: así la ventana no cambia de tamaño cada vez que
     // aparece o se va un workspace (eso es un reconfigure del compositor
@@ -1145,6 +1388,29 @@ MaquetaWindow {
         // Replegada a "nada": la rayita se apaga (sigue ahí para el input).
         opacity: 1 - root.cFade * ghostMix.value
         visible: opacity > 0
+    }
+    // Las pastillas de los costados (solo la dividida): el mismo vidrio que el
+    // centro, que se apagan con el launcher, el apagado, el aviso de volumen
+    // (lo toma el centro) y la rayita.
+    Repeater {
+        model: root.dividida ? [0, 1] : []
+
+        Surface {
+            required property int modelData
+
+            x: root.px(modelData === 0 ? root.dLX : root.dRX)
+            y: bar.y
+            width: modelData === 0 ? root.dLW : root.dRW
+            height: bar.baseH
+            radius: height / 2
+            material: root.mix(root.mix(Theme.material.thin, Theme.material.regular, root.fadeProgress), Theme.gamerSurface, root.gamerOn)
+            outline: root.mix(Theme.outline, Theme.gamerOutline, root.gamerOn)
+            sheen: Theme.alpha(Theme.sheen, Theme.sheen.a * (1 - root.gamerOn))
+            shadowStrength: 1 - root.gamerOn
+            elevated: root.gamerOn < 1
+            opacity: root.restFade * (1 - root.cFade) * root.osdOut
+            visible: opacity > 0 && width > 1
+        }
     }
     // La gota cuelga del borde de abajo de la pastilla (y la sigue: crece con
     // el aviso, se repliega), en esta ventana para recibir su blur.
@@ -1204,9 +1470,10 @@ MaquetaWindow {
     Item {
         id: uncover
 
-        x: bar.x
+        // Dividida: las tres pastillas (todo el ancho que ocupan).
+        x: root.dividida ? root.dLX : bar.x
         y: bar.y
-        width: bar.width
+        width: root.dividida ? root.dRX + root.dRW - root.dLX : bar.width
         height: bar.height
         clip: true
         opacity: root.contentFade
@@ -1218,7 +1485,7 @@ MaquetaWindow {
         VolumeControl {
             id: volume
 
-            visible: root.volumeOn
+            visible: root.volumeOn && !root.dividida
             x: Math.round(root.pieceX("volumen", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             width: implicitWidth
@@ -1258,7 +1525,8 @@ MaquetaWindow {
 
             visible: batW.value > 0
             open: root.revealed
-            growLeft: root.leftPieces.indexOf("bateria") >= 0
+            growLeft: root.dividida || root.leftPieces.indexOf("bateria") >= 0
+            opacity: root.dividida ? Math.pow(Math.max(0, Math.min(1, root.dW("bateria") / Math.max(1, implicitWidth))), 2) : 1
             x: Math.round(root.pieceX("bateria", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             width: implicitWidth
@@ -1284,12 +1552,13 @@ MaquetaWindow {
     OutputPicker {
         id: picker
 
-        origin: volume.sliderItem
+        origin: root.dividida ? volChip : volume.sliderItem
         register: root.main
         solid: root.gamerOn
         onOpenChanged: {
             if (open) {
                 calendar.open = false;
+                climaPop.open = false;
                 trayMenu.close();
                 windowMenu.close();
                 root.hideNotifs();
@@ -1513,24 +1782,26 @@ MaquetaWindow {
         strong: root.gamer
         timeColor: root.mix(Theme.text, Theme.gamerText, root.gamerOn)
         dateColor: root.mix(Theme.textMuted, Theme.gamerText, root.gamerOn)
-        opacity: root.restFade * (1 - root.cFade) * root.osdOut
+        opacity: root.restFade * (1 - root.cFade) * root.osdOut * (root.dividida ? root.fadeProgress : 1)
         width: implicitWidth
         height: implicitHeight
-        x: root.px(root.shownClockCx - clockW.value / 2)
+        x: root.dividida ? root.px(root.dX("reloj") + Theme.space.sm) : root.px(root.shownClockCx - clockW.value / 2)
         y: root.px(bar.y + (bar.baseH - height) / 2)
     }
     // Click en el reloj: el calendario. Hover y press como cualquier
     // Pressable, sobre el reloj y con su aire.
     Pressable {
+        id: clockBtn
+
         objectName: "reloj"
         x: clock.x - Theme.space.sm
         y: Math.round(bar.y + (bar.baseH - height) / 2)
-        width: clock.width + Theme.space.sm * 2
+        width: root.dividida ? root.dW("reloj") : clock.width + Theme.space.sm * 2
         height: Theme.hitTarget
         radius: height / 2
         padding: 0
-        opacity: clock.opacity
-        enabled: clock.opacity > 0 && !root.holding && !root.collapsed
+        opacity: root.dividida ? root.restFade * (1 - root.cFade) * root.osdOut : clock.opacity
+        enabled: opacity > 0 && !root.holding && !root.collapsed
         onClicked: calendar.toggle()
     }
     // Cuelga debajo de la pastilla (no del reloj: el aire de abajo de la
@@ -1538,7 +1809,7 @@ MaquetaWindow {
     Calendar {
         id: calendar
 
-        origin: clock
+        origin: root.dividida ? clockBtn : clock
         today: root.fake.clock.date
         register: root.main
         solid: root.gamerOn
@@ -1546,12 +1817,110 @@ MaquetaWindow {
         onOpenChanged: {
             if (open) {
                 picker.open = false;
+                climaPop.open = false;
                 trayMenu.close();
                 windowMenu.close();
                 root.hideNotifs();
             }
         }
     }
+
+    // El clima (solo la dividida): el ícono con el tono de lo de afuera y los
+    // grados, a la derecha de la campanita; revelada suma el nombre del
+    // tiempo. Click: el pronóstico por horas (ClimaPopup), que cuelga debajo
+    // y se cierra como el calendario (click afuera, Esc).
+    ClimaChip {
+        id: climaChip
+
+        datos: root.datos
+        wide: root.fadeProgress
+        popupOpen: climaPop.open
+        objectName: "clima"
+        x: root.px(root.dX("clima") + (root.dW("clima") - width) / 2)
+        y: root.px(bar.y + (bar.baseH - height) / 2)
+        width: implicitWidth
+        height: implicitHeight
+        scale: Motion.scaleAt(root.climaK)
+        opacity: root.climaK * root.restFade * (1 - root.cFade) * root.osdOut
+        visible: root.dividida && opacity > 0
+        enabled: root.climaOn && !root.holding && !root.collapsed
+        onClicked: climaPop.toggle()
+    }
+    ClimaPopup {
+        id: climaPop
+
+        origin: climaChip
+        datos: root.datos
+        solid: root.gamerOn
+        gap: Math.round(bar.y + bar.baseH - climaChip.y - climaChip.height) + Theme.space.sm
+        onOpenChanged: {
+            if (open) {
+                picker.open = false;
+                calendar.open = false;
+                trayMenu.close();
+                windowMenu.close();
+                root.hideNotifs();
+            }
+        }
+    }
+
+    // El volumen compacto (solo la dividida, VolumenChip): el parlante y el
+    // valor, siempre a la vista. Click: silencia; ruedita: de a 5; click
+    // derecho: el selector de salida. El slider sale en un popup mientras el
+    // mouse esté sobre el chip o el popup (`volOpen`, con la misma gracia
+    // de Motion.lingerMs).
+    property bool volOpen: false
+    Timer {
+        id: volTimer
+        interval: Motion.lingerMs
+        onTriggered: root.volOpen = false
+    }
+    VolumenChip {
+        id: volChip
+
+        readonly property real on: root.unit(volW.value / Theme.hitTarget)
+
+        datos: root.datos
+        objectName: "volumen"
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        x: root.px(root.dX("volumen") + (root.dW("volumen") - width) / 2)
+        y: root.px(bar.y + (bar.baseH - height) / 2)
+        width: implicitWidth
+        height: implicitHeight
+        scale: Motion.scaleAt(on)
+        opacity: on * root.restFade * (1 - root.cFade) * root.osdOut
+        visible: root.dividida && opacity > 0
+        enabled: root.volumeOn && !root.holding && !root.collapsed
+        onSecondaryClicked: picker.toggle()
+        onOverChanged: {
+            if (over) {
+                volTimer.stop();
+                root.volOpen = true;
+            } else if (!volPop.over) {
+                volTimer.restart();
+            }
+        }
+    }
+    VolumenPopup {
+        id: volPop
+
+        origin: volChip
+        datos: root.datos
+        solid: root.gamerOn
+        open: root.volOpen && root.dividida && !root.picking && !root.holding && !root.collapsed
+        gap: Math.round(bar.y + bar.baseH - volChip.y - volChip.height) + Theme.space.xs
+        onOverChanged: {
+            if (over) {
+                volTimer.stop();
+                root.volOpen = true;
+            } else if (!volChip.over) {
+                volTimer.restart();
+            }
+        }
+    }
+    hoverZoneOn: volPop.open
+    hoverZone: Qt.rect(volPop.x, volPop.y, volPop.width, volPop.height)
+
     // La batería de la notebook, junto a la fecha (Ferox 2026-11-15): en
     // reposo y revelada, nunca en lo replegado. Centrada en su lugar
     // animado, crece desde ahí como la campanita. Click: el perfil de
@@ -1755,11 +2124,11 @@ MaquetaWindow {
         timeColor: clock.timeColor
         dateColor: clock.dateColor
         compact: true
-        opacity: root.compactFade * root.osdOut
+        opacity: root.dividida ? root.restFade * (1 - root.cFade) * root.osdOut * (1 - Math.max(0, Math.min(1, root.fadeProgress))) : root.compactFade * root.osdOut
         visible: opacity > 0
         width: implicitWidth
         height: implicitHeight
-        x: root.px(root.shownClockCx - compactClockW.value / 2)
+        x: root.dividida ? root.px(root.dX("reloj") + Theme.space.sm) : root.px(root.shownClockCx - compactClockW.value / 2)
         y: root.px(bar.y + (bar.baseH - height) / 2)
     }
 
@@ -1816,7 +2185,8 @@ MaquetaWindow {
 
         width: size
         height: size
-        x: root.px(bar.x + Math.min(leftPad, bar.baseH) / 2 - size / 2)
+        // Dividida: en su lugar de la pastilla de la izquierda; replegada, en la tapa de la rayita.
+        x: root.px(root.dividida ? root.lerp(root.dX("rec") + (root.dW("rec") - size) / 2, bar.x + Math.min(leftPad, bar.baseH) / 2 - size / 2, root.cFade) : bar.x + Math.min(leftPad, bar.baseH) / 2 - size / 2)
         y: root.px(bar.y + (bar.baseH - size) / 2)
         opacity: on * root.restFade * root.osdOut
         scale: root.lerp(Motion.enterScale, 1, on)
