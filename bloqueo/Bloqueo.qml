@@ -190,7 +190,8 @@ Singleton {
     }
     // Pausa en vivo (ipc call bloqueo autolock false). No se guarda.
     property bool autolockPaused: false
-    readonly property bool autolockOn: autolockSeconds > 0 && !autolockPaused
+    // El modo cafeína (Services.Cafeina) también lo frena, mientras esté prendido.
+    readonly property bool autolockOn: autolockSeconds > 0 && !autolockPaused && !Services.Cafeina.activa
     property int autolocks: 0
 
     property IdleMonitor idle: IdleMonitor {
@@ -207,7 +208,7 @@ Singleton {
     }
 
     function describeAutolock(): string {
-        return `autolock=${autolockSeconds <= 0 ? "apagado" : autolockPaused ? "pausado" : "on"} espera=${autolockSeconds} s inactivo=${idle.isIdle} autobloqueos=${autolocks}`;
+        return `autolock=${autolockSeconds <= 0 ? "apagado" : autolockPaused ? "pausado" : Services.Cafeina.activa ? "cafeina" : "on"} espera=${autolockSeconds} s inactivo=${idle.isIdle} autobloqueos=${autolocks}`;
     }
 
     function focusedOutput(): string {

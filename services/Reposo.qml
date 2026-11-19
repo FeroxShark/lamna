@@ -21,6 +21,7 @@ import Quickshell.Wayland
 //   reproductores. Un cambio en la Configuración vale al toque.
 //
 // Nunca suspende ni bloquea (el bloqueo automático es aparte, bloqueo/).
+// El modo cafeína (Services.Cafeina) lo frena mientras esté prendido.
 //
 //     Reposo.propio      el shell apaga la pantalla (no hay presencia)
 //     Reposo.segundos    a cuántos segundos sin uso; 0 = nunca
@@ -43,7 +44,8 @@ Singleton {
     readonly property bool atenuarOn: Ajustes.setting("pantallaAtenuar") === true
     // Cuánto antes de apagar se oscurece: un minuto, o la mitad del plazo.
     readonly property int antes: Math.min(60, Math.floor(segundos / 2))
-    readonly property bool activo: propio && segundos > 0
+    // Con el modo cafeína prendido (Services.Cafeina) no cuenta.
+    readonly property bool activo: propio && segundos > 0 && !Cafeina.activa
 
     readonly property bool atenuado: activo && atenuarOn && aviso.isIdle && !apagada
     property bool apagada: false

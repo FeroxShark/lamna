@@ -24,6 +24,7 @@ Flickable {
             workspaces: "space_dashboard",
             reloj: "schedule",
             notebook: "laptop",
+            cafeina: "coffee",
             bandeja: "expand_circle_down",
             campanita: "notifications",
             bateria: "battery_5_bar",

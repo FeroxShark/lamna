@@ -11,6 +11,9 @@ import qs.services as Services
 //   automático.
 // - Energía: el perfil de power-profiles-daemon, solo con batería propia
 //   (Services.BateriaPropia; el mismo que cambia el click en el chip).
+// - Modo cafeína (Ferox 2026-11-19, Services.Cafeina): pausa el apagado de la
+//   pantalla y el bloqueo automático por un rato (30 min, 1 h, 2 h, hasta
+//   apagarlo, o un valor libre).
 // - Color: luz nocturna y grises (Services.Pantalla), que estaban en
 //   Comportamiento.
 Flickable {
@@ -26,6 +29,51 @@ Flickable {
 
         width: root.width
         spacing: Theme.space.xl
+
+        Tarjeta {
+            width: column.width
+            title: "Modo cafeína"
+
+            Fila {
+                width: column.width
+                symbol: "coffee"
+                name: "Mantener despierta la pantalla"
+                detail: !Services.Cafeina.activa ? "Pausa el apagado de la pantalla y el bloqueo automático; nunca suspende" : Services.Cafeina.restante < 0 ? "Prendido hasta que lo apagues" : `Prendido, faltan ${Services.Cafeina.etiqueta()}`
+                interactive: true
+                onActivated: Services.Cafeina.alternar()
+
+                Interruptor {
+                    objectName: "pantalla.cafeina"
+                    checked: Services.Cafeina.activa
+                    onToggled: on => Services.Cafeina.alternar()
+                }
+            }
+            Fila {
+                width: column.width
+                divider: true
+                symbol: "timer"
+                name: "Cuánto tiempo"
+                detail: "Al vencer se apaga solo y vuelve el reposo normal"
+
+                Opciones {
+                    objectName: "pantalla.cafeinaDuracion"
+                    options: ["30", "60", "120", "0"]
+                    labels: ({
+                            "30": "30 min",
+                            "60": "1 h",
+                            "120": "2 h",
+                            "0": "Hasta apagarlo"
+                        })
+                    current: String(Services.Cafeina.duracion)
+                    // Prendido, cambiar el plazo lo reinicia; apagado, solo lo elige.
+                    onPicked: name => Services.Cafeina.activa ? Services.Cafeina.activar(parseInt(name)) : Services.Cafeina.duracion = parseInt(name)
+                }
+            }
+            FilaCafeinaLibre {
+                width: column.width
+                divider: true
+            }
+        }
 
         Tarjeta {
             width: column.width

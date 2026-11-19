@@ -83,6 +83,14 @@ PanelWindow {
     // Más rectángulos del popup (hasta tres, sueltos: los submenús del menú
     // de la bandeja), que cuentan igual que `pickZone`.
     property var pickExtra: []
+
+    // Modo cafeína (Services.Cafeina): además de frenar el apagado y el
+    // bloqueo del shell, un inhibidor de idle de Wayland (esta ventana está
+    // siempre mapeada) para lo externo que lo respeta, como hypridle.
+    IdleInhibitor {
+        enabled: root.shown && Services.Cafeina.activa
+        window: root
+    }
     signal pressedOutsidePick()
     // El mouse se fue de la pastilla y del popup hace Motion.lingerMs (la
     // gracia para cruzar el hueco entre los dos): la variante lo cierra.

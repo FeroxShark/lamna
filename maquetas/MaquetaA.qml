@@ -535,7 +535,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || batW.running || battery.animating || nbW.running || nbFade.running || spreadSpring.running
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || batW.running || battery.animating || nbW.running || nbFade.running || cafW.running || cafFade.running || spreadSpring.running
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -733,6 +733,21 @@ MaquetaWindow {
         to: root.notebookOn ? 1 : 0
         fade: true
     }
+    // El modo cafeína (CafeinaChip): solo mientras está prendido, en reposo y
+    // revelada; sale con el mismo resorte que el chip de la batería.
+    readonly property bool cafeinaOn: Services.Ajustes.barPiece(profile, "cafeina") && Services.Cafeina.activa
+    Spring {
+        id: cafW
+        objectName: "cafeina"
+        token: root.cafeinaOn ? Motion.smooth : Motion.smoothExit
+        to: root.cafeinaOn ? cafeina.implicitWidth : 0
+    }
+    Spring {
+        id: cafFade
+        token: cafW.token
+        to: root.cafeinaOn ? 1 : 0
+        fade: true
+    }
     Spring {
         id: volW
         token: Motion.smooth
@@ -844,6 +859,7 @@ MaquetaWindow {
     readonly property real bellRestW: bellPinned ? bellSlot + bellCountW : 0
     readonly property real bellOpenW: bellOn ? bellSlot + bellCountW : 0
     readonly property real notebookW: notebookOn ? notebook.implicitWidth : 0
+    readonly property real cafeinaW: cafeinaOn ? cafeina.implicitWidth : 0
 
     function isControl(n: string): bool {
         return n === "bateria" || n === "volumen" || n === "subtitulos" || n === "ajustes" || n === "apagado";
@@ -893,14 +909,14 @@ MaquetaWindow {
     // Anchos de destino: en reposo (la bandeja plegada, la campanita solo
     // si está fija) y revelada. `f` = vacíos del equilibrador.
     function restWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : n === "notebook" ? notebookW : n === "subtitulos" ? (subsOn && Services.Subtitulos.on ? Theme.hitTarget : 0) : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? trayButtonW : n === "campanita" ? bellRestW : n === "notebook" ? notebookW : n === "cafeina" ? cafeinaW : n === "subtitulos" ? (subsOn && Services.Subtitulos.on ? Theme.hitTarget : 0) : 0;
     }
     function openWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "notebook" ? notebookW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "subtitulos" ? (subsOn ? Theme.hitTarget : 0) : n === "ajustes" ? (settingsOn ? Theme.hitTarget : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : n === "bateria" ? (batteryOn ? battery.implicitWidth : 0) : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "bandeja" ? tray.targetWidth : n === "campanita" ? bellOpenW : n === "notebook" ? notebookW : n === "cafeina" ? cafeinaW : n === "volumen" ? (volumeOn ? volume.implicitWidth : 0) : n === "subtitulos" ? (subsOn ? Theme.hitTarget : 0) : n === "ajustes" ? (settingsOn ? Theme.hitTarget : 0) : n === "apagado" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : n === "bateria" ? (batteryOn ? battery.implicitWidth : 0) : 0;
     }
     // Anchos animados (lo que se ve).
     function animWidth(n: string): real {
-        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "notebook" ? nbW.value : n === "volumen" ? volW.value * progress : n === "subtitulos" ? Math.max(subRestW.value, subW.value * progress) : n === "ajustes" ? cfgW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : n === "bateria" ? batW.value * progress : 0;
+        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "notebook" ? nbW.value : n === "cafeina" ? cafW.value : n === "volumen" ? volW.value * progress : n === "subtitulos" ? Math.max(subRestW.value, subW.value * progress) : n === "ajustes" ? cfgW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : n === "bateria" ? batW.value * progress : 0;
     }
     function animOn(n: string): real {
         const ref = n === "workspaces" ? workspaces.slot : Theme.hitTarget;
@@ -1542,6 +1558,25 @@ MaquetaWindow {
         opacity: on * root.restFade * (1 - root.cFade) * root.osdOut
         visible: opacity > 0
         enabled: root.notebookOn && !root.holding && !root.collapsed
+    }
+    // El modo cafeína (Ferox 2026-11-19): la taza y lo que falta, junto a la
+    // batería de la notebook, solo mientras está prendido. Click: lo apaga.
+    CafeinaChip {
+        id: cafeina
+
+        readonly property real on: Math.max(0, Math.min(1, cafFade.value))
+
+        objectName: "cafeina"
+        baseColor: clock.dateColor
+        strong: root.gamer
+        x: root.px(root.pieceX("cafeina", cafW.value) + (cafW.value - width) / 2)
+        y: root.px(bar.y + (bar.baseH - height) / 2)
+        width: implicitWidth
+        height: implicitHeight
+        scale: Motion.scaleAt(on)
+        opacity: on * root.restFade * (1 - root.cFade) * root.osdOut
+        visible: opacity > 0
+        enabled: root.cafeinaOn && !root.holding && !root.collapsed
     }
     // La campanita (pedido de Ferox 2026-10-07): a la derecha de la flechita
     // de la bandeja, contra el borde derecho de la pastilla (Ferox

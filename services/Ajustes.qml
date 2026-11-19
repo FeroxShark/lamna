@@ -37,10 +37,11 @@ Singleton {
 
     // Las piezas de la pastilla que se pueden sacar, en el orden en que se
     // ven (de izquierda a derecha), con su nombre para la Configuración.
-    readonly property var pillNames: ["workspaces", "notebook", "bandeja", "campanita", "bateria", "volumen", "subtitulos", "ajustes", "apagado"]
+    readonly property var pillNames: ["workspaces", "notebook", "cafeina", "bandeja", "campanita", "bateria", "volumen", "subtitulos", "ajustes", "apagado"]
     readonly property var pillLabels: ({
             workspaces: "Workspaces",
             notebook: "Batería de la notebook",
+            cafeina: "Modo cafeína",
             bandeja: "Apps en segundo plano",
             campanita: "Notificaciones",
             bateria: "Batería",
@@ -52,6 +53,7 @@ Singleton {
     readonly property var pillDetails: ({
             workspaces: "Los escritorios y sus ventanas",
             notebook: "La de esta máquina, junto a la fecha (sin batería no aparece); click: el perfil de energía",
+            cafeina: "La taza con el tiempo que falta, solo con el modo cafeína prendido; click: lo apaga",
             bandeja: "La bandeja del sistema, con su flechita",
             campanita: "La campanita (sin ella, el panel se abre con ipc call notifs)",
             bateria: "La batería del mouse u otro inalámbrico, al pasar el mouse",
@@ -148,7 +150,7 @@ Singleton {
     readonly property var barCollapses: ["rayita", "compacta", "nada"]
     // Las baterías de los periféricos, del lado de los workspaces (Ferox
     // 2026-11-15: los dos lados parejos, la pastilla centrada).
-    readonly property var barOrderDefault: ["bateria", "workspaces", "reloj", "notebook", "bandeja", "campanita", "volumen", "subtitulos", "ajustes", "apagado"]
+    readonly property var barOrderDefault: ["bateria", "workspaces", "reloj", "notebook", "cafeina", "bandeja", "campanita", "volumen", "subtitulos", "ajustes", "apagado"]
     readonly property var barDefaults: ({
             principal: {
                 modo: barModes.indexOf(Quickshell.env("SHELL_BARRA") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA") : "flotante",
