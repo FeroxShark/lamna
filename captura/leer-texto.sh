@@ -3,10 +3,12 @@
 # `ipc call captura texto`): recorta el congelado, lo pasa por tesseract
 # (español e inglés), copia el texto al portapapeles y avisa con un adelanto.
 #
-#   leer-texto.sh CONGELADO GEOMETRIA CARPETA
+#   leer-texto.sh CONGELADO GEOMETRIA CARPETA [-q]
 #     CONGELADO   el png del monitor (grim), en píxeles físicos
 #     GEOMETRIA   el recorte, como lo quiere magick: ANCHOxALTO+X+Y
 #     CARPETA     dónde dejar el recorte (texto.png, se pisa cada vez)
+#     -q          sin notificación (el click derecho del selector: el aviso es
+#                 la ventanita de TextoWindow, que lee el texto por la salida)
 #
 # Sale 0 con el texto por la salida (vacía si en esa zona no había texto: avisa
 # y no toca el portapapeles). Si no pudo, sale distinto de 0 y la última línea
@@ -18,6 +20,8 @@ set -euo pipefail
 congelado="$1"
 geometria="$2"
 carpeta="$3"
+silencio=0
+[[ ${4:-} == -q ]] && silencio=1
 idiomas=(spa eng)
 
 if ! command -v tesseract >/dev/null 2>&1; then
@@ -67,6 +71,7 @@ texto="$(sed -e 's/[[:space:]]*$//' <<<"$texto" | sed -e '/./,$!d')"
 texto="${texto#"${texto%%[![:space:]]*}"}"
 
 avisar() {
+    ((silencio)) && return 0
     timeout 3 notify-send -a captura "$@" 2>/dev/null || true
 }
 

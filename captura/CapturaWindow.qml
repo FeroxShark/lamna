@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import qs.motion
 import qs.theme
 import qs.services as Services
+import qs.ui
 
 // La capa del selector de capturas en un monitor: el congelado de ese
 // monitor, el oscurecido alrededor del realce y el marco del realce. El
@@ -93,6 +94,37 @@ PanelWindow {
             anchors.fill: parent
             opacity: root.captura.dim
             fragmentShader: Qt.resolvedUrl("shaders/scrim.frag.qsb")
+        }
+    }
+
+    // La pista, abajo al centro: solo al capturar (al leer texto o grabar el
+    // clic derecho no es eso) y se va mientras se arrastra, para no tapar.
+    Spring {
+        id: hintFade
+        token: Motion.snappy
+        to: root.captura.purpose === "captura" && root.captura.active && !root.captura.dragging ? 1 : 0
+        fade: true
+    }
+    Surface {
+        id: hint
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height - height - Theme.space.xxl
+        width: hintText.implicitWidth + Theme.space.lg * 2
+        height: Theme.hitTarget
+        material: Theme.material.opaque
+        radius: Theme.radius.md
+        opacity: hintFade.value * root.captura.exitFade
+        visible: opacity > 0
+
+        Text {
+            id: hintText
+
+            anchors.centerIn: parent
+            text: "clic derecho: copiar texto"
+            font: Theme.type.caption
+            color: Theme.textMuted
+            renderType: Theme.textRenderType
         }
     }
 

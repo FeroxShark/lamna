@@ -165,6 +165,8 @@ Singleton {
     // vista después del último cambio: cada cambio lo vuelve a contar desde
     // cero. Espera, no movimiento: no sigue a speedScale.
     readonly property int osdHoldMs: 1500
+    // Cuánto se queda "Copiado" en el botón de la ventanita del texto (captura/).
+    readonly property int copiedHoldMs: 1200
     // Lo que los controles flotantes del visor (visor/) quedan a la vista
     // después del último movimiento del mouse. Espera: no sigue a speedScale.
     readonly property int visorHoldMs: 2200

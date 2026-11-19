@@ -29,6 +29,9 @@ import qs.theme
 // con pickForRecording(): el área elegida sale por areaPicked, recortada
 // igual, en vez de guardarse. Y con readText() el recorte no se guarda: lo lee
 // tesseract en otro proceso (leer-texto.sh) y el texto va al portapapeles.
+// Con el click DERECHO (arrastre o click en una ventana) pasa lo mismo y
+// además se abre junto a la zona TextoWindow, con el texto seleccionable y
+// "Copiar todo". El izquierdo es la captura de siempre.
 //
 // Las ventanas están mapeadas desde el arranque, transparentes y sin input:
 // abrir es cargar las imágenes y mover resortes.
@@ -79,6 +82,17 @@ Scope {
     property string lastError: ""
     // El último texto leído (modo "texto").
     property string lastText: ""
+    // La ventanita del texto (click derecho): "leyendo" → "listo", "vacio" o
+    // "error". `textoRect` es la zona elegida en globales (de ahí nace) y
+    // `textoOutput` el monitor donde se abre.
+    property bool textoOpen: false
+    property string textoState: "leyendo"
+    property rect textoRect: Qt.rect(0, 0, 0, 0)
+    property string textoOutput: ""
+    // Si la lectura en curso es la de la ventanita (el IPC `texto` no la abre).
+    property bool _readerPopup: false
+    // Botón con el que se apretó (Qt.LeftButton o Qt.RightButton).
+    property int pressedButton: 0
     // Veces que una ventana del selector recibió un movimiento del mouse real.
     property int hovers: 0
 
@@ -258,16 +272,22 @@ Scope {
         pointerMoved(x, y);
         if (!active)
             return;
-        if (button === Qt.RightButton) {
+        // El derecho cancela solo al grabar: al capturar (o leer texto) elige
+        // igual que el izquierdo, y lo que sale es el texto de la zona.
+        if (button === Qt.RightButton && purpose === "grabacion") {
             cancel();
             return;
         }
+        // Mientras hay un botón apretado, el otro no cuenta.
+        if (pressed)
+            return;
+        pressedButton = button;
         pressed = true;
         pressX = x;
         pressY = y;
     }
     function pointerReleased(x: real, y: real, button: int) {
-        if (button !== Qt.LeftButton || !pressed)
+        if (!pressed || button !== pressedButton)
             return;
         pointerMoved(x, y);
         pressed = false;
@@ -281,7 +301,7 @@ Scope {
             _setTarget(t.rect, t.kind);
             return;
         }
-        capture(r);
+        capture(r, button === Qt.RightButton && purpose === "captura" ? "popup" : purpose);
     }
 
     // --- Ciclo ----------------------------------------------------------------
@@ -303,6 +323,8 @@ Scope {
     function _startFor(what: string): string {
         if (state !== "idle")
             return describe();
+        // Una ventanita de texto abierta se va: el selector es lo que sigue.
+        closeText();
         purpose = what;
         _picked = null;
         lastError = "";
@@ -377,8 +399,10 @@ Scope {
         }
     }
 
-    // Recorta del congelado del monitor donde cae el centro del área.
-    function capture(r: rect) {
+    // Recorta del congelado del monitor donde cae el centro del área. `what`:
+    // lo que se hace con el recorte ("popup" = leer el texto y abrir la
+    // ventanita; si no, el `purpose` del selector).
+    function capture(r: rect, what: string) {
         const m = monitorAt(r.x + r.width / 2, r.y + r.height / 2);
         if (!m) {
             lastError = "sin monitor";
@@ -391,7 +415,7 @@ Scope {
             _close();
             return;
         }
-        if (purpose === "grabacion") {
+        if (what === "grabacion") {
             _picked = Qt.rect(x0, y0, x1 - x0, y1 - y0);
             _close();
             return;
@@ -402,10 +426,22 @@ Scope {
         const fx0 = Math.max(0, Math.round((x0 - m.x) * m.scale)), fy0 = Math.max(0, Math.round((y0 - m.y) * m.scale));
         const fx1 = Math.min(m.physW, Math.round((x1 - m.x) * m.scale)), fy1 = Math.min(m.physH, Math.round((y1 - m.y) * m.scale));
         const geometry = `${fx1 - fx0}x${fy1 - fy0}+${fx0}+${fy0}`;
-        if (purpose === "texto") {
+        if (what === "texto" || what === "popup") {
+            // El lector es un solo proceso: si todavía lee, esta lectura no se lanza.
+            if (reader.running) {
+                _close();
+                return;
+            }
             lastText = "";
-            reader.command = [Quickshell.shellPath("captura/leer-texto.sh"), frozenPath(m.name), geometry, tmpDir];
+            _readerPopup = what === "popup";
+            reader.command = [Quickshell.shellPath("captura/leer-texto.sh"), frozenPath(m.name), geometry, tmpDir].concat(_readerPopup ? ["-q"] : []);
             reader.running = true;
+            if (_readerPopup) {
+                textoRect = Qt.rect(x0, y0, x1 - x0, y1 - y0);
+                textoOutput = m.name;
+                textoState = "leyendo";
+                textoOpen = true;
+            }
             _close();
             return;
         }
@@ -420,7 +456,7 @@ Scope {
     }
 
     function describe(): string {
-        return `estado=${state} para=${purpose} ventanas=${windows.length} monitores=${monitors.length} puntero=${Math.round(px)},${Math.round(py)} target=${targetKind}:${target.x},${target.y},${target.width}x${target.height} realce=${hole.x.toFixed(1)},${hole.y.toFixed(1)},${hole.width.toFixed(1)}x${hole.height.toFixed(1)} radio=${rounding} luces=${lights.x.toFixed(2)},${lights.y.toFixed(2)},${lights.z.toFixed(2)} salida=${exitFade.toFixed(3)} oscurecido=${dim.toFixed(3)} animando=${animating} apretado=${pressed} arrastre=${dragging} hovers=${hovers} texto=${lastText.length} archivo=${lastFile || "-"} error=${lastError || "-"}`;
+        return `estado=${state} para=${purpose} ventanas=${windows.length} monitores=${monitors.length} puntero=${Math.round(px)},${Math.round(py)} target=${targetKind}:${target.x},${target.y},${target.width}x${target.height} realce=${hole.x.toFixed(1)},${hole.y.toFixed(1)},${hole.width.toFixed(1)}x${hole.height.toFixed(1)} radio=${rounding} luces=${lights.x.toFixed(2)},${lights.y.toFixed(2)},${lights.z.toFixed(2)} salida=${exitFade.toFixed(3)} oscurecido=${dim.toFixed(3)} animando=${animating} apretado=${pressed} arrastre=${dragging} hovers=${hovers} texto=${lastText.length} ventanita=${textoOpen ? textoState : "-"} archivo=${lastFile || "-"} error=${lastError || "-"}`;
     }
 
     // --- Procesos ---------------------------------------------------------------
@@ -525,7 +561,12 @@ Scope {
         id: reader
         property string err: ""
         stdout: StdioCollector {
-            onStreamFinished: root.lastText = text.trim()
+            onStreamFinished: {
+                root.lastText = text.trim();
+                // Si ya falló (onExited), el error manda.
+                if (root._readerPopup && root.textoState === "leyendo")
+                    root.textoState = root.lastText === "" ? "vacio" : "listo";
+            }
         }
         stderr: StdioCollector {
             onStreamFinished: {
@@ -535,9 +576,23 @@ Scope {
             }
         }
         onExited: code => {
-            if (code !== 0)
+            if (code !== 0) {
+                if (root._readerPopup)
+                    root.textoState = "error";
                 root._failed("leer el texto", "No se pudo leer el texto", reader.err, code);
+            }
         }
+    }
+    // "Copiar todo" de la ventanita (la vista no ejecuta comandos). wl-copy
+    // queda vivo sirviendo el portapapeles: se lanza suelto.
+    function copyAllText() {
+        if (lastText === "")
+            return;
+        Quickshell.execDetached(["bash", "-c", "printf '%s' \"$1\" | wl-copy --type text/plain >/dev/null 2>&1", "copiar-texto", lastText]);
+    }
+    function closeText(): string {
+        textoOpen = false;
+        return describe();
     }
     // Un proceso de salida que falló: al log y a una notificación, con el
     // programa que falta y su paquete si fue eso.
@@ -607,6 +662,16 @@ Scope {
         }
     }
 
+    Variants {
+        model: Quickshell.screens
+
+        TextoWindow {
+            required property ShellScreen modelData
+            screen: modelData
+            captura: root
+        }
+    }
+
     // --- IPC ----------------------------------------------------------------------
 
     IpcHandler {
@@ -643,6 +708,27 @@ Scope {
         }
         function esc(): string {
             return root.cancel();
+        }
+        // Click derecho de prueba: leer el texto de lo que hay bajo X Y.
+        function clickder(x: real, y: real): string {
+            root.pointerPressed(x, y, Qt.RightButton);
+            root.pointerReleased(x, y, Qt.RightButton);
+            return root.describe();
+        }
+        function apretarder(): string {
+            root.pointerPressed(root.px, root.py, Qt.RightButton);
+            return root.describe();
+        }
+        function soltarder(): string {
+            root.pointerReleased(root.px, root.py, Qt.RightButton);
+            return root.describe();
+        }
+        function cerrartexto(): string {
+            return root.closeText();
+        }
+        function copiartodo(): string {
+            root.copyAllText();
+            return root.describe();
         }
         function ventanas(): string {
             return root.windows.map(w => `${w.x},${w.y} ${w.width}x${w.height}${w.floating ? " flotante" : ""} ${w.title}`).join("\n") || "ninguna";
