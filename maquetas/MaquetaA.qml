@@ -403,7 +403,14 @@ MaquetaWindow {
     // arriba del monitor), o -1 si la vista no puede colgar de ella.
     readonly property real ovBottom: ovAllowed ? edgeGap + barH : -1
     onOvBottomChanged: Overview.setBottom(screen.name, ovBottom)
-    Component.onCompleted: Overview.setBottom(screen.name, ovBottom)
+    // Dónde termina en reposo (sin crecer por revelar o por el aviso de
+    // volumen): de ahí se despegan las notificaciones (Barra.restBottomOf).
+    readonly property real restBottom: shown ? Math.round(edgeGap + barH) : -1
+    onRestBottomChanged: Barra.setRestBottom(screen.name, restBottom)
+    Component.onCompleted: {
+        Overview.setBottom(screen.name, ovBottom);
+        Barra.setRestBottom(screen.name, restBottom);
+    }
     readonly property var wsList: wsOn ? ws.shown : []
     // La separación entre los workspaces y el reloj, al ritmo de su ancho.
     readonly property real wsGapAnim: wsGap * Math.min(1, workspaces.implicitWidth / workspaces.slot)
@@ -813,6 +820,7 @@ MaquetaWindow {
         if (statsShown)
             Services.Gamer.viewers -= 1;
         Overview.setBottom(screen.name, -1);
+        Barra.setRestBottom(screen.name, -1);
     }
 
     // --- Geometría: todo alrededor del centro ----------------------------

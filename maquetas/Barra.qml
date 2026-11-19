@@ -91,6 +91,22 @@ Singleton {
     property int exclusive: 0
     // La pastilla en reposo, en coordenadas del monitor.
     property rect pill
+    // { monitor: y }: dónde termina el vidrio de la pastilla en reposo de cada
+    // monitor, desde el borde de arriba, o -1 si no hay. La publica MaquetaA;
+    // de ahí se despegan las notificaciones (notifs/NotifsWindow). Un solo
+    // objeto que se rehace entero, así un binding sobre `restBottomOf` se
+    // entera.
+    property var restBottoms: ({})
+    function setRestBottom(name: string, y: real) {
+        if ((restBottoms[name] ?? -1) === y)
+            return;
+        const next = Object.assign({}, restBottoms);
+        next[name] = y;
+        restBottoms = next;
+    }
+    function restBottomOf(name: string): real {
+        return restBottoms[name] ?? -1;
+    }
     // La pastilla compacta (el destino del repliegue `compacta`), en
     // coordenadas del monitor.
     property rect compact

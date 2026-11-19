@@ -208,6 +208,15 @@ Singleton {
     readonly property int notifFreeWords: 12
     readonly property int notifPerWordMs: 300
     readonly property int notifMaxMs: 10000
+    // La gotita de una notificación (notifs/NotifCard): el resorte de
+    // presencia (0..1) tiene dos tramos. Hasta `notifDropStage` la gotita se
+    // despega de la pastilla (cae su hueco y se muestra); de ahí a 1 se
+    // expande a tarjeta. El contenido aparece en el tramo `notifContentFrom`
+    // .. +`notifContentSpan` de la expansión (0..1), ya con el vidrio casi
+    // en su tamaño. Al cerrarse el recorrido es el mismo al revés.
+    readonly property real notifDropStage: 0.35
+    readonly property real notifContentFrom: 0.5
+    readonly property real notifContentSpan: 0.4
     // La pila de notificaciones (notifs/NotifCard, maquetas/NotifEntry): las
     // de una misma app se apilan, la más nueva adelante y detrás asoman hasta
     // `stackPeek` como cartas. Cada lugar hacia atrás pierde `stackStep` de

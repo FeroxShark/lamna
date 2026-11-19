@@ -9,12 +9,17 @@ import qs.ui
 // tres líneas) y los botones de las
 // acciones. Es un delegate del Repeater de NotifsWindow sobre Notifs.popups.
 //
-// Entra desde el borde derecho: `smooth` de 0 a 1 en escala (enterScale),
-// desplazamiento (enterOffset, hacia la derecha) y opacidad. Sale al revés
-// con `smoothExit`, sin rebote, y al terminar de salir pide que la saquen
-// del modelo. Si se interrumpe (sale mientras entra), el resorte da la
-// vuelta desde donde está. El alto que ocupa en la pila lo mide la ventana;
-// la y viaja con `smooth`, así las de abajo se corren en vez de saltar.
+// Nace de la pastilla (Ferox 2026-11-19): debajo de ella, centrada, sale una
+// gotita de vidrio que se despega hacia abajo (`fall`) y se expande a
+// tarjeta (`grow`, el vidrio crece de la gotita al tamaño de la tarjeta; el
+// contenido, de tamaño fijo, aparece al final dentro de un recorte). Un solo
+// resorte `smooth` de 0 a 1 (`presence`, con dos tramos: Motion.notifDropStage);
+// sale con `smoothExit`, sin rebote, el mismo recorrido al revés (se encoge
+// a gotita y vuelve a la pastilla) y al terminar pide que la saquen del
+// modelo. Si se interrumpe (sale mientras entra), el resorte da la vuelta
+// desde donde está. Con reducedMotion salta al tamaño final y queda el fade.
+// El alto que ocupa en la pila lo mide la ventana; la y viaja con `smooth`,
+// así las de abajo se corren en vez de saltar.
 //
 // Click en la tarjeta: corre la acción "default" si la app la ofrece, y la
 // descarta. Con el mouse encima no expira (al irse, vuelve a contar), ni ella
@@ -75,7 +80,18 @@ Item {
     readonly property real plateOpacity: Math.max(0, Math.min(1 - Motion.stackFade * Math.min(depth, Motion.stackPeek), Motion.stackPeek + 1 - depth))
     readonly property real contentOpacity: Math.max(0, Math.min(1, 1 - depth))
     readonly property int pad: Theme.space.md
-    readonly property int art: Theme.space.xxl + Theme.space.sm
+    readonly property int art: Theme.space.xxl + Theme.space.xs
+    // La gotita: su tamaño y cuánto se despega de la pastilla (el hueco entre
+    // la pastilla y la pila, que lo pone la ventana). `fall` 0..1 (se
+    // despega), `grow` 0..1 (se expande) y `reveal` (aparece el contenido).
+    readonly property real dropSize: Theme.space.xxl
+    readonly property real dropGap: Theme.space.md
+    readonly property real pc: Math.max(0, Math.min(1, presence.value))
+    readonly property real fall: Math.min(1, pc / Motion.notifDropStage)
+    readonly property real grow: Math.max(0, (pc - Motion.notifDropStage) / (1 - Motion.notifDropStage))
+    readonly property real reveal: Math.max(0, Math.min(1, (grow - Motion.notifContentFrom) / Motion.notifContentSpan))
+    readonly property real glassW: dropSize + (width - dropSize) * grow
+    readonly property real glassH: dropSize + (height - dropSize) * grow
     readonly property bool animating: presence.running || presenceFade.running || ySpring.running || depthSpring.running || heightSpring.running
 
     implicitHeight: content.implicitHeight + pad * 2
@@ -167,11 +183,6 @@ Item {
         height: card.height
         opacity: Math.max(0, Math.min(1, presenceFade.value))
         visible: opacity > 0
-        scale: Motion.scaleAt(presence.value)
-        transformOrigin: Item.Right
-        transform: Translate {
-            x: Motion.offsetAt(presence.value)
-        }
 
         // Las placas de una pila solo muestran su borde de abajo (`peek`): un
         // recorte rectangular que sube con `depth` hasta tomar la tarjeta
@@ -195,10 +206,12 @@ Item {
             // En una pila, las de atrás se achican desde abajo (así asoma
             // su borde de abajo) y se aclaran.
             Surface {
-                x: plate.m
-                y: -plate.cutTop
-                width: card.width
-                height: card.height
+                id: glass
+
+                x: plate.m + (card.width - width) / 2
+                y: -plate.cutTop - card.dropGap * (1 - card.fall)
+                width: card.glassW
+                height: card.glassH
                 scale: card.plateScale
                 transformOrigin: Item.Bottom
                 opacity: card.plateOpacity
@@ -210,276 +223,286 @@ Item {
                 solid: card.solid
                 solidOutline: card.critical ? Theme.criticalOutline : Theme.gamerOutline
 
-                // El contenido se apaga en las de atrás (una placa vacía).
+                // El contenido se apaga en las de atrás (una placa vacía) y
+                // aparece al final de la expansión. Es de tamaño fijo, un
+                // recorte del tamaño del vidrio lo acompaña mientras crece.
                 Item {
-                    id: face
-
                     anchors.fill: parent
-                    opacity: card.contentOpacity
-                    enabled: card.depth < 0.5
-
-                    // Toda la tarjeta: descarta (y corre "default" si hay).
-                    // Con la pila cerrada, la de adelante la despliega; con
-                    // el campo de respuesta abierto, lo cierra.
-                    Pressable {
-                        anchors.fill: parent
-                        radius: Theme.radius.lg
-                        padding: 0
-                        objectName: "notifs.tarjeta"
-                        enabled: !card.leaving
-                        onClicked: {
-                            if (card.replying)
-                                Notifs.stopReply();
-                            else if (card.slot.stacked && card.slot.first)
-                                Notifs.toggleStack(card.group);
-                            else if (card.hasDefault)
-                                Notifs.invoke(card.key, "default");
-                            else
-                                Notifs.dismiss(card.key);
-                        }
-                    }
+                    clip: true
+                    opacity: card.contentOpacity * card.reveal
+                    visible: opacity > 0
+                    enabled: card.depth < 0.5 && card.reveal > 0.99
 
                     Item {
-                        id: content
+                        id: face
 
-                        x: card.pad
-                        y: card.pad
-                        width: parent.width - card.pad * 2
-                        implicitHeight: Math.max(card.art, text.implicitHeight) + (lower.visible ? Theme.space.sm + Theme.hitTarget : 0)
+                        x: (glass.width - card.width) / 2
+                        width: card.width
+                        height: card.height
 
-                        // La imagen, el ícono de la app o el logo del sistema.
-                        NotifArt {
-                            id: art
-
-                            size: card.art
-                            radius: Theme.innerRadius(Theme.radius.lg, card.pad)
-                            image: card.image
-                            icon: card.icon
-                            system: card.system
-                            critical: card.critical
-                            appName: card.appName
-                        }
-
-                        Column {
-                            id: text
-
-                            x: card.art + card.pad
-                            width: parent.width - x
-                            spacing: Theme.space.xs
-
-                            Text {
-                                id: appText
-
-                                // Deja lugar al chip de la pila.
-                                width: parent.width - chipOn.value * (stackChip.width + Theme.space.sm)
-                                text: card.appName
-                                visible: text !== ""
-                                font: Theme.type.caption
-                                color: Theme.textMuted
-                                renderType: Theme.textRenderType
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                width: parent.width
-                                text: card.summary
-                                visible: text !== ""
-                                font: Theme.type.label
-                                color: Theme.text
-                                renderType: Theme.textRenderType
-                                textFormat: Text.PlainText
-                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                width: parent.width
-                                text: card.body
-                                visible: text !== ""
-                                font: Theme.type.body
-                                color: Theme.textMuted
-                                renderType: Theme.textRenderType
-                                textFormat: Text.StyledText
-                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                                maximumLineCount: 3
-                                elide: Text.ElideRight
+                        // Toda la tarjeta: descarta (y corre "default" si hay).
+                        // Con la pila cerrada, la de adelante la despliega; con
+                        // el campo de respuesta abierto, lo cierra.
+                        Pressable {
+                            anchors.fill: parent
+                            radius: Theme.radius.lg
+                            padding: 0
+                            objectName: "notifs.tarjeta"
+                            enabled: !card.leaving
+                            onClicked: {
+                                if (card.replying)
+                                    Notifs.stopReply();
+                                else if (card.slot.stacked && card.slot.first)
+                                    Notifs.toggleStack(card.group);
+                                else if (card.hasDefault)
+                                    Notifs.invoke(card.key, "default");
+                                else
+                                    Notifs.dismiss(card.key);
                             }
                         }
 
-                        // Abajo: los botones de las acciones (con "Responder")
-                        // y, en el mismo lugar, el campo de respuesta.
                         Item {
-                            id: lower
+                            id: content
 
-                            y: Math.max(card.art, text.implicitHeight) + Theme.space.sm
-                            width: parent.width
-                            height: Theme.hitTarget
-                            visible: card.buttons.length > 0
+                            x: card.pad
+                            y: card.pad
+                            width: parent.width - card.pad * 2
+                            implicitHeight: Math.max(card.art, text.implicitHeight) + (lower.visible ? Theme.space.sm + Theme.hitTarget : 0)
 
-                            Row {
-                                id: buttonRow
+                            // La imagen, el ícono de la app o el logo del sistema.
+                            NotifArt {
+                                id: art
 
-                                anchors.fill: parent
+                                size: card.art
+                                radius: Theme.innerRadius(Theme.radius.lg, card.pad)
+                                image: card.image
+                                icon: card.icon
+                                system: card.system
+                                critical: card.critical
+                                appName: card.appName
+                            }
+
+                            Column {
+                                id: text
+
+                                x: card.art + card.pad
+                                width: parent.width - x
                                 spacing: Theme.space.xs
-                                opacity: 1 - replyOn.value
-                                visible: opacity > 0
-                                enabled: !card.replying
 
-                                Repeater {
-                                    model: card.buttons
+                                Text {
+                                    id: appText
 
-                                    Pressable {
-                                        id: button
+                                    // Deja lugar al chip de la pila.
+                                    width: parent.width - chipOn.value * (stackChip.width + Theme.space.sm)
+                                    text: card.appName
+                                    visible: text !== ""
+                                    font: Theme.type.caption
+                                    color: Theme.textMuted
+                                    renderType: Theme.textRenderType
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    width: parent.width
+                                    text: card.summary
+                                    visible: text !== ""
+                                    font: Theme.type.label
+                                    color: Theme.text
+                                    renderType: Theme.textRenderType
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                                    maximumLineCount: 2
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    width: parent.width
+                                    text: card.body
+                                    visible: text !== ""
+                                    font: Theme.type.body
+                                    color: Theme.textMuted
+                                    renderType: Theme.textRenderType
+                                    textFormat: Text.StyledText
+                                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                                    maximumLineCount: 3
+                                    elide: Text.ElideRight
+                                }
+                            }
 
-                                        required property var modelData
+                            // Abajo: los botones de las acciones (con "Responder")
+                            // y, en el mismo lugar, el campo de respuesta.
+                            Item {
+                                id: lower
 
-                                        width: (buttonRow.width - buttonRow.spacing * (card.buttons.length - 1)) / card.buttons.length
-                                        height: Theme.hitTarget
-                                        radius: Theme.innerRadius(Theme.radius.lg, card.pad)
-                                        objectName: button.modelData.reply ? "notifs.responder" : "notifs.accion"
-                                        enabled: !card.leaving
-                                        onClicked: {
-                                            if (button.modelData.reply)
-                                                Notifs.startReply(card.key);
-                                            else
-                                                Notifs.invoke(card.key, button.modelData.id);
+                                y: Math.max(card.art, text.implicitHeight) + Theme.space.sm
+                                width: parent.width
+                                height: Theme.hitTarget
+                                visible: card.buttons.length > 0
+
+                                Row {
+                                    id: buttonRow
+
+                                    anchors.fill: parent
+                                    spacing: Theme.space.xs
+                                    opacity: 1 - replyOn.value
+                                    visible: opacity > 0
+                                    enabled: !card.replying
+
+                                    Repeater {
+                                        model: card.buttons
+
+                                        Pressable {
+                                            id: button
+
+                                            required property var modelData
+
+                                            width: (buttonRow.width - buttonRow.spacing * (card.buttons.length - 1)) / card.buttons.length
+                                            height: Theme.hitTarget
+                                            radius: Theme.innerRadius(Theme.radius.lg, card.pad)
+                                            objectName: button.modelData.reply ? "notifs.responder" : "notifs.accion"
+                                            enabled: !card.leaving
+                                            onClicked: {
+                                                if (button.modelData.reply)
+                                                    Notifs.startReply(card.key);
+                                                else
+                                                    Notifs.invoke(card.key, button.modelData.id);
+                                            }
+
+                                            Rectangle {
+                                                anchors.fill: parent
+                                                radius: button.radius
+                                                color: Theme.hoverTint
+                                            }
+                                            Text {
+                                                anchors.centerIn: parent
+                                                width: parent.width - Theme.space.sm * 2
+                                                horizontalAlignment: Text.AlignHCenter
+                                                text: button.modelData.text
+                                                font: Theme.type.label
+                                                color: Theme.text
+                                                renderType: Theme.textRenderType
+                                                elide: Text.ElideRight
+                                            }
                                         }
+                                    }
+                                }
 
-                                        Rectangle {
+                                // El campo de respuesta: Enter manda, Esc cancela.
+                                Item {
+                                    id: replyRow
+
+                                    anchors.fill: parent
+                                    opacity: replyOn.value
+                                    visible: opacity > 0 || card.replying
+                                    enabled: card.replying
+
+                                    function send() {
+                                        Notifs.reply(card.key, input.text);
+                                    }
+
+                                    Rectangle {
+                                        id: field
+
+                                        anchors.left: parent.left
+                                        anchors.right: sendButton.left
+                                        anchors.rightMargin: Theme.space.xs
+                                        height: parent.height
+                                        radius: Theme.innerRadius(Theme.radius.lg, card.pad)
+                                        color: Theme.hoverTint
+                                        border.width: input.activeFocus ? Theme.focusWidth : 0
+                                        border.color: Theme.accent
+
+                                        MouseArea {
                                             anchors.fill: parent
-                                            radius: button.radius
-                                            color: Theme.hoverTint
+                                            cursorShape: Qt.IBeamCursor
+                                            onClicked: input.forceActiveFocus()
+                                        }
+                                        TextInput {
+                                            id: input
+
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.margins: Theme.space.sm
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            font: Theme.type.body
+                                            color: Theme.text
+                                            renderType: Theme.textRenderType
+                                            selectByMouse: true
+                                            selectionColor: Theme.accent
+                                            selectedTextColor: Theme.accentText
+                                            clip: true
+                                            objectName: "notifs.respuesta"
+
+                                            Keys.onPressed: event => {
+                                                if (event.key === Qt.Key_Escape) {
+                                                    Notifs.stopReply();
+                                                    event.accepted = true;
+                                                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                                    replyRow.send();
+                                                    event.accepted = true;
+                                                }
+                                            }
                                         }
                                         Text {
-                                            anchors.centerIn: parent
-                                            width: parent.width - Theme.space.sm * 2
-                                            horizontalAlignment: Text.AlignHCenter
-                                            text: button.modelData.text
-                                            font: Theme.type.label
-                                            color: Theme.text
+                                            anchors.left: input.left
+                                            anchors.right: input.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: card.replyHint !== "" ? card.replyHint : "Escribí tu respuesta"
+                                            visible: input.text === ""
+                                            font: Theme.type.body
+                                            color: Theme.textMuted
                                             renderType: Theme.textRenderType
                                             elide: Text.ElideRight
                                         }
                                     }
-                                }
-                            }
+                                    Pressable {
+                                        id: sendButton
 
-                            // El campo de respuesta: Enter manda, Esc cancela.
-                            Item {
-                                id: replyRow
-
-                                anchors.fill: parent
-                                opacity: replyOn.value
-                                visible: opacity > 0 || card.replying
-                                enabled: card.replying
-
-                                function send() {
-                                    Notifs.reply(card.key, input.text);
-                                }
-
-                                Rectangle {
-                                    id: field
-
-                                    anchors.left: parent.left
-                                    anchors.right: sendButton.left
-                                    anchors.rightMargin: Theme.space.xs
-                                    height: parent.height
-                                    radius: Theme.innerRadius(Theme.radius.lg, card.pad)
-                                    color: Theme.hoverTint
-                                    border.width: input.activeFocus ? Theme.focusWidth : 0
-                                    border.color: Theme.accent
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.IBeamCursor
-                                        onClicked: input.forceActiveFocus()
-                                    }
-                                    TextInput {
-                                        id: input
-
-                                        anchors.left: parent.left
                                         anchors.right: parent.right
-                                        anchors.margins: Theme.space.sm
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        font: Theme.type.body
-                                        color: Theme.text
-                                        renderType: Theme.textRenderType
-                                        selectByMouse: true
-                                        selectionColor: Theme.accent
-                                        selectedTextColor: Theme.accentText
-                                        clip: true
-                                        objectName: "notifs.respuesta"
+                                        width: sendText.implicitWidth + Theme.space.md * 2
+                                        height: Theme.hitTarget
+                                        radius: Theme.innerRadius(Theme.radius.lg, card.pad)
+                                        padding: 0
+                                        objectName: "notifs.enviar"
+                                        enabled: input.text.trim() !== ""
+                                        opacity: enabled ? 1 : Theme.mutedOpacity
+                                        onClicked: replyRow.send()
 
-                                        Keys.onPressed: event => {
-                                            if (event.key === Qt.Key_Escape) {
-                                                Notifs.stopReply();
-                                                event.accepted = true;
-                                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                                replyRow.send();
-                                                event.accepted = true;
-                                            }
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: sendButton.radius
+                                            color: Theme.hoverTint
+                                        }
+                                        Text {
+                                            id: sendText
+
+                                            anchors.centerIn: parent
+                                            text: "Enviar"
+                                            font: Theme.type.label
+                                            color: Theme.text
+                                            renderType: Theme.textRenderType
                                         }
                                     }
-                                    Text {
-                                        anchors.left: input.left
-                                        anchors.right: input.right
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: card.replyHint !== "" ? card.replyHint : "Escribí tu respuesta"
-                                        visible: input.text === ""
-                                        font: Theme.type.body
-                                        color: Theme.textMuted
-                                        renderType: Theme.textRenderType
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                Pressable {
-                                    id: sendButton
-
-                                    anchors.right: parent.right
-                                    width: sendText.implicitWidth + Theme.space.md * 2
-                                    height: Theme.hitTarget
-                                    radius: Theme.innerRadius(Theme.radius.lg, card.pad)
-                                    padding: 0
-                                    objectName: "notifs.enviar"
-                                    enabled: input.text.trim() !== ""
-                                    opacity: enabled ? 1 : Theme.mutedOpacity
-                                    onClicked: replyRow.send()
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        radius: sendButton.radius
-                                        color: Theme.hoverTint
-                                    }
-                                    Text {
-                                        id: sendText
-
-                                        anchors.centerIn: parent
-                                        text: "Enviar"
-                                        font: Theme.type.label
-                                        color: Theme.text
-                                        renderType: Theme.textRenderType
-                                    }
                                 }
                             }
-                        }
 
-                        // El chip de la pila, en la línea de la app, a la derecha.
-                        StackChip {
-                            id: stackChip
+                            // El chip de la pila, en la línea de la app, a la derecha.
+                            StackChip {
+                                id: stackChip
 
-                            x: content.width - width
-                            y: Math.round((appText.implicitHeight - height) / 2)
-                            extra: card.slot.count - 1
-                            expanded: !card.slot.stacked
-                            opacity: chipOn.value
-                            visible: opacity > 0
-                            enabled: card.slot.first && !card.leaving
-                            onToggled: Notifs.toggleStack(card.group)
-                        }
-                        Spring {
-                            id: chipOn
-                            token: Motion.snappy
-                            to: card.slot.first ? 1 : 0
-                            fade: true
+                                x: content.width - width
+                                y: Math.round((appText.implicitHeight - height) / 2)
+                                extra: card.slot.count - 1
+                                expanded: !card.slot.stacked
+                                opacity: chipOn.value
+                                visible: opacity > 0
+                                enabled: card.slot.first && !card.leaving
+                                onToggled: Notifs.toggleStack(card.group)
+                            }
+                            Spring {
+                                id: chipOn
+                                token: Motion.snappy
+                                to: card.slot.first ? 1 : 0
+                                fade: true
+                            }
                         }
                     }
                 }

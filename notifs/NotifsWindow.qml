@@ -36,11 +36,18 @@ import qs.services as Services
 PanelWindow {
     id: win
 
-    readonly property int cardW: Theme.space.xxl * 11
+    // Compacta (Ferox 2026-11-19: tapaban cosas).
+    readonly property int cardW: Theme.space.xxl * 10
     readonly property int gap: Theme.space.sm
-    // gaps_out de Hyprland (los pasa shell.qml desde HyprlandGaps).
+    // Dónde termina la pastilla en reposo (desde el borde de arriba del
+    // monitor), o -1 si no hay (la pasa shell.qml; Barra.restBottomOf), y el
+    // gaps_out de Hyprland de arriba por si no hay pastilla.
+    property real pillBottom: -1
     property int topGap: Theme.space.sm
-    property int rightGap: Theme.space.sm
+    // Donde empieza la pila: la gotita se despega de la pastilla y cae
+    // `drop` hasta ahí (NotifCard.dropGap).
+    readonly property int drop: Theme.space.md
+    readonly property real stackTop: (pillBottom >= 0 ? pillBottom : topGap) + drop
 
     // key → su lugar en la pila: { y, rank (0 = adelante o suelta), count
     // (tamaño de su pila), stacked (pila cerrada), first (es la de adelante
@@ -135,24 +142,25 @@ PanelWindow {
         onCleared: Notifs.stopReply()
     }
 
+    // Arriba y al centro, bajo la pastilla: sin anclas a los lados el
+    // compositor la centra.
     anchors.top: true
-    anchors.right: true
-    implicitWidth: Theme.shadowMargin + cardW + rightGap
-    implicitHeight: Math.round(screen.height * 2 / 3)
+    implicitWidth: Theme.shadowMargin * 2 + cardW
+    implicitHeight: Math.round(screen.height / 2)
 
     // Lo que recibe input: la pila entera.
     Item {
         id: stackBox
 
         x: Theme.shadowMargin
-        y: win.topGap
+        y: win.stackTop
         width: win.cardW
         height: Math.min(win.stackBottom, win.height - y)
     }
 
     Item {
         x: Theme.shadowMargin
-        y: win.topGap
+        y: win.stackTop
         width: win.cardW
         height: win.height - y
 

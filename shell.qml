@@ -145,7 +145,7 @@ ShellRoot {
     NotifsWindow {
         screen: root.notifScreen
         topGap: HyprlandGaps.top
-        rightGap: HyprlandGaps.right
+        pillBottom: Barra.restBottomOf(root.notifScreen.name)
     }
     NotifsIpc {}
     // No molestar automático (Notifs.autoReason): modo gamer, una ventana en
