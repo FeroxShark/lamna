@@ -103,7 +103,10 @@ vec2 roundRectNormal(vec2 p, vec2 halfSize, float r) {
 vec3 wallAt(vec2 sp, float bias) {
     float k = max(screenSize.x / wallSize.x, screenSize.y / wallSize.y);
     vec2 uv = ((sp - screenSize * 0.5) / k + wallSize * 0.5) / wallSize;
-    return texture(wall, clamp(uv, vec2(0.0), vec2(1.0)), bias).rgb;
+    // Fuera del monitor (la lente de un vidrio pegado al borde mira más
+    // allá), espejado: recortar repetía la última fila en manchas.
+    uv = 1.0 - abs(1.0 - abs(uv));
+    return texture(wall, uv, bias).rgb;
 }
 
 void main() {

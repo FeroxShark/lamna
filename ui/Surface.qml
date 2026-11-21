@@ -126,9 +126,10 @@ Item {
 
         visible: false
         source: root._wallUrl
-        // Más chica que el monitor: un solo decode por monitor y archivo
-        // (caché de Qt), textura de ~2 MB por ventana; el esmerilado la
-        // tapa igual.
+        // Al tamaño del monitor (Theme.liquid.resolution 1) es la misma
+        // entrada de la caché de Qt que usa FondoWindow: no se decodifica de
+        // nuevo; la textura (~8 MB más mipmaps) es de cada ventana y solo
+        // existe mientras el vidrio se ve. Más chica, el centro sale borroso.
         sourceSize: root._screen ? Qt.size(Math.round(root._screen.width * Theme.liquid.resolution), Math.round(root._screen.height * Theme.liquid.resolution)) : Qt.size(1, 1)
         asynchronous: true
         cache: true

@@ -608,13 +608,13 @@ Singleton {
         }
         property real shadow: 0.4
         property JsonObject liquid: JsonObject {
-            property real refraction: 12
-            property real bezel: 14
+            property real refraction: 30
+            property real bezel: 44
             property real aberration: 0.4
-            property real specular: 0.9
-            property real frost: 0.3
-            property real zoom: 1.0
-            property real resolution: 0.5
+            property real specular: 1.0
+            property real frost: 0.6
+            property real zoom: 1.08
+            property real resolution: 1.0
         }
         property real scrim: 0.55
         property JsonObject feedback: JsonObject {
