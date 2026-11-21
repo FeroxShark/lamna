@@ -371,6 +371,36 @@ Singleton {
     // margen libre alrededor de cada Surface elevada.
     readonly property int shadowMargin: shadowBlur / 2
 
+    // Vidrio líquido (Surface + ui/shaders/glass.frag, docs/vidrio-liquido.md):
+    // el vidrio refracta el fondo de pantalla como una lente (fuerte en el
+    // borde, nada en el centro), separa un poco los colores en el borde y
+    // lleva un brillo que sigue a una luz (el cursor encima, si no una luz
+    // fija arriba a la izquierda de la pantalla). Los valores ajustables
+    // viven en tokens.json (`liquid`).
+    readonly property QtObject liquid: QtObject {
+        // Cuántos px se corre el fondo justo en el borde.
+        readonly property real refraction: root.tuning.liquid.refraction
+        // Ancho de la curva de la lente desde el borde hacia adentro (px):
+        // más adentro el fondo se ve derecho.
+        readonly property real bezel: root.tuning.liquid.bezel
+        // Separación de R y B respecto de G en el borde (fracción del corrimiento).
+        readonly property real aberration: root.tuning.liquid.aberration
+        // Intensidad del brillo especular del borde (0..1).
+        readonly property real specular: root.tuning.liquid.specular
+        // Esmerilado del fondo refractado (sesgo de mipmap: 0 = nítido).
+        readonly property real frost: root.tuning.liquid.frost
+        // Resolución de la textura del fondo respecto del monitor.
+        readonly property real resolution: root.tuning.liquid.resolution
+        // La luz fija, en fracción del monitor (puede caer fuera).
+        readonly property point light: Qt.point(-0.1, -0.6)
+        // Exponente del brillo: más alto, más angosto.
+        readonly property real shininess: 6
+        // Ancho de la línea de brillo pegada al borde (px).
+        readonly property real specularWidth: 1.5
+        // Con el material más opaco que esto no hay nada que refractar.
+        readonly property real opaqueAbove: 0.9
+    }
+
     // --- Tipografía (§6.3) ------------------------------------------------
 
     // Sale de tokens.json. La elige Ferox con el probador de fuentes
@@ -530,6 +560,7 @@ Singleton {
             material: { thin: t.material.thin, regular: t.material.regular, thick: t.material.thick, opaque: t.material.opaque },
             edge: { top: t.edge.top, bottom: t.edge.bottom },
             shadow: t.shadow,
+            liquid: { refraction: t.liquid.refraction, bezel: t.liquid.bezel, aberration: t.liquid.aberration, specular: t.liquid.specular, frost: t.liquid.frost, resolution: t.liquid.resolution },
             scrim: t.scrim,
             feedback: { hover: t.feedback.hover, press: t.feedback.press, track: t.feedback.track, active: t.feedback.active },
             text: { primary: t.text.primary, secondary: t.text.secondary, disabled: t.text.disabled },
@@ -574,6 +605,14 @@ Singleton {
             property real bottom: 0.06
         }
         property real shadow: 0.4
+        property JsonObject liquid: JsonObject {
+            property real refraction: 14
+            property real bezel: 16
+            property real aberration: 0.35
+            property real specular: 0.55
+            property real frost: 1.2
+            property real resolution: 0.5
+        }
         property real scrim: 0.55
         property JsonObject feedback: JsonObject {
             property real hover: 0.08

@@ -1,7 +1,23 @@
 #version 440
 
 // Vidrio de Surface (SMOOTHNESS §6.1) en un solo quad: tinte parejo, borde
-// interno de luz y sombra. La sombra se recorta debajo del vidrio para que no
+// interno de luz y sombra; y, encima, lo líquido (docs/vidrio-liquido.md):
+//
+// - Refracción: un cliente layer-shell no ve los píxeles de atrás, así que
+//   lo que se refracta es el fondo de pantalla (`wall`, la misma imagen que
+//   dibuja fondo/, recortada igual) en la posición de pantalla de cada
+//   fragmento (`screenOrigin` + `screenScale`). El corrimiento va por la
+//   normal del rectángulo redondeado, fuerte en el borde y nulo pasando
+//   `bezel`. Sobre una ventana no sirve (el fondo no es lo de atrás):
+//   Surface baja `refract` a 0 y queda el vidrio de siempre sobre el blur
+//   de Hyprland.
+// - Aberración: R y B se corren distinto que G, solo donde hay corrimiento.
+// - Brillo especular: una línea pegada al borde (y un halo hacia adentro)
+//   donde la normal mira a la luz (`lightPos`, en px del quad), más un
+//   reflejo más tenue del lado contrario. Anda con o sin refracción.
+//
+// Todo depende de uniforms: el quad se redibuja solo cuando algo cambia
+// (posición, tamaño, cursor encima), nunca en loop. La sombra se recorta debajo del vidrio para que no
 // lo oscurezca: el alfa de adentro es exactamente el del material.
 //
 // Sin grano: Ferox lo sacó (2026-10-06) porque ensuciaba el vidrio; el
@@ -41,12 +57,49 @@ layout(std140, binding = 0) uniform buf {
     float outlineWidth;
     // Brillo de arriba que se apaga hacia abajo (transparente = tinte liso).
     vec4 sheen;
+    // Lo líquido. refract 0..1: cuánto del fondo refractado (0 = sin
+    // textura, el vidrio de siempre).
+    float refract;
+    float refraction;
+    float bezel;
+    float aberration;
+    float frost;
+    float specular;
+    float shininess;
+    float specularWidth;
+    // Píxel (0,0) del quad en coordenadas del monitor, y cuántos px de
+    // monitor mide un px del quad (Surface dentro de algo escalado).
+    vec2 screenOrigin;
+    float screenScale;
+    vec2 screenSize;
+    // Tamaño de la imagen del fondo (para recortarla como PreserveAspectCrop).
+    vec2 wallSize;
+    // La luz, en px del quad.
+    vec2 lightPos;
 };
+
+layout(binding = 1) uniform sampler2D wall;
 
 // Distancia con signo a un rectángulo redondeado centrado en el origen.
 float roundRect(vec2 p, vec2 halfSize, float r) {
     vec2 q = abs(p) - halfSize + r;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// Normal hacia afuera del rectángulo redondeado (gradiente de roundRect).
+vec2 roundRectNormal(vec2 p, vec2 halfSize, float r) {
+    vec2 q = abs(p) - halfSize + r;
+    vec2 s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+    if (q.x > 0.0 && q.y > 0.0)
+        return s * normalize(q);
+    return q.x > q.y ? vec2(s.x, 0.0) : vec2(0.0, s.y);
+}
+
+// El fondo en un punto del monitor (px), recortado como PreserveAspectCrop.
+vec3 wallAt(vec2 sp, float bias) {
+    float k = max(screenSize.x / wallSize.x, screenSize.y / wallSize.y);
+    vec2 uv = ((sp - screenSize * 0.5) / k + wallSize * 0.5) / wallSize;
+    return texture(wall, clamp(uv, vec2(0.0), vec2(1.0)), bias).rgb;
 }
 
 void main() {
@@ -66,8 +119,46 @@ void main() {
     vec4 edge = mix(edgeTop, edgeBottom, down) * ring + outline * outer;
     // El brillo se apaga en curva: arriba se nota, a la mitad ya casi no.
     vec4 lit = sheen * (1.0 - down) * (1.0 - down);
-    vec4 body = (lit + tint * (1.0 - lit.a)) * cover;
+
+    // Lente: 0 en el borde, 1 pasando `bezel` hacia adentro.
+    float depth = clamp(-d / max(bezel, 1.0), 0.0, 1.0);
+    float rim = 1.0 - depth;
+    vec2 n = roundRectNormal(c, halfGlass, radius);
+
+    vec4 base = tint;
+    if (refract > 0.0) {
+        // Curva de lente: casi todo el corrimiento en el último tramo.
+        float mag = refraction * rim * rim * rim;
+        vec2 sp = screenOrigin + p * screenScale;
+        vec2 off = -n * mag * screenScale;
+        float bias = frost * (0.7 + 0.6 * rim);
+        vec3 bg;
+        if (aberration > 0.0) {
+            bg.r = wallAt(sp + off * (1.0 + aberration), bias).r;
+            bg.g = wallAt(sp + off, bias).g;
+            bg.b = wallAt(sp + off * (1.0 - aberration), bias).b;
+        } else {
+            bg = wallAt(sp + off, bias);
+        }
+        // El fondo va opaco debajo del tinte: tapa el blur de Hyprland.
+        vec4 clear = vec4(tint.rgb + bg * (1.0 - tint.a), 1.0);
+        base = mix(tint, clear, refract);
+    }
+    vec4 body = (lit + base * (1.0 - lit.a)) * cover;
     vec4 glass = edge + body * (1.0 - edge.a);
+
+    // Brillo: la luz vista desde este punto del borde y desde el centro.
+    if (specular > 0.0) {
+        vec2 toLight = lightPos - p;
+        vec2 L = normalize(mix(toLight, lightPos - itemSize * 0.5, 0.5) + vec2(0.0, -1e-3));
+        float facing = max(dot(n, L), 0.0);
+        float back = max(dot(n, -L), 0.0);
+        float lobe = pow(facing, shininess) + 0.35 * pow(back, shininess);
+        float line = clamp(1.0 - (-d) / max(specularWidth, 0.5), 0.0, 1.0);
+        float halo = rim * rim * 0.35;
+        float a = clamp(specular * lobe * (line + halo), 0.0, 1.0) * cover;
+        glass = vec4(a) + glass * (1.0 - a);
+    }
 
     // Sombra: el rectángulo del vidrio achicado y corrido hacia abajo por
     // shadowOffset, así el borde de abajo coincide y arriba casi no asoma.

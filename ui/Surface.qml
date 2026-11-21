@@ -1,5 +1,8 @@
 import QtQuick
+import Quickshell
+import qs.motion
 import qs.theme
+import qs.services as Services
 
 // Vidrio (SMOOTHNESS §6.1): tinte parejo del material, borde interno de luz
 // (más claro arriba, más tenue abajo) y sombra grande y difusa. Sin grano: el
@@ -12,7 +15,13 @@ import qs.theme
 //     }
 //
 // El blur no se hace acá: lo pone Hyprland por layerrule del namespace de la
-// ventana (CLAUDE.md §8). La sombra sobresale Theme.shadowMargin del item, así
+// ventana (CLAUDE.md §8). Encima va lo líquido (docs/vidrio-liquido.md):
+// en una PanelWindow, si no hay una ventana debajo, refracta el fondo de
+// pantalla (Liquido.wallOf) como una lente; si hay una, funde al vidrio de
+// siempre. El brillo del borde sigue al cursor encima, si no a una luz fija
+// de la pantalla (se corre al moverse o crecer la forma). Nada corre en
+// loop: la posición en pantalla se relee solo en los frames que la ventana
+// ya dibuja (afterAnimating). La sombra sobresale Theme.shadowMargin del item, así
 // que la ventana tiene que dejarle ese lugar.
 Item {
     id: root
@@ -37,7 +46,90 @@ Item {
     property real solid: 0
     property color solidOutline: Theme.gamerOutline
 
+    // false = sin refracción (el brillo queda).
+    property bool refraction: true
+
     readonly property real _solid: Math.max(0, Math.min(1, solid))
+
+    // --- Vidrio líquido ---------------------------------------------------
+
+    readonly property var _win: QsWindow.window
+    readonly property var _screen: _win?.screen ?? null
+    // La ventana en coordenadas del monitor. Solo las PanelWindow (capas):
+    // de una ventana normal o una superficie de bloqueo no se sabe dónde
+    // está, y ahí no se refracta.
+    readonly property point _winOrigin: {
+        const w = _win, sc = _screen;
+        if (!w || !sc || w.anchors === undefined || w.margins === undefined)
+            return Qt.point(NaN, NaN);
+        const a = w.anchors, m = w.margins;
+        const x = a.left ? m.left : a.right ? sc.width - w.width - m.right : (sc.width - w.width) / 2;
+        const y = a.top ? m.top : a.bottom ? sc.height - w.height - m.bottom : (sc.height - w.height) / 2;
+        return Qt.point(x, y);
+    }
+    readonly property string _wallUrl: refraction && _screen && !isNaN(_winOrigin.x) && root.material.a < Theme.liquid.opaqueAbove ? Liquido.wallOf(_screen.name) : ""
+    // El vidrio en la ventana: lo escribe _track() (mapToItem no avisa
+    // cuando se mueve un ancestro).
+    property point _inWindow: Qt.point(0, 0)
+    property real _scale: 1
+    function _track() {
+        const a = root.mapToItem(null, 0, 0);
+        const b = root.mapToItem(null, root.width, root.height);
+        if (a.x !== _inWindow.x || a.y !== _inWindow.y)
+            _inWindow = a;
+        const k = root.width > 0 ? (b.x - a.x) / root.width : 1;
+        if (k !== _scale)
+            _scale = k;
+    }
+    onXChanged: _track()
+    onYChanged: _track()
+    onWidthChanged: _track()
+    onHeightChanged: _track()
+    Component.onCompleted: _track()
+    Connections {
+        target: root.visible ? root.Window.window : null
+
+        function onAfterAnimating() {
+            root._track();
+        }
+    }
+    // El vidrio en el monitor.
+    readonly property rect _onScreen: Qt.rect(_winOrigin.x + _inWindow.x, _winOrigin.y + _inWindow.y, width * _scale, height * _scale)
+    // Hay una ventana debajo: lo de atrás no es el fondo.
+    readonly property bool _covered: _wallUrl !== "" && Services.Clients.covers(_screen.name, _onScreen)
+
+    Spring {
+        id: refractSpring
+        token: Motion.smooth
+        to: wallImage.status === Image.Ready && !root._covered ? 1 : 0
+        fade: true
+    }
+    // Cursor encima: la luz pasa de la fija al cursor.
+    HoverHandler {
+        id: hover
+        enabled: root._solid < 1
+    }
+    Spring {
+        id: cursorLight
+        token: hover.hovered ? Motion.smooth : Motion.smoothExit
+        to: hover.hovered ? 1 : 0
+        fade: true
+    }
+
+    Image {
+        id: wallImage
+
+        visible: false
+        source: root._wallUrl
+        // Más chica que el monitor: un solo decode por monitor y archivo
+        // (caché de Qt), textura de ~2 MB por ventana; el esmerilado la
+        // tapa igual.
+        sourceSize: root._screen ? Qt.size(Math.round(root._screen.width * Theme.liquid.resolution), Math.round(root._screen.height * Theme.liquid.resolution)) : Qt.size(1, 1)
+        asynchronous: true
+        cache: true
+        smooth: true
+        mipmap: true
+    }
     readonly property bool _shadow: elevated && _solid < 1
     readonly property color _outline: _solid > 0 ? Theme.mix(outline, solidOutline, _solid) : outline
 
@@ -57,6 +149,33 @@ Item {
         readonly property color outline: root._outline
         readonly property real outlineWidth: root._outline.a > 0 ? Theme.outlineWidth : 0
         readonly property color sheen: Theme.alpha(root.sheen, root.sheen.a * (1 - root._solid))
+
+        readonly property real refract: refractSpring.value * (1 - root._solid)
+        readonly property real refraction: Theme.liquid.refraction
+        readonly property real bezel: Math.min(Theme.liquid.bezel, root.width / 2, root.height / 2)
+        readonly property real aberration: Theme.liquid.aberration
+        readonly property real frost: Theme.liquid.frost
+        readonly property real specular: Theme.liquid.specular * (1 - root._solid)
+        readonly property real shininess: Theme.liquid.shininess
+        readonly property real specularWidth: Theme.liquid.specularWidth
+        readonly property point screenOrigin: Qt.point(root._onScreen.x - margin * root._scale, root._onScreen.y - margin * root._scale)
+        readonly property real screenScale: root._scale
+        readonly property size screenSize: root._screen ? Qt.size(root._screen.width, root._screen.height) : Qt.size(1, 1)
+        readonly property size wallSize: wallImage.implicitWidth > 0 ? Qt.size(wallImage.implicitWidth, wallImage.implicitHeight) : Qt.size(1, 1)
+        readonly property var wall: wallImage
+        // La luz fija de la pantalla y el cursor, en px del quad.
+        readonly property point _fixed: {
+            const sc = root._screen;
+            if (!sc || isNaN(root._winOrigin.x))
+                return Qt.point(-root.width * 0.5, -root.height * 4);
+            const lx = sc.width * Theme.liquid.light.x, ly = sc.height * Theme.liquid.light.y;
+            return Qt.point((lx - root._onScreen.x) / root._scale + margin, (ly - root._onScreen.y) / root._scale + margin);
+        }
+        readonly property point lightPos: {
+            const t = cursorLight.value;
+            const cx = hover.point.position.x + margin, cy = hover.point.position.y + margin;
+            return t <= 0 ? _fixed : Qt.point(_fixed.x + (cx - _fixed.x) * t, _fixed.y + (cy - _fixed.y) * t);
+        }
 
         x: -margin
         y: -margin

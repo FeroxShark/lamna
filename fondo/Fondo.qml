@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.ui
 
 // El fondo de pantalla: qué imagen va en cada monitor, de dónde sale y cómo
 // se cambia. La vista es FondoWindow (una capa background por monitor,
@@ -26,6 +27,9 @@ import Quickshell.Io
 //     Fondo.clearPreviews()              vuelve a lo que dicen los archivos
 Singleton {
     id: root
+
+    // El vidrio líquido refracta la imagen de cada monitor (ui/Liquido).
+    Component.onCompleted: Liquido.fondo = root
 
     // SHELL_FONDO=1: el shell dibuja el fondo (FondoWindow). Mientras corra
     // fondo.service, apagado: las dos capas se taparían.
