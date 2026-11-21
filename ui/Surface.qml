@@ -158,8 +158,11 @@ Item {
 
         readonly property real lensMix: refractSpring.value * (1 - root._solid)
         readonly property real rimOnly: root._moving ? 1 : 0
-        readonly property real refraction: Theme.liquid.refraction
-        readonly property real bezel: Math.min(Theme.liquid.bezel, root.width / 2, root.height / 2)
+        // La curva crece con el vidrio (una fracción del lado corto) hasta el
+        // token; el corrimiento nunca pasa de una parte de la curva: más
+        // comprimido, el detalle del fondo se vuelve ruido.
+        readonly property real bezel: Math.min(Theme.liquid.bezel, Theme.liquid.bezelRatio * Math.min(root.width, root.height))
+        readonly property real lensRefraction: Math.min(Theme.liquid.refraction, bezel * Theme.liquid.refractionRatio)
         readonly property real aberration: Theme.liquid.aberration
         readonly property real frost: Theme.liquid.frost
         readonly property real zoom: Theme.liquid.zoom

@@ -62,7 +62,7 @@ layout(std140, binding = 0) uniform buf {
     float lensMix;
     // 1 = el fondo se mueve (video): refracta solo la banda del borde.
     float rimOnly;
-    float refraction;
+    float lensRefraction;
     float bezel;
     float aberration;
     float frost;
@@ -146,11 +146,13 @@ void main() {
         // como una lupa (`zoom`).
         float prof = rim * rim * (3.0 - 2.0 * rim);
         prof = prof * prof;
-        float mag = refraction * prof;
+        float mag = lensRefraction * prof;
         vec2 sp = screenOrigin + (itemSize * 0.5 + c / zoom) * screenScale;
         vec2 off = n * mag * screenScale;
-        // Casi nítido en el centro; un poco de esmerilado solo en la curva.
-        float bias = frost * rim;
+        // El mismo esmerilado en todo el vidrio: la curva se lee por la
+        // forma, no por el ruido. Donde la lente comprime, texture() ya baja
+        // de mipmap por las derivadas (sin aliasing).
+        float bias = frost;
         vec3 bg = vec3(0.0);
         // Cuatro taps en cruz girada a medio píxel: sin serrucho donde la
         // lente comprime.
@@ -180,10 +182,11 @@ void main() {
         // Línea pegada al borde (llena hasta specularWidth, después cae) y
         // un halo que entra con la curva de la lente.
         float line = 1.0 - smoothstep(specularWidth * 0.5, specularWidth * 1.5, -d);
-        float halo = rim * rim * rim * 0.6;
-        // Además, un brillo parejo en toda la curva (Fresnel): el borde
-        // siempre se lee más claro, mire a donde mire la luz.
-        float fresnel = rim * rim * rim * rim * 0.18;
+        // Halo y Fresnel (brillo parejo en la curva) solo con lente: sin
+        // fondo refractado, sobre una ventana, quedaban como manchas en las
+        // esquinas de adentro. Ahí queda solo la línea del borde.
+        float halo = rim * rim * rim * 0.6 * lensMix;
+        float fresnel = rim * rim * rim * rim * 0.18 * lensMix;
         float a = clamp(specular * (lobe * (line + halo) + fresnel), 0.0, 0.95) * cover;
         glass = vec4(a) + glass * (1.0 - a);
     }

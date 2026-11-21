@@ -389,6 +389,10 @@ Singleton {
         readonly property real specular: root.tuning.liquid.specular
         // Esmerilado del fondo refractado (sesgo de mipmap: 0 = nítido).
         readonly property real frost: root.tuning.liquid.frost
+        // La curva como fracción del lado corto del vidrio (tope: bezel).
+        readonly property real bezelRatio: 0.22
+        // El corrimiento como fracción de la curva (tope: refraction).
+        readonly property real refractionRatio: 0.6
         // Aumento del centro, como una lupa (1 = nada).
         readonly property real zoom: root.tuning.liquid.zoom
         // Resolución de la textura del fondo respecto del monitor.
@@ -608,12 +612,12 @@ Singleton {
         }
         property real shadow: 0.4
         property JsonObject liquid: JsonObject {
-            property real refraction: 30
+            property real refraction: 26
             property real bezel: 44
-            property real aberration: 0.4
+            property real aberration: 0.06
             property real specular: 1.0
-            property real frost: 0.6
-            property real zoom: 1.08
+            property real frost: 1.0
+            property real zoom: 1.04
             property real resolution: 1.0
         }
         property real scrim: 0.55
