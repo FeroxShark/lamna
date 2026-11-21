@@ -22,7 +22,7 @@ for i, (n, c) in enumerate([("1-planes-y-precios.png", (200, 40, 40)), ("2-basic
     png(os.path.join(sys.argv[1], n), c)
     os.utime(os.path.join(sys.argv[1], n), (t - 100 + i * 10, t - 100 + i * 10))
 PY
-for d in theme motion ui debug; do ln -sfn "$raiz/$d" "$t/qtest/qs/$d"; done
+for d in theme motion ui debug vidrio; do ln -sfn "$raiz/$d" "$t/qtest/qs/$d"; done
 for f in "$visor"/*.qml; do [[ "$(basename "$f")" == shell.qml || "$(basename "$f")" == VisorWindow.qml ]] || ln -sfn "$f" "$t/qtest/app/$(basename "$f")"; done
 ln -sfn "$aqui/stubs/Quickshell" "$t/qtest/Quickshell"
 ln -sfn "$visor/shaders" "$t/qtest/app/shaders"
