@@ -1545,8 +1545,7 @@ MaquetaWindow {
         GamerStats {
             id: stats
 
-            visible: statsW.value > 0
-            compact: !root.main
+            visible: statsW.value > 0 && !root.statsPinned
             growLeft: root.statsLeft
             x: Math.round(root.pieceX("datos", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
@@ -1555,6 +1554,24 @@ MaquetaWindow {
         }
 
         onXChanged: picker.place()
+    }
+
+    // Los datos fijos de los secundarios (compactos): fuera de `uncover`, que
+    // los esconde en reposo; se ven siempre, como el botón de subtítulos.
+    Loader {
+        id: statsPin
+
+        active: root.statsPinned
+        x: root.px(root.pieceX("datos", width))
+        y: root.px(bar.y + (bar.baseH - height) / 2)
+        width: item ? item.implicitWidth : 0
+        height: item ? item.implicitHeight : 0
+        opacity: root.unit(statsW.value / Math.max(1, width)) * root.restFade * (1 - root.cFade) * root.osdOut
+        visible: opacity > 0
+        sourceComponent: GamerStats {
+            compact: true
+            growLeft: root.statsLeft
+        }
     }
 
     // El selector de salida, debajo del slider de volumen. Está siempre en

@@ -484,6 +484,14 @@ Scope {
             loader.item.a.capturar(path);
             return `capturando ${path}`;
         }
+        // Lo mismo con la pastilla de otro monitor (un secundario).
+        function capturarsalida(path: string, output: string): string {
+            const w = loader.item?.byScreen(output);
+            if (!w || w.screen.name !== output)
+                return `no hay pastilla en ${output}`;
+            w.capturar(path);
+            return `capturando ${output} en ${path}`;
+        }
         function repliegue(name: string): string {
             if (!Barra.setCollapse(name))
                 return `uso: repliegue <${Barra.collapseModes.join("|")}>  (actual: ${Barra.collapseMode})`;
