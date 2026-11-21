@@ -155,7 +155,7 @@ Item {
         readonly property real outlineWidth: root._outline.a > 0 ? Theme.outlineWidth : 0
         readonly property color sheen: Theme.alpha(root.sheen, root.sheen.a * (1 - root._solid))
 
-        readonly property real refract: refractSpring.value * (1 - root._solid)
+        readonly property real lensMix: refractSpring.value * (1 - root._solid)
         readonly property real rimOnly: root._moving ? 1 : 0
         readonly property real refraction: Theme.liquid.refraction
         readonly property real bezel: Math.min(Theme.liquid.bezel, root.width / 2, root.height / 2)

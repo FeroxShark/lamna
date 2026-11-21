@@ -394,7 +394,7 @@ Singleton {
         // La luz fija, en fracción del monitor (puede caer fuera).
         readonly property point light: Qt.point(-0.1, -0.6)
         // Exponente del brillo: más alto, más angosto.
-        readonly property real shininess: 6
+        readonly property real shininess: 3
         // Ancho de la línea de brillo pegada al borde (px).
         readonly property real specularWidth: 2
         // Con el material más opaco que esto no hay nada que refractar.

@@ -9,7 +9,7 @@
 //   fragmento (`screenOrigin` + `screenScale`). El corrimiento va por la
 //   normal del rectángulo redondeado, fuerte en el borde y nulo pasando
 //   `bezel`. Sobre una ventana no sirve (el fondo no es lo de atrás):
-//   Surface baja `refract` a 0 y queda el vidrio de siempre sobre el blur
+//   Surface baja `lensMix` a 0 y queda el vidrio de siempre sobre el blur
 //   de Hyprland.
 // - Aberración: R y B se corren distinto que G, solo donde hay corrimiento.
 // - Brillo especular: una línea pegada al borde (y un halo hacia adentro)
@@ -57,9 +57,9 @@ layout(std140, binding = 0) uniform buf {
     float outlineWidth;
     // Brillo de arriba que se apaga hacia abajo (transparente = tinte liso).
     vec4 sheen;
-    // Lo líquido. refract 0..1: cuánto del fondo refractado (0 = sin
+    // Lo líquido. lensMix 0..1: cuánto del fondo refractado (0 = sin
     // textura, el vidrio de siempre).
-    float refract;
+    float lensMix;
     // 1 = el fondo se mueve (video): refracta solo la banda del borde.
     float rimOnly;
     float refraction;
@@ -128,7 +128,7 @@ void main() {
     vec2 n = roundRectNormal(c, halfGlass, radius);
 
     vec4 base = tint;
-    if (refract > 0.0) {
+    if (lensMix > 0.0) {
         // Curva de lente: casi todo el corrimiento en el último tramo.
         float mag = refraction * rim * rim;
         vec2 sp = screenOrigin + p * screenScale;
@@ -144,7 +144,7 @@ void main() {
         }
         // El fondo va opaco debajo del tinte: tapa el blur de Hyprland.
         vec4 clear = vec4(tint.rgb + bg * (1.0 - tint.a), 1.0);
-        float w = refract * mix(1.0, smoothstep(0.0, 0.6, rim), rimOnly);
+        float w = lensMix * mix(1.0, smoothstep(0.0, 0.6, rim), rimOnly);
         base = mix(tint, clear, w);
     }
     vec4 body = (lit + base * (1.0 - lit.a)) * cover;
@@ -156,10 +156,12 @@ void main() {
         vec2 L = normalize(mix(toLight, lightPos - itemSize * 0.5, 0.5) + vec2(0.0, -1e-3));
         float facing = max(dot(n, L), 0.0);
         float back = max(dot(n, -L), 0.0);
-        float lobe = pow(facing, shininess) + 0.35 * pow(back, shininess);
-        float line = clamp(1.0 - (-d) / max(specularWidth, 0.5), 0.0, 1.0);
-        float halo = rim * rim * 0.35;
-        float a = clamp(specular * lobe * (line + halo), 0.0, 1.0) * cover;
+        float lobe = pow(facing, shininess) + 0.4 * pow(back, shininess);
+        // Línea pegada al borde (llena hasta specularWidth, después cae) y
+        // un halo que entra con la curva de la lente.
+        float line = 1.0 - smoothstep(specularWidth * 0.5, specularWidth * 1.5, -d);
+        float halo = rim * rim * 0.45;
+        float a = clamp(specular * lobe * (line + halo), 0.0, 0.95) * cover;
         glass = vec4(a) + glass * (1.0 - a);
     }
 
