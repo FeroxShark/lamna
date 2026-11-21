@@ -96,7 +96,7 @@ Item {
     // El vidrio en el monitor.
     readonly property rect _onScreen: Qt.rect(_winOrigin.x + _inWindow.x, _winOrigin.y + _inWindow.y, width * _scale, height * _scale)
     // Hay una ventana debajo: lo de atrás no es el fondo.
-    readonly property bool _covered: _wallUrl !== "" && Services.Clients.covers(_screen.name, _onScreen)
+    readonly property bool _covered: _wallUrl !== "" && !Liquido.forced && Services.Clients.covers(_screen.name, _onScreen)
 
     Spring {
         id: refractSpring

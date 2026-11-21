@@ -89,6 +89,12 @@ export SHELL_BARRA="${SHELL_BARRA:-flotante}"
 # con `./run.sh ipc call barra repliegue rayita|compacta`.
 export SHELL_BARRA_REPLIEGUE="${SHELL_BARRA_REPLIEGUE:-rayita}"
 
+# Vidrio líquido de Surface (docs/vidrio-liquido.md): vacío = refracta el
+# fondo de pantalla donde no hay una ventana debajo; 0 = apagado (el vidrio
+# de siempre, con el brillo del borde); `forzar` = refracta aunque haya una
+# ventana debajo (solo para capturas).
+export SHELL_LIQUIDO="${SHELL_LIQUIDO:-}"
+
 # 1 = el menú de apagado (power/) no ejecuta nada: loguea el comando
 # (systemctl poweroff, systemctl reboot, uwsm stop) y sigue. Para probar en
 # una instancia aparte sin apagar la máquina. Se cambia en vivo con
