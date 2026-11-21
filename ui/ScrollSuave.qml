@@ -36,9 +36,9 @@ Item {
     property real fadeBottom: Theme.space.xl * 2
     property bool fade: true
 
-    readonly property real top: flickable ? flickable.originY - flickable.topMargin : 0
-    readonly property real bottom: flickable ? Math.max(top, flickable.originY + flickable.contentHeight + flickable.bottomMargin - flickable.height) : 0
-    readonly property bool scrollable: bottom > top
+    readonly property real minY: flickable ? flickable.originY - flickable.topMargin : 0
+    readonly property real maxY: flickable ? Math.max(minY, flickable.originY + flickable.contentHeight + flickable.bottomMargin - flickable.height) : 0
+    readonly property bool scrollable: maxY > minY
     readonly property bool direct: Motion.reducedMotion || Services.Gamer.active
     readonly property bool fading: fade && !Services.Gamer.active && scrollable && flickable !== null
     readonly property bool animating: ticker.running
@@ -47,7 +47,7 @@ Item {
     property real objetivo: 0
 
     function clamp(y: real): real {
-        return Math.max(top, Math.min(bottom, y));
+        return Math.max(minY, Math.min(maxY, y));
     }
 
     // Lleva la lista a `y` (acotado), suave o directo.
@@ -157,8 +157,8 @@ Item {
     // --- Desvanecido de bordes ---------------------------------------------
 
     readonly property real y0: flickable ? flickable.contentY : 0
-    readonly property real topAmt: fading ? Math.max(0, Math.min(1, (y0 - top) / Math.max(1, fadeTop))) : 0
-    readonly property real bottomAmt: fading ? Math.max(0, Math.min(1, (bottom - y0) / Math.max(1, fadeBottom))) : 0
+    readonly property real topAmt: fading ? Math.max(0, Math.min(1, (y0 - minY) / Math.max(1, fadeTop))) : 0
+    readonly property real bottomAmt: fading ? Math.max(0, Math.min(1, (maxY - y0) / Math.max(1, fadeBottom))) : 0
     readonly property real h: flickable ? Math.max(1, flickable.height) : 1
 
     // La máscara: opaca en el medio, a transparente en las puntas, y solo
