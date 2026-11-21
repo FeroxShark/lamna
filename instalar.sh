@@ -23,6 +23,12 @@
 #     videos (docs/visor.md). El predeterminado de cada tipo (xdg-mime) lo
 #     eligió Ferox en ~/.config/mimeapps.list; no se toca acá.
 #
+#   - ~/.local/share/qs-vidrio -> vidrio/: el vidrio líquido como módulo
+#     compartido (`import qs.vidrio`). Otra config de Quickshell lo usa con
+#     un enlace `vidrio` en su raíz, al lado de su shell.qml:
+#         ln -s ~/.local/share/qs-vidrio <config>/vidrio
+#     (CLAUDE.md, "Módulo qs.vidrio").
+#
 # Lo que NO hace, porque pide sudo o es de Ferox:
 #   - los paquetes (la lista está en proyecto.toml, y programa por programa en
 #     dependencias.sh; avisa los que faltan con el comando para instalarlos);
@@ -78,6 +84,7 @@ enlazar "$HOME/.config/MangoHud/MangoHud.conf" "$repo/gamer/MangoHud.conf"
 enlazar "$HOME/.local/bin/shell-discos" "$repo/discos/shell-discos"
 enlazar "$HOME/.local/share/applications/shell-discos.desktop" "$repo/discos/shell-discos.desktop"
 enlazar "$HOME/.local/bin/visor" "$repo/visor/visor"
+enlazar "$HOME/.local/share/qs-vidrio" "$repo/vidrio"
 enlazar "$HOME/.local/share/applications/visor-ferox.desktop" "$repo/visor/visor-ferox.desktop"
 
 # pantalla/ctm (luz nocturna y grises): compilado, fuera de git.
