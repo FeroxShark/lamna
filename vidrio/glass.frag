@@ -1,6 +1,6 @@
 #version 440
 
-// Vidrio de Surface (SMOOTHNESS §6.1) en un solo quad: tinte parejo, borde
+// Vidrio de qs.vidrio/Surface (SMOOTHNESS §6.1) en un solo quad: tinte parejo, borde
 // interno de luz y sombra; y, encima, lo líquido (docs/vidrio-liquido.md):
 //
 // - Refracción: un cliente layer-shell no ve los píxeles de atrás, así que
@@ -31,7 +31,7 @@
 // más fino, más suave el borde (CLAUDE.md §8).
 //
 // Recompilar después de tocarlo:
-//     /usr/lib/qt6/bin/qsb --qt6 -o ui/shaders/glass.frag.qsb ui/shaders/glass.frag
+//     /usr/lib/qt6/bin/qsb --qt6 -o vidrio/glass.frag.qsb vidrio/glass.frag
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;

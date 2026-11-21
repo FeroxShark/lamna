@@ -6,7 +6,7 @@
 #   - fondo.jpg: el fondo actual del monitor principal (el mismo que muestra
 #     el bloqueo, ~/.config/fondo/), ya desenfocado. Si es un video, un frame.
 #   - avatar.png: ~/.face, ~/.face.icon o el de AccountsService.
-#   - glass.frag.qsb: el shader del vidrio (ui/shaders).
+#   - glass.frag.qsb: el shader del vidrio (vidrio/).
 #   - theme.conf: el acento de ~/.config/shell/ajustes.json, los tokens de
 #     theme/tokens.json y los resortes de motion/tokens.json.
 #
@@ -39,7 +39,7 @@ done
 rm -rf "$staging"
 mkdir -p "$staging"
 cp "$repo"/sddm/ferox/{Main.qml,Tema.qml,Spring.qml,Glass.qml,metadata.desktop} "$staging"/
-cp "$repo/ui/shaders/glass.frag.qsb" "$staging"/
+cp "$repo/vidrio/glass.frag.qsb" "$staging"/
 
 # --- Fondo -----------------------------------------------------------------
 

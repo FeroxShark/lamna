@@ -3,9 +3,13 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.vidrio
 
 // Único lugar donde viven color, forma, espaciado, tipografía y materiales
 // (SMOOTHNESS §6). Los componentes usan estos tokens, nunca valores sueltos.
+// El material del vidrio (tinte, material, borde, sombra, `liquid`) sale de
+// qs.vidrio (vidrio/Vidrio.qml y vidrio/tokens.json), el módulo que comparten
+// otras configs de Quickshell: acá solo se reexpone.
 //
 // Lo que ajusta Ferox (transparencias, opacidades, densidad, fuente) sale de
 // tokens.json, que se recarga solo al guardarlo: no hace falta reiniciar.
@@ -14,12 +18,12 @@ Singleton {
 
     // tokens.json ya se leyó y la fuente elegida está cargada. La entrada del
     // shell espera a esto para no mostrar un frame con los valores de respaldo.
-    readonly property bool ready: file.loaded && fontFile.status !== FontLoader.Loading
+    readonly property bool ready: file.loaded && Vidrio.ready && fontFile.status !== FontLoader.Loading
 
     // --- Color (§6.4) -----------------------------------------------------
 
     // Tinte del vidrio.
-    readonly property color surface: "#101217"
+    readonly property color surface: Vidrio.surface
     // El `onSurface` de §6.4. QML reserva los nombres que empiezan con "on"
     // para handlers de señales, por eso se llama `text`.
     readonly property color text: alpha("#ffffff", tuning.text.primary)
@@ -40,9 +44,9 @@ Singleton {
     readonly property color critical: "#f26d6d"
     readonly property color success: "#7ad69b"
     // Borde interno de luz: más claro arriba, más tenue abajo.
-    readonly property color edgeTop: alpha("#ffffff", tuning.edge.top)
-    readonly property color edgeBottom: alpha("#ffffff", tuning.edge.bottom)
-    readonly property color shadow: alpha("#000000", tuning.shadow)
+    readonly property color edgeTop: Vidrio.edgeTop
+    readonly property color edgeBottom: Vidrio.edgeBottom
+    readonly property color shadow: Vidrio.shadow
     // Oscurecido de lo que no está elegido (el selector de capturas).
     readonly property color scrim: alpha("#000000", tuning.scrim)
     // La vista de workspaces (Super sostenida, `overview/`): una tira de vidrio
@@ -112,7 +116,7 @@ Singleton {
     readonly property real outlineAccent: 0.75
     readonly property color outline: alpha(mix(surfaceContrary, accent, outlineAccent), 0.3)
     // Ancho del contorno de la barra (px).
-    readonly property int outlineWidth: 1
+    readonly property int outlineWidth: Vidrio.outlineWidth
     // Brillo arriba del vidrio de la barra, que se apaga hacia abajo: le da cuerpo.
     readonly property color sheen: alpha(surfaceContrary, 0.07)
     // El contorno de una notificación crítica (notifs/), en lugar de `outline`.
@@ -201,13 +205,7 @@ Singleton {
     // --- Materiales (§6.1) ------------------------------------------------
 
     // Más opacidad = más separación del fondo. El blur lo pone Hyprland.
-    readonly property QtObject material: QtObject {
-        readonly property color thin: root.alpha(root.surface, root.tuning.material.thin)
-        readonly property color regular: root.alpha(root.surface, root.tuning.material.regular)
-        readonly property color thick: root.alpha(root.surface, root.tuning.material.thick)
-        // Para legibilidad crítica.
-        readonly property color opaque: root.alpha(root.surface, root.tuning.material.opaque)
-    }
+    readonly property QtObject material: Vidrio.material
 
     // --- Forma (§6.2) -----------------------------------------------------
 
@@ -359,53 +357,21 @@ Singleton {
     readonly property real recordingPulseMin: 0.4
 
     // Borde interno de luz del vidrio y anillo de foco de teclado.
-    readonly property int edgeWidth: 1
+    readonly property int edgeWidth: Vidrio.edgeWidth
     readonly property int focusWidth: 2
 
     // Sombra del vidrio (§6.1): grande, suave y hacia abajo. Su alfa máximo
-    // fuera del vidrio es la mitad de `tuning.shadow`, justo en el borde de
+    // fuera del vidrio es la mitad de `shadow` (vidrio/tokens.json), justo en el borde de
     // abajo; de ahí sale el ignore_alpha de Hyprland (CLAUDE.md §8).
-    readonly property int shadowBlur: 32
-    readonly property int shadowOffset: 8
+    readonly property int shadowBlur: Vidrio.shadowBlur
+    readonly property int shadowOffset: Vidrio.shadowOffset
     // Lo que la sombra sobresale del vidrio: la ventana tiene que dejar este
     // margen libre alrededor de cada Surface elevada.
-    readonly property int shadowMargin: shadowBlur / 2
+    readonly property int shadowMargin: Vidrio.shadowMargin
 
-    // Vidrio líquido (Surface + ui/shaders/glass.frag, docs/vidrio-liquido.md):
-    // el vidrio refracta el fondo de pantalla como una lente (fuerte en el
-    // borde, nada en el centro), separa un poco los colores en el borde y
-    // lleva un brillo que sigue a una luz (el cursor encima, si no una luz
-    // fija arriba a la izquierda de la pantalla). Los valores ajustables
-    // viven en tokens.json (`liquid`).
-    readonly property QtObject liquid: QtObject {
-        // Cuántos px se corre el fondo justo en el borde.
-        readonly property real refraction: root.tuning.liquid.refraction
-        // Ancho de la curva de la lente desde el borde hacia adentro (px):
-        // más adentro el fondo se ve derecho.
-        readonly property real bezel: root.tuning.liquid.bezel
-        // Separación de R y B respecto de G en el borde (fracción del corrimiento).
-        readonly property real aberration: root.tuning.liquid.aberration
-        // Intensidad del brillo especular del borde (0..1).
-        readonly property real specular: root.tuning.liquid.specular
-        // Esmerilado del fondo refractado (sesgo de mipmap: 0 = nítido).
-        readonly property real frost: root.tuning.liquid.frost
-        // La curva como fracción del lado corto del vidrio (tope: bezel).
-        readonly property real bezelRatio: 0.22
-        // El corrimiento como fracción de la curva (tope: refraction).
-        readonly property real refractionRatio: 0.6
-        // Aumento del centro, como una lupa (1 = nada).
-        readonly property real zoom: root.tuning.liquid.zoom
-        // Resolución de la textura del fondo respecto del monitor.
-        readonly property real resolution: root.tuning.liquid.resolution
-        // La luz fija, en fracción del monitor (puede caer fuera).
-        readonly property point light: Qt.point(-0.1, -0.6)
-        // Exponente del brillo: más alto, más angosto.
-        readonly property real shininess: 3
-        // Ancho de la línea de brillo pegada al borde (px).
-        readonly property real specularWidth: 2.5
-        // Con el material más opaco que esto no hay nada que refractar.
-        readonly property real opaqueAbove: 0.9
-    }
+    // Vidrio líquido (qs.vidrio/Surface, docs/vidrio-liquido.md): los tokens
+    // viven en vidrio/tokens.json (`liquid`).
+    readonly property QtObject liquid: Vidrio.liquid
 
     // --- Tipografía (§6.3) ------------------------------------------------
 
@@ -563,10 +529,6 @@ Singleton {
     function snapshot(): var {
         const t = tuning;
         return {
-            material: { thin: t.material.thin, regular: t.material.regular, thick: t.material.thick, opaque: t.material.opaque },
-            edge: { top: t.edge.top, bottom: t.edge.bottom },
-            shadow: t.shadow,
-            liquid: { refraction: t.liquid.refraction, bezel: t.liquid.bezel, aberration: t.liquid.aberration, specular: t.liquid.specular, frost: t.liquid.frost, zoom: t.liquid.zoom, resolution: t.liquid.resolution },
             scrim: t.scrim,
             feedback: { hover: t.feedback.hover, press: t.feedback.press, track: t.feedback.track, active: t.feedback.active },
             text: { primary: t.text.primary, secondary: t.text.secondary, disabled: t.text.disabled },
@@ -600,26 +562,6 @@ Singleton {
 
     // Los de acá abajo son solo el respaldo si tokens.json falta o está roto.
     readonly property JsonAdapter tuning: JsonAdapter {
-        property JsonObject material: JsonObject {
-            property real thin: 0.28
-            property real regular: 0.46
-            property real thick: 0.66
-            property real opaque: 0.94
-        }
-        property JsonObject edge: JsonObject {
-            property real top: 0.22
-            property real bottom: 0.06
-        }
-        property real shadow: 0.4
-        property JsonObject liquid: JsonObject {
-            property real refraction: 26
-            property real bezel: 44
-            property real aberration: 0.06
-            property real specular: 1.0
-            property real frost: 1.0
-            property real zoom: 1.04
-            property real resolution: 1.0
-        }
         property real scrim: 0.55
         property JsonObject feedback: JsonObject {
             property real hover: 0.08

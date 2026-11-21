@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
+import qs.vidrio
 
 // Las ventanas de Hyprland que están a la vista en cada monitor: las del
 // workspace activo, con su rectángulo en coordenadas del monitor. Datos
@@ -20,48 +20,15 @@ import Quickshell.Hyprland
 Singleton {
     id: root
 
-    // Eventos que pueden cambiar la geometría de alguna ventana.
-    readonly property list<string> geometryEvents: ["openwindow", "closewindow", "movewindow", "movewindowv2", "changefloatingmode", "fullscreen", "pin", "togglegroup", "moveintogroup", "moveoutofgroup", "configreloaded", "monitoradded", "monitorremoved", "moveworkspace"]
-
-    // { salida: [rectángulos del workspace activo de ese monitor] }. Se
-    // rehace entero con cada cambio (ventanas, geometría, workspace activo,
-    // monitores): nunca pasa de unas decenas de ventanas.
-    readonly property var byMonitor: {
-        const out = {};
-        const active = {};
-        const origin = {};
-        const monitors = Hyprland.monitors.values;
-        for (let i = 0; i < monitors.length; i++) {
-            const mon = monitors[i];
-            out[mon.name] = [];
-            // Sin foco, Quickshell lo deja en null hasta un evento: el de
-            // hyprctl monitors (Workspaces.monitorsActive), como la vista.
-            active[mon.name] = mon.activeWorkspace?.id ?? Workspaces.monitorsActive[mon.name] ?? -1;
-            origin[mon.name] = { x: mon.x, y: mon.y };
-        }
-        const list = Hyprland.toplevels.values;
-        for (let i = 0; i < list.length; i++) {
-            const tl = list[i];
-            const name = tl.monitor?.name;
-            const ws = tl.workspace?.id ?? -1;
-            if (!name || !(name in out) || ws !== active[name])
-                continue;
-            const info = tl.lastIpcObject;
-            if (!info || !info.at || !info.size)
-                continue;
-            out[name].push({
-                x: info.at[0] - origin[name].x,
-                y: info.at[1] - origin[name].y,
-                w: info.size[0],
-                h: info.size[1],
-                floating: !!info.floating,
-                fullscreen: info.fullscreen || 0, // 0 ninguno, 1 maximizada, 2 pantalla completa
-                address: tl.address,
-                cls: info.class || "",
-                title: info.title || ""
-            });
-        }
-        return out;
+    // { salida: [rectángulos del workspace activo de ese monitor] }: los
+    // calcula qs.vidrio/Visibles (el vidrio líquido los usa para saber si lo
+    // de atrás es el fondo), con el workspace activo de hyprctl monitors como
+    // respaldo mientras Quickshell no lo sabe (sin foco queda en null).
+    readonly property var byMonitor: Visibles.byMonitor
+    Binding {
+        target: Visibles
+        property: "activeFallback"
+        value: Workspaces.monitorsActive
     }
 
     readonly property var empty: []
@@ -97,14 +64,5 @@ Singleton {
 
     function describe(output: string): string {
         return of(output).map(c => `${c.x},${c.y} ${c.w}x${c.h}${c.floating ? " flot" : ""}${c.fullscreen ? " fs=" + c.fullscreen : ""}`).join(" | ") || "-";
-    }
-
-    Connections {
-        target: Hyprland
-
-        function onRawEvent(event: HyprlandEvent) {
-            if (root.geometryEvents.indexOf(event.name) >= 0)
-                Qt.callLater(Hyprland.refreshToplevels);
-        }
     }
 }
