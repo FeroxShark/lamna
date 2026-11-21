@@ -20,10 +20,11 @@ import Quickshell.Wayland
 // PanelWindow, si no hay una ventana debajo, refracta el fondo de pantalla
 // (Vidrio.wallOf) como una lente; si hay una, funde al vidrio de siempre.
 // En una capa que maneja HyprGlass (`compositorGlass`) con un material
-// translúcido, lente, canto y sombra los pone el compositor y acá quedan
-// solo un relleno blanco leve (Vidrio.compositorFill) y un brillo tenue de
-// arriba (Vidrio.compositorSheen): sin borde, sin luz del cursor, sin sombra
-// ni shader. El brillo del borde sigue al cursor encima, si no a una luz fija
+// translúcido, lente, canto y sombra los pone el compositor y acá queda solo
+// un relleno NEGRO leve (Vidrio.compositorFill, alfa >= 0,06 por el umbral de
+// la máscara del plugin) y, si Vidrio.compositorSheen > 0, un brillo blanco
+// tenue de arriba (hoy apagado en 0): sin borde, sin luz del cursor, sin
+// sombra ni shader. El brillo del borde sigue al cursor encima, si no a una luz fija
 // de la pantalla (se corre al moverse o crecer la forma). Nada corre en
 // loop: la posición en pantalla se relee solo en los frames que la ventana
 // ya dibuja (afterAnimating). La sombra sobresale Vidrio.shadowMargin del item, así
@@ -206,8 +207,8 @@ Item {
             }
         }
     }
-    // Modo compositor: relleno blanco leve y brillo de arriba, recortados a
-    // la forma. Nada fuera de ella (la sombra y el canto los pone HyprGlass).
+    // Modo compositor: relleno negro leve (compositorFill) y brillo blanco de
+    // arriba si compositorSheen > 0 (hoy 0, apagado), recortados a la forma. Nada fuera de ella (la sombra y el canto los pone HyprGlass).
     Component {
         id: plainComp
 
@@ -218,9 +219,11 @@ Item {
                 width: root.width
                 height: root.height
                 radius: parent._r
-                color: Qt.rgba(1, 1, 1, Vidrio.compositorFill)
+                color: Qt.rgba(0, 0, 0, Vidrio.compositorFill)
             }
             Rectangle {
+                // Brillo de arriba: apagado con compositorSheen 0 (el blanco aclara el vidrio).
+                visible: Vidrio.compositorSheen > 0
                 width: root.width
                 height: root.height
                 radius: parent._r
