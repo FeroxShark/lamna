@@ -389,6 +389,8 @@ Singleton {
         readonly property real specular: root.tuning.liquid.specular
         // Esmerilado del fondo refractado (sesgo de mipmap: 0 = nítido).
         readonly property real frost: root.tuning.liquid.frost
+        // Aumento del centro, como una lupa (1 = nada).
+        readonly property real zoom: root.tuning.liquid.zoom
         // Resolución de la textura del fondo respecto del monitor.
         readonly property real resolution: root.tuning.liquid.resolution
         // La luz fija, en fracción del monitor (puede caer fuera).
@@ -396,7 +398,7 @@ Singleton {
         // Exponente del brillo: más alto, más angosto.
         readonly property real shininess: 3
         // Ancho de la línea de brillo pegada al borde (px).
-        readonly property real specularWidth: 2
+        readonly property real specularWidth: 2.5
         // Con el material más opaco que esto no hay nada que refractar.
         readonly property real opaqueAbove: 0.9
     }
@@ -560,7 +562,7 @@ Singleton {
             material: { thin: t.material.thin, regular: t.material.regular, thick: t.material.thick, opaque: t.material.opaque },
             edge: { top: t.edge.top, bottom: t.edge.bottom },
             shadow: t.shadow,
-            liquid: { refraction: t.liquid.refraction, bezel: t.liquid.bezel, aberration: t.liquid.aberration, specular: t.liquid.specular, frost: t.liquid.frost, resolution: t.liquid.resolution },
+            liquid: { refraction: t.liquid.refraction, bezel: t.liquid.bezel, aberration: t.liquid.aberration, specular: t.liquid.specular, frost: t.liquid.frost, zoom: t.liquid.zoom, resolution: t.liquid.resolution },
             scrim: t.scrim,
             feedback: { hover: t.feedback.hover, press: t.feedback.press, track: t.feedback.track, active: t.feedback.active },
             text: { primary: t.text.primary, secondary: t.text.secondary, disabled: t.text.disabled },
@@ -611,6 +613,7 @@ Singleton {
             property real aberration: 0.4
             property real specular: 0.9
             property real frost: 0.3
+            property real zoom: 1.0
             property real resolution: 0.5
         }
         property real scrim: 0.55

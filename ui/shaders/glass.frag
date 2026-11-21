@@ -66,6 +66,8 @@ layout(std140, binding = 0) uniform buf {
     float bezel;
     float aberration;
     float frost;
+    // Aumento del centro (1 = nada).
+    float zoom;
     float specular;
     float shininess;
     float specularWidth;
@@ -125,23 +127,38 @@ void main() {
     // Lente: 0 en el borde, 1 pasando `bezel` hacia adentro.
     float depth = clamp(-d / max(bezel, 1.0), 0.0, 1.0);
     float rim = 1.0 - depth;
-    vec2 n = roundRectNormal(c, halfGlass, radius);
+    // La normal sale de un rectángulo con el radio llevado al ancho de la
+    // lente: así es continua también donde el radio real es más chico que
+    // `bezel` (sin quiebres en la diagonal de las esquinas, que se veían
+    // como rayas).
+    float rn = min(max(radius, bezel), min(halfGlass.x, halfGlass.y));
+    vec2 n = roundRectNormal(c, halfGlass, rn);
 
     vec4 base = tint;
     if (lensMix > 0.0) {
-        // Curva de lente: casi todo el corrimiento en el último tramo.
-        float mag = refraction * rim * rim;
-        vec2 sp = screenOrigin + p * screenScale;
-        vec2 off = -n * mag * screenScale;
-        float bias = frost * (0.7 + 0.6 * rim);
-        vec3 bg;
-        if (aberration > 0.0) {
-            bg.r = wallAt(sp + off * (1.0 + aberration), bias).r;
-            bg.g = wallAt(sp + off, bias).g;
-            bg.b = wallAt(sp + off * (1.0 - aberration), bias).b;
-        } else {
-            bg = wallAt(sp + off, bias);
+        // Perfil de la lente: corrimiento máximo en el borde que baja suave
+        // (derivada 0 al terminar la curva). Se muestrea hacia AFUERA: el
+        // borde junta el fondo que rodea al vidrio y lo dobla hacia adentro
+        // (comprime, nunca estira: sin manchas), y el centro aumenta un poco
+        // como una lupa (`zoom`).
+        float prof = rim * rim * (3.0 - 2.0 * rim);
+        prof = prof * prof;
+        float mag = refraction * prof;
+        vec2 sp = screenOrigin + (itemSize * 0.5 + c / zoom) * screenScale;
+        vec2 off = n * mag * screenScale;
+        // Casi nítido en el centro; un poco de esmerilado solo en la curva.
+        float bias = frost * rim;
+        vec3 bg = vec3(0.0);
+        // Cuatro taps en cruz girada a medio píxel: sin serrucho donde la
+        // lente comprime.
+        for (int i = 0; i < 4; i++) {
+            vec2 j = vec2(i < 2 ? 0.5 : -0.5, (i == 0 || i == 2) ? 0.25 : -0.25) * screenScale;
+            j = vec2(j.x + j.y, j.y - j.x) * 0.5;
+            bg.r += wallAt(sp + j + off * (1.0 + aberration), bias).r;
+            bg.g += wallAt(sp + j + off, bias).g;
+            bg.b += wallAt(sp + j + off * (1.0 - aberration), bias).b;
         }
+        bg *= 0.25;
         // El fondo va opaco debajo del tinte: tapa el blur de Hyprland.
         vec4 clear = vec4(tint.rgb + bg * (1.0 - tint.a), 1.0);
         float w = lensMix * mix(1.0, smoothstep(0.0, 0.6, rim), rimOnly);
@@ -160,8 +177,11 @@ void main() {
         // Línea pegada al borde (llena hasta specularWidth, después cae) y
         // un halo que entra con la curva de la lente.
         float line = 1.0 - smoothstep(specularWidth * 0.5, specularWidth * 1.5, -d);
-        float halo = rim * rim * 0.45;
-        float a = clamp(specular * lobe * (line + halo), 0.0, 0.95) * cover;
+        float halo = rim * rim * rim * 0.6;
+        // Además, un brillo parejo en toda la curva (Fresnel): el borde
+        // siempre se lee más claro, mire a donde mire la luz.
+        float fresnel = rim * rim * rim * rim * 0.18;
+        float a = clamp(specular * (lobe * (line + halo) + fresnel), 0.0, 0.95) * cover;
         glass = vec4(a) + glass * (1.0 - a);
     }
 

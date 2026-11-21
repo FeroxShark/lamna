@@ -161,6 +161,7 @@ Item {
         readonly property real bezel: Math.min(Theme.liquid.bezel, root.width / 2, root.height / 2)
         readonly property real aberration: Theme.liquid.aberration
         readonly property real frost: Theme.liquid.frost
+        readonly property real zoom: Theme.liquid.zoom
         readonly property real specular: Theme.liquid.specular * (1 - root._solid)
         readonly property real shininess: Theme.liquid.shininess
         readonly property real specularWidth: Theme.liquid.specularWidth
