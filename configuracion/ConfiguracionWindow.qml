@@ -449,8 +449,18 @@ PanelWindow {
             when: page.flick !== null
         }
         ScrollSuave {
+            id: suave
+
             anchors.fill: parent
             flickable: page.flick
+        }
+        Connections {
+            target: Configuracion
+
+            function onWheelRequested(delta) {
+                if (page.active)
+                    suave.scrollTo((suave.animating ? suave.objetivo : (page.flick?.contentY ?? 0)) + delta);
+            }
         }
     }
 }

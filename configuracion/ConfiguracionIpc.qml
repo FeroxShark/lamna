@@ -63,6 +63,11 @@ Scope {
             Configuracion.barProfile = name;
             return Configuracion.describe();
         }
+        // Para probar sin mouse: baja (o sube, con negativo) `delta` px la lista de la sección activa por el objetivo de ScrollSuave.
+        function rueda(delta: real): string {
+            Configuracion.wheelRequested(delta);
+            return `rueda ${delta}`;
+        }
         function status(): string {
             return `${Configuracion.describe()}\n${Services.Inicio.describe()}\n${Services.Ajustes.describe()}`;
         }

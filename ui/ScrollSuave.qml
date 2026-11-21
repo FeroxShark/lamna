@@ -200,6 +200,8 @@ Item {
         MultiEffect {
             maskEnabled: true
             maskSource: mask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1.0
         }
     }
 

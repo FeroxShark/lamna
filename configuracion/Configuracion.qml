@@ -130,6 +130,9 @@ Singleton {
     // Un campo de texto que suelta el teclado (el código de la rueda, con
     // Enter o Esc) se lo devuelve a la ventana: ↑ ↓ y Esc vuelven a andar.
     signal keysBack()
+    // Una rueda de prueba (ipc `rueda`): px de delta (positivo = baja) a la lista de la sección activa, por el mismo camino que la rueda.
+    signal wheelRequested(real delta)
+    property real scrollObjetivo: -1
 
     function pickAccent() {
         if (ColorPicker.picking)
