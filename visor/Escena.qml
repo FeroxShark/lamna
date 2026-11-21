@@ -31,7 +31,14 @@ FocusScope {
     // borde, donde están los botones (Ferox 2026-11-10).
     property bool stashed: false
     readonly property real wakeBand: Theme.hitTarget + Theme.space.xl
-    readonly property bool cursorHidden: !hot && !controls.hovered && !menu.open
+    property bool lupaMouse: false
+    property bool lupaKey: false
+    property bool lupaIpc: false
+    property real cursorX: width * 0.5
+    property real cursorY: height * 0.5
+    readonly property bool lupaReady: onPhoto && wantedSlot.ready && !wantedSlot.failed && !menu.open
+    readonly property bool lupaOpen: lupaReady && (lupaMouse || lupaKey || lupaIpc)
+    readonly property bool cursorHidden: (!hot && !controls.hovered && !menu.open) || lupaOpen
 
     // Cambia el volumen en `delta` y muestra el indicador.
     function nudgeVolume(delta: real) {
@@ -91,8 +98,20 @@ FocusScope {
     function openMenu(x: real, y: real) {
         if (wantedSlot.path === "")
             return;
+        closeLupa();
         menu.show(x, y, wantedSlot.path, wantedSlot.isVideo);
         wake();
+    }
+    function closeLupa() {
+        rightHoldTimer.stop();
+        drag.rightPending = false;
+        lupaMouse = false;
+        lupaKey = false;
+        lupaIpc = false;
+    }
+    onOnPhotoChanged: {
+        if (!onPhoto)
+            closeLupa();
     }
     // Arrastrar hacia afuera saca una copia (sin zoom; con zoom arrastrar
     // mueve la foto). Lo arrastrado es el archivo (text/uri-list).
@@ -119,6 +138,8 @@ FocusScope {
     Window.onActiveChanged: {
         if (Window.active)
             forceActiveFocus();
+        else if (lupaKey)
+            lupaKey = false;
     }
     onActiveFocusChanged: {
         if (!activeFocus && Window.active)
@@ -130,10 +151,22 @@ FocusScope {
 
         interval: Motion.visorHoldMs
         onTriggered: {
-            if (controls.hovered || controls.busy || drag.pressed || menu.open)
+            if (controls.hovered || controls.busy || drag.pressed || menu.open || root.lupaOpen)
                 restart();
             else
                 root.hot = false;
+        }
+    }
+
+    Timer {
+        id: rightHoldTimer
+
+        interval: Motion.submenuDelayMs
+        onTriggered: {
+            if (drag.rightPending && root.lupaReady) {
+                drag.rightPending = false;
+                root.lupaMouse = true;
+            }
         }
     }
 
@@ -204,12 +237,29 @@ FocusScope {
             root.poke();
         }
         function rueda(muescas: int): void {
-            // Lo mismo que la rueda del mouse (arriba = positivo): volumen en
-            // un video, zoom al centro en una foto (120 de delta por muesca).
-            if (root.onVideo)
+            // Lo mismo que la rueda del mouse (arriba = positivo): aumento de la
+            // lupa si está abierta, volumen en un video, zoom al centro en una foto.
+            if (root.lupaOpen)
+                lupa.nudgeZoom(muescas * 120);
+            else if (root.onVideo)
                 root.nudgeVolume(muescas * 0.05);
             else if (root.onPhoto)
                 root.viewer.zoomCenter(Math.exp(muescas * 120 * 0.0015));
+        }
+        function abrirLupa(x: real, y: real): string {
+            if (!root.onPhoto)
+                return "no-foto";
+            root.cursorX = x;
+            root.cursorY = y;
+            root.lupaIpc = true;
+            return `lupa=1 x=${Math.round(x)} y=${Math.round(y)} aumento=${lupa.zoom.toFixed(2)}`;
+        }
+        function cerrarLupa(): void {
+            root.closeLupa();
+        }
+        function lupaAumento(factor: real): string {
+            lupa.setZoom(factor);
+            return `aumento=${lupa.zoom.toFixed(2)}`;
         }
         function cerrar(): void {
             root.closeRequested();
@@ -229,29 +279,36 @@ FocusScope {
         function estado(): string {
             const v = root.onVideo ? ` pos=${root.viewer.position} dur=${root.viewer.duration} reproduciendo=${root.viewer.playing}` : "";
             const z = root.onPhoto ? ` zoom=${root.viewer.zoom.toFixed(2)}` : "";
+            const l = root.lupaOpen ? ` lupa=${lupa.zoom.toFixed(2)}` : "";
             const f = ` foco=${root.activeFocus} focoPedido=${root.focus} ventanaActiva=${root.Window.active} vol=${Visor.volume.toFixed(2)}`;
-            return `${Visor.index + 1}/${Visor.total} ${Visor.name} pantalla=${root.fullscreen}${f}${v}${z}`;
+            return `${Visor.index + 1}/${Visor.total} ${Visor.name} pantalla=${root.fullscreen}${f}${v}${z}${l}`;
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.surface
-    }
-
-    MediaSlot {
-        id: slotA
+    Item {
+        id: stage
 
         anchors.fill: parent
-        wanted: root.wantedIdx === 0
-        shown: root.wantedIdx === 0 ? ready : (path !== "" && !slotB.ready)
-    }
-    MediaSlot {
-        id: slotB
 
-        anchors.fill: parent
-        wanted: root.wantedIdx === 1
-        shown: root.wantedIdx === 1 ? ready : (path !== "" && !slotA.ready)
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.surface
+        }
+
+        MediaSlot {
+            id: slotA
+
+            anchors.fill: parent
+            wanted: root.wantedIdx === 0
+            shown: root.wantedIdx === 0 ? ready : (path !== "" && !slotB.ready)
+        }
+        MediaSlot {
+            id: slotB
+
+            anchors.fill: parent
+            wanted: root.wantedIdx === 1
+            shown: root.wantedIdx === 1 ? ready : (path !== "" && !slotA.ready)
+        }
     }
 
     // El de al lado ya decodificado: la rueda no espera al disco.
@@ -280,6 +337,10 @@ FocusScope {
         property real lastY: 0
         property real startX: 0
         property real startY: 0
+        property real rightStartX: 0
+        property real rightStartY: 0
+        // Click derecho corto abre el menú al soltar; sostener o mover abre la lupa.
+        property bool rightPending: false
         // Este press puede terminar en arrastrar hacia afuera.
         property bool mayDragOut: false
 
@@ -289,8 +350,17 @@ FocusScope {
         cursorShape: root.cursorHidden ? Qt.BlankCursor : (pressed && root.onPhoto && root.viewer.zoom > 1 ? Qt.ClosedHandCursor : Qt.ArrowCursor)
         onPressed: mouse => {
             root.forceActiveFocus();
+            root.cursorX = mouse.x;
+            root.cursorY = mouse.y;
             if (mouse.button === Qt.RightButton) {
-                root.openMenu(mouse.x, mouse.y);
+                if (!root.lupaReady) {
+                    root.openMenu(mouse.x, mouse.y);
+                } else {
+                    rightStartX = mouse.x;
+                    rightStartY = mouse.y;
+                    rightPending = true;
+                    rightHoldTimer.restart();
+                }
                 return;
             }
             lastX = startX = mouse.x;
@@ -298,6 +368,16 @@ FocusScope {
             mayDragOut = root.canDragOut;
         }
         onPositionChanged: mouse => {
+            root.cursorX = mouse.x;
+            root.cursorY = mouse.y;
+            if (rightPending && (pressedButtons & Qt.RightButton) && Math.hypot(mouse.x - rightStartX, mouse.y - rightStartY) >= Qt.styleHints.startDragDistance) {
+                rightHoldTimer.stop();
+                rightPending = false;
+                if (root.lupaReady)
+                    root.lupaMouse = true;
+            }
+            if (root.lupaOpen)
+                return;
             if (root.stashed && !pressed && (mouse.x < root.wakeBand || mouse.y < root.wakeBand || mouse.x > width - root.wakeBand || mouse.y > height - root.wakeBand))
                 root.wake();
             root.poke();
@@ -310,6 +390,22 @@ FocusScope {
                 root.viewer.dragBy(mouse.x - lastX, mouse.y - lastY);
             lastX = mouse.x;
             lastY = mouse.y;
+        }
+        onReleased: mouse => {
+            if (mouse.button !== Qt.RightButton)
+                return;
+            rightHoldTimer.stop();
+            if (root.lupaMouse) {
+                root.lupaMouse = false;
+            } else if (rightPending) {
+                rightPending = false;
+                root.openMenu(mouse.x, mouse.y);
+            }
+        }
+        onCanceled: {
+            rightHoldTimer.stop();
+            rightPending = false;
+            root.lupaMouse = false;
         }
         // Click en el vacío (sin arrastrar) esconde los controles hasta otro
         // click o hasta ir a un borde. El segundo click de un doble click no
@@ -326,11 +422,15 @@ FocusScope {
             if (mouse.button === Qt.LeftButton)
                 root.toggleFullscreen();
         }
-        // Rueda: en una foto, zoom con el cursor fijo (acumula el delta,
-        // continuo, con o sin Ctrl); en un video, volumen (muescas, no
-        // eventos). Va acá y no en un WheelHandler: con la rueda real el
-        // MouseArea se queda con el evento y el handler nunca lo ve.
+        // Rueda: con la lupa abierta cambia su aumento (1,3 a 4); en una foto,
+        // zoom con el cursor fijo (acumula el delta, continuo, con o sin Ctrl);
+        // en un video, volumen (muescas, no eventos). Va acá y no en un
+        // WheelHandler: con la rueda real el MouseArea se queda con el evento.
         onWheel: wheel => {
+            if (root.lupaOpen) {
+                lupa.nudgeZoom(wheel.angleDelta.y);
+                return;
+            }
             root.poke();
             if (root.onPhoto) {
                 root.viewer.zoomAt(Math.exp(wheel.angleDelta.y * 0.0015), wheel.x, wheel.y);
@@ -339,6 +439,16 @@ FocusScope {
             const n = notches.feed(wheel.angleDelta.y);
             if (n !== 0 && root.onVideo && !(wheel.modifiers & Qt.ControlModifier))
                 root.nudgeVolume(n * 0.05);
+        }
+    }
+
+    // Mantiene el cursor al día incluso cuando pasa por encima de Controles.
+    HoverHandler {
+        onPointChanged: {
+            if (hovered) {
+                root.cursorX = point.position.x;
+                root.cursorY = point.position.y;
+            }
         }
     }
 
@@ -376,11 +486,21 @@ FocusScope {
 
         anchors.fill: parent
         video: root.onVideo ? root.viewer : null
-        show: root.hot
+        show: root.hot && !root.lupaOpen
         fullscreen: root.fullscreen
         onToggleFullscreen: root.toggleFullscreen()
         onPrevious: root.go(-1)
         onNext: root.go(1)
+    }
+
+    Lupa {
+        id: lupa
+
+        anchors.fill: parent
+        stage: stage
+        open: root.lupaOpen
+        cursorX: root.cursorX
+        cursorY: root.cursorY
     }
 
     MenuVisor {
@@ -411,10 +531,20 @@ FocusScope {
         const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
         switch (event.key) {
         case Qt.Key_Escape:
-            if (root.fullscreen)
+            if (root.lupaOpen)
+                root.closeLupa();
+            else if (root.fullscreen)
                 root.toggleFullscreen();
             else
                 root.closeRequested();
+            break;
+        case Qt.Key_Z:
+            if (!ctrl && !(event.modifiers & Qt.AltModifier) && root.lupaReady) {
+                if (!event.isAutoRepeat)
+                    root.lupaKey = true;
+            } else {
+                return;
+            }
             break;
         case Qt.Key_F:
         case Qt.Key_F11:
@@ -497,5 +627,11 @@ FocusScope {
             return;
         }
         event.accepted = true;
+    }
+    Keys.onReleased: event => {
+        if (event.key === Qt.Key_Z && !event.isAutoRepeat && root.lupaKey) {
+            root.lupaKey = false;
+            event.accepted = true;
+        }
     }
 }

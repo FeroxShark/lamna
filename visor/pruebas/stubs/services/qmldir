@@ -1,0 +1,2 @@
+module qs.services
+singleton Clients 1.0 Clients.qml

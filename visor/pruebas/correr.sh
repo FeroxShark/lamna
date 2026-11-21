@@ -25,6 +25,8 @@ PY
 for d in theme motion ui debug; do ln -sfn "$raiz/$d" "$t/qtest/qs/$d"; done
 for f in "$visor"/*.qml; do [[ "$(basename "$f")" == shell.qml || "$(basename "$f")" == VisorWindow.qml ]] || ln -sfn "$f" "$t/qtest/app/$(basename "$f")"; done
 ln -sfn "$aqui/stubs/Quickshell" "$t/qtest/Quickshell"
+ln -sfn "$visor/shaders" "$t/qtest/app/shaders"
+ln -sfn "$aqui/stubs/services" "$t/qtest/qs/services"
 ln -sfn "$aqui/tst_escena.qml" "$t/qtest/app/tst_escena.qml"
 echo "singleton Visor 1.0 Visor.qml" > "$t/qtest/app/qmldir"
 cd "$t/qtest/app"

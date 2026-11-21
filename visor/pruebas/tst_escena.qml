@@ -103,4 +103,56 @@ TestCase {
         mouseDoubleClickSequence(e, 450, 280); wait(100);
         verify(e.stashed, "doble click: el segundo click no los alterna");
     }
+
+    function test_lupa() {
+        Visor.files = ["/tmp/visor-prueba/fotos/4-ultima.png", "/tmp/visor-prueba/fotos/3-otra.png"];
+        Visor.index = 0;
+        var e = createTemporaryObject(comp, tc);
+        wait(600);
+        var l = findChild(e, "lupaVisor");
+        verify(l !== null, "existe la lupa");
+        compare(l.open, false, "arranca cerrada");
+        compare(l.activeVisible, false, "sin dibujar en reposo");
+
+        // Mantener Z abre la lupa; soltarla la cierra.
+        mouseMove(e, 450, 280); wait(50);
+        keyPress(Qt.Key_Z); wait(150);
+        verify(e.lupaOpen && l.open, "mantener Z abre la lupa");
+        verify(l.progress > 0.2, "resorte de entrada avanza");
+
+        // La rueda con la lupa abierta cambia su aumento (1.3 a 4) sin tocar el zoom de la foto.
+        var fotoZoomAntes = e.viewer.zoom;
+        mouseWheel(e, 450, 280, 0, 120); wait(50);
+        verify(l.zoom > 1.8, "rueda arriba sube el aumento");
+        compare(e.viewer.zoom, fotoZoomAntes, "la rueda con lupa no cambia el zoom de la foto");
+        for (var i = 0; i < 15; i++)
+            mouseWheel(e, 450, 280, 0, 120);
+        compare(l.zoom, 4.0, "tope superior en 4.0");
+        for (var j = 0; j < 25; j++)
+            mouseWheel(e, 450, 280, 0, -120);
+        compare(l.zoom, 1.3, "tope inferior en 1.3");
+
+        keyRelease(Qt.Key_Z); wait(400);
+        verify(!e.lupaOpen && !l.open, "soltar Z cierra la lupa");
+        compare(l.activeVisible, false, "vuelve a opacidad 0");
+
+        // Spam test: abrir y cerrar rápido no traba ni rompe.
+        for (var k = 0; k < 6; k++) {
+            keyPress(Qt.Key_Z); wait(30);
+            keyRelease(Qt.Key_Z); wait(30);
+        }
+        wait(400);
+        verify(!e.lupaOpen && !l.activeVisible, "spam test cierra limpio");
+
+        // Sostener click derecho abre la lupa y al soltar NO abre el menú.
+        var m = findChild(e, "menuVisor");
+        mousePress(e, 420, 260, Qt.RightButton);
+        wait(250);
+        verify(e.lupaOpen, "sostener click derecho abre la lupa");
+        mouseRelease(e, 420, 260, Qt.RightButton);
+        wait(350);
+        verify(!e.lupaOpen, "soltar click derecho cierra la lupa");
+        verify(!m.open, "soltar tras sostener no abre el menú");
+        mouseMove(e, 10, 10); wait(20);
+    }
 }
