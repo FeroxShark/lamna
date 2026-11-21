@@ -141,12 +141,14 @@ Singleton {
     // pone `compositorGlass: Vidrio.compositor` en su Surface.
     readonly property list<string> compositorLayers: ["shell-maqueta", "shell-notifs", "shell-overview", "shell-configuracion", "shell-fondos", "portapapeles-shell", "atajos-shell"]
     // En modo compositor (HyprGlass dibuja lente, canto y sombra) una Surface
-    // translúcida pinta solo un relleno blanco muy leve y un brillo tenue de
-    // arriba (alfa de blanco), sin borde, sin luz del cursor y sin sombra:
-    // una sombra del shell con alfa >= 0,03 entraría en la máscara del plugin
-    // (mask_threshold 0,03) y se volvería vidrio.
+    // translúcida pinta solo un relleno NEGRO muy leve (alfa `compositorFill`)
+    // y, si `compositorSheen` > 0, un brillo blanco tenue de arriba. Sin borde,
+    // sin luz del cursor y sin sombra. Ojo: el alfa del relleno no puede bajar
+    // de 0,06, porque el plugin recorta la forma con mask_threshold 0,03 y una
+    // sombra o relleno más leve se volvería vidrio. El brillo blanco va en 0
+    // (apagado) porque aclara el vidrio y se ve gris sobre fondo oscuro.
     readonly property real compositorFill: 0.06
-    readonly property real compositorSheen: 0.10
+    readonly property real compositorSheen: 0.0
     // Solo lo usa el vidrio del compositor en modo no plano (material opaco).
     readonly property real compositorTint: 0.18
 
