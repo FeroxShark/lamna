@@ -438,16 +438,18 @@ PanelWindow {
             height: parent.height - y
         }
 
-        // La ruedita en toda la página (el encabezado incluido): cada muesca
-        // de la rueda cruda baja Motion.wheelStep con `snappy`. El Flickable
-        // la deja pasar (sin `interactive`: con el mouse no se arrastra).
+        // La ruedita en toda la página (el encabezado incluido): ui/ScrollSuave,
+        // con inercia, bordes que se desvanecen, sin barra y el teclado por
+        // el mismo objetivo. El Flickable la deja pasar (sin `interactive`:
+        // con el mouse no se arrastra).
         Binding {
             target: page.flick
             property: "interactive"
             value: false
             when: page.flick !== null
         }
-        WheelScroll {
+        ScrollSuave {
+            anchors.fill: parent
             flickable: page.flick
         }
     }

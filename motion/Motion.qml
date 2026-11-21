@@ -187,6 +187,13 @@ Singleton {
     // inercia: ~/.config/smooth-scroll/rueda-cruda.conf) y el paso lo anima
     // él, con `snappy`.
     readonly property real wheelStep: 96
+    // Scroll con inercia (ui/ScrollSuave, el de liquidglassdesign.com: Lenis
+    // lerp 0.09, rueda x0.95 ~ wheelStep): la rueda mueve un objetivo y la
+    // posición se le acerca cada cuadro por 1 - exp(-scrollLerp * 60 * dt),
+    // igual a 60 que a 200 Hz. A menos de scrollSnap px se clava y el bucle
+    // se apaga.
+    readonly property real scrollLerp: 0.09
+    readonly property real scrollSnap: 0.5
     // La ruedita en pasos (ui/WheelNotches): sin rueda este tiempo, la
     // próxima muesca empieza de cero (lo que sobró de la anterior no suma).
     // Espera: no sigue a speedScale.
