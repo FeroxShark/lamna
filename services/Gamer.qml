@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import qs.motion
 
 // El modo gamer (el `hypr-perf-mode` de ~/Proyectos/modos: sin blur, sin
 // animaciones, sin sombras) y los datos que la pastilla muestra mientras
@@ -63,6 +64,18 @@ Singleton {
     property bool blurOff: false
     readonly property bool detected: stateOn && blurOff
     readonly property bool active: mode === "on" || (mode === "auto" && detected)
+
+    // 0 = el vidrio, 1 = el sólido del modo gamer, por resorte. Piso de
+    // `solid` de TODA Surface del shell (ui/Surface): con 1 ninguna conserva
+    // shader, textura del fondo ni HoverHandler.
+    readonly property real solid: Math.max(0, Math.min(1, solidFade.value))
+    Spring {
+        id: solidFade
+        objectName: "gamer.solido"
+        token: root.active ? Motion.smooth : Motion.smoothExit
+        to: root.active ? 1 : 0
+        fade: true
+    }
 
     property int viewers: 0
     readonly property bool sampling: active && (viewers > 0 || hold.running)

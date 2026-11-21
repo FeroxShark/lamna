@@ -48,6 +48,11 @@ Item {
     property real solid: 0
     property color solidColor: Vidrio.solidColor
     property color solidOutline: Vidrio.outline
+    // Piso del sólido (0..1) que pone quien embebe el módulo para apagar
+    // TODO el vidrio de una (el shell: Gamer.solid): `solid` nunca baja de
+    // acá, así que ninguna Surface del proceso conserva shader, textura del
+    // fondo ni HoverHandler mientras vale 1.
+    property real solidFloor: 0
 
     // false = sin refracción (el brillo queda).
     property bool refraction: true
@@ -64,7 +69,7 @@ Item {
     // el mouse. NaN = el de verdad.
     property point testCursor: Qt.point(NaN, NaN)
 
-    readonly property real _solid: Math.max(0, Math.min(1, solid))
+    readonly property real _solid: Math.max(0, Math.min(1, Math.max(solid, solidFloor)))
 
     // --- Vidrio líquido ---------------------------------------------------
 
@@ -82,7 +87,7 @@ Item {
         const y = a.top ? m.top : a.bottom ? sc.height - w.height - m.bottom : (sc.height - w.height) / 2;
         return Qt.point(x, y);
     }
-    readonly property string _wallUrl: refraction && !compositorGlass && _screen && !isNaN(_winOrigin.x) && root.material.a < Vidrio.liquid.opaqueAbove ? Vidrio.wallOf(_screen.name) : ""
+    readonly property string _wallUrl: _solid < 1 && refraction && !compositorGlass && _screen && !isNaN(_winOrigin.x) && root.material.a < Vidrio.liquid.opaqueAbove ? Vidrio.wallOf(_screen.name) : ""
     // El vidrio en la ventana: lo escribe _track() (mapToItem no avisa
     // cuando se mueve un ancestro).
     property point _inWindow: Qt.point(0, 0)
@@ -96,13 +101,15 @@ Item {
         if (k !== _scale)
             _scale = k;
     }
+    on_SolidChanged: if (_solid < 1)
+        _track()
     onXChanged: _track()
     onYChanged: _track()
     onWidthChanged: _track()
     onHeightChanged: _track()
     Component.onCompleted: _track()
     Connections {
-        target: root.visible ? root.Window.window : null
+        target: root.visible && root._solid < 1 ? root.Window.window : null
 
         function onAfterAnimating() {
             root._track();
@@ -120,14 +127,25 @@ Item {
         dampingRatio: root.fadeDamping
         to: wallImage.status === Image.Ready && !root._covered ? 1 : 0
     }
-    // Cursor encima: la luz pasa de la fija al cursor.
-    HoverHandler {
-        id: hover
-        enabled: root._solid < 1
+    // Cursor encima: la luz pasa de la fija al cursor. El HoverHandler solo
+    // existe con el vidrio a la vista: en el sólido (modo gamer) no se carga.
+    Loader {
+        id: hoverLoader
+
+        anchors.fill: parent
+        active: root._solid < 1
+        sourceComponent: Item {
+            readonly property bool hovered: handler.hovered
+            readonly property point pos: handler.point.position
+
+            HoverHandler {
+                id: handler
+            }
+        }
     }
     Resorte {
         id: cursorLight
-        readonly property bool on: hover.hovered || !isNaN(root.testCursor.x)
+        readonly property bool on: (hoverLoader.item?.hovered ?? false) || !isNaN(root.testCursor.x)
         response: on ? root.fadeResponse : root.fadeResponse * root.fadeExitFactor
         dampingRatio: root.fadeDamping
         to: on ? 1 : 0
@@ -153,62 +171,94 @@ Item {
 
     default property alias content: holder.data
 
-    ShaderEffect {
-        readonly property real margin: root._shadow ? Vidrio.shadowMargin : 0
-        readonly property size itemSize: Qt.size(width, height)
-        readonly property real radius: Math.min(root.radius, root.width / 2, root.height / 2)
-        readonly property real edgeWidth: Vidrio.edgeWidth
-        readonly property real shadowBlur: Vidrio.shadowBlur
-        readonly property real shadowOffset: Vidrio.shadowOffset
-        // Con HyprGlass el tinte baja a compositorTint (salvo un material
-        // opaco): más alto, tapa la lente del compositor.
-        readonly property color _glass: root.compositorGlass && root.material.a < Vidrio.liquid.opaqueAbove ? Vidrio.alpha(root.material, Math.min(root.material.a, Vidrio.compositorTint)) : root.material
-        readonly property color tint: root._solid > 0 ? Vidrio.mix(_glass, root.solidColor, root._solid) : _glass
-        readonly property color edgeTop: Vidrio.edgeTop
-        readonly property color edgeBottom: Vidrio.edgeBottom
-        readonly property color shadowColor: Vidrio.alpha(Vidrio.shadow, root._shadow ? Vidrio.shadow.a * Math.max(0, Math.min(1, root.shadowStrength)) * (1 - root._solid) : 0)
-        readonly property color outline: root._outline
-        readonly property real outlineWidth: root._outline.a > 0 ? Vidrio.outlineWidth : 0
-        readonly property color sheen: Vidrio.alpha(root.sheen, root.sheen.a * (1 - root._solid))
+    // Con el sólido completo (modo gamer) no hay shader: dos rectángulos
+    // planos (el sólido y su contorno) y nada más (docs/modo-gamer.md). El
+    // ShaderEffect solo existe mientras hay vidrio o una transición.
+    Loader {
+        sourceComponent: root._solid >= 1 ? solidComp : glassComp
+    }
+    Component {
+        id: solidComp
 
-        readonly property real lensMix: refractSpring.value * (1 - root._solid)
-        readonly property real rimOnly: root._moving ? 1 : 0
-        // La curva crece con el vidrio (una fracción del lado corto) hasta el
-        // token; el corrimiento nunca pasa de una parte de la curva: más
-        // comprimido, el detalle del fondo se vuelve ruido.
-        readonly property real bezel: Math.min(Vidrio.liquid.bezel, Vidrio.liquid.bezelRatio * Math.min(root.width, root.height))
-        readonly property real lensRefraction: Math.min(Vidrio.liquid.refraction, bezel * Vidrio.liquid.refractionRatio)
-        readonly property real aberration: Vidrio.liquid.aberration
-        readonly property real frost: Vidrio.liquid.frost
-        readonly property real zoom: Vidrio.liquid.zoom
-        readonly property real specular: Vidrio.liquid.specular * (1 - root._solid)
-        readonly property real shininess: Vidrio.liquid.shininess
-        readonly property real specularWidth: Vidrio.liquid.specularWidth
-        readonly property point screenOrigin: Qt.point(root._onScreen.x - margin * root._scale, root._onScreen.y - margin * root._scale)
-        readonly property real screenScale: root._scale
-        readonly property size screenSize: root._screen ? Qt.size(root._screen.width, root._screen.height) : Qt.size(1, 1)
-        readonly property size wallSize: wallImage.implicitWidth > 0 ? Qt.size(wallImage.implicitWidth, wallImage.implicitHeight) : Qt.size(1, 1)
-        readonly property var wall: wallImage
-        // La luz fija de la pantalla y el cursor, en px del quad.
-        readonly property point _fixed: {
-            const sc = root._screen;
-            if (!sc || isNaN(root._winOrigin.x))
-                return Qt.point(-root.width * 0.5, -root.height * 4);
-            const lx = sc.width * Vidrio.liquid.light.x, ly = sc.height * Vidrio.liquid.light.y;
-            return Qt.point((lx - root._onScreen.x) / root._scale + margin, (ly - root._onScreen.y) / root._scale + margin);
-        }
-        readonly property point lightPos: {
-            const t = cursorLight.value;
-            const fake = !isNaN(root.testCursor.x);
-            const cx = (fake ? root.testCursor.x : hover.point.position.x) + margin, cy = (fake ? root.testCursor.y : hover.point.position.y) + margin;
-            return t <= 0 ? _fixed : Qt.point(_fixed.x + (cx - _fixed.x) * t, _fixed.y + (cy - _fixed.y) * t);
-        }
+        Item {
+            readonly property real _r: Math.min(root.radius, root.width / 2, root.height / 2)
 
-        x: -margin
-        y: -margin
-        width: root.width + margin * 2
-        height: root.height + margin * 2
-        fragmentShader: Qt.resolvedUrl("glass.frag.qsb")
+            Rectangle {
+                width: root.width
+                height: root.height
+                radius: parent._r
+                color: root.solidColor
+            }
+            Rectangle {
+                width: root.width
+                height: root.height
+                radius: parent._r
+                color: "transparent"
+                border.width: root._outline.a > 0 ? Vidrio.outlineWidth : 0
+                border.color: root._outline
+            }
+        }
+    }
+    Component {
+        id: glassComp
+
+        ShaderEffect {
+            readonly property real margin: root._shadow ? Vidrio.shadowMargin : 0
+            readonly property size itemSize: Qt.size(width, height)
+            readonly property real radius: Math.min(root.radius, root.width / 2, root.height / 2)
+            readonly property real edgeWidth: Vidrio.edgeWidth
+            readonly property real shadowBlur: Vidrio.shadowBlur
+            readonly property real shadowOffset: Vidrio.shadowOffset
+            // Con HyprGlass el tinte baja a compositorTint (salvo un material
+            // opaco): más alto, tapa la lente del compositor.
+            readonly property color _glass: root.compositorGlass && root.material.a < Vidrio.liquid.opaqueAbove ? Vidrio.alpha(root.material, Math.min(root.material.a, Vidrio.compositorTint)) : root.material
+            readonly property color tint: root._solid > 0 ? Vidrio.mix(_glass, root.solidColor, root._solid) : _glass
+            readonly property color edgeTop: Vidrio.edgeTop
+            readonly property color edgeBottom: Vidrio.edgeBottom
+            readonly property color shadowColor: Vidrio.alpha(Vidrio.shadow, root._shadow ? Vidrio.shadow.a * Math.max(0, Math.min(1, root.shadowStrength)) * (1 - root._solid) : 0)
+            readonly property color outline: root._outline
+            readonly property real outlineWidth: root._outline.a > 0 ? Vidrio.outlineWidth : 0
+            readonly property color sheen: Vidrio.alpha(root.sheen, root.sheen.a * (1 - root._solid))
+
+            readonly property real lensMix: refractSpring.value * (1 - root._solid)
+            readonly property real rimOnly: root._moving ? 1 : 0
+            // La curva crece con el vidrio (una fracción del lado corto) hasta el
+            // token; el corrimiento nunca pasa de una parte de la curva: más
+            // comprimido, el detalle del fondo se vuelve ruido.
+            readonly property real bezel: Math.min(Vidrio.liquid.bezel, Vidrio.liquid.bezelRatio * Math.min(root.width, root.height))
+            readonly property real lensRefraction: Math.min(Vidrio.liquid.refraction, bezel * Vidrio.liquid.refractionRatio)
+            readonly property real aberration: Vidrio.liquid.aberration
+            readonly property real frost: Vidrio.liquid.frost
+            readonly property real zoom: Vidrio.liquid.zoom
+            readonly property real specular: Vidrio.liquid.specular * (1 - root._solid)
+            readonly property real shininess: Vidrio.liquid.shininess
+            readonly property real specularWidth: Vidrio.liquid.specularWidth
+            readonly property point screenOrigin: Qt.point(root._onScreen.x - margin * root._scale, root._onScreen.y - margin * root._scale)
+            readonly property real screenScale: root._scale
+            readonly property size screenSize: root._screen ? Qt.size(root._screen.width, root._screen.height) : Qt.size(1, 1)
+            readonly property size wallSize: wallImage.implicitWidth > 0 ? Qt.size(wallImage.implicitWidth, wallImage.implicitHeight) : Qt.size(1, 1)
+            readonly property var wall: wallImage
+            // La luz fija de la pantalla y el cursor, en px del quad.
+            readonly property point _fixed: {
+                const sc = root._screen;
+                if (!sc || isNaN(root._winOrigin.x))
+                    return Qt.point(-root.width * 0.5, -root.height * 4);
+                const lx = sc.width * Vidrio.liquid.light.x, ly = sc.height * Vidrio.liquid.light.y;
+                return Qt.point((lx - root._onScreen.x) / root._scale + margin, (ly - root._onScreen.y) / root._scale + margin);
+            }
+            readonly property point lightPos: {
+                const t = cursorLight.value;
+                const fake = !isNaN(root.testCursor.x);
+                const cx = (fake ? root.testCursor.x : (hoverLoader.item?.pos.x ?? 0)) + margin, cy = (fake ? root.testCursor.y : (hoverLoader.item?.pos.y ?? 0)) + margin;
+                return t <= 0 ? _fixed : Qt.point(_fixed.x + (cx - _fixed.x) * t, _fixed.y + (cy - _fixed.y) * t);
+            }
+
+            x: -margin
+            y: -margin
+            width: root.width + margin * 2
+            height: root.height + margin * 2
+            fragmentShader: Qt.resolvedUrl("glass.frag.qsb")
+        }
     }
 
     Item {
