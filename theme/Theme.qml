@@ -396,7 +396,7 @@ Singleton {
         // Exponente del brillo: más alto, más angosto.
         readonly property real shininess: 6
         // Ancho de la línea de brillo pegada al borde (px).
-        readonly property real specularWidth: 1.5
+        readonly property real specularWidth: 2
         // Con el material más opaco que esto no hay nada que refractar.
         readonly property real opaqueAbove: 0.9
     }
@@ -606,11 +606,11 @@ Singleton {
         }
         property real shadow: 0.4
         property JsonObject liquid: JsonObject {
-            property real refraction: 14
-            property real bezel: 16
-            property real aberration: 0.35
-            property real specular: 0.55
-            property real frost: 1.2
+            property real refraction: 28
+            property real bezel: 20
+            property real aberration: 0.4
+            property real specular: 0.9
+            property real frost: 0.8
             property real resolution: 0.5
         }
         property real scrim: 0.55

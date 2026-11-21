@@ -10,8 +10,8 @@ import Quickshell
 //
 //     Liquido.wallOf("DP-2")     "file:///…jpg", o "" si no hay qué refractar
 //
-// "" cuando el fondo es un video (lo que se ve se mueve y la imagen fija no
-// coincidiría), cuando no hay fondo o cuando se apagó con SHELL_LIQUIDO=0.
+// "" cuando no hay fondo o cuando se apagó con SHELL_LIQUIDO=0. Con un video
+// es su frame fijo (el de fondo/miniaturas.sh) y `movingOn` es true.
 // Ahí el vidrio queda como siempre: tinte sobre el blur de Hyprland (el
 // brillo del borde sigue).
 Singleton {
@@ -28,8 +28,14 @@ Singleton {
         if (!enabled || !fondo || !output)
             return "";
         const path = fondo.pathOf(output);
-        if (!path || fondo.isVideo(path))
+        if (!path)
             return "";
-        return "file://" + path;
+        return "file://" + fondo.imageOf(path);
+    }
+    // El fondo se mueve (video): la imagen es un frame fijo, así que solo se
+    // refracta el borde (donde el esmerilado y la curva tapan la diferencia)
+    // y el centro queda con el blur de Hyprland, que sí ve el video.
+    function movingOn(output: string): bool {
+        return !!fondo && !!output && fondo.isVideo(fondo.pathOf(output));
     }
 }

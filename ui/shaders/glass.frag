@@ -60,6 +60,8 @@ layout(std140, binding = 0) uniform buf {
     // Lo líquido. refract 0..1: cuánto del fondo refractado (0 = sin
     // textura, el vidrio de siempre).
     float refract;
+    // 1 = el fondo se mueve (video): refracta solo la banda del borde.
+    float rimOnly;
     float refraction;
     float bezel;
     float aberration;
@@ -128,7 +130,7 @@ void main() {
     vec4 base = tint;
     if (refract > 0.0) {
         // Curva de lente: casi todo el corrimiento en el último tramo.
-        float mag = refraction * rim * rim * rim;
+        float mag = refraction * rim * rim;
         vec2 sp = screenOrigin + p * screenScale;
         vec2 off = -n * mag * screenScale;
         float bias = frost * (0.7 + 0.6 * rim);
@@ -142,7 +144,8 @@ void main() {
         }
         // El fondo va opaco debajo del tinte: tapa el blur de Hyprland.
         vec4 clear = vec4(tint.rgb + bg * (1.0 - tint.a), 1.0);
-        base = mix(tint, clear, refract);
+        float w = refract * mix(1.0, smoothstep(0.0, 0.6, rim), rimOnly);
+        base = mix(tint, clear, w);
     }
     vec4 body = (lit + base * (1.0 - lit.a)) * cover;
     vec4 glass = edge + body * (1.0 - edge.a);

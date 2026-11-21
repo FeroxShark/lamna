@@ -48,6 +48,9 @@ Item {
 
     // false = sin refracción (el brillo queda).
     property bool refraction: true
+    // Solo para pruebas: un cursor falso encima (px del vidrio), sin mover
+    // el mouse. NaN = el de verdad.
+    property point testCursor: Qt.point(NaN, NaN)
 
     readonly property real _solid: Math.max(0, Math.min(1, solid))
 
@@ -96,6 +99,7 @@ Item {
     // El vidrio en el monitor.
     readonly property rect _onScreen: Qt.rect(_winOrigin.x + _inWindow.x, _winOrigin.y + _inWindow.y, width * _scale, height * _scale)
     // Hay una ventana debajo: lo de atrás no es el fondo.
+    readonly property bool _moving: _wallUrl !== "" && Liquido.movingOn(_screen.name)
     readonly property bool _covered: _wallUrl !== "" && !Liquido.forced && Services.Clients.covers(_screen.name, _onScreen)
 
     Spring {
@@ -111,8 +115,9 @@ Item {
     }
     Spring {
         id: cursorLight
-        token: hover.hovered ? Motion.smooth : Motion.smoothExit
-        to: hover.hovered ? 1 : 0
+        readonly property bool on: hover.hovered || !isNaN(root.testCursor.x)
+        token: on ? Motion.smooth : Motion.smoothExit
+        to: on ? 1 : 0
         fade: true
     }
 
@@ -151,6 +156,7 @@ Item {
         readonly property color sheen: Theme.alpha(root.sheen, root.sheen.a * (1 - root._solid))
 
         readonly property real refract: refractSpring.value * (1 - root._solid)
+        readonly property real rimOnly: root._moving ? 1 : 0
         readonly property real refraction: Theme.liquid.refraction
         readonly property real bezel: Math.min(Theme.liquid.bezel, root.width / 2, root.height / 2)
         readonly property real aberration: Theme.liquid.aberration
@@ -173,7 +179,8 @@ Item {
         }
         readonly property point lightPos: {
             const t = cursorLight.value;
-            const cx = hover.point.position.x + margin, cy = hover.point.position.y + margin;
+            const fake = !isNaN(root.testCursor.x);
+            const cx = (fake ? root.testCursor.x : hover.point.position.x) + margin, cy = (fake ? root.testCursor.y : hover.point.position.y) + margin;
             return t <= 0 ? _fixed : Qt.point(_fixed.x + (cx - _fixed.x) * t, _fixed.y + (cy - _fixed.y) * t);
         }
 
