@@ -19,8 +19,11 @@ import Quickshell.Wayland
 // ventana. Encima va lo líquido (docs/vidrio-liquido.md del shell): en una
 // PanelWindow, si no hay una ventana debajo, refracta el fondo de pantalla
 // (Vidrio.wallOf) como una lente; si hay una, funde al vidrio de siempre.
-// En una capa que maneja HyprGlass (`compositorGlass`) la lente la pone el
-// compositor y acá queda solo el tinte bajo, el borde de luz y el brillo. El brillo del borde sigue al cursor encima, si no a una luz fija
+// En una capa que maneja HyprGlass (`compositorGlass`) con un material
+// translúcido, lente, canto y sombra los pone el compositor y acá quedan
+// solo un relleno blanco leve (Vidrio.compositorFill) y un brillo tenue de
+// arriba (Vidrio.compositorSheen): sin borde, sin luz del cursor, sin sombra
+// ni shader. El brillo del borde sigue al cursor encima, si no a una luz fija
 // de la pantalla (se corre al moverse o crecer la forma). Nada corre en
 // loop: la posición en pantalla se relee solo en los frames que la ventana
 // ya dibuja (afterAnimating). La sombra sobresale Vidrio.shadowMargin del item, así
@@ -70,6 +73,8 @@ Item {
     property point testCursor: Qt.point(NaN, NaN)
 
     readonly property real _solid: Math.max(0, Math.min(1, Math.max(solid, solidFloor)))
+    // Modo compositor con vidrio translúcido: solo relleno + brillo, planos.
+    readonly property bool _plain: compositorGlass && _solid <= 0 && root.material.a < Vidrio.liquid.opaqueAbove
 
     // --- Vidrio líquido ---------------------------------------------------
 
@@ -103,13 +108,15 @@ Item {
     }
     on_SolidChanged: if (_solid < 1)
         _track()
+    on_PlainChanged: if (!_plain)
+        _track()
     onXChanged: _track()
     onYChanged: _track()
     onWidthChanged: _track()
     onHeightChanged: _track()
     Component.onCompleted: _track()
     Connections {
-        target: root.visible && root._solid < 1 ? root.Window.window : null
+        target: root.visible && root._solid < 1 && !root._plain ? root.Window.window : null
 
         function onAfterAnimating() {
             root._track();
@@ -133,7 +140,7 @@ Item {
         id: hoverLoader
 
         anchors.fill: parent
-        active: root._solid < 1
+        active: root._solid < 1 && !root._plain
         sourceComponent: Item {
             readonly property bool hovered: handler.hovered
             readonly property point pos: handler.point.position
@@ -175,7 +182,7 @@ Item {
     // planos (el sólido y su contorno) y nada más (docs/modo-gamer.md). El
     // ShaderEffect solo existe mientras hay vidrio o una transición.
     Loader {
-        sourceComponent: root._solid >= 1 ? solidComp : glassComp
+        sourceComponent: root._solid >= 1 ? solidComp : root._plain ? plainComp : glassComp
     }
     Component {
         id: solidComp
@@ -196,6 +203,37 @@ Item {
                 color: "transparent"
                 border.width: root._outline.a > 0 ? Vidrio.outlineWidth : 0
                 border.color: root._outline
+            }
+        }
+    }
+    // Modo compositor: relleno blanco leve y brillo de arriba, recortados a
+    // la forma. Nada fuera de ella (la sombra y el canto los pone HyprGlass).
+    Component {
+        id: plainComp
+
+        Item {
+            readonly property real _r: Math.min(root.radius, root.width / 2, root.height / 2)
+
+            Rectangle {
+                width: root.width
+                height: root.height
+                radius: parent._r
+                color: Qt.rgba(1, 1, 1, Vidrio.compositorFill)
+            }
+            Rectangle {
+                width: root.width
+                height: root.height
+                radius: parent._r
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0.0
+                        color: Qt.rgba(1, 1, 1, Vidrio.compositorSheen)
+                    }
+                    GradientStop {
+                        position: 0.55
+                        color: Qt.rgba(1, 1, 1, 0)
+                    }
+                }
             }
         }
     }

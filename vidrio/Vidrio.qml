@@ -127,9 +127,8 @@ Singleton {
     // Con el plugin HyprGlass activo, Hyprland refracta de verdad lo que hay
     // detrás de las capas que tiene registradas (hg.layer(namespace) en
     // ~/.config/hypr/hyprland.lua) y reemplaza ahí el blur. En esas capas
-    // Surface no dibuja su lente: deja el tinte en `compositorTint` (apenas
-    // arriba del mask_threshold 0.15 del plugin, así entra en su máscara),
-    // el borde de luz, la línea de brillo y el contenido. Se mira al
+    // Surface no dibuja su lente ni su borde ni su sombra: solo el relleno
+    // `compositorFill`, el brillo `compositorSheen` y el contenido (ver abajo). Se mira al
     // arrancar y con cada recarga de la config de Hyprland
     // (`hyprctl -j hyprglass status`: active y layers.active).
     // VIDRIO_COMPOSITOR=1 o 0 lo fija a mano.
@@ -141,6 +140,14 @@ Singleton {
     // plugin no la expone). Una config con su capa registrada allá y no acá
     // pone `compositorGlass: Vidrio.compositor` en su Surface.
     readonly property list<string> compositorLayers: ["shell-maqueta", "shell-notifs", "shell-overview", "shell-configuracion", "shell-fondos", "portapapeles-shell", "atajos-shell"]
+    // En modo compositor (HyprGlass dibuja lente, canto y sombra) una Surface
+    // translúcida pinta solo un relleno blanco muy leve y un brillo tenue de
+    // arriba (alfa de blanco), sin borde, sin luz del cursor y sin sombra:
+    // una sombra del shell con alfa >= 0,03 entraría en la máscara del plugin
+    // (mask_threshold 0,03) y se volvería vidrio.
+    readonly property real compositorFill: 0.06
+    readonly property real compositorSheen: 0.10
+    // Solo lo usa el vidrio del compositor en modo no plano (material opaco).
     readonly property real compositorTint: 0.18
 
     property bool _hyprglass: false
