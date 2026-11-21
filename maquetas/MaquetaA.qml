@@ -825,10 +825,17 @@ MaquetaWindow {
     // cartelito de la bandeja) pasa al mismo sólido (`solid` de Surface).
     // Fuera del modo gamer nada de esto está.
     readonly property bool gamer: Services.Gamer.active
-    // Los datos solo van en el monitor principal: en los laterales (el
-    // vertical de 1080 px) la pastilla con datos no entra, y ahí se queda
-    // en el sólido, la hora y la fecha, sin la pieza "datos".
-    readonly property bool statsOn: gamer && main
+    // Los datos van en el principal revelados (como siempre) y, en la
+    // pastilla dividida, en los secundarios: ahí fijos, a la vista en
+    // reposo y en su forma compacta (`stats.compact`), sin hover ni Super
+    // (pedido de Ferox 2026-11-21: jugando en el principal no va a apretar
+    // Super para ver la GPU, el procesador y el ping desde el otro monitor).
+    // Con la forma única los laterales siguen sin datos (no entran).
+    readonly property bool statsPinned: gamer && !main && dividida
+    readonly property bool statsOn: gamer && (main || dividida)
+    // Cuánto de los datos se ve: fijos, todo; en el principal, lo que
+    // descubre el reveal.
+    readonly property real statsK: statsPinned ? 1 : progress
     // 0 = el vidrio de siempre, 1 = el sólido.
     Spring {
         id: gamerFade
@@ -843,7 +850,7 @@ MaquetaWindow {
         token: Motion.smooth
         to: root.statsOn ? stats.implicitWidth : 0
     }
-    readonly property bool statsShown: statsOn && revealed
+    readonly property bool statsShown: statsOn && (revealed || statsPinned)
     onStatsShownChanged: Services.Gamer.viewers += statsShown ? 1 : -1
     Component.onDestruction: {
         if (statsShown)
@@ -954,7 +961,7 @@ MaquetaWindow {
     }
     // Anchos animados (lo que se ve).
     function animWidth(n: string): real {
-        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "notebook" ? nbW.value : n === "cafeina" ? cafW.value : n === "volumen" ? volW.value * progress : n === "subtitulos" ? Math.max(subRestW.value, subW.value * progress) : n === "ajustes" ? cfgW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * progress : n === "bateria" ? batW.value * progress : 0;
+        return n === "workspaces" ? workspaces.implicitWidth : n === "bandeja" ? tray.implicitWidth : n === "campanita" ? bellW.value : n === "notebook" ? nbW.value : n === "cafeina" ? cafW.value : n === "volumen" ? volW.value * progress : n === "subtitulos" ? Math.max(subRestW.value, subW.value * progress) : n === "ajustes" ? cfgW.value * progress : n === "apagado" ? powW.value * progress : n === "datos" ? statsW.value * statsK : n === "bateria" ? batW.value * progress : 0;
     }
     function animOn(n: string): real {
         const ref = n === "workspaces" ? workspaces.slot : Theme.hitTarget;
@@ -1131,7 +1138,7 @@ MaquetaWindow {
         if (n === "rec")
             return recDot.size * recDot.on;
         if (n === "datos")
-            return statsW.value * progress;
+            return statsW.value * statsK;
         if (n === "notebook")
             return nbW.value;
         if (n === "bateria")
@@ -1175,6 +1182,8 @@ MaquetaWindow {
     function dRestW(n: string): real {
         if (n === "rec")
             return recordingHere ? recDot.size : 0;
+        if (n === "datos")
+            return statsPinned ? stats.implicitWidth : 0;
         if (n === "notebook")
             return notebookW;
         if (n === "workspaces")
@@ -1537,6 +1546,7 @@ MaquetaWindow {
             id: stats
 
             visible: statsW.value > 0
+            compact: !root.main
             growLeft: root.statsLeft
             x: Math.round(root.pieceX("datos", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)

@@ -25,6 +25,9 @@ Item {
     // De qué lado de la hora está la pieza: a la izquierda crece hacia la
     // izquierda (los fps, que van primeros, quedan en la punta).
     property bool growLeft: true
+    // La forma compacta (los monitores secundarios, donde la pieza está
+    // siempre a la vista): mismos datos, con menos aire entre ellos.
+    property bool compact: false
 
     readonly property string none: "–"
     readonly property bool fpsOn: Services.Gamer.fps >= 0
@@ -130,10 +133,10 @@ Item {
         id: row
 
         x: root.growLeft ? (root.fpsOn ? root.fpsSlot : 0) : Math.round(fpsShift.value)
-        spacing: Theme.space.lg
+        spacing: root.compact ? Theme.space.md : Theme.space.lg
 
         Row {
-            spacing: Theme.space.sm
+            spacing: root.compact ? Theme.space.xs : Theme.space.sm
 
             Dato {
                 label: "GPU"
