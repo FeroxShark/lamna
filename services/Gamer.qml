@@ -98,7 +98,7 @@ Singleton {
     readonly property var limits: ({
             fps: [60, 30],
             gpuTemp: [75, 85],
-            cpuTemp: [75, 90],
+            cpuTemp: [85, 95],
             ram: [75, 90],
             ping: [60, 120]
         })
