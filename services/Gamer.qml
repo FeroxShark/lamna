@@ -14,6 +14,9 @@ import qs.motion
 //     Gamer.gpuTemp / gpuUse       °C y %, de nvidia-smi
 //     Gamer.cpuTemp                °C, de /sys (k10temp, zenpower o coretemp)
 //     Gamer.ping                   ms a `pingHost`
+//     Gamer.ramUsed / ramPct       GiB y % de memoria en uso, de /proc/meminfo
+//     Gamer.level(dato, valor)     0 bien, 1 exigido, 2 al límite, -1 sin
+//                                  dato o sin estado (el color del número)
 //     Gamer.fps                    los del juego, si corre bajo MangoHud
 //     Gamer.viewers                cuántas pastillas muestran los datos
 //
@@ -33,6 +36,7 @@ import qs.motion
 //     lectura).
 //   - CPU: el `temp1_input` del sensor, un archivo de /sys.
 //   - Ping: un `ping -i` que queda corriendo.
+//   - RAM: /proc/meminfo (en uso = MemTotal - MemAvailable).
 //   - Fps: solo se miden desde adentro del juego, así que los mide MangoHud
 //     (con el HUD vacío: gamer/MangoHud.conf) y los deja en su log, un CSV
 //     en `fpsDir` (tmpfs). `gamer_fps.py` queda corriendo y avisa cuando
@@ -85,6 +89,27 @@ Singleton {
     property int cpuTemp: -1
     property real ping: -1
     property int fps: -1
+    property real ramUsed: -1
+    property int ramPct: -1
+
+    // Cuándo un dato pasa a exigido y a al límite (provisorios, a confirmar
+    // con Ferox). Los fps van al revés: menos es peor. El uso de la GPU no
+    // tiene estado: en un juego, 99 % es lo normal.
+    readonly property var limits: ({
+            fps: [60, 30],
+            gpuTemp: [75, 85],
+            cpuTemp: [75, 90],
+            ram: [75, 90],
+            ping: [60, 120]
+        })
+    function level(kind: string, v: real): int {
+        const l = limits[kind];
+        if (l === undefined || v < 0)
+            return -1;
+        if (l[0] > l[1])
+            return v < l[1] ? 2 : v < l[0] ? 1 : 0;
+        return v >= l[1] ? 2 : v >= l[0] ? 1 : 0;
+    }
 
     function setMode(name: string): bool {
         if (name !== "auto" && name !== "on" && name !== "off")
@@ -101,7 +126,7 @@ Singleton {
             _askBlur();
     }
     function describe(): string {
-        return `activo=${active} modo=${mode} archivo=${stateOn} blurApagado=${blurOff} mirando=${viewers} leyendo=${sampling} fps=${fps < 0 ? "ninguno" : fps} gpu=${gpuTemp}C/${gpuUse}% cpu=${cpuTemp}C ping=${ping < 0 ? -1 : Math.round(ping)}ms host=${pingHost} sensorCpu=${_cpuPath || "ninguno"}`;
+        return `activo=${active} modo=${mode} archivo=${stateOn} blurApagado=${blurOff} mirando=${viewers} leyendo=${sampling} fps=${fps < 0 ? "ninguno" : fps} gpu=${gpuTemp}C/${gpuUse}% cpu=${cpuTemp}C ram=${ramUsed < 0 ? -1 : ramUsed.toFixed(1)}GiB/${ramPct}% ping=${ping < 0 ? -1 : Math.round(ping)}ms host=${pingHost} sensorCpu=${_cpuPath || "ninguno"}`;
     }
 
     onViewersChanged: {
@@ -207,6 +232,8 @@ Singleton {
         cpuTemp = -1;
         ping = -1;
         fps = -1;
+        ramUsed = -1;
+        ramPct = -1;
     }
 
     Process {
@@ -293,5 +320,38 @@ Singleton {
         repeat: true
         running: root.sampling && root._cpuPath !== ""
         onTriggered: cpuFile.reload()
+    }
+
+    // La memoria: lo que no está disponible (MemAvailable ya cuenta la
+    // caché que se puede soltar).
+    FileView {
+        id: memFile
+
+        path: root.sampling ? "/proc/meminfo" : ""
+        printErrors: false
+        onLoaded: {
+            const t = text();
+            const total = /MemTotal:\s+(\d+)/.exec(t);
+            const avail = /MemAvailable:\s+(\d+)/.exec(t);
+            if (total === null || avail === null || Number(total[1]) <= 0) {
+                root.ramUsed = -1;
+                root.ramPct = -1;
+                return;
+            }
+            const used = Number(total[1]) - Number(avail[1]);
+            root.ramUsed = used / 1048576;
+            root.ramPct = Math.round(used * 100 / Number(total[1]));
+        }
+        onLoadFailed: {
+            root.ramUsed = -1;
+            root.ramPct = -1;
+        }
+    }
+    Timer {
+        interval: root.sampleSec * 1000
+        repeat: true
+        triggeredOnStart: true
+        running: root.sampling
+        onTriggered: memFile.reload()
     }
 }

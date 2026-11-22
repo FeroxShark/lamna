@@ -26,10 +26,14 @@ Item {
     onTextChanged: {
         if (!_ready)
             return;
-        if (_onB)
-            a.text = text;
-        else
-            b.text = text;
+        // La cara que se va se queda con su color y la que entra sigue el
+        // de ahora: un número que cambia de color (GamerStats) lo cambia con
+        // el mismo crossfade.
+        const outgoing = _onB ? b : a;
+        const incoming = _onB ? a : b;
+        outgoing.color = outgoing.color;
+        incoming.text = text;
+        incoming.color = Qt.binding(() => root.color);
         _onB = !_onB;
     }
     Component.onCompleted: {

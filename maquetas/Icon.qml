@@ -25,7 +25,10 @@ Shape {
     // con micrófono), "keyboard", "gamepad" y "phone"; y los de la batería
     // de la notebook: "bolt" (cargando) y "plug" (enchufada, sin cargar); y
     // el de los subtítulos en vivo: "subtitulos" (el CC: una pantalla con
-    // dos c); y el del modo cafeína: "coffee" (la taza).
+    // dos c); y el del modo cafeína: "coffee" (la taza); y los datos del
+    // modo gamer (GamerStats): "fps" (un velocímetro), "gpu" (la placa con
+    // su ventilador), "cpu" (el chip con sus patas), "ram" (el módulo con
+    // sus chips) y "ping" (las rayitas de señal).
     property string name
     property color color: Theme.text
 
@@ -83,7 +86,13 @@ Shape {
         keyboard: "M 2.5 4 H 13.5 A 1 1 0 0 1 14.5 5 V 11 A 1 1 0 0 1 13.5 12 H 2.5 A 1 1 0 0 1 1.5 11 V 5 A 1 1 0 0 1 2.5 4 Z M 4.5 6.5 H 4.75 M 7.875 6.5 H 8.125 M 11.25 6.5 H 11.5 M 5 9.25 H 11",
         gamepad: "M 4.5 4.5 H 11.5 A 3.25 3.25 0 0 1 14.75 7.75 V 9.5 A 1.75 1.75 0 0 1 11.75 10.5 L 10.5 9 H 5.5 L 4.25 10.5 A 1.75 1.75 0 0 1 1.25 9.5 V 7.75 A 3.25 3.25 0 0 1 4.5 4.5 Z M 5 6 V 8 M 4 7 H 6 M 10.5 6.5 H 10.75 M 12 7.75 H 12.25",
         phone: "M 5 1.75 H 11 A 1 1 0 0 1 12 2.75 V 13.25 A 1 1 0 0 1 11 14.25 H 5 A 1 1 0 0 1 4 13.25 V 2.75 A 1 1 0 0 1 5 1.75 Z M 7 12 H 9",
-        picker: "M 10.25 2.5 L 13.5 5.75 L 11.75 7.5 L 8.5 4.25 Z M 9.75 5.5 L 3.75 11.5 L 3.25 14 L 5.75 13.5 L 11.75 7.5"
+        picker: "M 10.25 2.5 L 13.5 5.75 L 11.75 7.5 L 8.5 4.25 Z M 9.75 5.5 L 3.75 11.5 L 3.25 14 L 5.75 13.5 L 11.75 7.5",
+        // Los datos del modo gamer (GamerStats).
+        fps: "M 2.25 11.75 A 6 6 0 1 1 13.75 11.75 M 8 10 L 10.75 6.75",
+        gpu: "M 2.75 3.75 H 13.25 A 1 1 0 0 1 14.25 4.75 V 10 A 1 1 0 0 1 13.25 11 H 2.75 A 1 1 0 0 1 1.75 10 V 4.75 A 1 1 0 0 1 2.75 3.75 Z M 6 5.375 A 2 2 0 1 0 6 9.375 A 2 2 0 1 0 6 5.375 M 10.25 6 H 12 M 10.25 8.75 H 12 M 4.5 11 V 13.25 H 9.5 V 11",
+        cpu: "M 5 4 H 11 A 1 1 0 0 1 12 5 V 11 A 1 1 0 0 1 11 12 H 5 A 1 1 0 0 1 4 11 V 5 A 1 1 0 0 1 5 4 Z M 6.5 1.75 V 4 M 9.5 1.75 V 4 M 6.5 12 V 14.25 M 9.5 12 V 14.25 M 1.75 6.5 H 4 M 1.75 9.5 H 4 M 12 6.5 H 14.25 M 12 9.5 H 14.25 M 6.75 6.75 H 9.25 V 9.25 H 6.75 Z",
+        ram: "M 2.75 4.25 H 13.25 A 1 1 0 0 1 14.25 5.25 V 10.25 H 1.75 V 5.25 A 1 1 0 0 1 2.75 4.25 Z M 3.75 6.5 H 5.75 V 8.25 H 3.75 Z M 7 6.5 H 9 V 8.25 H 7 Z M 10.25 6.5 H 12.25 V 8.25 H 10.25 Z M 3.5 10.25 V 12.25 M 6 10.25 V 12.25 M 10 10.25 V 12.25 M 12.5 10.25 V 12.25",
+        ping: "M 3 13.25 V 11 M 6.33 13.25 V 8.5 M 9.67 13.25 V 6 M 13 13.25 V 3.25"
     })
 
     function _eye(): string {

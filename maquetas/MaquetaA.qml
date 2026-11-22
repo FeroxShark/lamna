@@ -559,7 +559,7 @@ MaquetaWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || batW.running || battery.animating || nbW.running || nbFade.running || cafW.running || cafFade.running || spreadSpring.running || climaShow.running || climaPop.animating || volPop.animating
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || statsRW.running || batW.running || battery.animating || nbW.running || nbFade.running || cafW.running || cafFade.running || spreadSpring.running || climaShow.running || climaPop.animating || volPop.animating
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -850,6 +850,15 @@ MaquetaWindow {
         token: Motion.smooth
         to: root.statsOn ? stats.implicitWidth : 0
     }
+    // Con la pastilla dividida los datos se reparten (Ferox 2026-11-22): los
+    // fps y la GPU en la izquierda ("datos"), el procesador, la memoria y el
+    // ping en la punta de la derecha ("datosDer"), así los costados quedan
+    // parejos.
+    Spring {
+        id: statsRW
+        token: Motion.smooth
+        to: root.statsOn && root.dividida ? statsR.implicitWidth : 0
+    }
     readonly property bool statsShown: statsOn && (revealed || statsPinned)
     onStatsShownChanged: Services.Gamer.viewers += statsShown ? 1 : -1
     Component.onDestruction: {
@@ -965,8 +974,8 @@ MaquetaWindow {
     }
     function animOn(n: string): real {
         const ref = n === "workspaces" ? workspaces.slot : Theme.hitTarget;
-        const hidden = (isControl(n) && n !== "subtitulos") || n === "datos";
-        const base = n === "volumen" ? volW.value : n === "ajustes" ? cfgW.value : n === "apagado" ? powW.value : n === "datos" ? statsW.value : n === "bateria" ? batW.value : animWidth(n);
+        const hidden = (isControl(n) && n !== "subtitulos") || n === "datos" || n === "datosDer";
+        const base = n === "volumen" ? volW.value : n === "ajustes" ? cfgW.value : n === "apagado" ? powW.value : n === "datos" ? statsW.value : n === "datosDer" ? statsRW.value : n === "bateria" ? batW.value : animWidth(n);
         return Math.max(0, Math.min(1, base / ref)) * (hidden ? Math.max(0, Math.min(1, progress)) : 1);
     }
     function restSpan(list: var, f: int): var {
@@ -1110,7 +1119,7 @@ MaquetaWindow {
     // cuenta qué piezas están prendidas.
     readonly property var divL: ["rec", "datos", "notebook", "bateria", "workspaces"]
     readonly property var divC: ["reloj", "campanita", "clima"]
-    readonly property var divR: ["bandeja", "volumen", "subtitulos", "cafeina", "ajustes", "apagado"]
+    readonly property var divR: ["bandeja", "volumen", "subtitulos", "cafeina", "ajustes", "apagado", "datosDer"]
     // Entre piezas de una misma pastilla, el aire de adentro de cada costado
     // y del centro, y entre pastillas.
     readonly property real divGap: Theme.space.xs
@@ -1139,6 +1148,8 @@ MaquetaWindow {
             return recDot.size * recDot.on;
         if (n === "datos")
             return statsW.value * statsK;
+        if (n === "datosDer")
+            return statsRW.value * statsK;
         if (n === "notebook")
             return nbW.value;
         if (n === "bateria")
@@ -1184,6 +1195,8 @@ MaquetaWindow {
             return recordingHere ? recDot.size : 0;
         if (n === "datos")
             return statsPinned ? stats.implicitWidth : 0;
+        if (n === "datosDer")
+            return statsPinned ? statsR.implicitWidth : 0;
         if (n === "notebook")
             return notebookW;
         if (n === "workspaces")
@@ -1209,6 +1222,8 @@ MaquetaWindow {
             return recordingHere ? recDot.size : 0;
         if (n === "datos")
             return statsOn ? stats.implicitWidth : 0;
+        if (n === "datosDer")
+            return statsOn ? statsR.implicitWidth : 0;
         if (n === "notebook")
             return notebookW;
         if (n === "bateria")
@@ -1542,12 +1557,28 @@ MaquetaWindow {
             height: implicitHeight
         }
         // Los datos del modo gamer, igual que los controles.
+        // Fijos en los secundarios, este mide (compacto) y los dibuja
+        // `statsPin`.
         GamerStats {
             id: stats
 
             visible: statsW.value > 0 && !root.statsPinned
-            growLeft: root.statsLeft
+            part: root.dividida ? "izq" : "todo"
+            compact: root.statsPinned
+            growLeft: root.dividida || root.statsLeft
             x: Math.round(root.pieceX("datos", width)) - uncover.x
+            y: Math.round((bar.baseH - height) / 2)
+            width: implicitWidth
+            height: implicitHeight
+        }
+        GamerStats {
+            id: statsR
+
+            visible: statsRW.value > 0 && !root.statsPinned
+            part: "der"
+            compact: root.statsPinned
+            growLeft: false
+            x: Math.round(root.pieceX("datosDer", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             width: implicitWidth
             height: implicitHeight
@@ -1570,7 +1601,24 @@ MaquetaWindow {
         visible: opacity > 0
         sourceComponent: GamerStats {
             compact: true
-            growLeft: root.statsLeft
+            part: "izq"
+            growLeft: true
+        }
+    }
+    Loader {
+        id: statsPinR
+
+        active: root.statsPinned
+        x: root.px(root.pieceX("datosDer", width))
+        y: root.px(bar.y + (bar.baseH - height) / 2)
+        width: item ? item.implicitWidth : 0
+        height: item ? item.implicitHeight : 0
+        opacity: root.unit(statsRW.value / Math.max(1, width)) * root.restFade * (1 - root.cFade) * root.osdOut
+        visible: opacity > 0
+        sourceComponent: GamerStats {
+            compact: true
+            part: "der"
+            growLeft: false
         }
     }
 
