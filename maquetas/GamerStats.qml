@@ -8,11 +8,12 @@ import qs.services as Services
 // del procesador, memoria en uso y ping. Solo se ve: los números salen de
 // Services.Gamer.
 //
-//     [fps] 142 fps   [gpu] 65° 49 %   [cpu] 68°   [ram] 18,2 GB   [ping] 23 ms
+//     [fps] 142 fps   [gpu] 65° 49 %   [cpu] 68° 35 %   [ram] 18,2 GB   [ping] 23 ms
 //
 // Cada dato lleva su ícono (Ferox 2026-11-22: para reconocerlo de un
 // vistazo) y el número va con el color de su estado (`Gamer.level`): bien,
-// exigido o al límite; el uso de la GPU no tiene estado y va en blanco.
+// exigido o al límite; el uso de la GPU y del procesador no tiene estado y
+// va en blanco.
 //
 // Con la pastilla dividida los datos se reparten entre los dos costados
 // (`part`, Ferox 2026-11-22): a la izquierda los fps y la GPU, a la derecha
@@ -171,12 +172,20 @@ Item {
                 widest: "100 %"
             }
         }
-        Dato {
+        Row {
             visible: root.rightData
-            icon: "cpu"
-            value: root.degrees(Services.Gamer.cpuTemp)
-            widest: "100°"
-            level: Services.Gamer.level("cpuTemp", Services.Gamer.cpuTemp)
+            spacing: root.compact ? Theme.space.xs : Theme.space.sm
+
+            Dato {
+                icon: "cpu"
+                value: root.degrees(Services.Gamer.cpuTemp)
+                widest: "100°"
+                level: Services.Gamer.level("cpuTemp", Services.Gamer.cpuTemp)
+            }
+            Dato {
+                value: Services.Gamer.cpuUse < 0 ? root.none : `${Services.Gamer.cpuUse} %`
+                widest: "100 %"
+            }
         }
         Dato {
             visible: root.rightData

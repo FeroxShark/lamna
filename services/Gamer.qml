@@ -13,6 +13,7 @@ import qs.motion
 //     Gamer.active                 la pastilla va con su sólido (MaquetaA)
 //     Gamer.gpuTemp / gpuUse       °C y %, de nvidia-smi
 //     Gamer.cpuTemp                °C, de /sys (k10temp, zenpower o coretemp)
+//     Gamer.cpuUse                 %, de /proc/stat (entre dos lecturas)
 //     Gamer.ping                   ms a `pingHost`
 //     Gamer.ramUsed / ramPct       GiB y % de memoria en uso, de /proc/meminfo
 //     Gamer.level(dato, valor)     0 bien, 1 exigido, 2 al límite, -1 sin
@@ -87,14 +88,15 @@ Singleton {
     property int gpuTemp: -1
     property int gpuUse: -1
     property int cpuTemp: -1
+    property int cpuUse: -1
     property real ping: -1
     property int fps: -1
     property real ramUsed: -1
     property int ramPct: -1
 
     // Cuándo un dato pasa a exigido y a al límite (provisorios, a confirmar
-    // con Ferox). Los fps van al revés: menos es peor. El uso de la GPU no
-    // tiene estado: en un juego, 99 % es lo normal.
+    // con Ferox). Los fps van al revés: menos es peor. El uso de la GPU y
+    // del procesador no tiene estado: en un juego, mucho uso es lo normal.
     readonly property var limits: ({
             fps: [60, 30],
             gpuTemp: [75, 85],
@@ -126,7 +128,7 @@ Singleton {
             _askBlur();
     }
     function describe(): string {
-        return `activo=${active} modo=${mode} archivo=${stateOn} blurApagado=${blurOff} mirando=${viewers} leyendo=${sampling} fps=${fps < 0 ? "ninguno" : fps} gpu=${gpuTemp}C/${gpuUse}% cpu=${cpuTemp}C ram=${ramUsed < 0 ? -1 : ramUsed.toFixed(1)}GiB/${ramPct}% ping=${ping < 0 ? -1 : Math.round(ping)}ms host=${pingHost} sensorCpu=${_cpuPath || "ninguno"}`;
+        return `activo=${active} modo=${mode} archivo=${stateOn} blurApagado=${blurOff} mirando=${viewers} leyendo=${sampling} fps=${fps < 0 ? "ninguno" : fps} gpu=${gpuTemp}C/${gpuUse}% cpu=${cpuTemp}C/${cpuUse}% ram=${ramUsed < 0 ? -1 : ramUsed.toFixed(1)}GiB/${ramPct}% ping=${ping < 0 ? -1 : Math.round(ping)}ms host=${pingHost} sensorCpu=${_cpuPath || "ninguno"}`;
     }
 
     onViewersChanged: {
@@ -230,6 +232,8 @@ Singleton {
         gpuTemp = -1;
         gpuUse = -1;
         cpuTemp = -1;
+        cpuUse = -1;
+        _cpuPrev = [];
         ping = -1;
         fps = -1;
         ramUsed = -1;
@@ -352,6 +356,35 @@ Singleton {
         repeat: true
         triggeredOnStart: true
         running: root.sampling
-        onTriggered: memFile.reload()
+        onTriggered: {
+            memFile.reload();
+            statFile.reload();
+        }
+    }
+
+    // El uso del procesador: la primera línea de /proc/stat (tiempos
+    // acumulados) contra la lectura anterior; la primera no da número.
+    property var _cpuPrev: []
+    FileView {
+        id: statFile
+
+        path: root.sampling ? "/proc/stat" : ""
+        printErrors: false
+        onLoaded: {
+            const line = text().split("\n", 1)[0];
+            const t = line.trim().split(/\s+/).slice(1).map(Number);
+            if (t.length < 4 || t.some(isNaN)) {
+                root.cpuUse = -1;
+                return;
+            }
+            // idle + iowait
+            const idle = t[3] + (t[4] ?? 0);
+            const total = t.slice(0, 8).reduce((a, b) => a + b, 0);
+            const prev = root._cpuPrev;
+            root._cpuPrev = [idle, total];
+            if (prev.length === 2 && total > prev[1])
+                root.cpuUse = Math.max(0, Math.min(100, Math.round(100 * (1 - (idle - prev[0]) / (total - prev[1])))));
+        }
+        onLoadFailed: root.cpuUse = -1
     }
 }
