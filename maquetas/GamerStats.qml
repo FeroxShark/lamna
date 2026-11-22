@@ -13,8 +13,8 @@ import qs.services as Services
 // Cada dato lleva su ícono (Ferox 2026-11-22: para reconocerlo de un
 // vistazo) y el número va con el color de su estado (`Gamer.level`): bien,
 // exigido o al límite; el uso de la GPU y del procesador no tiene estado y
-// va en blanco. Las temperaturas van en blanco sobre un fondo del color de
-// cuán calientes están, de frío a muy caliente (`Gamer.heat`).
+// va en blanco. Las temperaturas van en oscuro sobre un fondo pleno del
+// color de cuán calientes están, de frío a muy caliente (`Gamer.heat`).
 //
 // Con la pastilla dividida los datos se reparten entre los dos costados
 // (`part`, Ferox 2026-11-22): a la izquierda los fps y la GPU, a la derecha
@@ -117,7 +117,7 @@ Item {
         property string widest: ""
         // El estado del dato (`Gamer.level`; -1 sin estado: blanco).
         property int level: -1
-        // Las temperaturas: el número va en blanco sobre un fondo del color
+        // Las temperaturas: el número va en oscuro sobre un fondo del color
         // de cuán caliente está (`heat`, `Gamer.heat`; -1 sin dato).
         property bool chip: false
         property real heat: -1
@@ -180,7 +180,9 @@ Item {
                 height: implicitHeight
                 text: dato.value
                 font: Theme.type.bodyStrong
-                color: root.tone(dato.level)
+                // Con el fondo, oscuro: pasa de un color al otro junto con
+                // el fade del fondo (nunca oscuro sobre el sólido negro).
+                color: dato.chip ? Theme.mix(root.tone(dato.level), Theme.gamerHeatText, Math.max(0, Math.min(1, chipFade.value))) : root.tone(dato.level)
             }
         }
     }
