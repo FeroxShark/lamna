@@ -13,7 +13,8 @@ import qs.services as Services
 // Cada dato lleva su ícono (Ferox 2026-11-22: para reconocerlo de un
 // vistazo) y el número va con el color de su estado (`Gamer.level`): bien,
 // exigido o al límite; el uso de la GPU y del procesador no tiene estado y
-// va en blanco.
+// va en blanco. Las temperaturas van en blanco sobre un fondo del color de
+// cuán calientes están, de frío a muy caliente (`Gamer.heat`).
 //
 // Con la pastilla dividida los datos se reparten entre los dos costados
 // (`part`, Ferox 2026-11-22): a la izquierda los fps y la GPU, a la derecha
@@ -41,6 +42,10 @@ Item {
     // Qué datos: "todo", "izq" (fps y GPU) o "der" (procesador, memoria y
     // ping).
     property string part: "todo"
+    // Aire de cada lado (adentro de la pieza): el que la separa de las
+    // demás piezas de su pastilla, que van más juntas entre sí.
+    property real padStart: 0
+    property real padEnd: 0
 
     readonly property bool leftData: part !== "der"
     readonly property bool rightData: part !== "izq"
@@ -72,7 +77,22 @@ Item {
         return level === 2 ? Theme.critical : level === 1 ? Theme.warning : level === 0 ? Theme.success : Theme.gamerText;
     }
 
-    implicitWidth: row.implicitWidth + (fpsOn ? fpsSlot : 0)
+    // El fondo de una temperatura (`Gamer.heat`, 0..3): entre las paradas
+    // de `Theme.gamerHeat` (frío, normal, caliente, muy caliente). Se mezcla
+    // en HSL, no en RGB: de azul a verde a ámbar a rojo los tonos del medio
+    // quedan vivos (en RGB salían grises y oliva).
+    function heatColor(h: real): color {
+        const stops = Theme.gamerHeat;
+        const k = Math.max(0, Math.min(stops.length - 1, h));
+        const i = Math.min(stops.length - 2, Math.floor(k));
+        const t = k - i;
+        const a = stops[i];
+        const b = stops[i + 1];
+        const lerp = (x, y) => x + (y - x) * t;
+        return Qt.hsla(lerp(a.hslHue, b.hslHue), lerp(a.hslSaturation, b.hslSaturation), lerp(a.hslLightness, b.hslLightness), 1);
+    }
+
+    implicitWidth: padStart + row.implicitWidth + (fpsOn ? fpsSlot : 0) + padEnd
     implicitHeight: row.implicitHeight
 
     Spring {
@@ -97,11 +117,39 @@ Item {
         property string widest: ""
         // El estado del dato (`Gamer.level`; -1 sin estado: blanco).
         property int level: -1
+        // Las temperaturas: el número va en blanco sobre un fondo del color
+        // de cuán caliente está (`heat`, `Gamer.heat`; -1 sin dato).
+        property bool chip: false
+        property real heat: -1
 
         readonly property real iconW: icon === "" ? 0 : glyph.width + Theme.space.xs
+        readonly property real chipPad: chip ? Theme.space.xs : 0
 
-        implicitWidth: iconW + box.width
+        implicitWidth: iconW + box.width + chipPad * 2
         implicitHeight: number.implicitHeight
+
+        // El color sigue a la temperatura por resorte y el fondo entra y
+        // sale con un fade cuando hay o deja de haber dato.
+        Spring {
+            id: heatSpring
+            token: Motion.smooth
+            to: Math.max(0, dato.heat)
+        }
+        Spring {
+            id: chipFade
+            token: dato.heat >= 0 ? Motion.smooth : Motion.smoothExit
+            to: dato.chip && dato.heat >= 0 ? 1 : 0
+            fade: true
+        }
+        Rectangle {
+            x: box.x - dato.chipPad
+            width: box.width + dato.chipPad * 2
+            height: number.implicitHeight
+            radius: Theme.radius.xs
+            color: Theme.alpha(root.heatColor(heatSpring.value), Theme.gamerHeatAlpha)
+            opacity: Math.max(0, Math.min(1, chipFade.value))
+            visible: dato.chip && opacity > 0
+        }
 
         Icon {
             id: glyph
@@ -120,14 +168,14 @@ Item {
         Item {
             id: box
 
-            x: dato.iconW
+            x: dato.iconW + dato.chipPad
             width: Math.ceil(metrics.advanceWidth)
             height: number.implicitHeight
 
             SwapText {
                 id: number
 
-                x: box.width - width
+                x: dato.chip ? Math.round((box.width - width) / 2) : box.width - width
                 width: implicitWidth
                 height: implicitHeight
                 text: dato.value
@@ -142,7 +190,7 @@ Item {
 
         // Pegados a los demás datos: creciendo hacia la izquierda, donde
         // estaban en la pantalla aunque la pieza ya se haya achicado.
-        x: root.growLeft ? row.x - root.fpsSlot : 0
+        x: root.growLeft ? row.x - root.fpsSlot : root.padStart
         opacity: Math.max(0, Math.min(1, fpsFade.value))
         visible: opacity > 0
         icon: "fps"
@@ -154,7 +202,7 @@ Item {
     Row {
         id: row
 
-        x: root.growLeft ? (root.fpsOn ? root.fpsSlot : 0) : Math.round(fpsShift.value)
+        x: root.padStart + (root.growLeft ? (root.fpsOn ? root.fpsSlot : 0) : Math.round(fpsShift.value))
         spacing: root.compact ? Theme.space.md : Theme.space.lg
 
         Row {
@@ -165,7 +213,8 @@ Item {
                 icon: "gpu"
                 value: root.degrees(Services.Gamer.gpuTemp)
                 widest: "100°"
-                level: Services.Gamer.level("gpuTemp", Services.Gamer.gpuTemp)
+                chip: true
+                heat: Services.Gamer.heat("gpuTemp", Services.Gamer.gpuTemp)
             }
             Dato {
                 value: Services.Gamer.gpuUse < 0 ? root.none : `${Services.Gamer.gpuUse} %`
@@ -180,7 +229,8 @@ Item {
                 icon: "cpu"
                 value: root.degrees(Services.Gamer.cpuTemp)
                 widest: "100°"
-                level: Services.Gamer.level("cpuTemp", Services.Gamer.cpuTemp)
+                chip: true
+                heat: Services.Gamer.heat("cpuTemp", Services.Gamer.cpuTemp)
             }
             Dato {
                 value: Services.Gamer.cpuUse < 0 ? root.none : `${Services.Gamer.cpuUse} %`

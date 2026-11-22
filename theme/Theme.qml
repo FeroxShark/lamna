@@ -201,6 +201,10 @@ Singleton {
     // Las etiquetas de los datos ("GPU", "Ping").
     readonly property color gamerTextMuted: alpha("#ffffff", 0.72)
     readonly property color gamerOutline: alpha(mix(stripLight, accent, outlineAccent), 0.65)
+    // El fondo de las temperaturas (GamerStats, Ferox 2026-11-22): de frío
+    // a muy caliente, mezclado entre paradas; el número va en blanco encima.
+    readonly property var gamerHeat: [levelLow, success, warning, critical]
+    readonly property real gamerHeatAlpha: 0.45
 
     // --- Materiales (§6.1) ------------------------------------------------
 

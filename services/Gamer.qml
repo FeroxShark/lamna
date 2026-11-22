@@ -18,6 +18,8 @@ import qs.motion
 //     Gamer.ramUsed / ramPct       GiB y % de memoria en uso, de /proc/meminfo
 //     Gamer.level(dato, valor)     0 bien, 1 exigido, 2 al límite, -1 sin
 //                                  dato o sin estado (el color del número)
+//     Gamer.heat(dato, valor)      0..3 de frío a muy caliente, -1 sin dato
+//                                  (el fondo de las temperaturas)
 //     Gamer.fps                    los del juego, si corre bajo MangoHud
 //     Gamer.viewers                cuántas pastillas muestran los datos
 //
@@ -104,6 +106,24 @@ Singleton {
             ram: [75, 90],
             ping: [60, 120]
         })
+    // Las temperaturas, de frío a muy caliente: frío, normal, caliente y
+    // muy caliente (las paradas de `Theme.gamerHeat`). Provisorias.
+    readonly property var heatStops: ({
+            gpuTemp: [40, 60, 75, 85],
+            cpuTemp: [45, 65, 85, 95]
+        })
+    function heat(kind: string, v: real): real {
+        const s = heatStops[kind];
+        if (s === undefined || v < 0)
+            return -1;
+        if (v <= s[0])
+            return 0;
+        for (let i = 0; i < s.length - 1; i++) {
+            if (v <= s[i + 1])
+                return i + (v - s[i]) / (s[i + 1] - s[i]);
+        }
+        return s.length - 1;
+    }
     function level(kind: string, v: real): int {
         const l = limits[kind];
         if (l === undefined || v < 0)

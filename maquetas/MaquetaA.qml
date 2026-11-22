@@ -1126,6 +1126,9 @@ MaquetaWindow {
     readonly property real phSide: Theme.space.xs + 2
     readonly property real phCenter: Theme.space.sm
     readonly property real sectionGap: Theme.space.sm
+    // Los datos del modo gamer, más separados de las demás piezas (Ferox
+    // 2026-11-22: pegados al porcentaje, los workspaces se confundían).
+    readonly property real statsGap: Theme.space.md
 
     // El clima: la pieza "clima" prendida y con datos (el chip se apaga y
     // se prende por resorte, como la campanita).
@@ -1565,6 +1568,7 @@ MaquetaWindow {
             visible: statsW.value > 0 && !root.statsPinned
             part: root.dividida ? "izq" : "todo"
             compact: root.statsPinned
+            padEnd: root.dividida ? root.statsGap : 0
             growLeft: root.dividida || root.statsLeft
             x: Math.round(root.pieceX("datos", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
@@ -1577,6 +1581,7 @@ MaquetaWindow {
             visible: statsRW.value > 0 && !root.statsPinned
             part: "der"
             compact: root.statsPinned
+            padStart: root.statsGap
             growLeft: false
             x: Math.round(root.pieceX("datosDer", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
@@ -1602,6 +1607,7 @@ MaquetaWindow {
         sourceComponent: GamerStats {
             compact: true
             part: "izq"
+            padEnd: root.statsGap
             growLeft: true
         }
     }
@@ -1618,6 +1624,7 @@ MaquetaWindow {
         sourceComponent: GamerStats {
             compact: true
             part: "der"
+            padStart: root.statsGap
             growLeft: false
         }
     }
