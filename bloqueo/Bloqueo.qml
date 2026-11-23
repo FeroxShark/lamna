@@ -54,7 +54,13 @@ Singleton {
     // el del centro; Ferox 2026-11-15), salvo `en SALIDA`. Los otros muestran
     // solo el fondo y el reloj.
     property string screenName: ""
-    readonly property string fieldScreen: Quickshell.screens.some(s => s.name === screenName) ? screenName : Services.Ajustes.mainScreenName
+    // Con el modo Viaje prendido (~/Proyectos/modos) existe la salida virtual VIAJE,
+    // que es lo único que ve Ferox por Moonlight (los monitores físicos están en
+    // reposo): el campo, el error y el reloj van ahí, aunque pidan otra salida. Es
+    // un binding: si VIAJE aparece o desaparece con la sesión bloqueada, se mueve.
+    readonly property string viajeOutput: Quickshell.env("SHELL_VIAJE_OUTPUT") || "VIAJE"
+    readonly property bool viaje: Quickshell.screens.some(s => s.name === viajeOutput)
+    readonly property string fieldScreen: viaje ? viajeOutput : Quickshell.screens.some(s => s.name === screenName) ? screenName : Services.Ajustes.mainScreenName
 
     // La vista de prueba (BloqueoDemo): la misma UI en una ventana normal,
     // sin tomar el lock. Verifica con PAM igual; si está bien, se cierra.
@@ -220,7 +226,7 @@ Singleton {
             return;
         demo = false;
         _reset();
-        screenName = screen || Services.Ajustes.mainScreenName;
+        screenName = screen;
         locks += 1;
         unlocking = false;
         locked = true;
@@ -232,7 +238,7 @@ Singleton {
             return;
         _reset();
         demoLateral = lateral;
-        screenName = screen || Services.Ajustes.mainScreenName;
+        screenName = screen;
         unlocking = false;
         demo = true;
     }
