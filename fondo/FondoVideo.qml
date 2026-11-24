@@ -41,6 +41,23 @@ import qs.services as Services
 // `~/.config/fondo/widgets-transparentes` (`Fondo.dir`; `#` comenta; si el
 // archivo no existe rige `ignorarDefecto`).
 //
+// Ausencia (2026-11-23, para que el modelo local de nightloop entre en la GPU):
+// mientras exista `$XDG_RUNTIME_DIR/idle-mode/activo` (idle-mode, con Ferox
+// ausente) mpvpaper se TERMINA, no solo se pausa: un mpv pausado conserva su
+// contexto nvdec y su VRAM. El archivo se mira cada 2 s (FileView + Timer, como
+// Gamer) y el corte espera 4 s de ausencia sostenida (un parpadeo del archivo no
+// toca nada). El fondo estático es el frame fijo del video que ya dibuja
+// FondoWindow: antes de matar se oculta el video (`readyPath` vuelve a "") y se
+// espera ~0,8 s a que el frame lo tape, así no hay un salto a negro. Se mata el
+// proceso propio (`proc.running = false`: SIGTERM a su PID), nunca por patrón.
+// Al desaparecer el archivo el video vuelve solo, una vez, desde el principio
+// (mismo video, una instancia nueva), pero antes se cuentan las superficies
+// `mpvpaper` de `hyprctl layers -j`: con 15 o más (el límite de
+// ~/Proyectos/mpvpaper-guard) hay un episodio de superficies huérfanas en
+// curso y relanzar EMPEORA, así que se espera (reintento cada 30 s, el frame
+// fijo mientras tanto). El guard no relanza durante la ausencia porque sale
+// antes si no hay mpvpaper (`pgrep -x mpvpaper`). Pruebas: fondo/pruebas/correr.sh.
+//
 // Trampa: si mpvpaper muere solo no se relanza (un bucle de arranques fue
 // justo lo que fugó superficies): el frame fijo queda y `status` lo dice.
 // Se reintenta una vez cuando se elige un fondo para ese monitor (aunque sea
@@ -68,6 +85,99 @@ Singleton {
     // Dos ventanas pegadas dejan los gaps de Hyprland (10 px afuera, 5 entre
     // ellas): ~96% para una maximizada.
     readonly property real coverMin: 0.9
+
+    // --- Ausencia de Ferox ---------------------------------------------------
+    // El archivo que crea idle-mode. SHELL_FONDO_AUSENTE: otra ruta (pruebas).
+    readonly property string ausenteFile: Quickshell.env("SHELL_FONDO_AUSENTE") || runDir + "/idle-mode/activo"
+    // Esperas en ms: ausencia sostenida antes de cortar, ocultar el video antes
+    // de matarlo, lectura del archivo, reintento con episodio en curso.
+    // SHELL_FONDO_AUSENCIA_MS="a,b,c,d" las cambia (las pruebas las acortan).
+    readonly property var esperas: {
+        const d = [4000, 800, 2000, 30000];
+        const e = (Quickshell.env("SHELL_FONDO_AUSENCIA_MS") || "").split(",").map(x => parseInt(x));
+        return d.map((v, i) => e.length === 4 && e[i] >= 0 ? e[i] : v);
+    }
+    // Superficies de mpvpaper a partir de las cuales hay un episodio (el LIMITE
+    // de mpvpaper-guard; lo normal es una por monitor).
+    readonly property int limiteSuperficies: 15
+    // El archivo existe ahora / existe hace `esperas[0]` ms: mpvpaper abajo.
+    property bool ausente: false
+    property bool cortado: false
+    // Superficies de mpvpaper vistas al volver (-1: sin saber todavía).
+    property int capasN: -1
+
+    function _setAusente(on: bool) {
+        if (on === ausente)
+            return;
+        ausente = on;
+        if (on) {
+            corta.restart();
+        } else {
+            corta.stop();
+            if (cortado) {
+                cortado = false;
+                capasN = -1;
+                consultarCapas();
+            }
+        }
+    }
+    Timer {
+        id: corta
+        interval: root.esperas[0]
+        onTriggered: {
+            if (root.ausente) {
+                root.capasN = -1;
+                root.cortado = true;
+            }
+        }
+    }
+    FileView {
+        id: ausenteView
+        path: root.enabled ? root.ausenteFile : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root._setAusente(true)
+        onLoadFailed: root._setAusente(false)
+    }
+    Timer {
+        interval: root.esperas[2]
+        repeat: true
+        running: root.enabled
+        onTriggered: ausenteView.reload()
+    }
+
+    // ¿Hay un episodio de superficies huérfanas? Se pregunta a Hyprland al
+    // volver; si hyprctl no contesta se sigue adelante (no se deja el fondo
+    // quieto para siempre por eso).
+    function consultarCapas() {
+        if (!capas.running)
+            capas.running = true;
+    }
+    function _capasListas(texto: string) {
+        const m = texto.match(/"namespace":\s*"mpvpaper"/g);
+        const n = m ? m.length : 0;
+        if (n >= limiteSuperficies) {
+            console.warn(`FondoVideo: ${n} superficies de mpvpaper (límite ${limiteSuperficies}): episodio en curso, no se relanza el fondo todavía`);
+            reintento.restart();
+        }
+        capasN = n;
+    }
+    Process {
+        id: capas
+        command: ["hyprctl", "layers", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: root._capasListas(text)
+        }
+    }
+    Timer {
+        id: reintento
+        interval: root.esperas[3]
+        onTriggered: {
+            root.capasN = -1;
+            root.consultarCapas();
+        }
+    }
 
     // Qué ventanas no tapan el fondo (widgets transparentes): expresiones
     // regulares contra la clase o el título. Por defecto, los `*-panel` de
@@ -184,14 +294,33 @@ Singleton {
         property bool up: false
         property bool stopping: false
         property string failedFor: ""
+        // Ausencia: el video ya está oculto detrás del frame fijo (la muerte no
+        // se ve) y falta matarlo; y: paré por la ausencia, así que antes de
+        // volver a lanzar hace falta el visto bueno de `root` (sin episodio).
+        property bool ocultando: false
+        property bool volviendo: false
+        function puedeVolver(): bool {
+            return !volviendo || (!root.cortado && root.capasN >= 0 && root.capasN < root.limiteSuperficies);
+        }
 
         // Qué debería correr. Un video nuevo arranca de una si no había
         // ninguno; si había uno (o una imagen está entrando sobre él), espera
         // a que la ranura nueva lo tape. Así el viejo no desaparece de golpe.
         function wantNow(): string {
+            if (root.cortado || !puedeVolver())
+                return "";
             if (target !== "")
                 return (playing === "" || settledOn === target) ? target : playing;
             return (playing !== "" && settledOn !== "" && !Fondo.isVideo(settledOn)) ? "" : playing;
+        }
+        Connections {
+            target: root
+            function onCortadoChanged() {
+                p.reconcile();
+            }
+            function onCapasNChanged() {
+                p.reconcile();
+            }
         }
         onTargetChanged: reconcile()
         onSettledOnChanged: reconcile()
@@ -220,18 +349,49 @@ Singleton {
             }
         }
 
+        // Termina el proceso de este monitor (su PID: Process.running = false).
+        // Por la ausencia, antes se esconde el video detrás del frame fijo.
+        function detener() {
+            stopping = true;
+            if (root.cortado && up) {
+                ocultando = true;
+                root._setReady(output, "");
+                soltar.restart();
+            } else {
+                volviendo = root.cortado;
+                proc.running = false;
+            }
+        }
+        Timer {
+            id: soltar
+            interval: root.esperas[1]
+            onTriggered: {
+                p.volviendo = true;
+                proc.running = false;
+            }
+        }
+
         function reconcile() {
             const want = wantNow();
+            // La ausencia terminó antes de matarlo: sigue el mismo proceso.
+            if (ocultando && soltar.running && !root.cortado) {
+                soltar.stop();
+                ocultando = false;
+                stopping = false;
+                root._setReady(output, up ? playing : "");
+                publish();
+                return;
+            }
             if (proc.running) {
                 if (want !== playing && !stopping) {
                     if (want !== "" && ipc.running) {
                         load(want);
                     } else {
-                        stopping = true;
-                        proc.running = false;
+                        detener();
                     }
                 }
             } else if (want !== "" && failedFor !== want) {
+                volviendo = false;
                 playing = want;
                 up = false;
                 stopping = false;
@@ -277,7 +437,7 @@ Singleton {
                     ipc.running = true;
                 sendPause();
             }
-            root._setReady(output, up ? playing : "");
+            root._setReady(output, up && !ocultando ? playing : "");
             publish();
         }
 
@@ -288,6 +448,10 @@ Singleton {
 
         function publish() {
             let t = target !== "" ? "video" : "imagen";
+            if (root.cortado)
+                t += " AUSENTE";
+            else if (volviendo)
+                t += " VOLVIENDO";
             if (playing !== "")
                 t += ` mpvpaper=${playing.substring(playing.lastIndexOf("/") + 1)}${up ? " andando" : " arrancando"}${pauseReason !== "" ? " PAUSA:" + pauseReason : ""}`;
             t += ` tapa=${Math.round(covered * 100)}%`;
@@ -315,10 +479,15 @@ Singleton {
                 }
             }
             onExited: (code, status) => {
-                if (!p.stopping) {
+                if (!p.stopping && root.cortado) {
+                    // Murió durante la ausencia (el guard, otro): no es un fallo.
+                    p.volviendo = true;
+                } else if (!p.stopping) {
                     console.warn(`FondoVideo ${p.output}: mpvpaper terminó solo (${code}); no se relanza`);
                     p.failedFor = p.playing;
                 }
+                soltar.stop();
+                p.ocultando = false;
                 p.stopping = false;
                 p.playing = "";
                 p.loading = 0;
