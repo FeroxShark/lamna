@@ -6,7 +6,7 @@ import qs.motion
 //
 //     ./run.sh checklist                    corre todo y espera el informe
 //     ./run.sh ipc call debug checklist     lo arranca
-//     ./run.sh ipc call debug informe       "en curso" o el informe
+//     ./run.sh ipc call debug report        "running" o el informe
 //
 // Por cada cosa anotada en Debug.spamTargets (el laboratorio siempre; la demo
 // con SHELL_DEMO=1) hace el spam test a 10 cambios por segundo, primero
@@ -48,10 +48,10 @@ QtObject {
 
     function start(): string {
         if (running)
-            return "checklist en curso";
+            return "checklist running";
         const targets = Array.from(Debug.spamTargets);
         if (targets.length === 0)
-            return "no hay nada para spamear (ni laboratorio ni demo)";
+            return "nothing to spam (neither lab nor demo)";
 
         _saved = { speedScale: Motion.speedScale, reducedMotion: Motion.reducedMotion };
         Motion.speedScale = 1;
@@ -71,7 +71,7 @@ QtObject {
         }
         _steps = steps;
         _begin();
-        return `checklist en curso: ~${Math.ceil(_estimateSeconds(targets))} s`;
+        return `checklist running: ~${Math.ceil(_estimateSeconds(targets))} s`;
     }
 
     function _estimateSeconds(targets: var): real {
@@ -186,7 +186,7 @@ QtObject {
         lines.push("- Cámara lenta: `debug slowmo` y abrir/cerrar cada pieza. Sin quiebres de velocidad, pop-in ni saltos de layout.");
         lines.push("- Origen: cada popup nace del botón que lo abrió y vuelve a él.");
         lines.push("- Hover y press con el mouse real: el feedback aparece en el frame siguiente (`lab status` cuenta hoverDemo y pressDemo).");
-        lines.push("- Legibilidad: `debug fondo claro`, `oscuro`, `saturado` y `off` (con la layerrule de blur puesta).");
+        lines.push("- Legibilidad: `debug backdrop light`, `dark`, `saturated` y `off` (con la layerrule de blur puesta).");
         lines.push("- reducedMotion a la vista: `debug reduced`, se ve un fade corto y nada se mueve.");
         lines.push("- Tokens: solo de Motion y Theme (`./run.sh checklist` busca números sueltos en los .qml).");
         return lines.join("\n");

@@ -3,18 +3,18 @@ import Quickshell
 import Quickshell.Io
 
 // Las dos propuestas de pastilla dividida (Propuesta). Apagadas por defecto:
-// sin SHELL_PROPUESTA y sin `propuesta set`, no se crea nada y la pastilla
+// sin SHELL_PROPUESTA y sin `proposal set`, no se crea nada y la pastilla
 // real no cambia. Al prenderse una se apaga la maqueta elegida (`activada`);
-// para volver, `propuesta set off` y `maqueta set a`.
+// para volver, `proposal set off` y `mockup set a`.
 //
 //     SHELL_PROPUESTA=a ./run.sh             arranca con la A (tres pastillas) o la b (una sola)
 //     SHELL_PROPUESTA_DEMO=1                 datos de mentira fijos (lluvia 21°, baterías, 3 notificaciones)
-//     ./run.sh ipc call propuesta set b      a, b u off
-//     ./run.sh ipc call propuesta expandir   expandida fija sí / no (si no, colapsada)
-//     ./run.sh ipc call propuesta demo       datos de mentira sí / no
-//     ./run.sh ipc call propuesta abrir X    calendario, clima, notifs, apagado (de nuevo: lo cierra)
-//     ./run.sh ipc call propuesta capturar RUTA.png   guarda lo que dibuja la ventana
-//     ./run.sh ipc call propuesta status
+//     ./run.sh ipc call proposal set b       a, b u off
+//     ./run.sh ipc call proposal expand      expandida fija sí / no (si no, colapsada)
+//     ./run.sh ipc call proposal demo        datos de mentira sí / no
+//     ./run.sh ipc call proposal open X      calendar, weather, notifs, power (de nuevo: lo cierra)
+//     ./run.sh ipc call proposal capture PATH.png     guarda lo que dibuja la ventana
+//     ./run.sh ipc call proposal status
 Scope {
     id: root
 
@@ -49,7 +49,9 @@ Scope {
     }
 
     IpcHandler {
-        target: "propuesta"
+        id: proposalIpc
+
+        target: "proposal"
 
         function set(name: string): string {
             if (name === "off")
@@ -57,10 +59,10 @@ Scope {
             else if (root.names.indexOf(name) >= 0)
                 root.variant = name;
             else
-                return "uso: set <a|b|off>";
+                return "usage: set <a|b|off>"; // i18n: no
             return root.describe();
         }
-        function expandir(): string {
+        function expand(): string {
             root.pinned = !root.pinned;
             return root.describe();
         }
@@ -68,16 +70,20 @@ Scope {
             root.demo = !root.demo;
             return root.describe();
         }
-        function abrir(name: string): string {
+        function open(name: string): string {
             if (!root.current)
                 return "no proposal shown"; // i18n: no
             // lang-check: legacy-start
-            name = ({ clima: "weather", apagado: "power" })[name] ?? name;
+            name = ({ clima: "weather", apagado: "power", calendario: "calendar" })[name] ?? name;
+            // Proposal.abrir still takes the old name for the calendar.
+            const popup = name === "calendar" ? "calendario" : name;
             // lang-check: legacy-end
-            root.current.abrir(name);
+            if (["calendar", "weather", "notifs", "power"].indexOf(name) < 0)
+                return "usage: open <calendar|weather|notifs|power>"; // i18n: no
+            root.current.abrir(popup); // lang-check: no
             return root.describe();
         }
-        function capturar(path: string): string {
+        function capture(path: string): string {
             if (!root.current)
                 return "no proposal shown"; // i18n: no
             root.current.capturar(path);
@@ -87,6 +93,19 @@ Scope {
             return root.describe();
         }
     }
+
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "propuesta"
+
+        function set(name: string): string { return proposalIpc.set(name); }
+        function expandir(): string { return proposalIpc.expand(); }
+        function demo(): string { return proposalIpc.demo(); }
+        function abrir(name: string): string { return proposalIpc.open(name); }
+        function capturar(path: string): string { return proposalIpc.capture(path); }
+        function status(): string { return proposalIpc.status(); }
+    }
+    // lang-check: legacy-end
 
     LazyLoader {
         id: loader

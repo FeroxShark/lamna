@@ -11,28 +11,28 @@ import qs.launcher
 // instantáneo.
 //
 //     SHELL_MAQUETA=a ./run.sh               arranca con la A
-//     ./run.sh ipc call maqueta set b        cambia en vivo (a, b, c u off)
-//     ./run.sh ipc call maqueta hover        la deja revelada sin mouse (o la suelta)
-//     ./run.sh ipc call maqueta spam 10 3    10 cambios de reveal por segundo, 3 s
-//     ./run.sh ipc call maqueta wsspam 10 3  10 cambios de workspace (de mentira) por segundo, 3 s
-//     ./run.sh ipc call maqueta bandeja      despliega o repliega la bandeja de la A
-//     ./run.sh ipc call maqueta bandejaspam 10 3  10 despliegues/repliegues por segundo, 3 s
-//     ./run.sh ipc call maqueta reserve      reserva la franja sí / no
-//     ./run.sh ipc call maqueta status
-//     ./run.sh ipc call barra modo flotante  cómo conviven las pastillas con las
+//     ./run.sh ipc call mockup set b        cambia en vivo (a, b, c u off)
+//     ./run.sh ipc call mockup hover        la deja revelada sin mouse (o la suelta)
+//     ./run.sh ipc call mockup spam 10 3    10 cambios de reveal por segundo, 3 s
+//     ./run.sh ipc call mockup wsspam 10 3  10 cambios de workspace (de mentira) por segundo, 3 s
+//     ./run.sh ipc call mockup tray         despliega o repliega la bandeja de la A
+//     ./run.sh ipc call mockup trayspam 10 3  10 despliegues/repliegues por segundo, 3 s
+//     ./run.sh ipc call mockup reserve      reserva la franja sí / no
+//     ./run.sh ipc call mockup status
+//     ./run.sh ipc call bar mode floating  cómo conviven las pastillas con las
 //                                            ventanas (ver Barra.qml)
-//     ./run.sh ipc call barra repliegue compacta  a qué se repliega la pastilla cubierta
-//                                            (compacta o rayita)
-//     ./run.sh ipc call barra volumen        el aviso de volumen, sin tocar el volumen
-//     ./run.sh ipc call barra mic            el aviso de micrófono, sin tocar el mute
-//     ./run.sh ipc call barra status
-//     ./run.sh ipc call gamer modo on        la pastilla del modo gamer sin tocar Hyprland
+//     ./run.sh ipc call bar collapse compact  a qué se repliega la pastilla cubierta
+//                                            (compact o line)
+//     ./run.sh ipc call bar volume         el aviso de volumen, sin tocar el volumen
+//     ./run.sh ipc call bar mic            el aviso de micrófono, sin tocar el mute
+//     ./run.sh ipc call bar status
+//     ./run.sh ipc call gamer mode on        la pastilla del modo gamer sin tocar Hyprland
 //                                            (on, off o auto = lo que diga hypr-perf-mode)
-//     ./run.sh ipc call gamer revisar        vuelve a detectar ya, sin esperar
+//     ./run.sh ipc call gamer check        vuelve a detectar ya, sin esperar
 //     ./run.sh ipc call gamer status
 //     ./run.sh ipc call audio toggle         el selector de salida de audio (OutputPicker)
 //                                            en la pastilla de la A del monitor enfocado
-//     ./run.sh ipc call audio elegir NOMBRE  hace a esa salida la de defecto (services/Audio)
+//     ./run.sh ipc call audio choose NAME  hace a esa salida la de defecto (services/Audio)
 //     ./run.sh ipc call audio status
 //
 // `status` trae el salto más grande de progreso entre dos frames desde el
@@ -92,11 +92,11 @@ Scope {
 
     // El calendario: el abierto, o el del principal.
     function describeCalendar(): string {
-        return root.loaded ? loader.item.calendar().describe() : "calendario=sin cargar";
+        return root.loaded ? loader.item.calendar().describe() : "calendar=not loaded";
     }
     // El selector de salida: el abierto, o el del monitor enfocado.
     function describeAudio(): string {
-        const picker = root.loaded ? loader.item.picker().describe() : "selector=sin cargar";
+        const picker = root.loaded ? loader.item.picker().describe() : "selector=not loaded";
         return `${picker} ${Services.Audio.describe()}`;
     }
     // El modo de la pastilla y las ventanas que la cruzan (en el principal).
@@ -111,7 +111,9 @@ Scope {
     }
 
     IpcHandler {
-        target: "maqueta"
+        id: mockupIpc
+
+        target: "mockup"
 
         function set(name: string): string {
             if (name === "off")
@@ -119,7 +121,7 @@ Scope {
             else if (root.names.indexOf(name) >= 0)
                 root.variant = name;
             else
-                return "uso: set <a|b|c|off>";
+                return "usage: set <a|b|c|off>"; // i18n: no
             return root.describe();
         }
         function hover(): string {
@@ -130,7 +132,7 @@ Scope {
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: spam <cambios por segundo> <segundos>";
+                return "usage: spam <changes per second> <seconds>"; // i18n: no
             root.maxStep = 0;
             root.pillDrift = 0;
             root.spamLeft = Math.round(perSecond * seconds);
@@ -146,7 +148,7 @@ Scope {
         // el workspace a nadie.
         function wsspam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: wsspam <cambios por segundo> <segundos>";
+                return "usage: wsspam <changes per second> <seconds>"; // i18n: no
             root.wsSpamLeft = Math.round(perSecond * seconds);
             wsSpammer.interval = Math.round(1000 / perSecond);
             wsSpammer.restart();
@@ -158,7 +160,7 @@ Scope {
             return root.describe();
         }
         // Despliega o repliega la bandeja de la A del principal.
-        function bandeja(): string {
+        function tray(): string {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             root.pillDrift = 0;
@@ -167,9 +169,9 @@ Scope {
         }
         // Despliega y repliega la bandeja N veces por segundo durante S
         // segundos, desde adentro (sin un proceso de IPC por cambio).
-        function bandejaspam(perSecond: real, seconds: real): string {
+        function trayspam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: bandejaspam <cambios por segundo> <segundos>";
+                return "usage: trayspam <changes per second> <seconds>"; // i18n: no
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             root.pillDrift = 0;
@@ -184,16 +186,31 @@ Scope {
         }
     }
 
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "maqueta"
+
+        function set(name: string): string { return mockupIpc.set(name); }
+        function hover(): string { return mockupIpc.hover(); }
+        function spam(perSecond: real, seconds: real): string { return mockupIpc.spam(perSecond, seconds); }
+        function wsspam(perSecond: real, seconds: real): string { return mockupIpc.wsspam(perSecond, seconds); }
+        function reserve(): string { return mockupIpc.reserve(); }
+        function bandeja(): string { return mockupIpc.tray(); }
+        function bandejaspam(perSecond: real, seconds: real): string { return mockupIpc.trayspam(perSecond, seconds); }
+        function status(): string { return mockupIpc.status(); }
+    }
+    // lang-check: legacy-end
+
     // El selector de salida de audio y el audio real (services/Audio).
     //
     //     audio toggle | open | close   el popup, en la pastilla de la A del monitor
     //                                   enfocado (abierto en otro, lo cierra ahí)
-    //     audio editar                  entra o sale del modo edición
-    //     audio otras                   muestra o esconde las no fijadas
-    //     audio elegir NOMBRE           salida por defecto (node.name de pactl)
-    //     audio fijar NOMBRE            fija o suelta esa salida (persiste)
-    //     audio ocultar NOMBRE          oculta o muestra esa salida (persiste)
-    //     audio volumen 0.5 | subir | bajar   el volumen real de la salida por defecto
+    //     audio edit                    entra o sale del modo edición
+    //     audio others                  muestra o esconde las no fijadas
+    //     audio choose NAME             salida por defecto (node.name de pactl)
+    //     audio pin NAME                fija o suelta esa salida (persiste)
+    //     audio hide NAME               oculta o muestra esa salida (persiste)
+    //     audio volume 0.5 | up | down        el volumen real de la salida por defecto
     //     audio mute                    silencia o devuelve la salida por defecto (el parlante)
     //     audio spam 10 3               10 aperturas/cierres por segundo, 3 s
     //     audio status
@@ -222,40 +239,40 @@ Scope {
                 loader.item.closePickers();
             return root.describeAudio();
         }
-        function editar(): string {
+        function edit(): string {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             loader.item.picker().editing = !loader.item.picker().editing;
             return root.describeAudio();
         }
-        function otras(): string {
+        function others(): string {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             loader.item.picker().showOthers = !loader.item.picker().showOthers;
             return root.describeAudio();
         }
-        function elegir(name: string): string {
+        function choose(name: string): string {
             if (!Services.Audio.setDefault(name))
                 return `unchanged: ${name || "unnamed"} (already default or empty)`; // i18n: no
             return root.describeAudio();
         }
-        function fijar(name: string): string {
+        function pin(name: string): string {
             if (!name)
-                return "uso: fijar <node.name>";
+                return "usage: pin <node.name>"; // i18n: no
             Services.Audio.togglePinned(name);
             return root.describeAudio();
         }
-        function ocultar(name: string): string {
+        function hide(name: string): string {
             if (!name)
-                return "uso: ocultar <node.name>";
+                return "usage: hide <node.name>"; // i18n: no
             Services.Audio.toggleHidden(name);
             return root.describeAudio();
         }
-        function volumen(value: real): string {
+        function volume(value: real): string {
             Services.Audio.setVolume(value);
             return root.describeAudio();
         }
-        function subir(): string {
+        function up(): string {
             Services.Audio.nudgeVolume(1);
             return root.describeAudio();
         }
@@ -263,13 +280,13 @@ Scope {
             Services.Audio.toggleMuted();
             return root.describeAudio();
         }
-        function bajar(): string {
+        function down(): string {
             Services.Audio.nudgeVolume(-1);
             return root.describeAudio();
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: spam <cambios por segundo> <segundos>";
+                return "usage: spam <changes per second> <seconds>"; // i18n: no
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             loader.item.picker().spamTest(perSecond, seconds);
@@ -278,17 +295,29 @@ Scope {
         function status(): string {
             return root.describeAudio();
         }
+        // lang-check: legacy-start
+        function editar(): string { return edit(); }
+        function otras(): string { return others(); }
+        function elegir(name: string): string { return choose(name); }
+        function fijar(name: string): string { return pin(name); }
+        function ocultar(name: string): string { return hide(name); }
+        function volumen(value: real): string { return volume(value); }
+        function subir(): string { return up(); }
+        function bajar(): string { return down(); }
+        // lang-check: legacy-end
     }
 
     // El calendario que nace del reloj (Calendar).
     //
-    //     calendario toggle | open | close   en la pastilla de la A del monitor enfocado
-    //     calendario siguiente | anterior    cambia de mes (el abierto)
-    //     calendario hoy                     vuelve al mes de hoy
-    //     calendario spam 10 3               10 aperturas/cierres por segundo, 3 s
-    //     calendario status
+    //     calendar toggle | open | close   en la pastilla de la A del monitor enfocado
+    //     calendar next | prev               cambia de mes (el abierto)
+    //     calendar today                     vuelve al mes de hoy
+    //     calendar spam 10 3               10 aperturas/cierres por segundo, 3 s
+    //     calendar status
     IpcHandler {
-        target: "calendario"
+        id: calendarIpc
+
+        target: "calendar"
 
         function toggle(): string {
             if (!root.loaded)
@@ -312,24 +341,24 @@ Scope {
                 loader.item.closeCalendars();
             return root.describeCalendar();
         }
-        function siguiente(): string {
+        function next(): string {
             if (root.loaded)
                 loader.item.calendar().flip(1);
             return root.describeCalendar();
         }
-        function anterior(): string {
+        function prev(): string {
             if (root.loaded)
                 loader.item.calendar().flip(-1);
             return root.describeCalendar();
         }
-        function hoy(): string {
+        function today(): string {
             if (root.loaded)
                 loader.item.calendar().goToday();
             return root.describeCalendar();
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: spam <cambios por segundo> <segundos>";
+                return "usage: spam <changes per second> <seconds>"; // i18n: no
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             loader.item.calendar().spamTest(perSecond, seconds);
@@ -340,27 +369,44 @@ Scope {
         }
     }
 
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "calendario"
+
+        function toggle(): string { return calendarIpc.toggle(); }
+        function open(): string { return calendarIpc.open(); }
+        function close(): string { return calendarIpc.close(); }
+        function siguiente(): string { return calendarIpc.next(); }
+        function anterior(): string { return calendarIpc.prev(); }
+        function hoy(): string { return calendarIpc.today(); }
+        function spam(perSecond: real, seconds: real): string { return calendarIpc.spam(perSecond, seconds); }
+        function status(): string { return calendarIpc.status(); }
+    }
+    // lang-check: legacy-end
+
     // El menú de la bandeja (TrayMenu), en la A del principal. Solo abre,
     // recorre y cierra: Enter no está, así que por acá nunca se activa una
     // entrada de una app (para probar sin tocarle nada a Ferox).
     //
-    //     bandeja menu ID                    despliega la bandeja y abre el menú de ese ítem
+    //     tray menu ID                       despliega la bandeja y abre el menú de ese ítem
     //                                        (sin ID, lista los ítems)
-    //     bandeja tecla abajo                arriba, abajo, derecha (abre el submenú),
-    //                                        izquierda o esc
-    //     bandeja cerrar
-    //     bandeja spam 10 3                  10 aperturas/cierres por segundo, 3 s (el
+    //     tray key down                      up, down, right (abre el submenú),
+    //                                        left o esc
+    //     tray close    
+    //     tray spam    10 3                  10 aperturas/cierres por segundo, 3 s (el
     //                                        primer ítem con menú)
-    //     bandeja status
+    //     tray status   
     IpcHandler {
-        target: "bandeja"
+        id: trayIpc
+
+        target: "tray"
 
         function menu(id: string): string {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             const items = SystemTray.items.values.filter(t => t.hasMenu).map(t => t.id);
             if (items.indexOf(id) < 0)
-                return `uso: menu <id>; con menú: ${items.join(", ")}`;
+                return `usage: menu <id>; with a menu: ${items.join(", ")}`; // i18n: no
             loader.item.closeTrayMenus();
             loader.item.setTray(true);
             const m = loader.item.trayMenu();
@@ -370,23 +416,27 @@ Scope {
             m.show(cell);
             return m.describe();
         }
-        function tecla(name: string): string {
+        function key(name: string): string {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
-            if (["arriba", "abajo", "derecha", "izquierda", "esc"].indexOf(name) < 0)
-                return "uso: tecla arriba|abajo|derecha|izquierda|esc";
+            // TrayMenu.key still takes the old names.
+            // lang-check: legacy-start
+            const k = ({ up: "arriba", down: "abajo", right: "derecha", left: "izquierda" })[name] ?? name;
+            if (["arriba", "abajo", "derecha", "izquierda", "esc"].indexOf(k) < 0)
+                return "usage: key up|down|right|left|esc"; // i18n: no
+            // lang-check: legacy-end
             const m = loader.item.trayMenu();
-            m.key(name);
+            m.key(k);
             return m.describe();
         }
-        function cerrar(): string {
+        function close(): string {
             if (root.loaded)
                 loader.item.closeTrayMenus();
-            return root.loaded ? loader.item.trayMenu().describe() : "cerrado";
+            return root.loaded ? loader.item.trayMenu().describe() : "closed";
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: spam <cambios por segundo> <segundos>";
+                return "usage: spam <changes per second> <seconds>"; // i18n: no
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             loader.item.setTray(true);
@@ -400,48 +450,66 @@ Scope {
         }
     }
 
+        // lang-check: legacy-start
+    IpcHandler {
+        target: "bandeja"
+
+        function menu(id: string): string { return trayIpc.menu(id); }
+        function tecla(name: string): string { return trayIpc.key(name); }
+        function cerrar(): string { return trayIpc.close(); }
+        function spam(perSecond: real, seconds: real): string { return trayIpc.spam(perSecond, seconds); }
+        function status(): string { return trayIpc.status(); }
+    }
+    // lang-check: legacy-end
+
     // El menú de una ventana (WindowMenu, "Finalizar tarea"), en la pastilla
     // que muestra esa ventana. Ojo: acá Enter SÍ está, y finaliza de verdad
     // el proceso de la fila elegida: solo sobre ventanas de prueba propias.
     //
-    //     ventanas menu 0x5585…             abre el menú del ícono de esa ventana
+    //     windows menu 0x5585…             abre el menú del ícono de esa ventana
     //                                        (sin dirección, lista las que hay)
-    //     ventanas tecla abajo               arriba, abajo, enter (finaliza) o esc
-    //     ventanas cerrar
-    //     ventanas spam 10 3                 10 aperturas/cierres por segundo, 3 s (el
+    //     windows key down                   up, down, enter (finaliza) o esc
+    //     windows close  
+    //     windows spam  10 3                 10 aperturas/cierres por segundo, 3 s (el
     //                                        primer ícono del principal; no finaliza nada)
-    //     ventanas status
+    //     windows status 
     IpcHandler {
-        target: "ventanas"
+        id: windowsIpc
+
+        target: "windows"
 
         function menu(address: string): string {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             const w = loader.item.windowMenuFor(address);
             if (!w)
-                return `uso: menu <dirección>; a la vista: ${loader.item.windowAddresses().join(", ")}`;
+                return `usage: menu <address>; visible: ${loader.item.windowAddresses().join(", ")}`; // i18n: no
             loader.item.closeWindowMenus();
             const zone = w.workspaces.menuZone(address);
             w.windowMenu.show(zone, w.windowEntries(zone));
             return w.windowMenu.describe();
         }
-        function tecla(name: string): string {
+        function key(name: string): string {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
-            if (["arriba", "abajo", "enter", "esc"].indexOf(name) < 0)
-                return "uso: tecla arriba|abajo|enter|esc";
+            // WindowMenu.key still takes the old names.
+            // lang-check: legacy-start
+            const k = ({ up: "arriba", down: "abajo" })[name] ?? name;
+            if (["arriba", "abajo", "enter", "esc"].indexOf(k) < 0)
+                return "usage: key up|down|enter|esc"; // i18n: no
+            // lang-check: legacy-end
             const m = loader.item.windowMenu();
-            m.key(name);
+            m.key(k);
             return m.describe();
         }
-        function cerrar(): string {
+        function close(): string {
             if (root.loaded)
                 loader.item.closeWindowMenus();
-            return root.loaded ? loader.item.windowMenu().describe() : "cerrado";
+            return root.loaded ? loader.item.windowMenu().describe() : "closed";
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: spam <cambios por segundo> <segundos>";
+                return "usage: spam <changes per second> <seconds>"; // i18n: no
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             return loader.item.mainWindowMenu().spamTest(perSecond, seconds);
@@ -454,100 +522,131 @@ Scope {
         }
     }
 
+    // lang-check: legacy-start
     IpcHandler {
-        target: "barra"
+        target: "ventanas"
 
-        // Cambia el modo del principal en vivo: flotante, reservada o muesca.
-        function modo(name: string): string {
+        function menu(address: string): string { return windowsIpc.menu(address); }
+        function tecla(name: string): string { return windowsIpc.key(name); }
+        function cerrar(): string { return windowsIpc.close(); }
+        function spam(perSecond: real, seconds: real): string { return windowsIpc.spam(perSecond, seconds); }
+        function status(): string { return windowsIpc.status(); }
+    }
+    // lang-check: legacy-end
+
+    IpcHandler {
+        id: barIpc
+
+        target: "bar"
+
+        // Cambia el modo del principal en vivo: floating, reserved o notch.
+        function mode(name: string): string {
             if (!Bar.set(name))
-                return `uso: modo <${Bar.modes.join("|")}>  (actual: ${Bar.mode})`;
+                return `usage: mode <${Bar.modes.join("|")}>  (current: ${Bar.mode})`; // i18n: no
             return root.describeBarra();
         }
-        // A qué se repliega la pastilla cubierta: rayita, compacta o nada.
-        function abrir(name: string): string {
+        // Abre un popup de la pastilla del principal, o los cierra.
+        function open(name: string): string {
             if (!loader.item?.a)
                 return "mockup A is not loaded"; // i18n: no
+            // BarA.abrirPopup still takes the old name for the calendar.
             // lang-check: legacy-start
-            name = ({ clima: "weather", volumen: "volume" })[name] ?? name;
+            name = ({ clima: "weather", volumen: "volume", calendario: "calendar", cerrar: "close" })[name] ?? name;
+            const popup = name === "calendar" ? "calendario" : name;
             // lang-check: legacy-end
-            if (["weather", "volume", "calendario", "cerrar"].indexOf(name) < 0)
-                return "uso: abrir <weather|volume|calendario|cerrar>";
-            loader.item.a.abrirPopup(name);
+            if (["weather", "volume", "calendar", "close"].indexOf(name) < 0)
+                return "usage: open <weather|volume|calendar|close>"; // i18n: no
+            loader.item.a.abrirPopup(popup);
             return root.describeBarra();
         }
-        function forma(name: string): string {
-            if (Bar.shapes.indexOf(name) < 0)
-                return `uso: forma <${Bar.shapes.join("|")}>  (actual: ${Bar.shape})`;
-            Bar.shape = name;
+        // Pastilla dividida (split) o única (single).
+        function shape(name: string): string {
+            // Bar.shapes still holds the old names.
+            // lang-check: legacy-start
+            const v = ({ split: "dividida", single: "unica" })[name] ?? name;
+            const current = ({ dividida: "split", unica: "single" })[Bar.shape] ?? Bar.shape;
+            // lang-check: legacy-end
+            if (Bar.shapes.indexOf(v) < 0)
+                return `usage: shape <split|single>  (current: ${current})`; // i18n: no
+            Bar.shape = v;
             return root.describeBarra();
         }
         // Guarda lo que dibuja la ventana de la pastilla (el principal) en un
         // PNG, sin fondo: para las capturas de la documentación.
-        function capturar(path: string): string {
+        function capture(path: string): string {
             if (!loader.item?.a)
                 return "mockup A is not loaded"; // i18n: no
             loader.item.a.capturar(path);
             return `capturing ${path}`; // i18n: no
         }
         // Lo mismo con la pastilla de otro monitor (un secundario).
-        function capturarsalida(path: string, output: string): string {
+        function captureoutput(path: string, output: string): string {
             const w = loader.item?.byScreen(output);
             if (!w || w.screen.name !== output)
                 return `no pill on ${output}`; // i18n: no
             w.capturar(path);
             return `capturing ${output} to ${path}`; // i18n: no
         }
-        function repliegue(name: string): string {
+        // A qué se repliega la pastilla cubierta: line, compact o none.
+        function collapse(name: string): string {
             if (!Bar.setCollapse(name))
-                return `uso: repliegue <${Bar.collapseModes.join("|")}>  (actual: ${Bar.collapseMode})`;
+                return `usage: collapse <${Bar.collapseModes.join("|")}>  (current: ${Bar.collapseMode})`; // i18n: no
             return root.describeBarra();
         }
-        // Lo mismo para un perfil (principal o laterales): `modo`,
-        // `repliegue`, `reiniciar` (vuelve a lo de siempre) o `copiar`
-        // (piezas y orden del perfil `value`; el botón "Copiar del
-        // principal"). Con `reiniciar` el valor no importa.
-        function perfil(profile: string, key: string, value: string): string {
+        // Lo mismo para un perfil (main o side): `mode`, `collapse`, `reset`
+        // (vuelve a lo de siempre) o `copy` (piezas y orden del perfil
+        // `value`; el botón "Copiar del principal"). Con `reset` el valor no
+        // importa.
+        function profile(profile: string, key: string, value: string): string {
             const A = Services.Settings;
-            const ok = key === "modo" ? A.setBarMode(profile, value) : key === "repliegue" ? A.setBarCollapse(profile, value) : key === "reiniciar" ? A.resetBar(profile) : key === "copiar" ? A.copyBar(value, profile) : false;
+            // lang-check: legacy-start
+            key = ({ modo: "mode", repliegue: "collapse", reiniciar: "reset", copiar: "copy" })[key] ?? key;
+            // lang-check: legacy-end
+            const ok = key === "mode" ? A.setBarMode(profile, value) : key === "collapse" ? A.setBarCollapse(profile, value) : key === "reset" ? A.resetBar(profile) : key === "copy" ? A.copyBar(value, profile) : false;
             if (!ok)
-                return `uso: perfil <${A.barProfiles.join("|")}> <modo ${A.barModes.join("|")}|repliegue ${A.barCollapses.join("|")}|reiniciar -|copiar PERFIL> -> ${A.lastError}`;
+                return `usage: profile <${A.barProfiles.join("|")}> <mode ${A.barModes.join("|")}|collapse ${A.barCollapses.join("|")}|reset -|copy PROFILE> -> ${A.lastError}`; // i18n: no
             return `${A.describeBars()}\n${root.describeBarra()}`;
         }
         // Prende o apaga una pieza en un perfil.
-        function pieza(profile: string, name: string, on: bool): string {
+        function piece(profile: string, name: string, on: bool): string {
             if (!Services.Settings.setBarPiece(profile, name, on))
                 return Services.Settings.lastError;
             return Services.Settings.describeBars();
         }
         // Mueve una pieza de un perfil (-1 a la izquierda, 1 a la derecha;
         // la hora no se mueve).
-        function mover(profile: string, name: string, delta: int): string {
+        function move(profile: string, name: string, delta: int): string {
             if (!Services.Settings.moveBarPiece(profile, name, delta))
                 return Services.Settings.lastError;
             return Services.Settings.describeBars();
         }
-        // El monitor principal ("" = el de SHELL_MAIN_OUTPUT).
-        function principal(name: string): string {
+        // El monitor principal ("-" = el de SHELL_MAIN_OUTPUT).
+        function main(name: string): string {
             Services.Settings.setMainOutput(name === "-" ? "" : name);
             return Services.Settings.describeBars();
         }
-        // Fuerza que "una ventana cruza la pastilla" (si, no o auto).
-        function cubierta(name: string): string {
-            if (!Bar.cover(name))
-                return "uso: cubierta <si|no|auto>";
+        // Fuerza que "una ventana cruza la pastilla" (yes, no o auto).
+        function covered(name: string): string {
+            // Bar.cover still takes the old name for yes.
+            // lang-check: legacy-start
+            if (!Bar.cover(name === "yes" ? "si" : name))
+                return "usage: covered <yes|no|auto>"; // i18n: no
+            // lang-check: legacy-end
             return root.describeBarra();
         }
         // Como Super apretada (true) o soltada (false): las barras se
         // asoman en los tres monitores.
-        function asomar(on: string): string {
-            const v = { "true": true, "1": true, si: true, "sí": true, "false": false, "0": false, no: false }[on]; // i18n: no
+        function peek(on: string): string {
+            // lang-check: legacy-start
+            const v = { "true": true, "1": true, yes: true, si: true, "sí": true, "false": false, "0": false, no: false }[on]; // i18n: no
+            // lang-check: legacy-end
             if (v === undefined)
-                return "uso: asomar <true|false>";
+                return "usage: peek <true|false>"; // i18n: no
             Bar.peek(v);
             return root.describeBarra();
         }
         // Muestra el aviso de volumen sin tocar el volumen.
-        function volumen(): string {
+        function volume(): string {
             Bar.showVolume();
             return root.describeBarra();
         }
@@ -558,7 +657,7 @@ Scope {
         }
         // El vistazo de la pastilla del principal, como si hubiera cambiado
         // el workspace, sin tocar Hyprland.
-        function vistazo(): string {
+        function glance(): string {
             loader.item?.a?.glance();
             return root.describeBarra();
         }
@@ -566,25 +665,51 @@ Scope {
             return root.describeBarra();
         }
     }
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "barra"
+
+        function modo(name: string): string { return barIpc.mode(name); }
+        function abrir(name: string): string { return barIpc.open(name); }
+        function forma(name: string): string { return barIpc.shape(name); }
+        function capturar(path: string): string { return barIpc.capture(path); }
+        function capturarsalida(path: string, output: string): string { return barIpc.captureoutput(path, output); }
+        function repliegue(name: string): string { return barIpc.collapse(name); }
+        function perfil(profile: string, key: string, value: string): string { return barIpc.profile(profile, key, value); }
+        function pieza(profile: string, name: string, on: bool): string { return barIpc.piece(profile, name, on); }
+        function mover(profile: string, name: string, delta: int): string { return barIpc.move(profile, name, delta); }
+        function principal(name: string): string { return barIpc.main(name); }
+        function cubierta(name: string): string { return barIpc.covered(name); }
+        function asomar(on: string): string { return barIpc.peek(on); }
+        function volumen(): string { return barIpc.volume(); }
+        function mic(): string { return barIpc.mic(); }
+        function vistazo(): string { return barIpc.glance(); }
+        function status(): string { return barIpc.status(); }
+    }
+    // lang-check: legacy-end
 
     // El modo gamer de la pastilla (Services.Gamer): forzarlo o volver a
     // detectarlo, sin tocar Hyprland.
     IpcHandler {
         target: "gamer"
 
-        function modo(name: string): string {
+        function mode(name: string): string {
             if (!Services.Gamer.setMode(name))
-                return "uso: modo <auto|on|off>";
+                return "usage: mode <auto|on|off>"; // i18n: no
             return Services.Gamer.describe();
         }
         // Vuelve a mirar ya (el archivo de hypr-perf-mode y el blur).
-        function revisar(): string {
+        function check(): string {
             Services.Gamer.refresh();
             return Services.Gamer.describe();
         }
         function status(): string {
             return Services.Gamer.describe();
         }
+        // lang-check: legacy-start
+        function modo(name: string): string { return mode(name); }
+        function revisar(): string { return check(); }
+        // lang-check: legacy-end
     }
 
     Timer {

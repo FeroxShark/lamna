@@ -152,17 +152,27 @@ PanelWindow {
     implicitWidth: (Theme.shadowMargin + slideRoom) * 2 + cardW
     implicitHeight: Math.round(screen.height / 2)
 
-    // Para las capturas de la documentación (`ipc call notifsventana capturar
-    // RUTA`): lo que dibuja la ventana, con fondo transparente.
+    // Para las capturas de la documentación (`ipc call notifswindow capture
+    // PATH`): lo que dibuja la ventana, con fondo transparente.
     IpcHandler {
-        target: "notifsventana"
+        id: windowIpc
 
-        function capturar(path: string): string {
+        target: "notifswindow"
+
+        function capture(path: string): string {
             stackGrab.grabToImage(r => r.saveToFile(path));
             // Dónde queda en el monitor (la ventana va centrada arriba).
             return `${Math.round((win.screen.width - win.width) / 2 + stackGrab.x)},${Math.round(stackGrab.y)}`;
         }
     }
+
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "notifsventana"
+
+        function capturar(path: string): string { return windowIpc.capture(path); }
+    }
+    // lang-check: legacy-end
 
     // Lo que recibe input: la pila entera.
     Item {

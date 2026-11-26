@@ -22,8 +22,8 @@ echo "$started"
 # El checklist tarda unos segundos por cada cosa que prueba.
 for _ in $(seq 120); do
     sleep 0.5
-    report="$("$run" ipc call debug informe)"
-    [[ "$report" != "en curso" ]] && break
+    report="$("$run" ipc call debug report)"
+    [[ "$report" != "running" ]] && break
 done
 echo
 echo "$report"
@@ -42,7 +42,7 @@ else
 fi
 
 echo
-echo "WARN y ERROR en el log de esta instancia (incluye los 'lento:' forzados con debug lento):"
+echo "WARN y ERROR en el log de esta instancia (incluye los 'lento:' forzados con debug slow):"
 problems="$(qs log -p "$repo" --no-color 2>/dev/null | grep -E '^\s*(WARN|ERROR)')"
 if [[ -z "$problems" ]]; then
     echo "  ninguno"

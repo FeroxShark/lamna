@@ -9,7 +9,7 @@ import qs.theme
 // Fondo de prueba de legibilidad (SMOOTHNESS §6.1 y §11): pone uno de los
 // fondos de fondos/ detrás del shell sin tocar el fondo de pantalla real.
 //
-//     ./run.sh ipc call debug fondo claro | oscuro | saturado | off
+//     ./run.sh ipc call debug backdrop light | dark | saturated | off
 //
 // Es una capa propia en el layer `background` (namespace `shell-fondo`), así
 // que queda debajo de todas las capas del shell y el blur de Hyprland la toma
@@ -24,7 +24,7 @@ Scope {
     id: root
 
     required property ShellScreen screen
-    readonly property list<string> names: ["claro", "oscuro", "saturado"]
+    readonly property list<string> names: ["light", "dark", "saturated"]
     // "" = apagado.
     property string current: ""
     // El que se ve: sigue mostrándose el anterior mientras se apaga.
@@ -36,12 +36,15 @@ Scope {
     property bool _loaded: false
 
     function set(name: string): string {
+        // lang-check: legacy-start
+        name = ({ claro: "light", oscuro: "dark", saturado: "saturated" })[name] ?? name;
+        // lang-check: legacy-end
         if (name === "off")
             current = "";
         else if (names.indexOf(name) >= 0)
             current = name;
         else
-            return `fondos: ${names.join(", ")} u off`;
+            return `backdrops: ${names.join(", ")} or off`;
         if (current !== "" && _ready)
             _shown = current;
         else if (current !== "")
@@ -50,11 +53,13 @@ Scope {
     }
 
     function describe(): string {
-        return `fondo=${current || "off"}${generator.running ? " (generando los PNG)" : ""}`;
+        return `backdrop=${current || "off"}${generator.running ? " (generating the PNGs)" : ""}`;
     }
 
     function _path(name: string): string {
-        return Quickshell.shellPath(`backdrops/${name}.png`);
+        // generate.py still writes the files under the old names.
+        const file = ({ light: "claro", dark: "oscuro", saturated: "saturado" })[name]; // lang-check: no
+        return Quickshell.shellPath(`backdrops/${file}.png`);
     }
 
     Spring {

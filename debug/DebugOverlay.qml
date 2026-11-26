@@ -16,11 +16,11 @@ import qs.services as Services
 //     ./run.sh ipc call debug reduced    alterna reducedMotion
 //     ./run.sh ipc call debug status
 //     ./run.sh ipc call debug stats      los números del overlay, como texto
-//     ./run.sh ipc call debug medir      log de operaciones lentas sin overlay
-//     ./run.sh ipc call debug lento 5    fuerza una operación de 5 ms (prueba)
-//     ./run.sh ipc call debug fondo claro|oscuro|saturado|off
+//     ./run.sh ipc call debug measure    log de operaciones lentas sin overlay
+//     ./run.sh ipc call debug slow 5     fuerza una operación de 5 ms (prueba)
+//     ./run.sh ipc call debug backdrop light|dark|saturated|off
 //     ./run.sh ipc call debug checklist  arranca el checklist de §11
-//     ./run.sh ipc call debug informe    su resultado
+//     ./run.sh ipc call debug report     su resultado
 //
 // Mientras el overlay se ve (o con `medir`, o durante el checklist) queda
 // prendido el log de operaciones lentas del hilo de UI (ver Debug.qml).
@@ -73,35 +73,41 @@ Scope {
         function status(): string {
             return root.describe();
         }
-        function medir(): string {
+        function measure(): string {
             root.measuring = !root.measuring;
             return root.describe();
         }
         // Ocupa el hilo de UI `ms` milisegundos adentro de Debug.mide: para
         // ver que el log de operaciones lentas anda.
-        function lento(ms: real): string {
+        function slow(ms: real): string {
             Debug.measure("debug.lento", () => {
                 const end = Date.now() + ms;
                 while (Date.now() < end) {}
             });
-            return `lentas=${Debug.slowCount} última=${Debug.lastSlow || "-"}${Debug.active ? "" : " (medición apagada: prendé el overlay o `debug medir`)"}`;
+            return `lentas=${Debug.slowCount} última=${Debug.lastSlow || "-"}${Debug.active ? "" : " (measuring is off: turn on the overlay or `debug measure`)"}`;
         }
-        function fondo(name: string): string {
-            return backdrop.set(name);
+        function backdrop(name: string): string {
+            return backdropLayer.set(name);
         }
         function checklist(): string {
             return checks.start();
         }
-        function informe(): string {
+        function report(): string {
             if (checks.running)
-                return "en curso";
-            return checks.report || "todavía no se corrió: `debug checklist`";
+                return "running";
+            return checks.report || "not run yet: `debug checklist`";
         }
         function stats(): string {
             if (!stats.active)
-                return "overlay oculto: no se está midiendo";
+                return "overlay hidden: not measuring";
             return `fps=${stats.fps.toFixed(1)} hz=${root.targetHz.toFixed(0)} frameMs=${stats.avgMs.toFixed(2)} peorMs=${stats.worstMs.toFixed(2)} perdidos=${stats.dropped} ventanaS=${stats.windowSeconds} animPerdidos=${stats.animDropped} animFrames=${stats.animFrames}`;
         }
+        // lang-check: legacy-start
+        function medir(): string { return measure(); }
+        function lento(ms: real): string { return slow(ms); }
+        function fondo(name: string): string { return backdrop(name); }
+        function informe(): string { return report(); }
+        // lang-check: legacy-end
     }
 
     Spring {
@@ -130,7 +136,7 @@ Scope {
     }
 
     Backdrop {
-        id: backdrop
+        id: backdropLayer
         screen: root.screen
     }
 
