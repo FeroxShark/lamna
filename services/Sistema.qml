@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.i18n
 
 // La ficha del equipo para la sección "Sistema" de la Configuración (como
 // el "Acerca de" de Windows): equipo, CPU, GPU, RAM, discos, monitores y
@@ -38,7 +39,8 @@ Singleton {
             i++;
         }
         const digits = n >= 100 || i === 0 ? 0 : 1;
-        return `${n.toFixed(digits).replace(".", ",").replace(/,0$/, "")} ${units[i]}`;
+        // El separador decimal lo pone I18n.number (coma en español, punto en inglés).
+        return `${I18n.number(n, digits).replace(/[.,]0$/, "")} ${units[i]}`;
     }
     // 135332 s → "1 d 13 h"; menos de un día, "13 h 35 min".
     function duration(s: real): string {
@@ -71,7 +73,7 @@ Singleton {
                     root.reads += 1;
                     root.lastError = "";
                 } catch (e) {
-                    root.lastError = `sistema.py: ${e}`; // i18n: no
+                    root.lastError = `sistema.py: ${e}`;
                     console.warn("sistema:", root.lastError);
                 }
             }
