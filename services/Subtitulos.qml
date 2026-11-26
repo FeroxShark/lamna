@@ -26,8 +26,10 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property string unit: Quickshell.env("SHELL_SUBTITULOS_UNIT") || "subtitulos.service"
-    readonly property string script: Quickshell.env("SHELL_SUBTITULOS_TOGGLE") || (Quickshell.env("HOME") + "/.local/bin/subtitulos-toggle.sh")
+    readonly property string _unitEnv: Quickshell.env("SHELL_CAPTIONS_UNIT") || Quickshell.env("SHELL_SUBTITULOS_UNIT") || "" // lang-check: no
+    readonly property string _toggleEnv: Quickshell.env("SHELL_CAPTIONS_TOGGLE") || Quickshell.env("SHELL_SUBTITULOS_TOGGLE") || "" // lang-check: no
+    readonly property string unit: _unitEnv || "subtitulos.service"
+    readonly property string script: _toggleEnv || (Quickshell.env("HOME") + "/.local/bin/subtitulos-toggle.sh")
     readonly property int settleMs: 120
     readonly property int recheckMs: 30000
 

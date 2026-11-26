@@ -34,7 +34,8 @@ Singleton {
     // Qué se graba: el monitor (para el punto rojo) y, si es región, el rect.
     property string screenName: ""
     property string region: ""
-    property bool audio: (Quickshell.env("SHELL_GRABACION_AUDIO") || "1") !== "0"
+    readonly property string _audioEnv: Quickshell.env("SHELL_RECORDING_AUDIO") || Quickshell.env("SHELL_GRABACION_AUDIO") || "" // lang-check: no
+    property bool audio: (_audioEnv || "1") !== "0"
 
     // El archivo de la grabación en curso, el último guardado y el último error.
     property string file: ""

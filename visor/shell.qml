@@ -11,19 +11,41 @@ import qs.theme
 
 ShellRoot {
     // El acento que eligió Ferox en la Configuración del shell.
+    readonly property string _cfgDir: (Quickshell.env("XDG_CONFIG_HOME") || (Visor.home + "/.config")) + "/shell"
+    property bool _legacySettingsTried: false
+    function _applySettings(text: string) {
+        try {
+            const ajustes = JSON.parse(text);
+            if (ajustes.accent)
+                Theme.accent = ajustes.accent;
+            // lang-check: legacy-start
+            const langEnv = Quickshell.env("SHELL_LANGUAGE") || Quickshell.env("SHELL_IDIOMA");
+            const langVal = ajustes.language ?? ajustes.idioma;
+            // lang-check: legacy-end
+            if (!langEnv && I18n.languages.indexOf(langVal) >= 0)
+                I18n.lang = langVal;
+        } catch (e) {
+            console.warn("visor: settings unreadable:", e); // i18n: no
+        }
+    }
     FileView {
-        path: Visor.home + "/.config/shell/ajustes.json"
-        onLoaded: {
-            try {
-                const ajustes = JSON.parse(text());
-                if (ajustes.accent)
-                    Theme.accent = ajustes.accent;
-                // El idioma de Configuración → Comportamiento (salvo SHELL_IDIOMA).
-                if (!Quickshell.env("SHELL_IDIOMA") && I18n.languages.indexOf(ajustes.idioma) >= 0)
-                    I18n.lang = ajustes.idioma;
-            } catch (e) {
-                console.warn("visor: ajustes.json ilegible:", e);
+        path: _cfgDir + "/settings.json"
+        printErrors: false
+        onLoaded: _applySettings(text())
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound && !_legacySettingsTried) {
+                _legacySettingsTried = true;
+                legacySettingsFile.path = _cfgDir + "/ajustes.json"; // lang-check: no
             }
+        }
+    }
+    FileView {
+        id: legacySettingsFile
+        path: ""
+        printErrors: false
+        onLoaded: {
+            if (path !== "")
+                _applySettings(text());
         }
     }
 

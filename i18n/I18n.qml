@@ -48,7 +48,7 @@ import "es/raiz.js" as EsRaiz
 Singleton {
     id: root
 
-    property string lang: Quickshell.env("SHELL_IDIOMA") || "en"
+    property string lang: Quickshell.env("SHELL_LANGUAGE") || Quickshell.env("SHELL_IDIOMA") || "en" // lang-check: no
     readonly property var languages: ["en", "es"]
     // Cada idioma en su propio idioma: no se traduce.
     readonly property var languageNames: ({

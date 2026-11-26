@@ -21,9 +21,11 @@ Scope {
     required property ShellScreen screen
 
     readonly property list<string> names: ["a", "b"]
-    property string variant: names.indexOf(Quickshell.env("SHELL_PROPUESTA") ?? "") >= 0 ? Quickshell.env("SHELL_PROPUESTA") : ""
+    readonly property string _proposalEnv: Quickshell.env("SHELL_PROPOSAL") || Quickshell.env("SHELL_PROPUESTA") || "" // lang-check: no
+    property string variant: names.indexOf(_proposalEnv) >= 0 ? _proposalEnv : ""
     property bool pinned: false
-    property bool demo: Quickshell.env("SHELL_PROPUESTA_DEMO") === "1"
+    readonly property string _proposalDemoEnv: Quickshell.env("SHELL_PROPOSAL_DEMO") || Quickshell.env("SHELL_PROPUESTA_DEMO") || "" // lang-check: no
+    property bool demo: _proposalDemoEnv === "1"
     property bool loaded: variant !== ""
 
     // Se prendió una: la maqueta elegida se apaga.

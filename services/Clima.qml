@@ -25,7 +25,8 @@ import qs.i18n
 Singleton {
     id: root
 
-    readonly property string lugar: Quickshell.env("SHELL_CLIMA") || ""
+    readonly property string _weatherEnv: Quickshell.env("SHELL_WEATHER") || Quickshell.env("SHELL_CLIMA") || "" // lang-check: no
+    readonly property string lugar: _weatherEnv
     readonly property int cadaMin: 30
     readonly property int reintentoMin: 5
     readonly property int vigenciaMin: 180

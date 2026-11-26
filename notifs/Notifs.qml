@@ -312,9 +312,13 @@ Singleton {
 
     // --- Persistencia ---------------------------------------------------------
 
-    // Archivo del historial: run.sh lo define (SHELL_NOTIFS_HISTORIAL); la
+    // Archivo del historial: run.sh lo define (SHELL_NOTIFS_HISTORY); la
     // instancia de prueba lo apunta a /tmp.
-    readonly property string historyPath: Quickshell.env("SHELL_NOTIFS_HISTORIAL") || (Quickshell.env("HOME") + "/.local/state/shell/notifs-historial.json")
+    readonly property string _historyEnv: Quickshell.env("SHELL_NOTIFS_HISTORY") || Quickshell.env("SHELL_NOTIFS_HISTORIAL") // lang-check: no
+    readonly property string _stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/shell"
+    readonly property string historyPath: _historyEnv || (_stateDir + "/notifs-history.json")
+    readonly property string _legacyHistoryPath: _stateDir + "/notifs-historial.json" // lang-check: no
+    property bool _legacyHistoryTried: false
     // Hasta que el archivo se leyó, no se escribe: si no, un historial a
     // medias pisaría lo guardado.
     property bool _historyLoaded: false
@@ -335,12 +339,37 @@ Singleton {
         onLoadFailed: error => {
             // Ausente: historial vacío, sin ruido. Otro error (permisos, E/S):
             // no se escribe encima de un archivo que no se pudo leer.
-            if (error === FileViewError.FileNotFound)
-                root._historyLoaded = true;
-            else
+            if (error === FileViewError.FileNotFound) {
+                if (root._historyEnv === "" && !root._legacyHistoryTried) {
+                    root._legacyHistoryTried = true;
+                    legacyHistoryFile.path = root._legacyHistoryPath;
+                } else {
+                    root._historyLoaded = true;
+                }
+            } else {
                 console.warn("Notifs: could not read history:", FileViewError.toString(error));
+            }
         }
         onSaveFailed: error => console.warn("Notifs: could not save history:", FileViewError.toString(error)) // i18n: no
+    }
+    FileView {
+        id: legacyHistoryFile
+
+        path: ""
+        printErrors: false
+        onLoaded: {
+            if (path === "")
+                return;
+            root._restoreHistory(text());
+            root._scheduleSave();
+        }
+        onLoadFailed: error => {
+            if (path === "")
+                return;
+            root._historyLoaded = true;
+            if (error !== FileViewError.FileNotFound)
+                console.warn("Notifs: could not read legacy history:", FileViewError.toString(error)); // i18n: no
+        }
     }
     // Agrupa los cambios: se escribe 1 s después del último.
     Timer {

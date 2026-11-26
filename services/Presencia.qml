@@ -18,7 +18,8 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property string path: Quickshell.env("SHELL_PRESENCIA_CONFIG") || (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/presencia/config"
+    readonly property string _presenceEnv: Quickshell.env("SHELL_PRESENCE_CONFIG") || Quickshell.env("SHELL_PRESENCIA_CONFIG") || "" // lang-check: no
+    readonly property string path: _presenceEnv || (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/presencia/config"
 
     readonly property int def: 45
     readonly property int min: 5

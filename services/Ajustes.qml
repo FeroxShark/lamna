@@ -23,8 +23,21 @@ import qs.i18n
 Singleton {
     id: root
 
+    function _env(name: string, legacy: string): string {
+        const v = Quickshell.env(name);
+        if (v !== undefined && v !== null && v !== "")
+            return v;
+        // lang-check: legacy-start
+        const old = Quickshell.env(legacy);
+        return old !== undefined && old !== null ? old : "";
+        // lang-check: legacy-end
+    }
+
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/shell"
-    readonly property string path: Quickshell.env("SHELL_AJUSTES") || configDir + "/ajustes.json"
+    readonly property string _envPath: _env("SHELL_SETTINGS", "SHELL_AJUSTES") // lang-check: no
+    readonly property string path: _envPath || configDir + "/settings.json"
+    readonly property string _legacyPath: configDir + "/ajustes.json" // lang-check: no
+    property bool _legacyTried: false
 
     // "#rrggbb", o "" = el de Theme.
     property string accent: ""
@@ -53,7 +66,7 @@ Singleton {
         target: I18n
         property: "lang"
         value: root.language
-        when: !Quickshell.env("SHELL_IDIOMA")
+        when: !root._env("SHELL_LANGUAGE", "SHELL_IDIOMA") // lang-check: no
     }
 
     // Las piezas de la pastilla que se pueden sacar, en el orden en que se
@@ -174,10 +187,36 @@ Singleton {
     // Las baterías de los periféricos, del lado de los workspaces (Ferox
     // 2026-11-15: los dos lados parejos, la pastilla centrada).
     readonly property var barOrderDefault: ["bateria", "workspaces", "reloj", "notebook", "bandeja", "campanita", "clima", "volumen", "cafeina", "subtitulos", "ajustes", "apagado"]
+    // lang-check: legacy-start
+    readonly property var _enToEsBarMode: ({ floating: "flotante", reserved: "reservada", notch: "muesca" })
+    readonly property var _esToEnBarMode: ({ flotante: "floating", reservada: "reserved", muesca: "notch" })
+    readonly property var _enToEsBarCollapse: ({ line: "rayita", compact: "compacta", none: "nada" })
+    readonly property var _esToEnBarCollapse: ({ rayita: "line", compacta: "compact", nada: "none" })
+    readonly property var _enToEsPiece: ({ caffeine: "cafeina", tray: "bandeja", bell: "campanita", weather: "clima", battery: "bateria", volume: "volumen", captions: "subtitulos", settings: "ajustes", power: "apagado", clock: "reloj" })
+    readonly property var _esToEnPiece: ({ cafeina: "caffeine", bandeja: "tray", campanita: "bell", clima: "weather", bateria: "battery", volumen: "volume", subtitulos: "captions", ajustes: "settings", apagado: "power", reloj: "clock" })
+    readonly property var _enToEsBarProfile: ({ main: "principal", side: "laterales" })
+    readonly property var _esToEnBarProfile: ({ principal: "main", laterales: "side" })
+    readonly property var _enToEsCursorMode: ({ seam: "costura", membrane: "membrana", mixed: "mixto", ripple: "onda", off: "apagado" })
+    readonly property var _esToEnCursorMode: ({ costura: "seam", membrana: "membrane", mixto: "mixed", onda: "ripple", apagado: "off" })
+    readonly property var _enToEsCursorColor: ({ white: "blanco", accent: "acento" })
+    readonly property var _esToEnCursorColor: ({ blanco: "white", acento: "accent" })
+    readonly property var _enToEsGeneralKey: ({ screenOffMinutes: "pantallaMinutos", screenDim: "pantallaAtenuar" })
+    readonly property var _esToEnGeneralKey: ({ pantallaMinutos: "screenOffMinutes", pantallaAtenuar: "screenDim" })
+    function _barModeFromEnv(): string {
+        const raw = _env("SHELL_BAR_MODE", "SHELL_BARRA");
+        const v = _enToEsBarMode[raw] ?? raw;
+        return barModes.indexOf(v) >= 0 ? v : "flotante";
+    }
+    function _barCollapseFromEnv(): string {
+        const raw = _env("SHELL_BAR_COLLAPSE", "SHELL_BARRA_REPLIEGUE");
+        const v = _enToEsBarCollapse[raw] ?? raw;
+        return barCollapses.indexOf(v) >= 0 ? v : "rayita";
+    }
+    // lang-check: legacy-end
     readonly property var barDefaults: ({
             principal: {
-                modo: barModes.indexOf(Quickshell.env("SHELL_BARRA") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA") : "flotante",
-                repliegue: barCollapses.indexOf(Quickshell.env("SHELL_BARRA_REPLIEGUE") ?? "") >= 0 ? Quickshell.env("SHELL_BARRA_REPLIEGUE") : "rayita"
+                modo: _barModeFromEnv(),
+                repliegue: _barCollapseFromEnv()
             },
             laterales: {
                 modo: "reservada",
@@ -662,13 +701,22 @@ Singleton {
             return;
         }
         accent = typeof data.accent === "string" && validAccent(data.accent) ? data.accent.toLowerCase() : "";
-        accentMode = data.acentoModo === "manual" ? "manual" : "fondo";
-        language = I18n.languages.indexOf(data.idioma) >= 0 ? data.idioma : "en";
+        // lang-check: legacy-start
+        const rawAccentMode = data.accentMode ?? data.acentoModo;
+        accentMode = rawAccentMode === "manual" ? "manual" : "fondo";
+        const rawLang = data.language ?? data.idioma;
+        // lang-check: legacy-end
+        language = I18n.languages.indexOf(rawLang) >= 0 ? rawLang : "en";
         const next = {};
         if (data.pills && typeof data.pills === "object")
-            for (const n of pillNames)
-                if (typeof data.pills[n] === "boolean")
-                    next[n] = data.pills[n];
+            for (const n of pillNames) {
+                // lang-check: legacy-start
+                const enKey = _esToEnPiece[n] ?? n;
+                const val = data.pills[enKey] !== undefined ? data.pills[enKey] : data.pills[n];
+                // lang-check: legacy-end
+                if (typeof val === "boolean")
+                    next[n] = val;
+            }
         pills = next;
         const beh = {};
         if (data.behaviors && typeof data.behaviors === "object")
@@ -679,42 +727,116 @@ Singleton {
         mainOutput = typeof data.mainOutput === "string" ? data.mainOutput : "";
         notifOutput = typeof data.notifOutput === "string" ? data.notifOutput : "";
         const cur = data.cursor && typeof data.cursor === "object" ? data.cursor : {};
-        cursorMode = cursorModes.indexOf(cur.modo) >= 0 ? cur.modo : "costura";
-        cursorColor = typeof cur.color === "string" && (cur.color === "blanco" || cur.color === "acento" || validAccent(cur.color)) ? cur.color.toLowerCase() : "blanco";
-        cursorIntensity = Number.isInteger(cur.intensidad) && cur.intensidad >= 0 && cur.intensidad <= 100 ? cur.intensidad : 50;
-        cursorSize = Number.isInteger(cur.tamano) && cur.tamano >= 0 && cur.tamano <= 100 ? cur.tamano : 50;
-        cursorDuration = Number.isInteger(cur.duracion) && cur.duracion >= Motion.cursorDurationMin && cur.duracion <= Motion.cursorDurationMax ? cur.duracion : Motion.cursorDurationDefault;
+        // lang-check: legacy-start
+        const rawCurMode = cur.mode ?? cur.modo;
+        const normCurMode = _enToEsCursorMode[rawCurMode] ?? rawCurMode;
+        cursorMode = cursorModes.indexOf(normCurMode) >= 0 ? normCurMode : "costura";
+        const rawCurColor = typeof cur.color === "string" ? cur.color.toLowerCase() : "";
+        const normCurColor = _enToEsCursorColor[rawCurColor] ?? rawCurColor;
+        cursorColor = normCurColor === "blanco" || normCurColor === "acento" || validAccent(normCurColor) ? normCurColor : "blanco";
+        const rawCurInt = cur.intensity ?? cur.intensidad;
+        const rawCurSize = cur.size ?? cur.tamano;
+        const rawCurDur = cur.duration ?? cur.duracion;
+        // lang-check: legacy-end
+        cursorIntensity = Number.isInteger(rawCurInt) && rawCurInt >= 0 && rawCurInt <= 100 ? rawCurInt : 50;
+        cursorSize = Number.isInteger(rawCurSize) && rawCurSize >= 0 && rawCurSize <= 100 ? rawCurSize : 50;
+        cursorDuration = Number.isInteger(rawCurDur) && rawCurDur >= Motion.cursorDurationMin && rawCurDur <= Motion.cursorDurationMax ? rawCurDur : Motion.cursorDurationDefault;
         const bs = {};
         if (data.bars && typeof data.bars === "object")
             for (const p of barProfiles) {
-                const b = data.bars[p];
+                // lang-check: legacy-start
+                const enP = _esToEnBarProfile[p] ?? p;
+                const b = data.bars[enP] && typeof data.bars[enP] === "object" ? data.bars[enP] : data.bars[p];
+                // lang-check: legacy-end
                 if (!b || typeof b !== "object")
                     continue;
                 const one = {};
-                if (Array.isArray(b.orden))
-                    one.orden = b.orden.filter(n => typeof n === "string");
-                if (b.piezas && typeof b.piezas === "object") {
+                // lang-check: legacy-start
+                const rawOrder = Array.isArray(b.order) ? b.order : b.orden;
+                if (Array.isArray(rawOrder))
+                    one.orden = rawOrder.filter(n => typeof n === "string").map(n => _enToEsPiece[n] ?? n);
+                const rawPieces = b.pieces && typeof b.pieces === "object" ? b.pieces : b.piezas;
+                if (rawPieces && typeof rawPieces === "object") {
                     one.piezas = {};
-                    for (const n of pillNames)
-                        if (typeof b.piezas[n] === "boolean")
-                            one.piezas[n] = b.piezas[n];
+                    for (const n of pillNames) {
+                        const enKey = _esToEnPiece[n] ?? n;
+                        const val = rawPieces[enKey] !== undefined ? rawPieces[enKey] : rawPieces[n];
+                        if (typeof val === "boolean")
+                            one.piezas[n] = val;
+                    }
                 }
-                if (barModes.indexOf(b.modo) >= 0)
-                    one.modo = b.modo;
-                if (barCollapses.indexOf(b.repliegue) >= 0)
-                    one.repliegue = b.repliegue;
+                const rawMode = b.mode ?? b.modo;
+                const normMode = _enToEsBarMode[rawMode] ?? rawMode;
+                if (barModes.indexOf(normMode) >= 0)
+                    one.modo = normMode;
+                const rawCollapse = b.collapse ?? b.repliegue;
+                const normCollapse = _enToEsBarCollapse[rawCollapse] ?? rawCollapse;
+                if (barCollapses.indexOf(normCollapse) >= 0)
+                    one.repliegue = normCollapse;
+                // lang-check: legacy-end
                 bs[p] = one;
             }
         bars = bs;
         const gen = {};
-        if (data.comportamiento && typeof data.comportamiento === "object")
-            for (const g of generalSpec)
-                if (_validSetting(g, data.comportamiento[g.name]))
-                    gen[g.name] = data.comportamiento[g.name];
+        // lang-check: legacy-start
+        const rawGen = data.general && typeof data.general === "object" ? data.general : data.comportamiento;
+        if (rawGen && typeof rawGen === "object")
+            for (const g of generalSpec) {
+                const enKey = _esToEnGeneralKey[g.name] ?? g.name;
+                const val = rawGen[enKey] !== undefined ? rawGen[enKey] : rawGen[g.name];
+                if (_validSetting(g, val))
+                    gen[g.name] = val;
+            }
+        // lang-check: legacy-end
         general = gen;
     }
     function save() {
-        file.setText(JSON.stringify({ accent: accent, acentoModo: accentMode, idioma: language, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars, notifOutput: notifOutput, cursor: { modo: cursorMode, color: cursorColor, intensidad: cursorIntensity, tamano: cursorSize, duracion: cursorDuration } }, null, 2) + "\n");
+        // lang-check: legacy-start
+        const outPills = {};
+        for (const k of Object.keys(pills))
+            outPills[_esToEnPiece[k] ?? k] = pills[k];
+        const outBars = {};
+        for (const p of Object.keys(bars)) {
+            const b = bars[p];
+            if (!b || typeof b !== "object")
+                continue;
+            const one = {};
+            if (Array.isArray(b.orden))
+                one.order = b.orden.map(n => _esToEnPiece[n] ?? n);
+            if (b.piezas && typeof b.piezas === "object") {
+                one.pieces = {};
+                for (const k of Object.keys(b.piezas))
+                    one.pieces[_esToEnPiece[k] ?? k] = b.piezas[k];
+            }
+            if (b.modo !== undefined)
+                one.mode = _esToEnBarMode[b.modo] ?? b.modo;
+            if (b.repliegue !== undefined)
+                one.collapse = _esToEnBarCollapse[b.repliegue] ?? b.repliegue;
+            outBars[_esToEnBarProfile[p] ?? p] = one;
+        }
+        const outGen = {};
+        for (const k of Object.keys(general))
+            outGen[_esToEnGeneralKey[k] ?? k] = general[k];
+        const payload = {
+            accent: accent,
+            accentMode: accentMode === "manual" ? "manual" : "wallpaper",
+            language: language,
+            pills: outPills,
+            behaviors: behaviors,
+            general: outGen,
+            mainOutput: mainOutput,
+            bars: outBars,
+            notifOutput: notifOutput,
+            cursor: {
+                mode: _esToEnCursorMode[cursorMode] ?? cursorMode,
+                color: _esToEnCursorColor[cursorColor] ?? cursorColor,
+                intensity: cursorIntensity,
+                size: cursorSize,
+                duration: cursorDuration
+            }
+        };
+        // lang-check: legacy-end
+        file.setText(JSON.stringify(payload, null, 2) + "\n");
     }
 
     Process {
@@ -734,11 +856,36 @@ Singleton {
             root.ready = true;
         }
         onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound && root._envPath === "" && !root._legacyTried) {
+                root._legacyTried = true;
+                legacyFile.path = root._legacyPath;
+                return;
+            }
             root.ready = true;
             if (error !== FileViewError.FileNotFound)
                 console.warn("Ajustes: no se pudo leer ajustes.json:", FileViewError.toString(error));
         }
         onSaved: root.saves += 1
         onSaveFailed: error => console.warn("Ajustes: no se pudo guardar ajustes.json:", FileViewError.toString(error)) // i18n: no
+    }
+    FileView {
+        id: legacyFile
+
+        path: ""
+        printErrors: false
+        onLoaded: {
+            if (path === "")
+                return;
+            root.parse(text());
+            root.save();
+            root.ready = true;
+        }
+        onLoadFailed: error => {
+            if (path === "")
+                return;
+            root.ready = true;
+            if (error !== FileViewError.FileNotFound)
+                console.warn("Settings: could not read legacy settings:", FileViewError.toString(error)); // i18n: no
+        }
     }
 }

@@ -28,10 +28,20 @@ set -euo pipefail
 repo="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
 source "$repo/entorno.sh"
 cargar_entorno
-fondo_dir="${SHELL_FONDO_CONFIG:-$HOME/.config/fondo/}"
-ajustes="${SHELL_AJUSTES:-$HOME/.config/shell/ajustes.json}"
+fondo_dir="${SHELL_WALLPAPER_CONFIG:-${SHELL_FONDO_CONFIG:-$HOME/.config/fondo/}}" # lang-check: no
+# lang-check: legacy-start
+ajustes="${SHELL_SETTINGS:-${SHELL_AJUSTES:-}}"
+if [[ -z "$ajustes" ]]; then
+    cfg_dir="${XDG_CONFIG_HOME:-$HOME/.config}/shell"
+    if [[ -r "$cfg_dir/settings.json" ]]; then
+        ajustes="$cfg_dir/settings.json"
+    else
+        ajustes="$cfg_dir/ajustes.json"
+    fi
+fi
+# lang-check: legacy-end
 staging="${SDDM_STAGING:-${XDG_CACHE_HOME:-$HOME/.cache}/shell/sddm/ferox}"
-salidas="${SDDM_SALIDA:-}"
+salidas="${SDDM_OUTPUT:-${SDDM_SALIDA:-}}" # lang-check: no
 salida="${salidas%%,*}"
 # El desenfoque del bloqueo (Theme.lockBlur × lockBlurMax, 48 px en
 # MultiEffect) hecho una vez con ImageMagick, sobre la imagen a 1080p.

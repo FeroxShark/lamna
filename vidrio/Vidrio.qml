@@ -116,11 +116,12 @@ Singleton {
 
     // --- Lo de atrás --------------------------------------------------------
 
-    // SHELL_LIQUIDO=0 apaga la refracción (el brillo queda);
-    // SHELL_LIQUIDO=forzar refracta aunque haya una ventana debajo (solo para
+    // SHELL_LIQUID=0 apaga la refracción (el brillo queda);
+    // SHELL_LIQUID=force refracta aunque haya una ventana debajo (solo para
     // capturas y pruebas).
-    readonly property bool enabled: Quickshell.env("SHELL_LIQUIDO") !== "0"
-    readonly property bool forced: Quickshell.env("SHELL_LIQUIDO") === "forzar"
+    readonly property string _liquidEnv: Quickshell.env("SHELL_LIQUID") || Quickshell.env("SHELL_LIQUIDO") || "" // lang-check: no
+    readonly property bool enabled: _liquidEnv !== "0"
+    readonly property bool forced: _liquidEnv === "force" || _liquidEnv === "forzar" // lang-check: no
 
     // --- Vidrio del compositor (HyprGlass) ----------------------------------
 
@@ -131,11 +132,9 @@ Singleton {
     // `compositorFill`, el brillo `compositorSheen` y el contenido (ver abajo). Se mira al
     // arrancar y con cada recarga de la config de Hyprland
     // (`hyprctl -j hyprglass status`: active y layers.active).
-    // VIDRIO_COMPOSITOR=1 o 0 lo fija a mano.
-    readonly property bool compositor: {
-        const env = Quickshell.env("VIDRIO_COMPOSITOR");
-        return env === "1" ? true : env === "0" ? false : _hyprglass;
-    }
+    // GLASS_COMPOSITOR=1 o 0 lo fija a mano.
+    readonly property string _compositorEnv: Quickshell.env("GLASS_COMPOSITOR") || Quickshell.env("VIDRIO_COMPOSITOR") || "" // lang-check: no
+    readonly property bool compositor: _compositorEnv === "1" ? true : _compositorEnv === "0" ? false : _hyprglass
     // Las capas que HyprGlass maneja (copia de la lista de hyprland.lua; el
     // plugin no la expone). Una config con su capa registrada allá y no acá
     // pone `compositorGlass: Vidrio.compositor` en su Surface.
@@ -157,7 +156,7 @@ Singleton {
         id: hyprglassCheck
 
         command: ["hyprctl", "-j", "hyprglass", "status"]
-        running: !Quickshell.env("VIDRIO_COMPOSITOR")
+        running: root._compositorEnv === ""
         stdout: StdioCollector {
             onStreamFinished: {
                 let on = false;
@@ -175,7 +174,7 @@ Singleton {
         target: Hyprland
 
         function onRawEvent(event: HyprlandEvent) {
-            if (event.name === "configreloaded" && !Quickshell.env("VIDRIO_COMPOSITOR"))
+            if (event.name === "configreloaded" && root._compositorEnv === "")
                 hyprglassCheck.running = true;
         }
     }
@@ -186,8 +185,9 @@ Singleton {
     property var fondo: null
 
     readonly property string home: Quickshell.env("HOME")
-    // SHELL_FONDO_CONFIG: otro directorio (instancias de prueba), como fondo/.
-    readonly property string fondoDir: Quickshell.env("SHELL_FONDO_CONFIG") || (home + "/.config/fondo/")
+    // SHELL_WALLPAPER_CONFIG: otro directorio (instancias de prueba), como fondo/.
+    readonly property string _fondoDirEnv: Quickshell.env("SHELL_WALLPAPER_CONFIG") || Quickshell.env("SHELL_FONDO_CONFIG") || "" // lang-check: no
+    readonly property string fondoDir: _fondoDirEnv || (home + "/.config/fondo/")
     // Donde fondo/miniaturas.sh del shell deja el frame fijo de cada video.
     readonly property string videoFrames: (Quickshell.env("XDG_CACHE_HOME") || (home + "/.cache")) + "/shell/fondos/videos/"
     readonly property list<string> videoExts: ["mp4", "webm", "mkv", "mov", "m4v"]

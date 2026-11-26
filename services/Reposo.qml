@@ -33,12 +33,17 @@ import Quickshell.Wayland
 Singleton {
     id: root
 
-    readonly property string forzado: Quickshell.env("SHELL_REPOSO") || ""
-    readonly property bool dry: Quickshell.env("SHELL_REPOSO_DRY") === "1"
+    readonly property string _idleEnv: Quickshell.env("SHELL_IDLE") || Quickshell.env("SHELL_REPOSO") || "" // lang-check: no
+    // lang-check: legacy-start
+    readonly property string forzado: ({ own: "propio", away: "ausente" })[_idleEnv] ?? _idleEnv
+    // lang-check: legacy-end
+    readonly property string _dryEnv: Quickshell.env("SHELL_IDLE_DRY") || Quickshell.env("SHELL_REPOSO_DRY") || "" // lang-check: no
+    readonly property bool dry: _dryEnv === "1"
     readonly property bool propio: forzado === "propio" || (forzado !== "ausente" && Presencia.leido && !Presencia.existe)
 
+    readonly property string _secEnv: Quickshell.env("SHELL_IDLE_SEC") || Quickshell.env("SHELL_REPOSO_SEG") || "" // lang-check: no
     readonly property int segundos: {
-        const seg = parseInt(Quickshell.env("SHELL_REPOSO_SEG") || "0") || 0;
+        const seg = parseInt(_secEnv || "0") || 0;
         return seg > 0 ? seg : Ajustes.setting("pantallaMinutos") * 60;
     }
     readonly property bool atenuarOn: Ajustes.setting("pantallaAtenuar") === true
@@ -81,7 +86,7 @@ Singleton {
         // Con hyprland.lua, `hyprctl dispatch` evalúa Lua: `dispatch dpms
         // off` (la sintaxis vieja) falla.
         const arg = `hl.dsp.dpms({ action = "${on ? "on" : "off"}" })`; // i18n: no
-        console.log(`reposo: ${on ? "prende" : "apaga"} las pantallas${dry ? " (SHELL_REPOSO_DRY, no se corre)" : ""}`);
+        console.log(`reposo: ${on ? "prende" : "apaga"} las pantallas${dry ? " (SHELL_IDLE_DRY, no se corre)" : ""}`);
         if (!dry)
             Quickshell.execDetached(["hyprctl", "dispatch", arg]);
     }

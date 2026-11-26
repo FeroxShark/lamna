@@ -73,8 +73,13 @@ Singleton {
     property var pins: []
     readonly property int total: pins.length + entries.length
     // Carpeta de las fijadas. Una instancia de prueba la apunta a /tmp con
-    // SHELL_PORTAPAPELES_FIJADAS (run.sh).
-    readonly property string pinDir: Quickshell.env("SHELL_PORTAPAPELES_FIJADAS") || (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/shell/portapapeles"
+    // SHELL_CLIPBOARD_PINS (run.sh).
+    readonly property string _pinEnv: Quickshell.env("SHELL_CLIPBOARD_PINS") || Quickshell.env("SHELL_PORTAPAPELES_FIJADAS") // lang-check: no
+    readonly property string _dataDir: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/shell"
+    readonly property string pinDir: _pinEnv || (_dataDir + "/clipboard")
+    readonly property string _legacyPinDir: _dataDir + "/portapapeles" // lang-check: no
+    property bool _pinDirReady: _pinEnv !== ""
+    property bool _legacyPinTried: false
     // El menú de una fila (click derecho, o la tecla Menú sobre la elegida):
     // su índice en `results` (-1 = cerrado), dónde fue el click (x en el
     // panel; negativo = contra el borde derecho) y qué ofrece.
@@ -371,7 +376,7 @@ Singleton {
         _search();
     }
     function _savePins() {
-        pinFile.setText(JSON.stringify({ fijadas: pins.map(p => ({ key: p.key, src: p.src, kind: p.kind, preview: p.preview, ext: p.ext, size: p.size, w: p.w, h: p.h })) }, null, 2) + "\n");
+        pinFile.setText(JSON.stringify({ pins: pins.map(p => ({ key: p.key, src: p.src, kind: p.kind, preview: p.preview, ext: p.ext, size: p.size, w: p.w, h: p.h })) }, null, 2) + "\n");
     }
     function _loadPins(text: string) {
         let data = null;
@@ -381,7 +386,9 @@ Singleton {
             console.warn("portapapeles: fijadas.json roto:", e);
             return;
         }
-        const list = Array.isArray(data.fijadas) ? data.fijadas : [];
+        // lang-check: legacy-start
+        const list = Array.isArray(data.pins) ? data.pins : (Array.isArray(data.fijadas) ? data.fijadas : []);
+        // lang-check: legacy-end
         pins = list.filter(p => p && typeof p.key === "string" && /^f[a-z0-9]+$/.test(p.key) && typeof p.preview === "string" && ["text", "image", "secret"].indexOf(p.kind) >= 0 && (p.kind !== "image" || /^\w+$/.test(p.ext))).map(p => _pinEntry(p));
         _rebuild();
     }
@@ -541,17 +548,51 @@ Singleton {
             lister.running = true;
         }
     }
+    Process {
+        id: pinMigrator
+        command: ["sh", "-c", 'if [ ! -e "$1" ] && [ -d "$2" ]; then mkdir -p "$(dirname "$1")" && cp -a "$2" "$1"; fi', "sh", root.pinDir, root._legacyPinDir] // i18n: no
+        running: root._pinEnv === ""
+        onExited: root._pinDirReady = true
+    }
     FileView {
         id: pinFile
-        path: root.pinDir + "/fijadas.json"
+        path: root._pinDirReady ? (root.pinDir + "/pins.json") : ""
         // Sin fijadas todavía no hay archivo: no es un error.
         printErrors: false
-        onLoaded: root._loadPins(text())
-        onLoadFailed: error => {
-            if (error !== FileViewError.FileNotFound)
-                console.warn("portapapeles: no se pudo leer fijadas.json:", FileViewError.toString(error));
+        onLoaded: {
+            if (path === "")
+                return;
+            root._loadPins(text());
         }
-        onSaveFailed: error => console.warn("portapapeles: no se pudo guardar fijadas.json:", FileViewError.toString(error)) // i18n: no
+        onLoadFailed: error => {
+            if (path === "")
+                return;
+            if (error === FileViewError.FileNotFound && !root._legacyPinTried) {
+                root._legacyPinTried = true;
+                legacyPinFile.path = root.pinDir + "/fijadas.json"; // lang-check: no
+                return;
+            }
+            if (error !== FileViewError.FileNotFound)
+                console.warn("portapapeles: no se pudo leer pins.json:", FileViewError.toString(error));
+        }
+        onSaveFailed: error => console.warn("portapapeles: no se pudo guardar pins.json:", FileViewError.toString(error)) // i18n: no
+    }
+    FileView {
+        id: legacyPinFile
+        path: ""
+        printErrors: false
+        onLoaded: {
+            if (path === "")
+                return;
+            root._loadPins(text());
+            root._savePins();
+        }
+        onLoadFailed: error => {
+            if (path === "")
+                return;
+            if (error !== FileViewError.FileNotFound)
+                console.warn("clipboard: could not read legacy pins:", FileViewError.toString(error)); // i18n: no
+        }
     }
     Process {
         id: decoder

@@ -33,7 +33,8 @@ Singleton {
     // El equipo de la sección "Servidor": un Host de ~/.ssh/config al que se
     // entra sin contraseña (SHELL_DISCOS_SERVIDOR, en ~/.config/shell/entorno).
     // Vacío = no hay servidor: no corre ssh y la ventana no muestra la columna.
-    property string host: Quickshell.env("SHELL_DISCOS_SERVIDOR") || ""
+    readonly property string _serverEnv: Quickshell.env("SHELL_DISKS_SERVER") || Quickshell.env("SHELL_DISCOS_SERVIDOR") || "" // lang-check: no
+    property string host: _serverEnv
     readonly property bool hasRemote: host !== ""
 
     property var local: []

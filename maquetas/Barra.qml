@@ -87,9 +87,14 @@ Singleton {
     // a la anterior. Datos de mentira fijos para sacar capturas:
     // SHELL_PASTILLA_DEMO=1 (nunca en el shell real).
     readonly property list<string> formas: ["dividida", "unica"]
-    property string forma: formas.indexOf(Quickshell.env("SHELL_PASTILLA") ?? "") >= 0 ? Quickshell.env("SHELL_PASTILLA") : "dividida"
+    // lang-check: legacy-start
+    readonly property string _pillEnv: Quickshell.env("SHELL_PILL") || Quickshell.env("SHELL_PASTILLA") || ""
+    readonly property string _pillInit: ({ split: "dividida", single: "unica" })[_pillEnv] ?? _pillEnv
+    // lang-check: legacy-end
+    property string forma: formas.indexOf(_pillInit) >= 0 ? _pillInit : "dividida"
     readonly property bool dividida: forma === "dividida"
-    property bool demo: Quickshell.env("SHELL_PASTILLA_DEMO") === "1"
+    readonly property string _pillDemoEnv: Quickshell.env("SHELL_PILL_DEMO") || Quickshell.env("SHELL_PASTILLA_DEMO") || "" // lang-check: no
+    property bool demo: _pillDemoEnv === "1"
 
     // Flotante: alguna ventana del workspace activo cruza la pastilla.
     property bool covered: false
@@ -218,8 +223,9 @@ Singleton {
     }
     // Un appid:nombre solo lo puede registrar un cliente (el segundo es un
     // error de protocolo): la instancia de prueba va con SHELL_ATAJOS=0.
+    readonly property string _globalShortcutsEnv: Quickshell.env("SHELL_GLOBAL_SHORTCUTS") || Quickshell.env("SHELL_ATAJOS") || "" // lang-check: no
     LazyLoader {
-        active: Quickshell.env("SHELL_ATAJOS") !== "0"
+        active: root._globalShortcutsEnv !== "0"
 
         GlobalShortcut {
             appid: "shell"

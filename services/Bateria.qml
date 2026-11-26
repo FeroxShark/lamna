@@ -50,7 +50,8 @@ Singleton {
     // El mismo corte que el widget: 40 min sin lectura = apagado.
     readonly property int widgetFreshS: 2400
 
-    readonly property int fakeCount: Math.max(0, parseInt(Quickshell.env("SHELL_BATERIA_FALSA") || "0", 10) || 0)
+    readonly property string _fakeEnv: Quickshell.env("SHELL_FAKE_BATTERY") || Quickshell.env("SHELL_BATERIA_FALSA") || "" // lang-check: no
+    readonly property int fakeCount: Math.max(0, parseInt(_fakeEnv || "0", 10) || 0)
     readonly property var kindOrder: ["mouse", "headset", "keyboard", "gamepad", "phone", "other"]
 
     // Los de headsetcontrol: { name, kind: "headset", level, charging, key }.

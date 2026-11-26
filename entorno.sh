@@ -5,7 +5,17 @@
 # Son líneas VARIABLE=valor (SHELL_* o SDDM_*, comillas opcionales): se leen
 # como texto, no se ejecutan, y lo que ya viene en el entorno gana.
 cargar_entorno() {
-    local archivo="${SHELL_ENTORNO:-${XDG_CONFIG_HOME:-$HOME/.config}/shell/entorno}"
+    # lang-check: legacy-start
+    local archivo="${SHELL_ENV_FILE:-${SHELL_ENTORNO:-}}"
+    if [[ -z "$archivo" ]]; then
+        local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/shell"
+        if [[ -r "$cfg/env" ]]; then
+            archivo="$cfg/env"
+        else
+            archivo="$cfg/entorno"
+        fi
+    fi
+    # lang-check: legacy-end
     local linea nombre valor
     [[ -r "$archivo" ]] || return 0
     while IFS= read -r linea || [[ -n "$linea" ]]; do

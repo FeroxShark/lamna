@@ -11,7 +11,11 @@
 #   fondo/recorte-instalar.sh --mirar    dice si está y dónde
 set -euo pipefail
 
-dir="${XDG_DATA_HOME:-$HOME/.local/share}/shell/recorte"
+data_base="${XDG_DATA_HOME:-$HOME/.local/share}/shell"
+dir="$data_base/cutout"
+# lang-check: legacy-start
+[[ -d "$dir" || ! -d "$data_base/recorte" ]] || dir="$data_base/recorte"
+# lang-check: legacy-end
 venv="$dir/venv"
 modelo="$dir/models/isnet-anime/isnet-anime.onnx"
 # La versión con la que se probó (2026-11-15); otra puede cambiar el recorte.

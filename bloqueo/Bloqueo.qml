@@ -59,7 +59,8 @@ Singleton {
     // que es lo único que ve Ferox por Moonlight (los monitores físicos están en
     // reposo): el campo, el error y el reloj van ahí, aunque pidan otra salida. Es
     // un binding: si VIAJE aparece o desaparece con la sesión bloqueada, se mueve.
-    readonly property string viajeOutput: Quickshell.env("SHELL_VIAJE_OUTPUT") || "VIAJE"
+    readonly property string _travelEnv: Quickshell.env("SHELL_TRAVEL_OUTPUT") || Quickshell.env("SHELL_VIAJE_OUTPUT") || "" // lang-check: no
+    readonly property string viajeOutput: _travelEnv || "VIAJE"
     readonly property bool viaje: Quickshell.screens.some(s => s.name === viajeOutput)
     readonly property string fieldScreen: viaje ? viajeOutput : Quickshell.screens.some(s => s.name === screenName) ? screenName : Services.Ajustes.mainScreenName
 
@@ -175,21 +176,34 @@ Singleton {
     property int failures: 0
     property string lastResult: ""
 
-    // SHELL_BLOQUEO_PRUEBA=N: solo para una instancia de prueba, desbloquea
+    // SHELL_LOCK_TEST=N: solo para una instancia de prueba, desbloquea
     // solo N segundos después de bloquear y habilita `ipc call bloqueo
     // probar`. 0 = nunca (el valor de siempre).
-    readonly property int testSeconds: parseInt(Quickshell.env("SHELL_BLOQUEO_PRUEBA") || "0") || 0
-    // SHELL_BLOQUEO_PAM: otra carpeta con el archivo `bloqueo` de PAM, para
+    readonly property string _testEnv: Quickshell.env("SHELL_LOCK_TEST") || Quickshell.env("SHELL_BLOQUEO_PRUEBA") || "" // lang-check: no
+    readonly property int testSeconds: parseInt(_testEnv || "0") || 0
+    // SHELL_LOCK_PAM: otra carpeta con el archivo de PAM, para
     // probar el desbloqueo sin la contraseña de Ferox. Vacía = la del repo.
-    readonly property string pamDir: Quickshell.env("SHELL_BLOQUEO_PAM") || Quickshell.shellPath("bloqueo/pam")
+    readonly property string _pamEnv: Quickshell.env("SHELL_LOCK_PAM") || Quickshell.env("SHELL_BLOQUEO_PAM") || "" // lang-check: no
+    readonly property string pamDir: _pamEnv || Quickshell.shellPath("bloqueo/pam")
+    property string pamConfig: "bloqueo" // lang-check: no
+    Process {
+        id: pamProbe
+        command: ["test", "-r", root.pamDir + "/lock"]
+        running: true
+        onExited: code => {
+            if (code === 0)
+                root.pamConfig = "lock";
+        }
+    }
 
     // Autolock por inactividad: los minutos de la Configuración
     // (Ajustes.autolockMinutes, 30 de entrada). SHELL_AUTOLOCK_MIN, si
     // viene, los pisa (run.sh lo pone en 0 en una instancia de prueba), y
-    // SHELL_AUTOLOCK_SEG (segundos, solo para probar) pisa a los dos.
+    // SHELL_AUTOLOCK_SEC (segundos, solo para probar) pisa a los dos.
     // 0 = apagado.
+    readonly property string _autolockSecEnv: Quickshell.env("SHELL_AUTOLOCK_SEC") || Quickshell.env("SHELL_AUTOLOCK_SEG") || "" // lang-check: no
     readonly property int autolockSeconds: {
-        const seg = parseInt(Quickshell.env("SHELL_AUTOLOCK_SEG") || "0") || 0;
+        const seg = parseInt(_autolockSecEnv || "0") || 0;
         if (seg > 0)
             return seg;
         const min = parseInt(Quickshell.env("SHELL_AUTOLOCK_MIN") || "");
@@ -231,7 +245,7 @@ Singleton {
         locks += 1;
         unlocking = false;
         locked = true;
-        console.log(`bloqueo: bloqueado, campo en ${fieldScreen}${testSeconds > 0 ? `, se desbloquea solo en ${testSeconds} s (SHELL_BLOQUEO_PRUEBA)` : ""}`);
+        console.log(`bloqueo: bloqueado, campo en ${fieldScreen}${testSeconds > 0 ? `, se desbloquea solo en ${testSeconds} s (SHELL_LOCK_TEST)` : ""}`);
     }
 
     function abrirDemo(screen: string, lateral: bool) {
@@ -350,7 +364,7 @@ Singleton {
 
     property PamContext pam: PamContext {
         configDirectory: root.pamDir
-        config: "bloqueo"
+        config: root.pamConfig
 
         onPamMessage: {
             if (!responseRequired)
@@ -409,7 +423,7 @@ Singleton {
         interval: root.testSeconds * 1000
         running: root.testSeconds > 0 && root.locked && !root.unlocking
         onTriggered: {
-            console.log("bloqueo: autodesbloqueo de prueba (SHELL_BLOQUEO_PRUEBA)");
+            console.log("bloqueo: autodesbloqueo de prueba (SHELL_LOCK_TEST)");
             root._accept("prueba");
         }
     }

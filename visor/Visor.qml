@@ -13,7 +13,7 @@ Singleton {
     readonly property string home: Quickshell.env("HOME")
     // El archivo (o la carpeta) con que se lanzó: lo pasa el script `visor`.
     // Cambia con `abrir()`: un `visor` nuevo reusa esta ventana (como VLC).
-    property string start: Quickshell.env("VISOR_ARCHIVO") ?? ""
+    property string start: Quickshell.env("VIEWER_FILE") || Quickshell.env("VISOR_ARCHIVO") || "" // lang-check: no
 
     readonly property list<string> videoExt: ["mp4", "mkv", "webm", "mov", "m4v", "avi"]
     // Lo que Qt no sabe leer y se convierte a PNG antes (`visor-convertir`).
@@ -213,23 +213,46 @@ Singleton {
     }
 
     // Volumen guardado.
+    readonly property string _cfgBase: Quickshell.env("XDG_CONFIG_HOME") || (root.home + "/.config")
+    readonly property string _volPath: _cfgBase + "/viewer/volume"
+    readonly property string _legacyVolPath: _cfgBase + "/visor/volumen" // lang-check: no
+    property bool _legacyVolTried: false
+    function _parseVolume(text: string) {
+        const parts = text.trim().split(/\s+/);
+        const v = parseFloat(parts[0]);
+        if (!isNaN(v))
+            root.volume = Math.max(0, Math.min(1, v));
+        // lang-check: legacy-start
+        root.muted = parts[1] === "muted" || parts[1] === "mudo";
+        // lang-check: legacy-end
+    }
     FileView {
         id: volFile
 
-        path: root.home + "/.config/visor/volumen"
+        path: root._volPath
+        printErrors: false
+        onLoaded: root._parseVolume(text())
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound && !root._legacyVolTried) {
+                root._legacyVolTried = true;
+                legacyVolFile.path = root._legacyVolPath;
+            }
+        }
+    }
+    FileView {
+        id: legacyVolFile
+
+        path: ""
         printErrors: false
         onLoaded: {
-            const parts = text().trim().split(/\s+/);
-            const v = parseFloat(parts[0]);
-            if (!isNaN(v))
-                root.volume = Math.max(0, Math.min(1, v));
-            root.muted = parts[1] === "mudo";
+            if (path !== "")
+                root._parseVolume(text());
         }
     }
     Timer {
         id: _save
 
         interval: 400
-        onTriggered: Quickshell.execDetached(["sh", "-c", "mkdir -p \"$HOME/.config/visor\" && printf '%s %s\\n' \"$1\" \"$2\" > \"$HOME/.config/visor/volumen\"", "sh", String(root.volume.toFixed(2)), root.muted ? "mudo" : "voz"])
+        onTriggered: Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && printf "%s %s\\n" "$2" "$3" > "$4"', "sh", root._cfgBase + "/viewer", String(root.volume.toFixed(2)), root.muted ? "muted" : "unmuted", root._volPath]) // i18n: no
     }
 }

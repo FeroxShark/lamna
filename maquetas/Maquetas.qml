@@ -50,9 +50,11 @@ Scope {
 
     readonly property list<string> names: ["a", "b", "c"]
     // "" = ninguna a la vista.
-    property string variant: names.indexOf(Quickshell.env("SHELL_MAQUETA") ?? "") >= 0 ? Quickshell.env("SHELL_MAQUETA") : ""
+    readonly property string _variantEnv: Quickshell.env("SHELL_BAR_VARIANT") || Quickshell.env("SHELL_MAQUETA") || "" // lang-check: no
+    property string variant: names.indexOf(_variantEnv) >= 0 ? _variantEnv : ""
     property bool pinned: false
-    property bool reserve: Quickshell.env("SHELL_MAQUETA_RESERVE") !== "0"
+    readonly property string _reserveEnv: Quickshell.env("SHELL_BAR_RESERVE") || Quickshell.env("SHELL_MAQUETA_RESERVE") || "" // lang-check: no
+    property bool reserve: _reserveEnv !== "0"
     // Una vez cargadas, quedan cargadas.
     property bool loaded: variant !== ""
 

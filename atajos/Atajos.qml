@@ -55,7 +55,8 @@ Singleton {
 
     // El archivo que se lee y se vigila. SHELL_ATAJOS_ARCHIVO (run.sh) lo
     // cambia para probar con otro.
-    readonly property string luaPath: Quickshell.env("SHELL_ATAJOS_ARCHIVO") || Quickshell.env("HOME") + "/.config/hypr/hyprland.lua"
+    readonly property string _luaEnv: Quickshell.env("SHELL_SHORTCUTS_FILE") || Quickshell.env("SHELL_ATAJOS_ARCHIVO") || "" // lang-check: no
+    readonly property string luaPath: _luaEnv || Quickshell.env("HOME") + "/.config/hypr/hyprland.lua"
     readonly property string script: Quickshell.shellPath("overview/atajos.py")
 
     // Nombres de categoría que pisa la config del usuario (atajos.py).

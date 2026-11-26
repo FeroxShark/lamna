@@ -68,7 +68,8 @@ import qs.services as Services
 Singleton {
     id: root
 
-    readonly property bool enabled: Fondo.enabled && Quickshell.env("SHELL_FONDO_VIDEO") !== "0"
+    readonly property string _videoEnv: Quickshell.env("SHELL_WALLPAPER_VIDEO") || Quickshell.env("SHELL_FONDO_VIDEO") || "" // lang-check: no
+    readonly property bool enabled: Fondo.enabled && _videoEnv !== "0"
     // SHELL_MPVPAPER: otra ruta del binario (una instancia de prueba).
     readonly property string bin: Quickshell.env("SHELL_MPVPAPER") || "mpvpaper"
     readonly property string runDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
@@ -77,9 +78,10 @@ Singleton {
     // gpu-hwdec-interop=cuda: libmpv prueba TODAS las interops al arrancar
     // (vaapi abre el driver nvdec de VA-API: ~430 ms, y después cuda, vdpau,
     // drmprime...) y el arranque pasa de ~820 ms a ~530 ms con solo la de cuda.
-    // Fuera de NVIDIA (SHELL_FONDO_HWDEC, lo elige run.sh) la interop es la
+    // Fuera de NVIDIA (SHELL_WALLPAPER_HWDEC, lo elige run.sh) la interop es la
     // que mpv elija para ese hwdec.
-    readonly property string hwdec: Quickshell.env("SHELL_FONDO_HWDEC") || "nvdec"
+    readonly property string _hwdecEnv: Quickshell.env("SHELL_WALLPAPER_HWDEC") || Quickshell.env("SHELL_FONDO_HWDEC") || "" // lang-check: no
+    readonly property string hwdec: _hwdecEnv || "nvdec"
     readonly property string mpvOptions: "no-audio loop hwdec=" + hwdec + (hwdec === "nvdec" ? " gpu-hwdec-interop=cuda" : "") + " scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no" // i18n: no
     // Fracción del monitor tapada por ventanas a partir de la cual se pausa.
     // Dos ventanas pegadas dejan los gaps de Hyprland (10 px afuera, 5 entre
@@ -87,14 +89,16 @@ Singleton {
     readonly property real coverMin: 0.9
 
     // --- Ausencia de Ferox ---------------------------------------------------
-    // El archivo que crea idle-mode. SHELL_FONDO_AUSENTE: otra ruta (pruebas).
-    readonly property string ausenteFile: Quickshell.env("SHELL_FONDO_AUSENTE") || runDir + "/idle-mode/activo"
+    // El archivo que crea idle-mode. SHELL_WALLPAPER_ABSENT_FILE: otra ruta (pruebas).
+    readonly property string _absentEnv: Quickshell.env("SHELL_WALLPAPER_ABSENT_FILE") || Quickshell.env("SHELL_FONDO_AUSENTE") || "" // lang-check: no
+    readonly property string ausenteFile: _absentEnv || runDir + "/idle-mode/activo"
     // Esperas en ms: ausencia sostenida antes de cortar, ocultar el video antes
     // de matarlo, lectura del archivo, reintento con episodio en curso.
-    // SHELL_FONDO_AUSENCIA_MS="a,b,c,d" las cambia (las pruebas las acortan).
+    // SHELL_WALLPAPER_ABSENCE_MS="a,b,c,d" las cambia (las pruebas las acortan).
+    readonly property string _absenceMsEnv: Quickshell.env("SHELL_WALLPAPER_ABSENCE_MS") || Quickshell.env("SHELL_FONDO_AUSENCIA_MS") || "" // lang-check: no
     readonly property var esperas: {
         const d = [4000, 800, 2000, 30000];
-        const e = (Quickshell.env("SHELL_FONDO_AUSENCIA_MS") || "").split(",").map(x => parseInt(x));
+        const e = _absenceMsEnv.split(",").map(x => parseInt(x));
         return d.map((v, i) => e.length === 4 && e[i] >= 0 ? e[i] : v);
     }
     // Superficies de mpvpaper a partir de las cuales hay un episodio (el LIMITE

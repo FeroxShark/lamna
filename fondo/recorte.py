@@ -31,7 +31,12 @@ import os
 import subprocess
 import sys
 
-DATA = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "shell", "recorte")
+_DATA_BASE = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "shell")
+_NEW_DATA = os.path.join(_DATA_BASE, "cutout")
+# lang-check: legacy-start
+_OLD_DATA = os.path.join(_DATA_BASE, "recorte")
+DATA = _NEW_DATA if os.path.isdir(_NEW_DATA) or not os.path.isdir(_OLD_DATA) else _OLD_DATA
+# lang-check: legacy-end
 VENV_PY = os.path.join(DATA, "venv", "bin", "python")
 # rembg busca el modelo en U2NET_HOME/models/NOMBRE/NOMBRE.onnx.
 MODELO = os.path.join(DATA, "models", "isnet-anime", "isnet-anime.onnx")

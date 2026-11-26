@@ -33,15 +33,18 @@ Singleton {
     // esto sigue también los previews del selector.
     Component.onCompleted: Vidrio.fondo = root
 
-    // SHELL_FONDO=1: el shell dibuja el fondo (FondoWindow). Mientras corra
+    // SHELL_WALLPAPER=1: el shell dibuja el fondo (FondoWindow). Mientras corra
     // fondo.service, apagado: las dos capas se taparían.
-    readonly property bool enabled: Quickshell.env("SHELL_FONDO") === "1"
+    readonly property string _wallpaperEnv: Quickshell.env("SHELL_WALLPAPER") || Quickshell.env("SHELL_FONDO") || "" // lang-check: no
+    readonly property bool enabled: _wallpaperEnv === "1"
     readonly property string home: Quickshell.env("HOME")
-    // SHELL_FONDO_CONFIG: otro directorio de config (una instancia de prueba
+    // SHELL_WALLPAPER_CONFIG: otro directorio de config (una instancia de prueba
     // que no pise el fondo de Ferox).
-    readonly property string dir: Quickshell.env("SHELL_FONDO_CONFIG") || (home + "/.config/fondo/")
+    readonly property string _configEnv: Quickshell.env("SHELL_WALLPAPER_CONFIG") || Quickshell.env("SHELL_FONDO_CONFIG") || "" // lang-check: no
+    readonly property string dir: _configEnv || (home + "/.config/fondo/")
     // De dónde saca el selector las imágenes (jpg, jpeg, png; sin recursión).
-    readonly property string wallpapersDir: Quickshell.env("SHELL_FONDOS_DIR") || (home + "/Pictures/Wallpapers")
+    readonly property string _wallpapersDirEnv: Quickshell.env("SHELL_WALLPAPERS_DIR") || Quickshell.env("SHELL_FONDOS_DIR") || "" // lang-check: no
+    readonly property string wallpapersDir: _wallpapersDirEnv || (home + "/Pictures/Wallpapers")
     readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || (home + "/.cache")) + "/shell/fondos"
 
     // Lo que dice ~/.config/fondo/todos.
