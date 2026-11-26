@@ -2,15 +2,15 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// IPC de la vista de workspaces (probar sin teclado; el Super real lo prueba
-// Ferox). `./run.sh ipc call barra asomar true` simula Super apretada: a
-// Motion.overviewHoldMs la abre sola.
+// IPC of the workspaces view (test without a keyboard; the real Super is tested
+// by Ferox). `./run.sh ipc call bar peek true` simulates Super held: at
+// Motion.overviewHoldMs it opens by itself.
 //
-//     ./run.sh ipc call overview open             en el monitor enfocado
-//     ./run.sh ipc call overview at DP-1          en ese monitor
+//     ./run.sh ipc call overview open             on the focused monitor
+//     ./run.sh ipc call overview at DP-1          on that monitor
 //     ./run.sh ipc call overview close
 //     ./run.sh ipc call overview toggle
-//     ./run.sh ipc call overview spam 10 3        10 aperturas por segundo, 3 s
+//     ./run.sh ipc call overview spam 10 3        10 opens per second, 3 s
 //     ./run.sh ipc call overview status
 Scope {
     IpcHandler {

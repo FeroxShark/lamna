@@ -10,31 +10,31 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// La hoja de atajos en un monitor: una capa centrada (namespace
-// atajos-shell, fuera de la regla de vidrio ^shell-.*$ a propósito: sin
-// blur, como el portapapeles, porque es una lista de texto y tiene que
-// leerse sobre cualquier fondo, de ahí el vidrio opaco), mapeada desde el
-// arranque, transparente y sin input hasta que Atajos se abre acá
-// (Atajos.screenName).
+// The shortcut sheet on a monitor: a centered layer (namespace
+// atajos-shell, outside the glass rule ^shell-.*$ on purpose: no
+// blur, like the clipboard, because it's a text list and has to
+// be readable over any background, hence the opaque glass), mapped from
+// startup, transparent and with no input until Shortcuts opens here
+// (Shortcuts.screenName).
 //
-// Entra y sale con un fundido lineal de Motion.quickFade, sin escala ni
-// desplazamiento (como el portapapeles). Interrumpido a mitad, sigue desde
-// donde está a la misma velocidad.
+// It fades in and out with a linear Motion.quickFade, with no scale or
+// offset (like the clipboard). Interrupted halfway, it continues from
+// where it is, at the same speed.
 //
-// Arriba el campo de búsqueda (filtra en vivo, resalta lo que coincide) y
-// cuántos atajos hay (o cuántos coinciden). Abajo, una grilla densa por
-// categoría (encabezado y tarjetas, AtajoCard): cada atajo es una tarjeta
-// compacta con el ícono de la acción, el nombre corto y las teclas como
-// fichas. Entran todos sin scroll en un monitor de 1440p (en uno más chico, la
-// ruedita mueve la grilla). La descripción larga sale como tooltip al pasar el
-// mouse. Solo se lee: no hay selección ni acción al elegir.
+// Up top: the search field (filters live, highlights what matches), and
+// how many shortcuts there are (or how many match). Below, a dense grid by
+// category (header and cards, ShortcutCard): each shortcut is a card
+// compact, with the action's icon, the short name and the keys as
+// chips. All of them fit without scrolling on a 1440p monitor (on a smaller one, the
+// wheel moves the grid). The long description shows as a tooltip when the
+// mouse passes over it. It's read-only: no selection or action when picked.
 //
-// El alto del panel sale de la lista entera (no de lo que coincide), así no
-// se mueve mientras se escribe: lo que no coincide desaparece y el resto sube.
+// The panel's height comes from the whole list (not from what matches), so it
+// doesn't move while typing: what doesn't match disappears and the rest moves up.
 //
-// Teclado (OnDemand solo abierta; el foco lo da el HyprlandFocusGrab):
-// escribir filtra, ↑ ↓ y Re Pág / Av Pág mueven la grilla si no entra, Esc
-// cierra. Click afuera cierra.
+// Keyboard (OnDemand only while open; HyprlandFocusGrab gives the focus):
+// typing filters, ↑ ↓ and Page Up / Page Down move the grid if it doesn't fit, Esc
+// closes. Clicking outside closes it.
 PanelWindow {
     id: win
 
@@ -51,7 +51,7 @@ PanelWindow {
     readonly property int panelW: Math.min(1560, screen.width - Theme.space.xxl * 2)
     readonly property int cols: Math.max(1, Math.floor((panelW - pad * 2 + gap) / (minCardW + gap)))
     readonly property int cardW: Math.floor((panelW - pad * 2 - gap * (cols - 1)) / cols)
-    // Alto de la grilla con todos los atajos (las categorías vacías no cuentan).
+    // Grid height with all the shortcuts (empty categories don't count).
     readonly property int fullGridH: {
         let h = 0;
         for (const c of Shortcuts.categories) {
@@ -63,7 +63,7 @@ PanelWindow {
     }
     readonly property int panelH: Math.min(headerH + fullGridH, screen.height - Theme.space.xxl * 2 - Theme.shadowMargin * 2)
 
-    // Progreso de la entrada: 0 cerrado, 1 abierto. Fundido lineal.
+    // Entrance progress: 0 closed, 1 open. Linear fade.
     property real reveal: 0
     NumberAnimation {
         id: fader
@@ -83,7 +83,7 @@ PanelWindow {
         }
     }
 
-    // La búsqueda cambia lo que hay: la lista vuelve arriba.
+    // Searching changes what's there: the list goes back to the top.
     Connections {
         target: Shortcuts
 
@@ -101,8 +101,8 @@ PanelWindow {
         }
     }
 
-    // Mover la lista `px` (las teclas y el IPC), con el mismo resorte que la
-    // ruedita, sumando si todavía venía en camino.
+    // Move the list `px` (the keys and the IPC), with the same spring as the
+    // wheel, adding up if it was still on its way.
     function scrollBy(px: real) {
         const spring = wheel.spring;
         const from = spring.running ? spring.to : list.contentY;
@@ -171,7 +171,7 @@ PanelWindow {
         outline: Theme.outline
         sheen: Theme.sheen
 
-        // --- Campo y cuenta --------------------------------------------------
+        // --- Field and count --------------------------------------------------
 
         Rectangle {
             id: search
@@ -256,7 +256,7 @@ PanelWindow {
                 }
             }
 
-            // "59 atajos", o "3 de 59" mientras se filtra.
+            // "59 shortcuts", or "3 of 59" while filtering.
             Text {
                 id: count
 
@@ -270,7 +270,7 @@ PanelWindow {
             }
         }
 
-        // --- Grilla ------------------------------------------------------------
+        // --- Grid ------------------------------------------------------------
 
         Flickable {
             id: list
@@ -310,7 +310,7 @@ PanelWindow {
                         spacing: 0
                         visible: n > 0
 
-                        // Encabezado: símbolo, nombre y cuántos hay.
+                        // Header: symbol, name, and how many there are.
                         Item {
                             width: parent.width
                             height: win.catH
@@ -366,8 +366,8 @@ PanelWindow {
             }
         }
 
-        // Sin coincidencias (afuera del Flickable: ahí `parent` es el
-        // contenido, no la vista).
+        // No matches (outside the Flickable, where `parent` is the
+        // content, not the view).
         Text {
             x: win.pad
             y: win.headerH + (list.height - height) / 2
@@ -383,9 +383,9 @@ PanelWindow {
         }
 
         // --- Tooltip -----------------------------------------------------------
-        // La descripción larga de la tarjeta bajo el mouse, con una pausa
-        // para no aparecer al pasar de largo. Va en el panel (no en la
-        // grilla) para que el Flickable no la recorte.
+        // The long description of the card under the mouse, with a pause
+        // so it doesn't show when just passing by. It goes in the panel (not in the
+        // grid), so the Flickable doesn't clip it.
 
         Rectangle {
             id: tip
@@ -434,7 +434,7 @@ PanelWindow {
         onTriggered: shown = true
     }
 
-    // Una tarjeta pasa a estar (o deja de estar) bajo el mouse.
+    // A card comes under the mouse (or stops being under it).
     function tipFor(card: Item, on: bool) {
         if (!on) {
             if (tip.card === card) {
@@ -446,10 +446,10 @@ PanelWindow {
         tip.card = card;
         tipTimer.shown = false;
         tipTimer.restart();
-        // Con el texto nuevo ya medido (el ancho y el alto cambian).
+        // With the new text already measured (width and height change).
         Qt.callLater(win.tipPlace);
     }
-    // Debajo de la tarjeta, o arriba si abajo no entra.
+    // Below the card, or above it if there's no room below.
     function tipPlace() {
         if (!tip.card)
             return;

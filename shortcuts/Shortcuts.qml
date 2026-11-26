@@ -7,24 +7,24 @@ import Quickshell.Hyprland
 import qs.debug
 import qs.i18n
 
-// Hoja de atajos en vivo: lista buscable de los atajos que de verdad tiene
-// Hyprland, agrupados por categoría. La vista es AtajosWindow (una capa por
-// monitor, mapeada desde el arranque); el IPC, AtajosIpc.
+// Live shortcut sheet: a searchable list of the shortcuts Hyprland really has,
+// grouped by category. The view is ShortcutsWindow (one layer per
+// monitor, mapped from startup); the IPC is ShortcutsIpc.
 //
-//     Atajos.toggle("")      abre en el monitor enfocado o cierra
-//     Atajos.query           lo que se escribió; `hitInfo` dice cuáles coinciden
+//     Shortcuts.toggle("")     opens on the focused monitor, or closes
+//     Shortcuts.query        what was typed; `hitInfo` says which match
 //
-// Los atajos no se escriben acá: los lee overview/atajos.py de
-// ~/.config/hypr/hyprland.lua (con lo propio de cada uno en
-// ~/.config/shell/atajos.toml) en un proceso aparte, al arrancar y cada vez
-// que el archivo cambia (FileView vigila el archivo; un Timer junta los
-// cambios seguidos). Abrir no lee nada: la lista ya está.
+// Shortcuts aren't written here: overview/shortcuts.py reads them from
+// ~/.config/hypr/hyprland.lua (with each one's own settings in
+// ~/.config/shell/shortcuts.toml) in a separate process, at startup and each time
+// the file changes (FileView watches the file; a Timer merges the
+// changes in a row). Opening reads nothing: the list is already there.
 //
-// Buscar: todas las palabras tienen que aparecer (teclas, nombre,
-// descripción o categoría), sin distinguir mayúsculas ni tildes; "+" no
-// cuenta ("super shift s" y "super + shift + s" son lo mismo). Cada tarjeta
-// trae qué resaltar: los tramos del nombre que coinciden (`ranges`) y qué
-// fichas de teclas coinciden (`hits`).
+// Search: every word must appear (keys, name,
+// description or category), ignoring case and accents; "+" doesn't
+// count ("super shift s" and "super + shift + s" are the same). Each card
+// says what to highlight: the spans of the name that match (`ranges`) and which
+// key chips match (`hits`).
 Singleton {
     id: root
 
@@ -34,18 +34,18 @@ Singleton {
     property string screenName: ""
     property string query: ""
 
-    // Cada una: { keys, label, name, desc, cat, icon, app, haystack }.
+    // Each one: { keys, label, name, desc, cat, icon, app, haystack }.
     property var entries: []
-    // Lo que coincide con la búsqueda: por teclas del atajo ("Super + K"),
-    // { ranges: tramos del nombre a resaltar, descRanges: los de la
-    // descripción, hits: qué fichas de teclas resaltar }. Un atajo que no coincide no está. La vista tiene una
-    // tarjeta por atajo (siempre las mismas) y solo muestra las que están acá.
+    // What matches the search: by the shortcut's keys ("Super + K"),
+    // { ranges: spans of the name to highlight, descRanges: those of the
+    // description, hits: which key chips to highlight }. A shortcut that doesn't match isn't here. The view has one
+    // card per shortcut (always the same ones) and only shows the ones here.
     property var hitInfo: ({})
-    // Cuántos coinciden por categoría, y cuántos tiene cada una sin filtrar
-    // (el alto del panel sale de esto: no se mueve al buscar).
+    // How many match per category, and how many each one has unfiltered
+    // (the panel's height comes from this: it doesn't move when searching).
     property var counts: ({})
     property var totals: ({})
-    // Cuántos atajos coinciden con la búsqueda.
+    // How many shortcuts match the search.
     property int matches: 0
     property bool loaded: false
     property string lastError: ""
@@ -53,13 +53,13 @@ Singleton {
     property int opens: 0
     property int outsideClicks: 0
 
-    // El archivo que se lee y se vigila. SHELL_ATAJOS_ARCHIVO (run.sh) lo
-    // cambia para probar con otro.
+    // The file that is read and watched. SHELL_SHORTCUTS_FILE (run.sh) changes it
+    // to test with another one.
     readonly property string _luaEnv: Quickshell.env("SHELL_SHORTCUTS_FILE") || Quickshell.env("SHELL_ATAJOS_ARCHIVO") || "" // lang-check: no
     readonly property string luaPath: _luaEnv || Quickshell.env("HOME") + "/.config/hypr/hyprland.lua"
     readonly property string script: Quickshell.shellPath("overview/shortcuts.py")
 
-    // Nombres de categoría que pisa la config del usuario (atajos.py).
+    // Category names that the user's config overrides (shortcuts.py).
     property var catNames: ({})
     readonly property var categories: [
         { id: "shell", name: catNames.shell ?? I18n.tr("Shell"), icon: "widgets" },
@@ -68,7 +68,7 @@ Singleton {
         { id: "utilities", name: catNames.utilities ?? I18n.tr("Utilities"), icon: "build" }
     ]
 
-    // La vista pide mover la lista (px; el IPC y las teclas).
+    // The view is asked to move the list (px; the IPC and the keys).
     signal scrolled(real px)
 
     function focusedOutput(): string {
@@ -111,17 +111,17 @@ Singleton {
         try {
             data = JSON.parse(text);
         } catch (e) {
-            lastError = `atajos.py did not return JSON: ${e}`; // i18n: no
-            console.warn("Atajos:", lastError);
+            lastError = `shortcuts.py did not return JSON: ${e}`; // i18n: no
+            console.warn("Shortcuts:", lastError);
             return;
         }
         const names = data?.categories ?? {};
         data = data?.shortcuts;
         if (!Array.isArray(data)) {
-            lastError = "atajos.py did not return a list"; // i18n: no
+            lastError = "shortcuts.py did not return a list"; // i18n: no
             return;
         }
-        // Solo si cambian: reasignar rearma las secciones de la vista.
+        // Only when they change: reassigning rebuilds the view's sections.
         if (JSON.stringify(names) !== JSON.stringify(catNames))
             catNames = names;
         const catName = {};
@@ -148,8 +148,8 @@ Singleton {
         _search();
     }
 
-    // Una cadena sin tildes ni mayúsculas, del mismo largo que la original
-    // (se normaliza letra por letra), para marcar los tramos que coinciden.
+    // A string without accents or capitals, the same length as the original
+    // (normalized letter by letter), to mark the spans that match.
     function _flat(s: string): string {
         let out = "";
         for (const c of s) {
@@ -159,7 +159,7 @@ Singleton {
         return out;
     }
 
-    // Tramos [desde, hasta) de `text` donde aparece alguna palabra.
+    // Spans [from, to) of `text` where any word appears.
     function _ranges(text: string, words: var): var {
         if (words.length === 0)
             return [];
@@ -214,7 +214,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `abierta=${open} monitor=${screenName} atajos=${entries.length} coinciden=${matches} consulta="${query}" cargados=${loaded} lecturas=${reads} aperturas=${opens} clicksAfuera=${outsideClicks} error=${lastError}`;
+        return `open=${open} monitor=${screenName} shortcuts=${entries.length} matches=${matches} query="${query}" loaded=${loaded} reads=${reads} opens=${opens} outsideClicks=${outsideClicks} error=${lastError}`;
     }
     function list(): string {
         const lines = [];
@@ -229,9 +229,9 @@ Singleton {
         return lines.join("\n");
     }
 
-    // Spam test (SMOOTHNESS §11): abre y cierra `perSecond` veces por
-    // segundo durante `seconds`.
-    readonly property string spamName: "atajos"
+    // Spam test (SMOOTHNESS §11): opens and closes `perSecond` times per
+    // second, for `seconds`.
+    readonly property string spamName: "shortcuts"
     property int spamLeft: 0
     property real maxStep: 0
     property bool animating: false
@@ -274,12 +274,12 @@ Singleton {
         stderr: StdioCollector {
             onStreamFinished: {
                 if (text.trim() !== "")
-                    console.warn("Atajos:", text.trim());
+                    console.warn("Shortcuts:", text.trim());
             }
         }
         onExited: code => {
             if (code !== 0)
-                root.lastError = `atajos.py exited with code ${code}`; // i18n: no
+                root.lastError = `shortcuts.py exited with code ${code}`; // i18n: no
             if (root._again) {
                 root._again = false;
                 root.refresh();
@@ -287,8 +287,8 @@ Singleton {
         }
     }
 
-    // Cambia hyprland.lua (a mano, o Hyprland lo recarga): se vuelve a leer,
-    // juntando los cambios seguidos.
+    // hyprland.lua changes (by hand, or Hyprland reloads it): it's read again,
+    // merging the changes in a row.
     FileView {
         path: root.luaPath
         watchChanges: true

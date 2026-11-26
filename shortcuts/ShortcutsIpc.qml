@@ -2,20 +2,20 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// IPC de la hoja de atajos. Lo llama el bind sugerido (docs/atajos.md):
+// IPC of the shortcut sheet. The suggested bind (docs/atajos.md) calls it:
 //
-//     qs -p /ruta/a/este/repo ipc call shortcuts toggle   en el monitor enfocado
+//     qs -p /ruta/a/este/repo ipc call shortcuts toggle   on the focused monitor
 //     ./run.sh ipc call shortcuts open | close
-//     ./run.sh ipc call shortcuts at DP-2                 abre en ese monitor
+//     ./run.sh ipc call shortcuts at DP-2                 opens on that monitor
 //     ./run.sh ipc call shortcuts status | list | reload
 //
-// Para probar sin teclado (el input inyectado no pasa por el foco del
-// compositor: las teclas reales las prueba Ferox):
+// To test without a keyboard (injected input doesn't go through the
+// compositor's focus: Ferox tests the real keys):
 //
-//     ./run.sh ipc call shortcuts search text     escribe la consulta
-//     ./run.sh ipc call shortcuts scroll 120       mueve la lista (px; negativo = arriba)
-//     ./run.sh ipc call shortcuts reload             vuelve a leer hyprland.lua
-//     ./run.sh ipc call shortcuts spam 10 3        10 toggles por segundo, 3 s
+//     ./run.sh ipc call shortcuts search text     types the query
+//     ./run.sh ipc call shortcuts scroll 120       moves the list (px; negative = up)
+//     ./run.sh ipc call shortcuts reload             reads hyprland.lua again
+//     ./run.sh ipc call shortcuts spam 10 3        10 toggles per second, 3 s
 Scope {
     IpcHandler {
         id: mainIpc

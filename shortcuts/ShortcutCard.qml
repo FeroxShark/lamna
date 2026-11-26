@@ -3,18 +3,18 @@ import Quickshell
 import qs.settings
 import qs.theme
 
-// Un atajo como tarjeta compacta de la hoja (AtajosWindow): el ícono de la
-// acción (el de la app si es una app, un símbolo si no), el nombre corto y las
-// teclas como fichas. La descripción larga no está acá: la muestra la hoja
-// como tooltip cuando se pasa el mouse (`hovered`).
+// A shortcut as a compact card on the sheet (ShortcutsWindow): the icon of the
+// action (the app's if it's an app, a symbol if not), the short name and the
+// keys as chips. The long description isn't here: the sheet shows it
+// as a tooltip when the mouse passes over it (`hovered`).
 //
-// Se muestra solo si el atajo coincide con la búsqueda (Atajos.hitInfo);
-// resalta lo que coincide: tramos del nombre y fichas de teclas. Las tarjetas
-// son siempre las mismas: buscar solo las muestra y las oculta.
+// Shown only if the shortcut matches the search (Shortcuts.hitInfo);
+// it highlights what matches: spans of the name and key chips. The cards
+// are always the same: searching only shows and hides them.
 Item {
     id: root
 
-    // Un elemento de Atajos.entries.
+    // One element of Shortcuts.entries.
     required property var entry
 
     readonly property var hit: Shortcuts.hitInfo[entry.keys]
@@ -23,15 +23,15 @@ Item {
 
     visible: hit !== undefined
 
-    // Coincide solo por la descripción (no por el nombre ni las teclas): se
-    // avisa con una marca en la esquina y el tooltip la resalta.
+    // Matches only by description (not by name or keys): it's flagged
+    // with a mark in the corner, and the tooltip highlights it.
     readonly property bool descOnly: hit !== undefined && hit.ranges.length === 0 && !hit.hits.some(h => h) && hit.descRanges.length > 0
 
     function esc(s: string): string {
         return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
-    // `text` con los tramos `r` resaltados (en el acento y en negrita) y, si
-    // `dimRest`, lo demás apagado.
+    // `text` with the `r` spans highlighted (in accent and bold) and, if
+    // `dimRest`, the rest dimmed.
     function mark(text: string, r: var, dimRest: bool): string {
         if (r.length === 0)
             return esc(text);
@@ -47,8 +47,8 @@ Item {
     function nameHtml(): string {
         return mark(entry.name, hit?.ranges ?? [], true);
     }
-    // El tooltip: el nombre completo (si el de la tarjeta es corto) y la
-    // descripción, con lo buscado resaltado.
+    // The tooltip: the full name (if the card's is short) and the
+    // description, with the search terms highlighted.
     function tipHtml(): string {
         const long = entry.label !== entry.name ? `<b>${esc(entry.label)}</b>` : "";
         const desc = mark(entry.desc, hit?.descRanges ?? [], false);
@@ -79,7 +79,7 @@ Item {
         color: Theme.accent
     }
 
-    // El ícono, en una baldosa.
+    // The icon, on a tile.
     Rectangle {
         id: tile
 

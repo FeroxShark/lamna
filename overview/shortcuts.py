@@ -1,30 +1,32 @@
 #!/usr/bin/env python3
-"""Los atajos de teclado, leídos de hyprland.lua, para la hoja de
-atajos del shell (atajos/, `ipc call atajos toggle`).
+"""Keyboard shortcuts, read from hyprland.lua, for the shell's shortcut
+sheet (shortcuts/, `ipc call shortcuts toggle`).
 
-Uso: atajos.py [hyprland.lua]  ->  una línea JSON
-{"categories": {id: nombre}, "shortcuts": [{keys, label, desc, cat}]}.
+Usage: shortcuts.py [hyprland.lua]  ->  one JSON line
+{"categories": {id: name}, "shortcuts": [{keys, label, desc, cat}]}.
 
-Lee los `hl.bind(...)` de primer nivel (no los de un submap ni los de las
-teclas multimedia XF86), cada uno con:
+Reads the top-level `hl.bind(...)` calls (not the ones in a submap, nor the
+XF86 multimedia keys), each one with:
 
-    keys    las teclas legibles ("Super + Shift + S")
-    label   el nombre corto: el de la acción que se conoce (las del shell, las
-            apps, cerrar, pantalla completa…) o, si no, el comentario de la
-            línea recortado
-    desc    el comentario de la línea entero (si no tiene, el de la acción)
+    keys    the readable keys ("Super + Shift + S")
+    label   the short name: the known action's name (the shell's, the apps',
+            close, fullscreen...) or, if there isn't one, the line's comment
+            trimmed
+    desc    the whole line comment (if it has none, the action's)
     cat     shell | windows | voice | utilities
-    short   el nombre para la tarjeta de la hoja, si el label es largo
-    icon    símbolo (Material Symbols) que representa la acción
-    app     nombre de ícono de la app (tema freedesktop), si es una app
+    short   the name for the sheet's card, if the label is long
+    icon    symbol (Material Symbols) that represents the action
+    app     app icon name (freedesktop theme), if it's an app
 
-Los que salen de un `for` (workspaces, flechas, Super+Alt+N) van resumidos en
-una línea cada uno. Lo que no se puede nombrar no aparece. Corre en otro
-proceso, al arrancar y cuando cambia el archivo (el shell vigila hyprland.lua).
+The ones that come from a `for` (workspaces, arrows, Super+Alt+N) are
+summarized in one line each. What can't be named doesn't appear. It runs in
+another process, at startup and when the file changes (the shell watches
+hyprland.lua).
 
-Lo propio de cada uno (qué host es "la PC", nombres para sus scripts, textos
-e íconos) va fuera del repo, en ~/.config/shell/atajos.toml
-(SHELL_ATAJOS_CONFIG lo cambia). Ejemplo: ejemplos/atajos.toml.
+Each one's own settings (which host is "the PC", names for its scripts,
+texts and icons) live outside the repo, in ~/.config/shell/shortcuts.toml
+(the old atajos.toml still works; SHELL_SHORTCUTS_CONFIG changes it).
+Example: examples/shortcuts.toml.
 """
 import json
 import os
@@ -54,11 +56,11 @@ try:
 except FileNotFoundError:
     pass
 except (OSError, ValueError) as e:
-    print(f"atajos.py: {config_path}: {e}", file=sys.stderr)
+    print(f"shortcuts.py: {config_path}: {e}", file=sys.stderr)
 
-# Los bloques `if es_pc then ... end` del archivo solo cuentan en los hosts de
-# `hosts_pc`; `variable_host` nombra la variable que pisa el hostname, si el
-# hyprland.lua usa una.
+# The `if es_pc then ... end` blocks in the file only count on the hosts in
+# `hosts_pc`; `variable_host` names the variable that overrides the hostname, if
+# hyprland.lua uses one.
 # lang-check: legacy-start
 _host_var = CONFIG.get("host_var") or CONFIG.get("variable_host") or ""
 _pc_hosts = CONFIG["pc_hosts"] if "pc_hosts" in CONFIG else CONFIG.get("hosts_pc", [])
@@ -75,12 +77,12 @@ def normalize_cat(cat: str) -> str:
 
 
 HOST = os.environ.get(_host_var) or socket.gethostname()
-ES_PC = HOST in _pc_hosts
+IS_PC = HOST in _pc_hosts
 
-# (regex sobre el código de la acción, nombre, descripción si la línea no trae
-# comentario, categoría). La primera que coincide gana; sin categoría se deduce.
-ACCIONES = [
-    # El shell: `qs ... ipc call <objetivo> <función>`
+# (regex over the action's code, name, description if the line has no
+# comment, category). The first match wins; without a category it's inferred.
+ACTIONS = [
+    # The shell: `qs ... ipc call <target> <function>`
     (r"ipc call launcher", "Buscar apps", "Abre el buscador de apps que sale de la pastilla", "shell"),
     (r"ipc call (?:clipboard|portapapeles)", "Portapapeles", "Historial de lo que copiaste", "shell"),  # lang-check: no
     (r"ipc call (?:lock lock|bloqueo bloquear)", "Bloquear la pantalla", "Pantalla de bloqueo del shell, sin suspender", "shell"),  # lang-check: no
@@ -95,7 +97,7 @@ ACCIONES = [
     (r"ipc call notifs", "Notificaciones", "Panel de notificaciones", "shell"),
     (r"ipc call (?:shortcuts|atajos)", "Atajos de teclado", "Esta hoja", "shell"),  # lang-check: no
     (r"restart shell\.service", "Reiniciar el shell", "Por si se cayó o se colgó", "shell"),
-    # Ventanas y workspaces
+    # Windows and workspaces
     (r"grim -g", "Captura de una región a un archivo", "Guarda en Imágenes/Screenshots y copia la imagen", "utilities"),
     (r"window\.close\(", "Cerrar la ventana", "", "windows"),
     (r"window\.kill\(", "Forzar el cierre", "", "windows"),
@@ -120,7 +122,7 @@ ACCIONES = [
     (r"toggle_special", "Terminal flotante", "Muestra o esconde la terminal flotante", "windows"),
 ]
 
-# Apps: `app("comando ...")` o la primera palabra de un exec_cmd conocido.
+# Apps: `app("command ...")` or the first word of a known exec_cmd.
 APPS = [
     (r"kitty", "Terminal", "Abre kitty"),
     (r"google-chrome", "Navegador", "Abre Chrome"),
@@ -129,13 +131,13 @@ APPS = [
     (r"pavucontrol", "Volumen y dispositivos", "Abre pavucontrol"),
 ]
 
-# Lo que el comentario de la línea dice mal para una hoja de atajos
-# (`[override]` de la config): teclas -> (nombre, descripción).
+# What the line's comment gets wrong for a shortcut sheet
+# (`[override]` in the config): keys -> (name, description).
 OVERRIDES = {}
 
-# Nombre corto para la tarjeta cuando el label es largo (el label entero
-# sigue siendo lo que se busca y lo que dice el tooltip).
-CORTOS = {
+# Short name for the card when the label is long (the whole label
+# is still what gets searched and what the tooltip shows).
+SHORT_NAMES = {
     "Captura de una región a un archivo": "Región a archivo",
     "Foco al monitor de la izquierda": "Foco al monitor ←",
     "Foco al monitor de la derecha": "Foco al monitor →",
@@ -150,8 +152,8 @@ CORTOS = {
     "Bloquear la pantalla": "Bloquear pantalla",
 }
 
-# Símbolo (Material Symbols Rounded) por nombre de atajo.
-ICONOS = {
+# Symbol (Material Symbols Rounded) by shortcut name.
+ICONS = {
     "Terminal": "terminal", "Navegador": "public", "Archivos": "folder",
     "Volumen y dispositivos": "volume_up", "Captura de pantalla": "screenshot_region",
     "Atajos de teclado": "keyboard", "Portapapeles": "content_paste",
@@ -178,18 +180,18 @@ ICONOS = {
     "Mover la ventana al workspace del monitor": "input",
     "Mover el foco": "open_with",
 }
-ICONO_APP = {
+APP_ICONS = {
     "Terminal": "kitty", "Archivos": "org.kde.dolphin", "Volumen y dispositivos": "pavucontrol",
     "Navegador": "firefox",
 }
 
-# Teclas especiales que salen sin `mod`.
-ESPECIALES = {
+# Special keys that come out without `mod`.
+SPECIAL_KEYS = {
     "F19": ("Super (toque corto)", "Buscar apps", "Abre el buscador de apps que sale de la pastilla", "shell"),
     "Super_L": ("Super (mantener)", "Asomar la barra", "Con Super apretada la pastilla se muestra; a los 0,5 s, la vista de workspaces", "shell"),
 }
 
-TECLAS = {
+KEY_NAMES = {
     "Return": "Enter",
     "Space": "Espacio",
     "grave": "`",
@@ -204,11 +206,11 @@ TECLAS = {
 }
 
 
-# Lo del usuario: sus acciones y apps van primero (ganan a las de arriba).
+# The user's own actions and apps go first (they win over the ones above).
 try:
     # lang-check: legacy-start
     _user_actions = [*CONFIG.get("action", []), *CONFIG.get("accion", [])]
-    ACCIONES[:0] = [
+    ACTIONS[:0] = [
         (a["regex"], a["name"] if "name" in a else a["nombre"], a.get("desc", ""), normalize_cat(a.get("cat", "")))
         for a in _user_actions
     ]
@@ -217,25 +219,25 @@ try:
         for a in CONFIG.get("app", [])
     ]
     # lang-check: legacy-end
-    for p in [a[0] for a in ACCIONES] + [a[0] for a in APPS]:
+    for p in [a[0] for a in ACTIONS] + [a[0] for a in APPS]:
         re.compile(p)
     OVERRIDES.update({k: (v[0], v[1]) for k, v in CONFIG.get("override", {}).items()})
     # lang-check: legacy-start
-    CORTOS.update(CONFIG.get("cortos", {}))
-    CORTOS.update(CONFIG.get("short_names", {}))
-    ICONOS.update(CONFIG.get("iconos", {}))
-    ICONOS.update(CONFIG.get("icons", {}))
+    SHORT_NAMES.update(CONFIG.get("cortos", {}))
+    SHORT_NAMES.update(CONFIG.get("short_names", {}))
+    ICONS.update(CONFIG.get("iconos", {}))
+    ICONS.update(CONFIG.get("icons", {}))
     # lang-check: legacy-end
 except (KeyError, IndexError, TypeError, re.error) as e:
-    sys.exit(f"atajos.py: {config_path}: entrada mal escrita ({e!r})")
+    sys.exit(f"shortcuts.py: {config_path}: bad entry ({e!r})")
 
 
-def teclas(spec: str) -> str:
+def format_keys(spec: str) -> str:
     parts = [p.strip() for p in spec.split("+") if p.strip()]
-    return " + ".join(TECLAS.get(p, p) for p in parts)
+    return " + ".join(KEY_NAMES.get(p, p) for p in parts)
 
 
-def limpio(c: str) -> str:
+def clean_label(c: str) -> str:
     c = re.split(r"\s[(;:]|;|\(|\s—\s|, |: ", c.strip(), maxsplit=1)[0].strip()
     c = re.sub(r"\s+del shell$", "", c)
     if c.lower().startswith("dwindle"):
@@ -243,23 +245,23 @@ def limpio(c: str) -> str:
     return c[:1].upper() + c[1:] if c else ""
 
 
-def descripcion(c: str) -> str:
+def description(c: str) -> str:
     c = re.sub(r"\s+", " ", c.strip()).rstrip(".")
     # lang-check: legacy-start
     _prefixes = CONFIG["strip_prefixes"] if "strip_prefixes" in CONFIG else CONFIG.get("quitar_prefijos", [])
     # lang-check: legacy-end
-    for prefijo in _prefixes:
-        c = c.removeprefix(prefijo)
-    # Una ruta entre paréntesis es una nota para quien edita el archivo.
+    for prefix in _prefixes:
+        c = c.removeprefix(prefix)
+    # A path in parentheses is a note for whoever edits the file.
     c = re.sub(r"\s*\([\w.-]+/[\w./-]+\)", "", c)
-    # "Fijar (visible en todos…)": lo de adentro es la descripción.
+    # "Fijar (visible en todos…)": the part inside is the description.
     m = re.match(r"^\S+ \((.+)\)$", c)
     if m:
         c = m.group(1)
     return c[:1].upper() + c[1:] if c else ""
 
 
-def categoria(code: str) -> str:
+def category(code: str) -> str:
     if "ipc call" in code or "shell.service" in code:
         return "shell"
     # lang-check: legacy-start
@@ -278,50 +280,50 @@ seen = set()
 try:
     lines = open(path, encoding="utf-8").read().splitlines()
 except OSError as e:
-    print(f"atajos.py: {e}", file=sys.stderr)
+    print(f"shortcuts.py: {e}", file=sys.stderr)
     lines = []
 
 
-def agregar(keys: str, label: str, desc: str, cat: str) -> None:
+def add(keys: str, label: str, desc: str, cat: str) -> None:
     if not label or keys in seen:
         return
     seen.add(keys)
     out.append({
         "keys": keys, "label": label, "desc": desc, "cat": cat,
-        "short": CORTOS.get(label, ""),
-        "icon": ICONOS.get(label, "keyboard"),
-        "app": ICONO_APP.get(label, ""),
+        "short": SHORT_NAMES.get(label, ""),
+        "icon": ICONS.get(label, "keyboard"),
+        "app": APP_ICONS.get(label, ""),
     })
 
 
-# Bloques `if es_pc then` / `if not es_pc then` de primer nivel, hasta su `end`.
-vale = True
+# The top-level `if es_pc then` / `if not es_pc then` blocks, up to their `end`.
+valid = True
 for line in lines:
     b = re.match(r"^if (not )?es_pc then\b", line)
     if b:
-        vale = ES_PC != bool(b.group(1))
+        valid = IS_PC != bool(b.group(1))
         continue
     if re.match(r"^end\b", line):
-        vale = True
+        valid = True
         continue
-    if not vale:
+    if not valid:
         continue
     m = re.match(r'^hl\.bind\((.*?)\s*,\s*(.*)$', line)
     if not m:
         continue
     spec = m.group(1).strip()
-    resto = m.group(2)
-    if "XF86" in spec or "release = true" in resto:
+    rest = m.group(2)
+    if "XF86" in spec or "release = true" in rest:
         continue
-    # El comentario es lo que sigue al último `)` de la llamada: un `--`
-    # adentro del comando (systemctl --user) no cuenta.
-    cm = re.search(r"\)\s*--\s*(.*)$", resto)
-    comentario = cm.group(1) if cm else ""
-    code = resto[: cm.start() + 1] if cm else resto
+    # The comment is what follows the call's last `)`: a `--`
+    # inside the command (systemctl --user) doesn't count.
+    cm = re.search(r"\)\s*--\s*(.*)$", rest)
+    comment = cm.group(1) if cm else ""
+    code = rest[: cm.start() + 1] if cm else rest
 
-    if spec.strip('"') in ESPECIALES:
-        k, label, desc, cat = ESPECIALES[spec.strip('"')]
-        agregar(k, label, desc, cat)
+    if spec.strip('"') in SPECIAL_KEYS:
+        k, label, desc, cat = SPECIAL_KEYS[spec.strip('"')]
+        add(k, label, desc, cat)
         continue
     if spec.strip('"') == "Super_R":
         continue
@@ -331,57 +333,57 @@ for line in lines:
     if ".." in spec:
         continue
     spec = re.sub(r"\s+", " ", spec).strip()
-    keys = teclas(spec)
+    keys = format_keys(spec)
 
     label = desc = cat = ""
     app_desc = {}
-    for p, n, d, c in ACCIONES:
+    for p, n, d, c in ACTIONS:
         if re.search(p, code):
             label, desc, cat = n, d, c
             break
     if not label:
         a = re.search(r'app\((?:[^"]*")?([^" ]+)', code) or re.search(r'exec_cmd\("(?:uwsm app -- )?([^" ]+)', code)
         if a:
-            programa = a.group(1)
+            program = a.group(1)
             # `es_pc and "uno" or "otro"`: el que le toca a este host.
             alt = re.search(r'es_pc and "([^" ]+)[^"]*" or "([^" ]+)', code)
             if alt:
-                programa = alt.group(1 if ES_PC else 2)
+                program = alt.group(1 if IS_PC else 2)
             for p, n, d in APPS:
-                if re.search(p, programa):
+                if re.search(p, program):
                     label, desc = n, d
                     app_desc[n] = d
                     if n == "Navegador":
-                        ICONO_APP[n] = "google-chrome" if "chrome" in programa else "firefox"
+                        APP_ICONS[n] = "google-chrome" if "chrome" in program else "firefox"
                     break
-            if not label and not comentario:
+            if not label and not comment:
                 label = f"Abrir {a.group(1).split('/')[-1]}"
     if not label:
-        label = limpio(comentario)
-    if comentario:
-        d = descripcion(comentario)
-        # Un comentario que solo repite el nombre no aporta.
+        label = clean_label(comment)
+    if comment:
+        d = description(comment)
+        # A comment that only repeats the name adds nothing.
         if d.lower() != label.lower():
             desc = d
     if keys in OVERRIDES:
         label, desc = OVERRIDES[keys]
-    # Los de la laptop o la PC según `es_pc`: el comentario puede ser una
-    # nota del archivo y no del atajo; las apps ya traen su descripción.
+    # The laptop's or the PC's, according to `es_pc`: the comment can be a
+    # note in the file and not of the shortcut; the apps already bring their description.
     if label in ("Navegador", "Terminal", "Archivos", "Volumen y dispositivos"):
         desc = app_desc.get(label) or next(d for p, n, d in APPS if n == label)
-    cat = cat or categoria(code)
-    agregar(keys, label, desc, cat)
+    cat = cat or category(code)
+    add(keys, label, desc, cat)
 
-texto = "\n".join(lines)
-if re.search(r"for i = 1, 10 do", texto):
-    agregar("Super + 1…0", "Ir al workspace", "Del 1 al 10", "windows")
-    agregar("Super + Shift + 1…0", "Mover la ventana al workspace", "Del 1 al 10", "windows")
-    if re.search(r'mod \.\. " \+ ALT \+ " \.\. key', texto):
-        agregar("Super + Alt + 1…0", "Ir al workspace del monitor", "El N-ésimo del bloque del monitor enfocado", "windows")
-        agregar("Super + Alt + Shift + 1…0", "Mover la ventana al workspace del monitor", "El N-ésimo del bloque del monitor enfocado", "windows")
-if re.search(r'for _, dir in ipairs\(\{ "left"', texto):
-    agregar("Super + flechas", "Mover el foco", "Entre ventanas, en la dirección de la flecha", "windows")
-    agregar("Super + Shift + flechas", "Mover la ventana", "En la dirección de la flecha", "windows")
+text = "\n".join(lines)
+if re.search(r"for i = 1, 10 do", text):
+    add("Super + 1…0", "Ir al workspace", "Del 1 al 10", "windows")
+    add("Super + Shift + 1…0", "Mover la ventana al workspace", "Del 1 al 10", "windows")
+    if re.search(r'mod \.\. " \+ ALT \+ " \.\. key', text):
+        add("Super + Alt + 1…0", "Ir al workspace del monitor", "El N-ésimo del bloque del monitor enfocado", "windows")
+        add("Super + Alt + Shift + 1…0", "Mover la ventana al workspace del monitor", "El N-ésimo del bloque del monitor enfocado", "windows")
+if re.search(r'for _, dir in ipairs\(\{ "left"', text):
+    add("Super + flechas", "Mover el foco", "Entre ventanas, en la dirección de la flecha", "windows")
+    add("Super + Shift + flechas", "Mover la ventana", "En la dirección de la flecha", "windows")
 
 # lang-check: legacy-start
 _cat_names = {}

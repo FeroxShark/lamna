@@ -9,51 +9,51 @@ import qs.ui
 import qs.bar
 import qs.services as Services
 
-// La vista de workspaces en un monitor (Overview, Ferox 2026-11-11, "tira
-// aparte debajo"): la pastilla queda como en el reveal de siempre y debajo
-// cuelga esta tira de vidrio, centrada en el monitor como ella, con una
-// miniatura en vivo (WorkspaceTile) por workspace con ventanas, más el activo
-// aunque esté vacío (para ver dónde estás). Click en una miniatura va a ese
-// workspace (la tira sigue: se cierra al soltar Super). Una ventana propia
-// por monitor, namespace shell-overview (el blur lo pone la layerrule de
-// ^shell-.*$), de borde a borde pero solo del alto de la tira, mapeada desde
-// el arranque: cerrada es transparente y sin input (máscara vacía).
+// The workspaces view on a monitor (Overview, Ferox 2026-11-11, "strip
+// below"): the pill stays as in the usual reveal, and below it
+// hangs this glass strip, centered on the monitor like it, with a
+// live thumbnail (WorkspaceTile) per workspace with windows, plus the active one
+// even if empty (to see where you are). Clicking a thumbnail goes to that
+// workspace (the strip stays: it closes on releasing Super). One window of its own
+// per monitor, namespace shell-overview (the blur comes from the layerrule of
+// ^shell-.*$), edge to edge but only as tall as the strip, mapped from
+// startup: closed, it's transparent and without input (empty mask).
 //
-// Dónde cuelga: `Overview.bottomOf(monitor)`, lo que MaquetaA publica de su
-// vidrio revelado (-1 si la pastilla no puede, por el launcher, el apagado o
-// no estar a la vista: entonces la tira no se abre).
+// Where it hangs: `Overview.bottomOf(monitor)`, what BarA publishes from its
+// revealed glass (-1 if the pill can't, because of the launcher, power-off or
+// not in view: then the strip doesn't open).
 //
-// Entrada: nace de la pastilla, bajando `Motion.enterOffset` con fade y
-// escala leve (`scaleAt`, nunca desde 0) desde el borde de arriba; resorte
-// `smooth`, la salida `smoothExit`, más rápida. Las miniaturas capturan solo
-// con la tira a la vista (`capturing`): cerrada, `captureSource` es null y no
-// cuesta nada. Un workspace que llega o se va mientras está abierta entra y
-// sale con fade, y el resto se acomoda con resortes.
+// Entrance: it's born from the pill, dropping `Motion.enterOffset` with fade and
+// a slight scale (`scaleAt`, never from 0) from the top edge; spring
+// `smooth`, the exit `smoothExit`, faster. The thumbnails capture only
+// while the strip is in view (`capturing`): closed, `captureSource` is null and
+// costs nothing. A workspace that arrives or leaves while it's open comes in and
+// leaves with a fade, and the rest settles with springs.
 //
-// Con una ventana a pantalla completa en el monitor se desmapea cerrada: la
-// capa Top mapeada, aunque transparente, le saca a un juego el direct
-// scanout.
+// With a fullscreen window on the monitor it's unmapped while closed: the
+// Top layer mapped, even if transparent, takes a game's direct
+// scanout away.
 PanelWindow {
     id: win
 
-    // Aparte de `screen.name`: el binding sobre `screen` (null un momento)
-    // no puede depender de sí mismo vía `visible`.
+    // Apart from `screen.name`: the binding on `screen` (null for a moment)
+    // can't depend on itself through `visible`.
     readonly property string outName: screen?.name ?? ""
     readonly property real bottom: Overview.bottomOf(outName)
     readonly property bool on: Overview.open && Overview.screenName === outName && bottom >= 0 && count > 0
-    // Abierta o saliendo: con la tira a la vista (captura en vivo).
+    // Open or leaving: with the strip in view (live capture).
     readonly property bool shown: reveal.value > 0.001
 
-    // --- Medidas --------------------------------------------------------
+    // --- Measures --------------------------------------------------------
 
     readonly property real pad: Theme.space.md
-    // Aire entre el vidrio de la pastilla y la tira, y entre cajas.
+    // Air between the pill's glass and the strip, and between boxes.
     readonly property real hang: Theme.space.sm
     readonly property real boxGap: Theme.space.sm
     readonly property int ring: Theme.wsActiveRing
     readonly property real aspect: screen && screen.height > 0 ? screen.width / screen.height : 16 / 9
-    // Las cajas (miniatura + anillo) tienen que entrar en `wsStripMaxWidth`
-    // del monitor: si no, se achican hasta `wsTileMinHeight`.
+    // The boxes (thumbnail + ring) have to fit in `wsStripMaxWidth`
+    // of the monitor, or they shrink down to `wsTileMinHeight`.
     readonly property int tileHTarget: {
         if (count <= 0 || !screen)
             return Theme.wsTileHeight;
@@ -65,24 +65,24 @@ PanelWindow {
     readonly property int tileW: Math.round(tileH * aspect)
     readonly property int boxW: tileW + ring * 2
     readonly property int boxH: tileH + ring * 2
-    // Concéntrico con el vidrio de la tira (xl) a `pad` del borde.
+    // Concentric with the strip's glass (xl) at `pad` from the edge.
     readonly property real boxRadius: Theme.innerRadius(Theme.radius.xl, pad)
-    // Lo mismo con los destinos (donde van a quedar las cajas).
+    // Same with the targets (where the boxes will end up).
     readonly property int boxWTarget: Math.round(tileHTarget * aspect) + ring * 2
     readonly property real stripWTarget: count > 0 ? pad * 2 + count * boxWTarget + (count - 1) * boxGap : 0
     readonly property real stripH: boxH + pad * 2
     readonly property real maxStripH: Theme.wsTileHeight + ring * 2 + pad * 2
 
-    // --- Los workspaces -------------------------------------------------
+    // --- The workspaces -------------------------------------------------
 
-    // Una fila por workspace: { wsId, addresses (string: ListModel convierte
-    // los arrays en modelos anidados), alive, targetX }.
+    // One row per workspace: { wsId, addresses (string: ListModel converts
+    // the arrays into nested models), alive, targetX }.
     ListModel {
         id: rows
     }
     property int count: 0
     property int activeId: -1
-    // Dónde está la caja del activo (destino), para el anillo.
+    // Where the active one's box is (target), for the ring.
     property real activeX: 0
     property bool hasActive: false
 
@@ -96,8 +96,8 @@ PanelWindow {
         activeId = m.active;
         let i = 0;
         let last = -1;
-        // Dónde queda la próxima caja viva: una nueva nace ahí, no en 0 (si
-        // no, entra deslizándose desde la punta).
+        // Where the next live box goes: a new one is born there, not at 0 (if
+        // not, it slides in from the edge).
         let x = pad;
         for (let k = 0; k < want.length; k++) {
             const it = want[k];
@@ -146,7 +146,7 @@ PanelWindow {
     onBoxWTargetChanged: layout()
     onActiveIdChanged: layout()
 
-    // Terminó el fade de salida: la fila se va de verdad.
+    // The exit fade ended: the row really goes away.
     function drop(id: int) {
         for (let i = 0; i < rows.count; i++) {
             if (rows.get(i).wsId === id && !rows.get(i).alive) {
@@ -156,7 +156,7 @@ PanelWindow {
         }
     }
 
-    // --- Ventana --------------------------------------------------------
+    // --- Window --------------------------------------------------------
 
     visible: !Services.Clients.fullscreenOn(outName)
     color: "transparent"
@@ -165,11 +165,11 @@ PanelWindow {
         left: true
         right: true
     }
-    // La tira cuelga a `bottom + hang`; el alto no depende de cuántas
-    // miniaturas haya (cambiarlo es un reconfigure del compositor).
+    // The strip hangs at `bottom + hang`; the height doesn't depend on how many
+    // thumbnails there are (changing it is a compositor reconfigure).
     implicitHeight: Math.ceil(Math.max(0, bottom) + hang + maxStripH + Theme.shadowMargin * 2)
     exclusionMode: ExclusionMode.Ignore
-    // Abierta toma el input de la tira; cerrada, ninguno.
+    // Open, it takes the strip's input; closed, none.
     mask: Region {
         item: win.on ? stage : null
     }
@@ -185,8 +185,8 @@ PanelWindow {
         to: win.on ? 1 : 0
         fade: true
     }
-    // Tamaño de la miniatura y ancho de la tira, con el resorte de siempre:
-    // solo se mueven si llega o se va un workspace con la tira abierta.
+    // Thumbnail size and strip width, with the usual spring:
+    // they only move if a workspace arrives or leaves with the strip open.
     Spring {
         id: tileHSpring
 
@@ -201,7 +201,7 @@ PanelWindow {
         token: Motion.snappy
         to: win.stripWTarget
     }
-    // 0 = el vidrio de siempre, 1 = el sólido del modo gamer.
+    // 0 = the usual glass, 1 = the gamer mode's solid.
     Spring {
         id: gamerFade
 
@@ -219,7 +219,7 @@ PanelWindow {
         width: Math.round(widthSpring.value)
         height: win.stripH
         x: Math.round((win.width - width) / 2)
-        // Nace de la pastilla: viene de arriba.
+        // Born from the pill: it comes from above.
         y: Math.round(win.bottom + win.hang) - Motion.offsetAt(reveal.value)
         opacity: p
         scale: Motion.scaleAt(reveal.value)
@@ -235,8 +235,8 @@ PanelWindow {
             solid: gamerFade.value
         }
 
-        // El anillo del activo: una sola caja que viaja de una miniatura a
-        // otra (un cambio de workspace con la tira abierta).
+        // The active one's ring: a single box that travels from one thumbnail to
+        // another (a workspace change with the strip open).
         Spring {
             id: ringX
 
@@ -282,8 +282,8 @@ PanelWindow {
                 enabled: alive && win.on
                 onClicked: Services.Workspaces.goTo(wsId)
 
-                // Nace donde va a quedar, con los vecinos haciéndole lugar.
-                // Con la tira cerrada, directo a su lugar y a pleno.
+                // Born where it's going to end up, with its neighbors making room.
+                // With the strip closed, straight to its place at full opacity.
                 Component.onCompleted: {
                     px.jump(targetX);
                     presence.jump(win.shown ? 0 : 1);
@@ -301,9 +301,9 @@ PanelWindow {
                     token: cell.alive ? Motion.snappy : Motion.snappyExit
                     to: cell.alive ? 1 : 0
                     fade: true
-                    // Diferido: sacar la fila destruye este item. Una
-                    // función por fila (Qt.callLater junta las llamadas a la
-                    // misma función en el mismo tick).
+                    // Deferred: removing the row destroys this item. One
+                    // function per row (Qt.callLater merges the calls to the
+                    // same function in the same tick).
                     onSettled: {
                         if (!cell.alive) {
                             const id = cell.wsId;
