@@ -307,7 +307,7 @@ Singleton {
     // fracciones del alto del monitor: lockHeroSize el de la fuente,
     // lockHeroTop el borde de arriba de los números. Despierto se achica a
     // lockHeroAwake y sube lockHeroLift.
-    readonly property string lockHeroFamily: "Inter Display"
+    readonly property string lockHeroFamily: "Inter Display" // i18n: no
     readonly property real lockHeroSize: 0.37
     readonly property real lockHeroTop: 0.137
     // El espaciado entre letras, en em.
@@ -418,7 +418,7 @@ Singleton {
     // Íconos de la Configuración (configuracion/Simbolo): Material Symbols
     // Rounded, por nombre de ligadura ("palette", "memory"...). Más redonda
     // que la Outlined, como el resto del shell.
-    readonly property string symbolFamily: "Material Symbols Rounded"
+    readonly property string symbolFamily: "Material Symbols Rounded" // i18n: no
 
     // --- Helpers ----------------------------------------------------------
 
@@ -527,7 +527,7 @@ Singleton {
     signal fontSaveFailed(string reason)
 
     // La que hay en el archivo, y si la que corre es otra.
-    property var savedFont: ({ family: "Inter", file: "" })
+    property var savedFont: ({ family: "Inter", file: "" }) // i18n: no
     readonly property bool fontDirty: tuning.font.family !== savedFont.family || tuning.font.file !== savedFont.file
 
     property var _writing: null
@@ -585,7 +585,7 @@ Singleton {
         // 1.0 = espaciado de la grilla tal cual; menos = más apretado.
         property real density: 1.0
         property JsonObject font: JsonObject {
-            property string family: "Inter"
+            property string family: "Inter" // i18n: no
             // Archivo dentro de fontDir; "" = instalada en el sistema.
             property string file: ""
         }
@@ -598,13 +598,13 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
         onLoaded: root.savedFont = root.snapshot().font
-        onLoadFailed: error => console.warn("Theme: no se pudo leer tokens.json:", FileViewError.toString(error))
+        onLoadFailed: error => console.warn("Theme: could not read tokens.json:", FileViewError.toString(error)) // i18n: no
         onSaved: {
             root.savedFont = root._writing.font;
             root.fontSaved();
         }
         onSaveFailed: error => {
-            console.warn("Theme: no se pudo guardar tokens.json:", FileViewError.toString(error));
+            console.warn("Theme: could not save tokens.json:", FileViewError.toString(error));
             root.fontSaveFailed(FileViewError.toString(error));
         }
     }

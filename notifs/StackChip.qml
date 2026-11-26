@@ -1,4 +1,5 @@
 import QtQuick
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -61,7 +62,7 @@ Pressable {
         id: less
 
         anchors.centerIn: parent
-        text: "Contraer"
+        text: I18n.tr("Collapse")
         font: Theme.type.caption
         color: Theme.text
         renderType: Theme.textRenderType

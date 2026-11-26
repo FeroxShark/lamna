@@ -97,7 +97,7 @@ QtObject {
         }
         const t0 = Debug.desde();
         _advance(frameTime);
-        Debug.hasta("Spring", t0, objectName || "sin objectName");
+        Debug.hasta("Spring", t0, objectName || "no objectName"); // i18n: no
     }
 
     function _advance(frameTime: real) {

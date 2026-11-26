@@ -77,7 +77,7 @@ Item {
     function _emitMoved(v: real) {
         const t0 = Debug.desde();
         moved(v);
-        Debug.hasta("Slider.moved", t0, objectName);
+        Debug.hasta("Slider.moved", t0, objectName); // i18n: no
     }
 
     implicitWidth: Theme.space.xxl * 6

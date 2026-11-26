@@ -1,4 +1,5 @@
 import QtQuick
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.services as Services
@@ -29,7 +30,7 @@ Item {
         Text {
             height: root.rowH
             verticalAlignment: Text.AlignVCenter
-            text: "Mezclador"
+            text: I18n.tr("Mixer")
             font: Theme.type.title
             color: Theme.text
             renderType: Theme.textRenderType
@@ -42,7 +43,7 @@ Item {
             height: root.rowH
             radius: root.rowRadius
             icon: Services.Audio.iconFor(Services.Audio.defaultName)
-            label: Services.Audio.defaultSink ? Services.Audio.labelOf(Services.Audio.defaultSink) : "Sin salida"
+            label: Services.Audio.defaultSink ? Services.Audio.labelOf(Services.Audio.defaultSink) : I18n.tr("No output")
             value: Services.Audio.volume
             max: Services.Audio.volumeMax
             muted: Services.Audio.muted
@@ -57,7 +58,7 @@ Item {
             height: root.rowH
             radius: root.rowRadius
             icon: "mic"
-            label: Services.Audio.defaultSource ? Services.Audio.labelOf(Services.Audio.defaultSource) : "Sin micrófono"
+            label: Services.Audio.defaultSource ? Services.Audio.labelOf(Services.Audio.defaultSource) : I18n.tr("No microphone")
             node: Services.Audio.defaultSource
             onMoved: v => Services.Audio.setNodeVolume(node, v, Services.Audio.deviceMax)
             onWheel: steps => Services.Audio.nudgeNode(node, steps, Services.Audio.deviceMax)
@@ -78,7 +79,7 @@ Item {
             height: root.rowH
             verticalAlignment: Text.AlignVCenter
             x: Theme.space.sm
-            text: "Nada está sonando"
+            text: I18n.tr("Nothing is playing")
             font: Theme.type.body
             color: Theme.textMuted
             renderType: Theme.textRenderType
@@ -116,7 +117,7 @@ Item {
         x: Theme.space.sm
         height: Theme.space.lg
         verticalAlignment: Text.AlignVCenter
-        text: `+${root.overflow} más`
+        text: I18n.tr("+{n} more", { n: root.overflow })
         font: Theme.type.caption
         color: Theme.textMuted
         renderType: Theme.textRenderType

@@ -164,7 +164,7 @@ ShellRoot {
     Binding {
         target: Notifs
         property: "autoReason"
-        value: Services.Gamer.active ? "gamer" : Services.Clients.fullscreenOn(root.notifScreen.name) ? "pantalla completa" : Grabacion.recording ? "grabando" : ""
+        value: Services.Gamer.active ? "gamer" : Services.Clients.fullscreenOn(root.notifScreen.name) ? "fullscreen" : Grabacion.recording ? "recording" : "" // i18n: no
     }
 
     // Configuración (ipc call configuracion toggle, Super+I): una capa por

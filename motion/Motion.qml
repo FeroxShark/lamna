@@ -384,13 +384,13 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
         onLoaded: root.saved = root.snapshot()
-        onLoadFailed: error => console.warn("Motion: no se pudo leer tokens.json:", FileViewError.toString(error))
+        onLoadFailed: error => console.warn("Motion: could not read tokens.json:", FileViewError.toString(error)) // i18n: no
         onSaved: {
             root.saved = root._writing;
             root.tokensSaved();
         }
         onSaveFailed: error => {
-            console.warn("Motion: no se pudo guardar tokens.json:", FileViewError.toString(error));
+            console.warn("Motion: could not save tokens.json:", FileViewError.toString(error));
             root.tokensSaveFailed(FileViewError.toString(error));
         }
     }

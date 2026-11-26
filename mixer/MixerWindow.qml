@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.i18n
 import qs.theme
 import qs.ui
 import qs.services as Services
@@ -21,7 +22,7 @@ import qs.services as Services
 FloatingWindow {
     id: win
 
-    title: "Mezclador"
+    title: I18n.tr("Mixer")
     color: "transparent"
     visible: false
     implicitWidth: panel.width

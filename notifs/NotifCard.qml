@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -76,7 +77,7 @@ Item {
     property real solid: 0
     readonly property bool critical: urgency === 2
     // Las acciones de la app y, al final, "Responder" si lo ofrece.
-    readonly property var buttons: JSON.parse(actions || "[]").concat(canReply ? [{ id: "", text: "Responder", reply: true }] : [])
+    readonly property var buttons: JSON.parse(actions || "[]").concat(canReply ? [{ id: "", text: I18n.tr("Reply"), reply: true }] : [])
     // 0 = adelante (o suelta), 1 y 2 = asoman detrás, 3 = escondida.
     readonly property real depth: depthSpring.value
     readonly property real plateScale: 1 - Motion.stackStep * Math.min(depth, Motion.stackPeek)
@@ -461,7 +462,7 @@ Item {
                                             anchors.left: input.left
                                             anchors.right: input.right
                                             anchors.verticalCenter: parent.verticalCenter
-                                            text: card.replyHint !== "" ? card.replyHint : "Escribí tu respuesta"
+                                            text: card.replyHint !== "" ? card.replyHint : I18n.tr("Write your reply")
                                             visible: input.text === ""
                                             font: Theme.type.body
                                             color: Theme.textMuted
@@ -491,7 +492,7 @@ Item {
                                             id: sendText
 
                                             anchors.centerIn: parent
-                                            text: "Enviar"
+                                            text: I18n.tr("Send")
                                             font: Theme.type.label
                                             color: Theme.text
                                             renderType: Theme.textRenderType

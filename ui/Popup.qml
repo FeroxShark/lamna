@@ -61,7 +61,7 @@ Item {
         const p = origin.mapToItem(parent, 0, 0);
         _left = p.x;
         _top = p.y;
-        Debug.hasta("Popup.place", t0, objectName);
+        Debug.hasta("Popup.place", t0, objectName); // i18n: no
     }
 
     function _follow() {

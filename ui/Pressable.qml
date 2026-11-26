@@ -50,7 +50,7 @@ Item {
         }
         const t0 = Debug.desde();
         clicked();
-        Debug.hasta("Pressable.clicked", t0, _label);
+        Debug.hasta("Pressable.clicked", t0, _label); // i18n: no
     }
 
     // Para el log: el objectName, o el texto del primer hijo que tenga.
@@ -65,7 +65,7 @@ Item {
             for (const child of item.children)
                 pending.push(child);
         }
-        return "sin nombre";
+        return "unnamed"; // i18n: no
     }
 
     function _isActionKey(key: int): bool {

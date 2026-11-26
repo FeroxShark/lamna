@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import qs.i18n
 
 // Grabación de pantalla con gpu-screen-recorder (encoder de la GPU, NVENC:
 // liviano). El IPC está en GrabacionIpc; la región la elige el selector de
@@ -71,7 +72,7 @@ Singleton {
             return;
         const w = Math.floor(r.width / 2) * 2, h = Math.floor(r.height / 2) * 2;
         if (w < 2 || h < 2) {
-            lastError = "región vacía";
+            lastError = I18n.tr("empty region");
             return;
         }
         const s = Quickshell.screens.find(s => r.x + r.width / 2 >= s.x && r.x + r.width / 2 < s.x + s.width && r.y + r.height / 2 >= s.y && r.y + r.height / 2 < s.y + s.height);
@@ -94,7 +95,7 @@ Singleton {
             args.push("-a", "default_output");
         args.push("-o", file);
         // exec: el SIGINT de stop() le llega a gpu-screen-recorder, no a bash.
-        recorder.command = ["bash", "-c", `mkdir -p "$1" && shift && exec gpu-screen-recorder "$@"`, "grabacion", outDir].concat(args);
+        recorder.command = ["bash", "-c", `mkdir -p "$1" && shift && exec gpu-screen-recorder "$@"`, "grabacion", outDir].concat(args); // i18n: no
         recorder.running = true;
         state = "grabando";
     }
@@ -107,12 +108,12 @@ Singleton {
             recordings += 1;
             // Detached: notify-send con acción espera el click, y eso no
             // puede depender de la vida del shell.
-            Quickshell.execDetached(["bash", "-c", `act=$(notify-send -a grabacion -i video-x-generic -A default="Abrir carpeta" "Grabación guardada" "\${1/#$HOME/\\~}" 2>/dev/null) && [ -n "$act" ] && xdg-open "$2"`, "grabacion", file, outDir]);
+            Quickshell.execDetached(["bash", "-c", 'act=$(notify-send -a grabacion -i video-x-generic -A default="$3" "$4" "${1/#$HOME/\\~}" 2>/dev/null) && [ -n "$act" ] && xdg-open "$2"', "grabacion", file, outDir, I18n.tr("Open folder"), I18n.tr("Recording saved")]);
             return;
         }
-        lastError = wasStopped ? `gpu-screen-recorder terminó con código ${code}` : `gpu-screen-recorder se cortó solo (código ${code})${root._lastLine(errors.text)}`;
+        lastError = wasStopped ? I18n.tr("gpu-screen-recorder exited with code {code}", { code: code }) : I18n.tr("gpu-screen-recorder stopped unexpectedly (code {code}){detail}", { code: code, detail: root._lastLine(errors.text) });
         console.warn("grabacion:", lastError);
-        Quickshell.execDetached(["bash", "-c", `timeout 3 notify-send -a grabacion -u critical "La grabación falló" "$1" 2>/dev/null || true`, "grabacion", lastError]);
+        Quickshell.execDetached(["bash", "-c", 'timeout 3 notify-send -a grabacion -u critical "$2" "$1" 2>/dev/null || true', "grabacion", lastError, I18n.tr("Recording failed")]);
     }
 
     function _lastLine(text: string): string {

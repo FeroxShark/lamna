@@ -1,4 +1,5 @@
 import QtQuick
+import qs.i18n
 import qs.motion
 import qs.theme
 
@@ -154,7 +155,7 @@ Item {
 
             Text {
                 anchors.fill: parent
-                text: "Buscar una app"
+                text: I18n.tr("Search for an app")
                 font: field.font
                 color: Theme.textMuted
                 renderType: Theme.textRenderType

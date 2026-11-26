@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs.debug
+import qs.i18n
 import qs.motion
 import qs.services as Services
 
@@ -300,12 +301,12 @@ Singleton {
     function ageText(time: real, now: real): string {
         const minutes = Math.floor(Math.max(0, now - time) / 60000);
         if (minutes < 1)
-            return "ahora";
+            return I18n.tr("now");
         if (minutes < 60)
-            return `hace ${minutes} min`;
+            return I18n.tr("{n} min ago", { n: minutes });
         const hours = Math.floor(minutes / 60);
         if (hours < 24)
-            return `hace ${hours} h`;
+            return I18n.tr("{n} h ago", { n: hours });
         return Qt.formatDateTime(new Date(time), "dd/MM HH:mm");
     }
 
@@ -337,9 +338,9 @@ Singleton {
             if (error === FileViewError.FileNotFound)
                 root._historyLoaded = true;
             else
-                console.warn("Notifs: no se pudo leer el historial:", FileViewError.toString(error));
+                console.warn("Notifs: could not read history:", FileViewError.toString(error));
         }
-        onSaveFailed: error => console.warn("Notifs: no se pudo guardar el historial:", FileViewError.toString(error))
+        onSaveFailed: error => console.warn("Notifs: could not save history:", FileViewError.toString(error)) // i18n: no
     }
     // Agrupa los cambios: se escribe 1 s después del último.
     Timer {
@@ -441,7 +442,7 @@ Singleton {
     function simulate(appName: string, summary: string, body: string, critical: bool, canReply = false) {
         received += 1;
         const key = _nextKey++;
-        const data = { appName: _appLabel(appName, _isSystem(appName, "")), summary: summary, body: body, image: "", icon: _appIcon("", "", appName), system: _isSystem(appName, ""), urgency: critical ? 2 : 1, actions: "[]", hasDefault: false, canReply: canReply, replyHint: canReply ? "Escribí tu respuesta" : "", timeout: -1 };
+        const data = { appName: _appLabel(appName, _isSystem(appName, "")), summary: summary, body: body, image: "", icon: _appIcon("", "", appName), system: _isSystem(appName, ""), urgency: critical ? 2 : 1, actions: "[]", hasDefault: false, canReply: canReply, replyHint: canReply ? I18n.tr("Write your reply") : "", timeout: -1 };
         history.insert(0, Object.assign({ key: key, nid: 0, time: Date.now(), read: false, live: false, gone: false }, _plain(data)));
         _trim();
         _recount();
@@ -646,7 +647,7 @@ Singleton {
     // pelado da "notify-send").
     function _appLabel(appName: string, system: bool): string {
         const name = appName.trim();
-        return system && (name === "" || name === "notify-send") ? "Sistema" : name;
+        return system && (name === "" || name === "notify-send") ? I18n.tr("System") : name;
     }
     // Cuánto queda a la vista una tarjeta (Ferox 2026-11-19: "a veces mucho,
     // a veces poco"). 0 = hasta que se descarte:
@@ -818,10 +819,10 @@ Singleton {
         }
         return list.map(e => {
             const mark = e.read ? " " : "•";
-            const urgent = e.urgency === 2 ? " [crítica]" : "";
+            const urgent = e.urgency === 2 ? " [critical]" : ""; // i18n: no
             const body = e.body ? ` — ${e.body.replace(/\s*\n\s*/g, " ")}` : "";
             return `${mark} ${_clock(e.time)} ${e.appName || "?"}${urgent}: ${e.summary}${body}`;
-        }).join("\n") || "vacío";
+        }).join("\n") || "empty"; // i18n: no
     }
     function describe(): string {
         const live = [];

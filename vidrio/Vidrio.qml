@@ -292,6 +292,6 @@ Singleton {
         adapter: root.tuning
         watchChanges: true
         onFileChanged: reload()
-        onLoadFailed: error => console.warn("Vidrio: no se pudo leer tokens.json:", FileViewError.toString(error))
+        onLoadFailed: error => console.warn("Vidrio: could not read tokens.json:", FileViewError.toString(error)) // i18n: no
     }
 }

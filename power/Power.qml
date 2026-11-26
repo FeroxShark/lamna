@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import qs.debug
+import qs.i18n
 import qs.launcher
 import qs.services as Services
 
@@ -29,9 +30,9 @@ Singleton {
     property string screenName: ""
     property int selected: 0
     readonly property var options: [
-        { action: "apagar", label: "Apagar", icon: "power" },
-        { action: "reiniciar", label: "Reiniciar", icon: "restart" },
-        { action: "salir", label: "Cerrar sesión", icon: "logout" }
+        { action: "apagar", label: I18n.tr("Shut down"), icon: "power" },
+        { action: "reiniciar", label: I18n.tr("Restart"), icon: "restart" },
+        { action: "salir", label: I18n.tr("Log out"), icon: "logout" }
     ]
     readonly property int count: options.length
     readonly property var current: options[selected] ?? null
