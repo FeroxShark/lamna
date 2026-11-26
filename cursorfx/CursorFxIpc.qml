@@ -2,15 +2,15 @@ import Quickshell
 import Quickshell.Io
 import qs.services as Services
 
-// IPC del efecto del cursor entre monitores:
+// IPC for the cursor effect between monitors:
 //
-//     ./run.sh ipc call cursorfx test [monitor]     dispara el efecto (sin monitor, en el enfocado)
-//     ./run.sh ipc call cursorfx status             modo, color, intensidad, tamaño, duración y el último cruce
+//     ./run.sh ipc call cursorfx test [monitor]     fires the effect (without a monitor, on the focused one)
+//     ./run.sh ipc call cursorfx status             mode, color, intensity, size, duration and the last crossing
 //     ./run.sh ipc call cursorfx mode seam          seam | membrane | mixed | ripple | off
 //     ./run.sh ipc call cursorfx color accent       white | accent | #rrggbb
-//     ./run.sh ipc call cursorfx intensity 70       0 a 100
-//     ./run.sh ipc call cursorfx size 50            0 a 100
-//     ./run.sh ipc call cursorfx duration 100       50 a 300 (% de la duración de hoy)
+//     ./run.sh ipc call cursorfx intensity 70       0 to 100
+//     ./run.sh ipc call cursorfx size 50            0 to 100
+//     ./run.sh ipc call cursorfx duration 100       50 to 300 (% of the current duration)
 Scope {
     IpcHandler {
         target: "cursorfx"

@@ -2,20 +2,20 @@ import Quickshell
 import Quickshell.Io
 import qs.services as Services
 
-// IPC del apagado de la pantalla (Services.Reposo):
+// IPC for the screen-off timer (Services.Idle):
 //
-//     ./run.sh ipc call idle status   modo (propio o el ausente de presencia),
-//                                       espera, si está atenuado o apagada
+//     ./run.sh ipc call idle status   mode (own, or away from presence),
+//                                       wait, dimmed or off
 //
-// El modo cafeína (Services.Cafeina), que frena este apagado y el bloqueo
-// automático, va en el mismo archivo:
+// Caffeine mode (Services.Caffeine), which holds off this screen-off and the
+// automatic lock, lives in the same file:
 //
-//     ./run.sh ipc call caffeine on 30      lo prende por 30 min ("90", "2h", "1.5h"; 0 = hasta apagarlo)
+//     ./run.sh ipc call caffeine on 30      turns it on for 30 min ("90", "2h", "1.5h"; 0 = until turned off)
 //     ./run.sh ipc call caffeine off
-//     ./run.sh ipc call caffeine toggle     prende con la última duración, o apaga
+//     ./run.sh ipc call caffeine toggle     turns it on with the last duration, or turns it off
 //     ./run.sh ipc call caffeine status
 //
-// Los minutos y el atenuar se cambian con
+// Minutes and dimming are changed with
 //     ./run.sh ipc call settings setting screenOffMinutes 10
 //     ./run.sh ipc call settings setting screenDim true
 Scope {
@@ -50,7 +50,7 @@ Scope {
         }
     }
     // lang-check: legacy-start
-    // Nombres de antes del renombre.
+    // Names from before the rename.
     IpcHandler {
         target: "reposo"
 

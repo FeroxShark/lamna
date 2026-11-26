@@ -2,9 +2,9 @@ import Quickshell
 import Quickshell.Io
 import qs.services as Services
 
-// IPC del overlay de mute:
+// IPC for the mute overlay:
 //
-//     ./run.sh ipc call micmute status   si está muteado y de cuál de los dos lados
+//     ./run.sh ipc call micmute status   whether it's muted, and from which of the two sides
 Scope {
     IpcHandler {
         target: "micmute"

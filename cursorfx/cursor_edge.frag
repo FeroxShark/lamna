@@ -1,18 +1,18 @@
 #version 440
 
-// El efecto del cursor al cruzar de un monitor a otro (cursorfx/): una franja
-// pegada al borde cruzado, con una línea de luz (costura / membrana, que
-// comparten curva: la costura es la membrana sin hundirse) y dos anillos
-// chicos (onda). Todo lo mueven resortes de afuera: acá no hay tiempo ni
-// loops. Sale premultiplicado y siempre llega a 0 antes del borde del quad
-// (una ventana suave al final de la profundidad y del largo), así no se ve el
-// rectángulo donde se dibuja, ni con intensidad y tamaño al máximo. Las medidas son tokens `Theme.cursorFx*`.
+// The cursor effect when crossing from one monitor to another (cursorfx/): a strip
+// stuck to the crossed edge, with a line of light (seam / membrane, which
+// share a curve: the seam is the membrane without sinking) and two small rings
+// (ripple). Springs outside move everything: no time or loops here. It outputs
+// premultiplied and always reaches 0 before the quad's edge (a soft window at the
+// end of the depth and the length), so the rectangle where it's drawn isn't seen,
+// not even at max intensity and size. The measures are `Theme.cursorFx*` tokens.
 //
-// El quad mide `size` y está centrado en el punto de cruce a lo largo del
-// borde: `d` es la distancia al borde de la pantalla (hacia adentro) y `dl`
-// la distancia al punto de cruce a lo largo del borde.
+// The quad is `size` and is centered on the crossing point along the edge:
+// `d` is the distance to the screen edge (inward) and `dl` the distance to the
+// crossing point along the edge.
 //
-// Recompilar después de tocarlo:
+// Recompile after touching it:
 //     /usr/lib/qt6/bin/qsb --qt6 -o cursorfx/cursor_edge.frag.qsb cursorfx/cursor_edge.frag
 
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -23,10 +23,9 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     vec2 size;
     vec4 color;
-    // 0 izquierda, 1 derecha, 2 arriba, 3 abajo.
+    // 0 left, 1 right, 2 top, 3 bottom.
     float edge;
-    // La línea: intensidad, profundidad de reposo, cuánto se hunde en el
-    // cruce, ancho de la joroba, media largura (reach), grosor, centro blanco, resplandor.
+    // The line: intensity, resting depth, how much it sinks at the crossing, width of the bump, half-length (reach), thickness, white center, glow.
     float lineAmt;
     float inset;
     float dip;
@@ -35,7 +34,7 @@ layout(std140, binding = 0) uniform buf {
     float thick;
     float hot;
     float glow;
-    // La onda: intensidad, progreso (0..1), radio máximo, el del segundo anillo.
+    // The wave: intensity, progress (0..1), max radius, that of the second ring.
     float waveAmt;
     float waveT;
     float waveR;
@@ -78,8 +77,8 @@ void main() {
         acc += vec4(color.rgb * a, a);
     }
 
-    // Ventana: 1 en el centro, 0 en el borde del quad (hacia adentro y a lo
-    // largo del borde). El resplandor ya casi no pesa ahí: esto lo cierra.
+    // Window: 1 at the center, 0 at the quad's edge (inward and along the edge).
+    // The glow barely counts there anymore: this closes it.
     float depth = vert ? size.x : size.y;
     float hl = (vert ? size.y : size.x) * 0.5;
     float win = (1.0 - smoothstep(depth * 0.7, depth, d)) * (1.0 - smoothstep(hl * 0.7, hl, abs(dl)));

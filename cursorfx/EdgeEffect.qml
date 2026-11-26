@@ -3,19 +3,18 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// Una franja pegada a un borde de la pantalla con el efecto del cruce
-// (cursor_edge.frag). `fire` lo enciende en un borde y a una altura; lo
-// mueven cuatro resortes y, al terminar, queda oculto (cero costo).
+// A strip stuck to one screen edge with the crossing effect
+// (cursor_edge.frag). `fire` turns it on at an edge and a height; four springs
+// move it and, when done, it stays hidden (zero cost).
 //
-//     Efecto { areaWidth: win.width; areaHeight: win.height }
-//     efecto.fire(0, 320, false)     borde izquierdo, a 320 px de arriba
+//     EdgeEffect { areaWidth: win.width; areaHeight: win.height }
+//     strip.fire(0, 320, false)      left edge, 320 px from the top
 //
-// `echo` es el eco del borde de salida: más corto y tenue, sin hundirse.
-// La duración (Services.CursorFx.durationFactor) estira el `response` de los
-// cuatro resortes y deja el amortiguamiento: el rebote de la membrana dura
-// más pero conserva su forma.
-// reducedMotion: sin movimiento, solo el fade (la línea queda en su sitio,
-// la onda en su radio).
+// `echo` is the exit edge's echo: shorter and fainter, without sinking.
+// The duration (Services.CursorFx.durationFactor) stretches the `response` of the
+// four springs and keeps the damping: the membrane's bounce lasts longer but keeps its shape.
+// reducedMotion: no movement, just the fade (the line stays in place,
+// the wave at its radius).
 ShaderEffect {
     id: root
 
@@ -24,8 +23,7 @@ ShaderEffect {
     property int edgeIndex: 0
     property real along: 0
     property bool echo: false
-    // El modo con que arrancó: cambiarlo en la Configuración no corta uno
-    // que está sonando.
+    // The mode it started with: changing it in Settings doesn't cut off one that's still playing.
     property string playMode: "seam"
 
     readonly property bool busy: life.running || grow.running || sink.running || wave.running
@@ -61,7 +59,7 @@ ShaderEffect {
         dampingRatio: Motion.bouncy.dampingRatio
     }
 
-    // Se apaga lento (sin rebote).
+    // Fades out slowly (no bounce).
     Spring {
         id: life
         token: lifeToken
@@ -69,13 +67,13 @@ ShaderEffect {
         fade: true
         precision: 0.01
     }
-    // La costura nace en el punto de cruce y se abre a lo largo del borde.
+    // The seam is born at the crossing point and opens along the edge.
     Spring {
         id: grow
         token: growToken
         to: 1
     }
-    // La membrana se hunde al cruzar y vuelve con el rebote de `bouncy`.
+    // The membrane sinks on crossing and comes back with the rebound of `bouncy`.
     Spring {
         id: sink
         token: sinkToken
@@ -95,11 +93,10 @@ ShaderEffect {
     readonly property real alphaK: Services.CursorFx.alphaFactor * (echo ? Theme.cursorFxEchoAlpha : 1)
     readonly property real sunk: Math.min(1, Math.abs(sink.value))
 
-    // La franja: centrada en el cruce a lo largo del borde, pegada a él.
+    // The strip: centered on the crossing along the edge, stuck to it.
     readonly property bool vertical: edgeIndex < 2
     readonly property real stripLength: 2 * (Math.max(Theme.cursorFxSeamHalf, Theme.cursorFxMembHalf) * sizeK + glow * 3)
-    // Hondo como para que el resplandor muera antes del borde de la franja,
-    // con tamaño e intensidad al máximo (el shader además lo cierra).
+    // Deep enough for the glow to die before the strip's edge, with size and intensity at max (the shader closes it too).
     readonly property real stripDepth: Math.max(Theme.cursorFxDepth * sizeK, (Theme.cursorFxMembInset + Theme.cursorFxMembDip) * sizeK + glow * 4)
     width: Math.round(vertical ? stripDepth : stripLength)
     height: Math.round(vertical ? stripLength : stripDepth)
@@ -107,7 +104,7 @@ ShaderEffect {
     y: vertical ? Math.round(along - height / 2) : (edgeIndex === 2 ? 0 : areaHeight - height)
     visible: busy
 
-    // Uniforms de cursor_edge.frag.
+    // Uniforms of cursor_edge.frag.
     readonly property size size: Qt.size(width, height)
     readonly property color color: Services.CursorFx.color
     readonly property real edge: edgeIndex

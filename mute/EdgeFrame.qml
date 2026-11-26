@@ -1,8 +1,8 @@
 import QtQuick
 import qs.theme
 
-// El marco rojo de una pantalla: un quad con mute_edge.frag. `amount` llega
-// ya por resorte.
+// A screen's red frame: a quad with mute_edge.frag. `amount` arrives
+// already spring-driven.
 ShaderEffect {
     id: root
 

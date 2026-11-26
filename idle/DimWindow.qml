@@ -5,21 +5,19 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// El velo de antes de apagar la pantalla (Services.Reposo, con "Atenuar
-// antes de apagar"): oscurece la pantalla un minuto antes y se va al primer
-// input. Overlay de borde a borde, sin input (máscara vacía: el click pasa a
-// lo de abajo), mapeado desde el arranque y transparente mientras no hay
-// velo. Namespace propio `atenuar-shell`, fuera de las reglas de blur: es un
-// velo, no un vidrio. Entra despacio (`Motion.dimIn`) y sale con
-// `snappyExit`. Solo existe donde el shell apaga la pantalla (la notebook).
+// The veil before the screen turns off (Services.Idle, with "Dim before
+// turning off"): darkens the screen one minute early and goes away at the first
+// input. Edge-to-edge overlay, no input (empty mask: the click passes through
+// to what's below), mapped from startup and transparent while there's no veil.
+// Own namespace `atenuar-shell`, outside the blur rules: it's a veil, not a
+// glass. It enters slowly (`Motion.dimIn`) and leaves with `snappyExit`. It only
+// exists where the shell turns the screen off (the laptop).
 PanelWindow {
     id: root
 
-    // El nombre de la salida, aparte: leer `screen` dentro de `visible` es un
-    // binding loop (la ventana renotifica `screen` al mapearse).
+    // The output name, separately: reading `screen` inside `visible` is a binding loop (the window re-notifies `screen` when mapped).
     readonly property string outputName: screen?.name ?? ""
-    // Con un fullscreen en esta pantalla se desmapea (no corta el direct
-    // scanout de un juego), salvo mientras haya velo.
+    // With a fullscreen on this screen it unmaps (doesn't cut a game's direct scanout), unless there's a veil.
     visible: !Services.Clients.fullscreenOn(outputName) || veil.value > 0
     color: "transparent"
     anchors {

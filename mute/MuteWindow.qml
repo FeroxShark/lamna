@@ -5,20 +5,18 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// El marco rojo de una pantalla mientras el micrófono está muteado
-// (Services.MicMute). Overlay de borde a borde, sin input (máscara vacía: el
-// click pasa a lo de abajo), mapeado desde el arranque: cerrado es
-// transparente. Namespace propio `mute-borde-shell`, fuera de las reglas de
-// blur: es un velo, no un vidrio. Entra con `gentle`, se calma a su nivel
-// de reposo y sale más rápido; sin loops. La gota vive en la ventana de la pastilla (maquetas/MaquetaA).
+// A screen's red frame while the microphone is muted (Services.MicMute).
+// Edge-to-edge overlay, no input (empty mask: the click passes through to
+// what's below), mapped from startup: closed is transparent. Own namespace
+// `mute-borde-shell`, outside the blur rules: it's a veil, not a glass. It
+// enters with `gentle`, calms to its rest level and leaves faster; no loops.
+// The drop lives in the pill's window (bar/BarA).
 PanelWindow {
     id: root
 
-    // El nombre de la salida, aparte: leer `screen` dentro de `visible`
-    // es un binding loop (la ventana renotifica `screen` al mapearse).
+    // The output name, separately: reading `screen` inside `visible` is a binding loop (the window re-notifies `screen` when mapped).
     readonly property string outputName: screen?.name ?? ""
-    // Con un fullscreen en esta pantalla se desmapea (Clients.fullscreenOn),
-    // salvo mientras haya marco que mostrar: el mute es un aviso que importa.
+    // With a fullscreen on this screen it unmaps (Clients.fullscreenOn), unless there's a frame to show: the mute is a notice that matters.
     visible: !Services.Clients.fullscreenOn(outputName) || Services.MicMute.muted || edge.value > 0
     color: "transparent"
     anchors {
@@ -33,9 +31,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    // Al mutear el marco aparece entero y, pasado `muteHoldMs`, se calma a
-    // su nivel de reposo: sin loops (cero costo en reposo), pero no queda
-    // estático ni gritando.
+    // When muting, the frame appears whole and, after `Motion.muteHold`, calms to its rest level: no loops (zero cost at rest), but it doesn't stay static or loud.
     property bool calm: false
     Connections {
         target: Services.MicMute

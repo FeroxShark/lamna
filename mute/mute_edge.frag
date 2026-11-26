@@ -1,12 +1,12 @@
 #version 440
 
-// Marco rojo de pantalla del overlay de micrófono muteado (mute/): una línea
-// fina inset con corchetes gruesos en las esquinas, una marquita en el medio
-// de cada borde y un resplandor corto hacia adentro. `amount` (0..1, por
-// resorte) es la intensidad general. Sale premultiplicado. Sin loops: no
-// depende del tiempo. Las medidas son tokens `Theme.muteFrame*`.
+// Red screen frame of the muted-microphone overlay (mute/): a thin
+// inset line with thick brackets at the corners, a little mark in the middle
+// of each edge and a short glow inward. `amount` (0..1, from a
+// spring) is the overall intensity. Outputs premultiplied. No loops: it
+// doesn't depend on time. The measures are `Theme.muteFrame*` tokens.
 //
-// Recompilar después de tocarlo:
+// Recompile after touching it:
 //     /usr/lib/qt6/bin/qsb --qt6 -o mute/mute_edge.frag.qsb mute/mute_edge.frag
 
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -16,7 +16,7 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec2 size;
-    // Llega premultiplicado.
+    // Arrives premultiplied.
     vec4 color;
     float amount;
     float inset;
@@ -32,7 +32,7 @@ layout(std140, binding = 0) uniform buf {
     float cornerReach;
 };
 
-// Distancia con signo a un rectángulo redondeado centrado en el origen.
+// Signed distance to a rounded rectangle centered on the origin.
 float roundRect(vec2 p, vec2 halfSize, float r) {
     vec2 q = abs(p) - halfSize + r;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
@@ -48,7 +48,7 @@ void main() {
     float dy = min(p.y, size.y - p.y);
     float dmin = min(dx, dy);
     bool horizontal = dy < dx;
-    // Posición sobre el borde más cercano y largo de ese borde.
+    // Position along the nearest edge and that edge's length.
     float s = horizontal ? p.x : p.y;
     float len = horizontal ? size.x : size.y;
     float toCorner = min(s, len - s);
