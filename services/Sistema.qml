@@ -73,7 +73,7 @@ Singleton {
                     root.reads += 1;
                     root.lastError = "";
                 } catch (e) {
-                    root.lastError = `sistema.py: ${e}`;
+                    root.lastError = `sistema.py: ${e}`;  // i18n: no
                     console.warn("sistema:", root.lastError);
                 }
             }
