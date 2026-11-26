@@ -1,4 +1,5 @@
 import QtQuick
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -76,7 +77,7 @@ Surface {
         anchors.verticalCenter: parent.verticalCenter
         width: pctMetrics.width
         horizontalAlignment: Text.AlignRight
-        text: Visor.muted ? "Mudo" : Math.round(Visor.volume * 100) + " %"
+        text: Visor.muted ? I18n.tr("Muted") : Math.round(Visor.volume * 100) + " %"
         font: Theme.type.label
         color: Visor.muted ? Theme.textMuted : Theme.text
         renderType: Theme.textRenderType

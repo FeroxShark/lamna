@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.i18n
 import qs.theme
 
 // La ventana del visor: una ventana normal (toplevel xdg, no una capa). La
@@ -7,7 +8,7 @@ import qs.theme
 FloatingWindow {
     id: win
 
-    title: Visor.name === "" ? "Visor" : Visor.name
+    title: Visor.name === "" ? I18n.tr("Viewer") : Visor.name
     color: Theme.surface
     visible: true
     implicitWidth: Theme.space.xxl * 40

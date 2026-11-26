@@ -1,3 +1,4 @@
+// i18n: no (descripciones de pruebas, no son interfaz)
 import QtQuick
 import QtTest
 

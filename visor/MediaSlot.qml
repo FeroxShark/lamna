@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.i18n
 import qs.motion
 import qs.theme
 
@@ -105,7 +106,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "No se pudo abrir"
+            text: I18n.tr("Failed to open")
             font: Theme.type.title
             color: Theme.text
             renderType: Theme.textRenderType

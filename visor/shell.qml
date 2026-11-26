@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import qs.i18n
 import qs.theme
 
 ShellRoot {
@@ -14,9 +15,12 @@ ShellRoot {
         path: Visor.home + "/.config/shell/ajustes.json"
         onLoaded: {
             try {
-                const accent = JSON.parse(text()).accent;
-                if (accent)
-                    Theme.accent = accent;
+                const ajustes = JSON.parse(text());
+                if (ajustes.accent)
+                    Theme.accent = ajustes.accent;
+                // El idioma de Configuración → Comportamiento (salvo SHELL_IDIOMA).
+                if (!Quickshell.env("SHELL_IDIOMA") && I18n.languages.indexOf(ajustes.idioma) >= 0)
+                    I18n.lang = ajustes.idioma;
             } catch (e) {
                 console.warn("visor: ajustes.json ilegible:", e);
             }
@@ -32,7 +36,7 @@ ShellRoot {
 
         function abrir(path: string): void {
             Visor.abrir(path);
-            Hyprland.dispatch(`hl.dsp.focus({ window = "pid:${Quickshell.processId}" })`);
+            Hyprland.dispatch(`hl.dsp.focus({ window = "pid:${Quickshell.processId}" })`); // i18n: no
         }
     }
 }

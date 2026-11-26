@@ -54,7 +54,7 @@ Item {
             if (mediaStatus === MediaPlayer.LoadedMedia && root.active)
                 play();
         }
-        onErrorOccurred: (error, errorString) => console.warn("visor: video:", errorString)
+        onErrorOccurred: (error, errorString) => console.warn("visor: video:", errorString) // i18n: no
     }
     MediaDevices {
         id: dispositivos

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -49,20 +50,20 @@ Item {
     function _mainRows(): var {
         const r = [];
         if (!video)
-            r.push({ id: "copiar-imagen", label: "Copiar imagen", icon: "content_copy" });
-        r.push({ id: "copiar-archivo", label: "Copiar archivo", icon: "file_copy" });
-        r.push({ id: "copiar-ruta", label: "Copiar ruta", icon: "link" });
-        r.push({ id: "carpeta", label: "Mostrar en la carpeta", icon: "folder_open" });
-        r.push({ id: "abrir-con", label: "Abrir con…", icon: "open_in_new", more: true });
-        r.push(confirmTrash ? { id: "papelera", label: "Confirmar: a la papelera", icon: "delete", danger: true } : { id: "papelera?", label: "Mover a la papelera", icon: "delete" });
+            r.push({ id: "copiar-imagen", label: I18n.tr("Copy image"), icon: "content_copy" });
+        r.push({ id: "copiar-archivo", label: I18n.tr("Copy file"), icon: "file_copy" });
+        r.push({ id: "copiar-ruta", label: I18n.tr("Copy path"), icon: "link" });
+        r.push({ id: "carpeta", label: I18n.tr("Show in folder"), icon: "folder_open" });
+        r.push({ id: "abrir-con", label: I18n.tr("Open with…"), icon: "open_in_new", more: true });
+        r.push(confirmTrash ? { id: "papelera", label: I18n.tr("Confirm: move to trash"), icon: "delete", danger: true } : { id: "papelera?", label: I18n.tr("Move to trash"), icon: "delete" });
         return r;
     }
     function _appRows(): var {
-        const r = [{ id: "volver", label: "Volver", icon: "arrow_back" }];
+        const r = [{ id: "volver", label: I18n.tr("Back"), icon: "arrow_back" }];
         for (const a of Visor.apps)
             r.push({ id: "abrir", extra: a.id, label: a.name, appIcon: a.icon });
         if (Visor.apps.length === 0)
-            r.push({ id: "nada", label: Visor.appsLoading ? "Buscando apps…" : "Ninguna otra app", icon: "hourglass_empty", inert: true });
+            r.push({ id: "nada", label: Visor.appsLoading ? I18n.tr("Looking for apps…") : I18n.tr("No other apps"), icon: "hourglass_empty", inert: true });
         return r;
     }
 
@@ -375,6 +376,6 @@ Item {
     function describe(): string {
         if (!open)
             return "cerrado";
-        return `${page} ${targetW}x${targetH} en ${targetX},${targetY} [${current >= 0 ? entries[current].label : "-"}] ${entries.map(e => e.label).join(" | ")}`;
+        return `${page} ${targetW}x${targetH} en ${targetX},${targetY} [${current >= 0 ? entries[current].label : "-"}] ${entries.map(e => e.label).join(" | ")}`; // i18n: no
     }
 }

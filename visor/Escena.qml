@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -189,14 +190,14 @@ FocusScope {
 
         function onActed(accion: string, ok: bool, detalle: string) {
             if (!ok) {
-                root.avisar(detalle !== "" ? `No se pudo: ${detalle}` : "No se pudo", "error", true);
+                root.avisar(detalle !== "" ? I18n.tr("Failed: {detail}", { detail: detalle }) : I18n.tr("Failed"), "error", true);
                 return;
             }
             const textos = {
-                "copiar-imagen": "Imagen copiada",
-                "copiar-archivo": "Archivo copiado",
-                "copiar-ruta": "Ruta copiada",
-                "papelera": "En la papelera"
+                "copiar-imagen": I18n.tr("Image copied"),
+                "copiar-archivo": I18n.tr("File copied"),
+                "copiar-ruta": I18n.tr("Path copied"),
+                "papelera": I18n.tr("Moved to trash")
             };
             if (textos[accion])
                 root.avisar(textos[accion], accion === "papelera" ? "delete" : "check", false);
