@@ -68,7 +68,7 @@ Singleton {
 
     function _notificar(lista: var) {
         const paqs = [...new Set(lista.map(f => f.paquete))].join(" ");
-        const cuerpo = lista.map(f => `${f.programa}: ${f.para}`).join("\n") + `\n\nsudo pacman -S --needed ${paqs}`;
+        const cuerpo = lista.map(f => `${f.programa}: ${f.para}`).join("\n") + `\n\nsudo pacman -S --needed ${paqs}`; // i18n: no
         Quickshell.execDetached(["notify-send", "-a", "Shell", "-u", "critical", "-i", "dialog-warning", lista.length === 1 ? "Falta un programa del shell" : `Faltan ${lista.length} programas del shell`, cuerpo]);
     }
 

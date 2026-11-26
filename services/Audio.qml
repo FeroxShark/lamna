@@ -178,7 +178,7 @@ Singleton {
         running: true
         stdout: SplitParser {
             onRead: line => {
-                if (line.indexOf("on server") >= 0) {
+                if (line.indexOf("on server") >= 0) { // i18n: no
                     root.readDefault();
                     root.readDefaultSource();
                 }
@@ -217,7 +217,7 @@ Singleton {
         forced = name;
         forcedAt = Date.now();
         sets += 1;
-        lastCommand = `pactl set-default-sink ${name}`;
+        lastCommand = `pactl set-default-sink ${name}`; // i18n: no
         console.log(`Audio: ${lastCommand}`);
         setter.target = name;
         setter.running = false;
@@ -252,7 +252,7 @@ Singleton {
     function isProbe(props: var): bool {
         const app = (props["application.name"] ?? "").toLowerCase();
         const media = (props["media.name"] ?? "").toLowerCase();
-        return app.includes("winepulse") || media.includes("device refresh");
+        return app.includes("winepulse") || media.includes("device refresh"); // i18n: no
     }
     function isComboLeg(props: var): bool {
         const node = props["node.name"] ?? "";
@@ -467,7 +467,7 @@ Singleton {
             root.saves += 1;
             root.saved();
         }
-        onSaveFailed: error => console.warn("Audio: no se pudo guardar audio.json:", FileViewError.toString(error))
+        onSaveFailed: error => console.warn("Audio: no se pudo guardar audio.json:", FileViewError.toString(error)) // i18n: no
     }
 
     function parseConfig(text: string) {
@@ -582,7 +582,7 @@ Singleton {
             return false;
         const props = node.properties ?? {};
         const name = node.name.toLowerCase();
-        return !isProbe(props) && !isComboLeg(props) && !name.startsWith("winepulse") && !name.includes("device refresh") && !name.startsWith("pata__") && !name.startsWith("output.combo_") && !name.startsWith("output.loopback-");
+        return !isProbe(props) && !isComboLeg(props) && !name.startsWith("winepulse") && !name.includes("device refresh") && !name.startsWith("pata__") && !name.startsWith("output.combo_") && !name.startsWith("output.loopback-"); // i18n: no
     }
 
     // El nombre de una app: lo que declara el stream, o la descripción.
@@ -733,7 +733,7 @@ Singleton {
         forcedSource = name;
         forcedSourceAt = Date.now();
         sourceSets += 1;
-        lastCommand = `pactl set-default-source ${name}`;
+        lastCommand = `pactl set-default-source ${name}`; // i18n: no
         console.log(`Audio: ${lastCommand}`);
         sourceSetter.running = false;
         sourceSetter.command = ["pactl", "set-default-source", name];
@@ -840,6 +840,6 @@ Singleton {
 
     function describe(): string {
         const list = sinks.map(s => `${s.name === defaultName ? "*" : ""}${s.name}(${labelOf(s)})`).join(" ");
-        return `salidas=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forzado=${forced || "-"} volumen=${volume.toFixed(2)} nivel=${level.toFixed(2)} mute=${muted} mutes=${mutes} ajustes=${adjustments}${testSink ? " prueba=" + testSink : ""} micMute=${micMuted} ajustesMic=${micAdjustments}${testSource ? " pruebaMic=" + testSource + (micAudio ? "" : "(sin nodo)") : ""} fijadas=${pinned.length} ocultas=${hidden.length} config=${configured} guardadas=${saves} cambios=${sets} ultimo=${lastCommand || "-"} lista=[${list}]`;
+        return `salidas=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forzado=${forced || "-"} volumen=${volume.toFixed(2)} nivel=${level.toFixed(2)} mute=${muted} mutes=${mutes} ajustes=${adjustments}${testSink ? " prueba=" + testSink : ""} micMute=${micMuted} ajustesMic=${micAdjustments}${testSource ? " pruebaMic=" + testSource + (micAudio ? "" : "(sin nodo)") : ""} fijadas=${pinned.length} ocultas=${hidden.length} config=${configured} guardadas=${saves} cambios=${sets} ultimo=${lastCommand || "-"} lista=[${list}]`; // i18n: no
     }
 }

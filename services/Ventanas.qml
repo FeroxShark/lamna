@@ -103,11 +103,11 @@ Singleton {
     function focusOwn(title: string) {
         const address = own(title);
         if (address !== "") {
-            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${hex(address)}" })`);
+            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${hex(address)}" })`); // i18n: no
             return;
         }
         Hyprland.refreshToplevels();
-        Hyprland.dispatch(`hl.dsp.focus({ window = "pid:${Quickshell.processId}" })`);
+        Hyprland.dispatch(`hl.dsp.focus({ window = "pid:${Quickshell.processId}" })`); // i18n: no
     }
 
     function find(address: string): var {
@@ -173,7 +173,7 @@ Singleton {
             }
             onExited: code => {
                 const address = proc.address;
-                const line = proc.line || `error: finalizar.py terminó con código ${code}`;
+                const line = proc.line || `error: finalizar.py terminó con código ${code}`; // i18n: no
                 proc.line = "";
                 root.running = root.running.filter(a => a !== address);
                 root.lastResult = `${address} ${line}`;

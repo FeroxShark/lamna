@@ -149,7 +149,7 @@ Singleton {
             crossed(n.name, s.name, edge, along);
             return true;
         }
-        lastEvent = `prueba ${n.name} sin vecinos`;
+        lastEvent = `prueba ${n.name} sin vecinos`; // i18n: no
         crossed(n.name, "", 0, n.y + n.height * 0.4);
         return true;
     }

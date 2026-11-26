@@ -83,11 +83,11 @@ Singleton {
     function setEnabled(unit: string, on: bool): bool {
         const u = find(unit);
         if (!u) {
-            lastError = `no está en la lista: ${unit}`;
+            lastError = `no está en la lista: ${unit}`; // i18n: no
             return false;
         }
         if (u.protegida) {
-            lastError = `${unit} no se puede apagar desde el shell`;
+            lastError = `${unit} no se puede apagar desde el shell`; // i18n: no
             return false;
         }
         if (enabled(unit) === on)
@@ -108,7 +108,7 @@ Singleton {
 
     function _done(unit: string, want: bool, ok: bool, err: string) {
         if (!ok) {
-            lastError = `systemctl ${want ? "enable" : "disable"} ${unit}: ${err || "falló"}`;
+            lastError = `systemctl ${want ? "enable" : "disable"} ${unit}: ${err || "falló"}`; // i18n: no
             console.warn("inicio:", lastError);
         }
         // El estado real lo dice la relectura; mientras, si falló, vuelve.
@@ -130,10 +130,10 @@ Singleton {
         for (const u of units)
             lines.push(`${enabled(u.unit) ? "[x]" : "[ ]"} ${u.unit}${u.protegida ? " (protegida)" : ""}${u.activa ? " corriendo" : ""}  ${u.nombre}`);
         for (const h of hyprland)
-            lines.push(`[h] ${h.nombre}  ${h.comando}`);
+            lines.push(`[h] ${h.nombre}  ${h.comando}`); // i18n: no
         for (const x of xdg)
-            lines.push(`${x.arranca ? "[x]" : "[ ]"} xdg ${x.archivo}  ${x.nombre}`);
-        return lines.join("\n") || "vacío";
+            lines.push(`${x.arranca ? "[x]" : "[ ]"} xdg ${x.archivo}  ${x.nombre}`); // i18n: no
+        return lines.join("\n") || "vacío"; // i18n: no
     }
 
     Process {
@@ -146,7 +146,7 @@ Singleton {
                 try {
                     data = JSON.parse(text);
                 } catch (e) {
-                    root.lastError = `inicio.py: ${e}`;
+                    root.lastError = `inicio.py: ${e}`; // i18n: no
                     console.warn("inicio:", root.lastError);
                     return;
                 }

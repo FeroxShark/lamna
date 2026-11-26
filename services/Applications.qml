@@ -194,7 +194,7 @@ Singleton {
                 disk.push(`${line} -> ${path}`);
         }
         const block = (title, list) => `${title} (${list.length})${list.map(l => "\n  " + l).join("")}`;
-        return [`apps: ${index.length}`, block("sin ícono", none), block("de disco", disk), block("buscando", pending)].join("\n");
+        return [`apps: ${index.length}`, block("sin ícono", none), block("de disco", disk), block("buscando", pending)].join("\n"); // i18n: no
     }
 
     // Ícono de una ventana por su clase (class / initialClass de Hyprland, o

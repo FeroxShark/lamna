@@ -177,13 +177,13 @@ Singleton {
 
     function focusWindow(address: string) {
         if (address !== "")
-            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${hex(address)}" })`);
+            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${hex(address)}" })`); // i18n: no
     }
 
     // Hyprland 0.56 recibe los dispatchers en Lua (hl.dsp.*): "workspace N"
     // pelado ya no vale.
     function goTo(id: int) {
-        Hyprland.dispatch(`hl.dsp.focus({ workspace = ${id} })`);
+        Hyprland.dispatch(`hl.dsp.focus({ workspace = ${id} })`); // i18n: no
     }
 
     // Las workspace rules, para armar los bloques. Solo cuentan las reglas

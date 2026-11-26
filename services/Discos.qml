@@ -137,7 +137,7 @@ Singleton {
                     root.localError = data.ok ? "" : data.error;
                     root.local = data.ok ? data.discos : [];
                 } catch (e) {
-                    root.localError = `discos.py: ${e}`;
+                    root.localError = `discos.py: ${e}`; // i18n: no
                 }
                 root.localLoaded = true;
                 if (root.localError !== "")
@@ -205,7 +205,7 @@ Singleton {
                     try {
                         data = JSON.parse(text);
                     } catch (e) {
-                        data = { ok: false, error: "no se entendió la respuesta" };
+                        data = { ok: false, error: "no se entendió la respuesta" }; // i18n: no
                     }
                     // Sin respuesta no se dejan los discos de antes: ya no
                     // se sabe si siguen ahí.

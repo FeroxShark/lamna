@@ -37,11 +37,11 @@ Singleton {
 
     function setAusente(value: int): bool {
         if (!Number.isInteger(value) || value < min || value > max) {
-            lastError = `ausente_min: un entero de ${min} a ${max}`;
+            lastError = `ausente_min: un entero de ${min} a ${max}`; // i18n: no
             return false;
         }
         if (!_loaded && !_missing) {
-            lastError = `${path} no se pudo leer: no se escribe`;
+            lastError = `${path} no se pudo leer: no se escribe`; // i18n: no
             return false;
         }
         lastError = "";
@@ -89,14 +89,14 @@ Singleton {
     Process {
         id: writer
 
-        readonly property string script: "import json,os,sys,tempfile\n" + "p,v=sys.argv[1],int(sys.argv[2])\n" + "try:\n d=json.load(open(p))\nexcept FileNotFoundError:\n d={}\n" + "if not isinstance(d,dict): sys.exit('no es un objeto JSON')\n" + "d['ausente_min']=v\n" + "os.makedirs(os.path.dirname(p) or '/',exist_ok=True)\n" + "f,t=tempfile.mkstemp(dir=os.path.dirname(p) or '/',prefix='.config.')\n" + "with os.fdopen(f,'w') as o: json.dump(d,o,indent=2,ensure_ascii=False); o.write('\\n')\n" + "try: os.chmod(t,os.stat(p).st_mode&0o777)\nexcept FileNotFoundError: os.chmod(t,0o644)\n" + "os.replace(t,p)\n"
+        readonly property string script: "import json,os,sys,tempfile\n" + "p,v=sys.argv[1],int(sys.argv[2])\n" + "try:\n d=json.load(open(p))\nexcept FileNotFoundError:\n d={}\n" + "if not isinstance(d,dict): sys.exit('no es un objeto JSON')\n" + "d['ausente_min']=v\n" + "os.makedirs(os.path.dirname(p) or '/',exist_ok=True)\n" + "f,t=tempfile.mkstemp(dir=os.path.dirname(p) or '/',prefix='.config.')\n" + "with os.fdopen(f,'w') as o: json.dump(d,o,indent=2,ensure_ascii=False); o.write('\\n')\n" + "try: os.chmod(t,os.stat(p).st_mode&0o777)\nexcept FileNotFoundError: os.chmod(t,0o644)\n" + "os.replace(t,p)\n" // i18n: no
 
         stderr: StdioCollector {
             id: writerErr
         }
         onExited: code => {
             if (code !== 0) {
-                root.lastError = writerErr.text.trim() || `python3 salió con ${code}`;
+                root.lastError = writerErr.text.trim() || `python3 salió con ${code}`; // i18n: no
                 console.warn("Presencia: no se pudo guardar", root.path, root.lastError);
                 file.reload();
                 return;

@@ -80,14 +80,14 @@ Singleton {
             apagados += 1;
         // Con hyprland.lua, `hyprctl dispatch` evalúa Lua: `dispatch dpms
         // off` (la sintaxis vieja) falla.
-        const arg = `hl.dsp.dpms({ action = "${on ? "on" : "off"}" })`;
+        const arg = `hl.dsp.dpms({ action = "${on ? "on" : "off"}" })`; // i18n: no
         console.log(`reposo: ${on ? "prende" : "apaga"} las pantallas${dry ? " (SHELL_REPOSO_DRY, no se corre)" : ""}`);
         if (!dry)
             Quickshell.execDetached(["hyprctl", "dispatch", arg]);
     }
 
     function describe(): string {
-        const modo = propio ? "propio" : Presencia.existe ? `ausente (presencia, ${Presencia.ausenteMin} min)` : "sin decidir";
-        return `modo=${modo}${forzado ? " (forzado)" : ""} espera=${segundos} s atenuar=${atenuarOn ? `${antes} s antes` : "no"} inactivo=${apagar.isIdle} atenuado=${atenuado} apagada=${apagada} apagados=${apagados} atenuados=${atenuados}${dry ? " dry" : ""}`;
+        const modo = propio ? "propio" : Presencia.existe ? `ausente (presencia, ${Presencia.ausenteMin} min)` : "sin decidir"; // i18n: no
+        return `modo=${modo}${forzado ? " (forzado)" : ""} espera=${segundos} s atenuar=${atenuarOn ? `${antes} s antes` : "no"} inactivo=${apagar.isIdle} atenuado=${atenuado} apagada=${apagada} apagados=${apagados} atenuados=${atenuados}${dry ? " dry" : ""}`; // i18n: no
     }
 }

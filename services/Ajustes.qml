@@ -41,7 +41,7 @@ Singleton {
     property string language: "en"
     function setLanguage(code: string): bool {
         if (I18n.languages.indexOf(code) < 0) {
-            lastError = `no hay idioma ${code} (${I18n.languages.join(", ")})`;
+            lastError = `no hay idioma ${code} (${I18n.languages.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -220,7 +220,7 @@ Singleton {
     }
     function _setBar(profile: string, key: string, value: var): bool {
         if (barProfiles.indexOf(profile) < 0) {
-            lastError = `no hay perfil ${profile} (${barProfiles.join(", ")})`;
+            lastError = `no hay perfil ${profile} (${barProfiles.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -233,7 +233,7 @@ Singleton {
     }
     function setBarPiece(profile: string, name: string, on: bool): bool {
         if (pillNames.indexOf(name) < 0) {
-            lastError = `no hay pieza ${name} (${pillNames.join(", ")})`;
+            lastError = `no hay pieza ${name} (${pillNames.join(", ")})`; // i18n: no
             return false;
         }
         const piezas = Object.assign({}, bars[profile]?.piezas ?? {});
@@ -246,7 +246,7 @@ Singleton {
         const order = barOrder(profile);
         const from = order.indexOf(name);
         if (from < 0 || name === "reloj") {
-            lastError = `no hay pieza ${name} para mover`;
+            lastError = `no hay pieza ${name} para mover`; // i18n: no
             return false;
         }
         const to = Math.max(0, Math.min(order.length - 1, from + delta));
@@ -261,14 +261,14 @@ Singleton {
     }
     function setBarMode(profile: string, mode: string): bool {
         if (barModes.indexOf(mode) < 0) {
-            lastError = `no hay modo ${mode} (${barModes.join(", ")})`;
+            lastError = `no hay modo ${mode} (${barModes.join(", ")})`; // i18n: no
             return false;
         }
         return _setBar(profile, "modo", mode);
     }
     function setBarCollapse(profile: string, collapse: string): bool {
         if (barCollapses.indexOf(collapse) < 0) {
-            lastError = `no hay repliegue ${collapse} (${barCollapses.join(", ")})`;
+            lastError = `no hay repliegue ${collapse} (${barCollapses.join(", ")})`; // i18n: no
             return false;
         }
         return _setBar(profile, "repliegue", collapse);
@@ -278,7 +278,7 @@ Singleton {
     // repliegue) queda la de cada uno.
     function copyBar(from: string, to: string): bool {
         if (barProfiles.indexOf(from) < 0 || barProfiles.indexOf(to) < 0) {
-            lastError = `no hay perfil ${barProfiles.indexOf(from) < 0 ? from : to} (${barProfiles.join(", ")})`;
+            lastError = `no hay perfil ${barProfiles.indexOf(from) < 0 ? from : to} (${barProfiles.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -318,7 +318,7 @@ Singleton {
     }
     function setCursorMode(mode: string): bool {
         if (cursorModes.indexOf(mode) < 0) {
-            lastError = `modo inválido: ${mode} (${cursorModes.join(", ")})`;
+            lastError = `modo inválido: ${mode} (${cursorModes.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -328,7 +328,7 @@ Singleton {
     }
     function setCursorColor(color: string): bool {
         if (color !== "blanco" && color !== "acento" && !validAccent(color)) {
-            lastError = `color inválido: ${color} (blanco, acento o #rrggbb)`;
+            lastError = `color inválido: ${color} (blanco, acento o #rrggbb)`; // i18n: no
             return false;
         }
         lastError = "";
@@ -338,7 +338,7 @@ Singleton {
     }
     function setCursorIntensity(v: int): bool {
         if (!Number.isInteger(v) || v < 0 || v > 100) {
-            lastError = "intensidad: un entero de 0 a 100";
+            lastError = "intensidad: un entero de 0 a 100"; // i18n: no
             return false;
         }
         lastError = "";
@@ -348,7 +348,7 @@ Singleton {
     }
     function setCursorSize(v: int): bool {
         if (!Number.isInteger(v) || v < 0 || v > 100) {
-            lastError = "tamaño: un entero de 0 a 100";
+            lastError = "tamaño: un entero de 0 a 100"; // i18n: no
             return false;
         }
         lastError = "";
@@ -358,7 +358,7 @@ Singleton {
     }
     function setCursorDuration(v: int): bool {
         if (!Number.isInteger(v) || v < Motion.cursorDurationMin || v > Motion.cursorDurationMax) {
-            lastError = `duración: un entero de ${Motion.cursorDurationMin} a ${Motion.cursorDurationMax} (%)`;
+            lastError = `duración: un entero de ${Motion.cursorDurationMin} a ${Motion.cursorDurationMax} (%)`; // i18n: no
             return false;
         }
         lastError = "";
@@ -538,7 +538,7 @@ Singleton {
     }
     function setAccent(hex: string): bool {
         if (hex !== "" && !validAccent(hex)) {
-            lastError = `color inválido: ${hex}`;
+            lastError = `color inválido: ${hex}`; // i18n: no
             return false;
         }
         lastError = "";
@@ -553,7 +553,7 @@ Singleton {
     }
     function setPill(name: string, on: bool): bool {
         if (pillNames.indexOf(name) < 0) {
-            lastError = `no hay pastilla ${name} (${pillNames.join(", ")})`;
+            lastError = `no hay pastilla ${name} (${pillNames.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -576,7 +576,7 @@ Singleton {
 
     function setBehavior(name: string, on: bool): bool {
         if (behaviorNames.indexOf(name) < 0) {
-            lastError = `no hay comportamiento ${name} (${behaviorNames.join(", ")})`;
+            lastError = `no hay comportamiento ${name} (${behaviorNames.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -590,11 +590,11 @@ Singleton {
     function setSetting(name: string, value: var): bool {
         const g = spec(name);
         if (!g) {
-            lastError = `no hay ajuste ${name} (${generalNames.join(", ")})`;
+            lastError = `no hay ajuste ${name} (${generalNames.join(", ")})`; // i18n: no
             return false;
         }
         if (!_validSetting(g, value)) {
-            lastError = g.kind === "bool" ? `${name}: true o false` : `${name}: un entero de ${g.min} a ${g.max}`;
+            lastError = g.kind === "bool" ? `${name}: true o false` : `${name}: un entero de ${g.min} a ${g.max}`; // i18n: no
             return false;
         }
         lastError = "";
@@ -616,7 +616,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `idioma=${language} acento=${accent || "por defecto"} modo=${accentMode} fondo=${wallAccent || "-"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize}/${cursorDuration} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
+        return `idioma=${language} acento=${accent || "por defecto"} modo=${accentMode} fondo=${wallAccent || "-"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize}/${cursorDuration} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`; // i18n: no
     }
 
     // El acento cambia con un fundido de color (Motion.standard), no de
@@ -739,6 +739,6 @@ Singleton {
                 console.warn("Ajustes: no se pudo leer ajustes.json:", FileViewError.toString(error));
         }
         onSaved: root.saves += 1
-        onSaveFailed: error => console.warn("Ajustes: no se pudo guardar ajustes.json:", FileViewError.toString(error))
+        onSaveFailed: error => console.warn("Ajustes: no se pudo guardar ajustes.json:", FileViewError.toString(error)) // i18n: no
     }
 }

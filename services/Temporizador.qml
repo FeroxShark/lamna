@@ -112,7 +112,7 @@ Singleton {
 
         function start(duracion: string): string {
             if (!root.start(duracion))
-                return `temporizador: no entiendo "${duracion}" (15m, 90s, 1h30m, 1:30; hasta 24 h)`;
+                return `temporizador: no entiendo "${duracion}" (15m, 90s, 1h30m, 1:30; hasta 24 h)`; // i18n: no
             return root.describe();
         }
         function stop(): string {
@@ -125,6 +125,6 @@ Singleton {
     }
 
     function describe(): string {
-        return `temporizador=${activo ? `${texto} de ${formato(totalSeg)}` : "apagado"}${ultimo ? ` ultimo=${ultimo}` : ""}`;
+        return `temporizador=${activo ? `${texto} de ${formato(totalSeg)}` : "apagado"}${ultimo ? ` ultimo=${ultimo}` : ""}`; // i18n: no
     }
 }

@@ -290,7 +290,7 @@ Singleton {
                 const m = /time=([\d.]+)\s*ms/.exec(line);
                 if (m !== null)
                     root.ping = Number(m[1]);
-                else if (line.indexOf("no answer") >= 0)
+                else if (line.indexOf("no answer") >= 0) // i18n: no
                     root.ping = -1;
             }
         }
