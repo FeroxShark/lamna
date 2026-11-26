@@ -101,7 +101,7 @@ goes outside the repository, and all of it is optional:
 
 ## License
 
-GPL-3.0-or-later, see [LICENSE](LICENSE). Copyright (C) 2026 Ferox
+GPL-3.0-or-later, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright (C) 2026 Ferox
 (FeroxShark).
 
 There is one additional term under section 7(b): anyone who conveys this
