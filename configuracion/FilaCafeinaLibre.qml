@@ -1,8 +1,9 @@
 import QtQuick
+import qs.i18n
 import qs.theme
 import qs.services as Services
 
-// "Otra duración" del modo cafeína (Services.Cafeina): un número libre, en
+// I18n.tr("Other duration") del modo cafeína (Services.Cafeina): un número libre, en
 // minutos o en horas (de 1 min a 24 h), y el botón que lo prende. Enter en el
 // campo hace lo mismo que el botón.
 //
@@ -24,8 +25,8 @@ Fila {
     }
 
     symbol: "hourglass_empty"
-    name: "Otra duración"
-    detail: field.text !== "" && minutos === null ? "De 1 minuto a 24 horas" : "Un número de minutos u horas, hasta 24 h"
+    name: I18n.tr("Other duration")
+    detail: field.text !== "" && minutos === null ? I18n.tr("From 1 minute to 24 hours") : I18n.tr("A number of minutes or hours, up to 24 h")
     detailColor: field.text !== "" && minutos === null ? Theme.warning : Theme.textMuted
 
     Row {
@@ -80,7 +81,7 @@ Fila {
         BotonTexto {
             objectName: "pantalla.cafeinaPrender"
             anchors.verticalCenter: parent.verticalCenter
-            label: "Prender"
+            label: I18n.tr("Turn on")
             primary: true
             enabled: row.minutos !== null
             onClicked: row.prender()

@@ -16,9 +16,10 @@ Lista, por carpeta:
     las dos formas, o un archivo de idioma que I18n.qml no importa.
   - sobra: entradas de un idioma que ningún QML usa (en su carpeta).
 
-Un falso positivo se silencia con `// i18n: no` al final de la línea, o un
-archivo entero con `// i18n: no` en sus primeras 5 líneas (cosas de
-depuración, nombres propios). Sale con 1 si algo da distinto de 0.
+Lo que no es interfaz (nombres propios, comandos, respuestas de IPC, logs)
+se silencia con `// i18n: no` al final de la línea, un bloque entre
+`// i18n: off` y `// i18n: on`, o el archivo entero con `// i18n: no` en sus
+primeras 5 líneas. Los *Ipc.qml no se miran (responden a la terminal). Sale con 1 si algo da distinto de 0.
 """
 
 import json
@@ -37,49 +38,68 @@ MARK_OFF = "i18n: no"
 # --- lexer mínimo de QML/JS: strings y comentarios ---------------------------
 
 def lex(src):
-    """Devuelve (strings, comments): strings = [(inicio, fin, texto, quote)]."""
+    """Devuelve (strings, comments): strings = [(inicio, fin, texto, quote)].
+
+    Un template literal entra entero (con sus `${...}` en el texto) y,
+    además, los strings de adentro de cada `${...}` entran por separado.
+    """
     out, comments = [], []
-    i, n = 0, len(src)
-    while i < n:
-        c = src[i]
-        if c == "/" and i + 1 < n and src[i + 1] == "/":
-            j = src.find("\n", i)
-            j = n if j < 0 else j
-            comments.append((i, j))
-            i = j
-        elif c == "/" and i + 1 < n and src[i + 1] == "*":
-            j = src.find("*/", i + 2)
-            j = n if j < 0 else j + 2
-            comments.append((i, j))
-            i = j
-        elif c in "\"'`":
-            j = i + 1
-            buf = []
-            while j < n and src[j] != c:
-                if src[j] == "\\" and j + 1 < n:
-                    buf.append(src[j:j + 2])
-                    j += 2
-                    continue
-                if c == "`" and src.startswith("${", j):
-                    # ${ ... } anidado: se salta (puede tener strings adentro).
-                    depth, j = 1, j + 2
-                    buf.append("${")
-                    while j < n and depth:
-                        if src[j] == "{":
-                            depth += 1
-                        elif src[j] == "}":
-                            depth -= 1
-                        buf.append(src[j])
-                        j += 1
-                    continue
-                if c != "`" and src[j] == "\n":
-                    break
-                buf.append(src[j])
+    n = len(src)
+
+    def code(i, stop_brace):
+        """Lee código desde i; con stop_brace, hasta la `}` que lo cierra."""
+        depth = 0
+        while i < n:
+            c = src[i]
+            if c == "/" and src.startswith("//", i):
+                j = src.find("\n", i)
+                j = n if j < 0 else j
+                comments.append((i, j))
+                i = j
+            elif c == "/" and src.startswith("/*", i):
+                j = src.find("*/", i + 2)
+                j = n if j < 0 else j + 2
+                comments.append((i, j))
+                i = j
+            elif c in "\"'":
+                j, buf = i + 1, []
+                while j < n and src[j] != c and src[j] != "\n":
+                    if src[j] == "\\" and j + 1 < n:
+                        buf.append(src[j:j + 2])
+                        j += 2
+                        continue
+                    buf.append(src[j])
+                    j += 1
+                out.append((i, j + 1, "".join(buf), c))
+                i = j + 1
+            elif c == "`":
+                i = template(i)
+            elif c == "{":
+                depth += 1
+                i += 1
+            elif c == "}":
+                if stop_brace and depth == 0:
+                    return i + 1
+                depth -= 1
+                i += 1
+            else:
+                i += 1
+        return i
+
+    def template(i):
+        j = i + 1
+        while j < n and src[j] != "`":
+            if src[j] == "\\":
+                j += 2
+            elif src.startswith("${", j):
+                j = code(j + 2, True)
+            else:
                 j += 1
-            out.append((i, j + 1, "".join(buf), c))
-            i = j + 1
-        else:
-            i += 1
+        out.append((i, j + 1, src[i + 1:j], "`"))
+        return j + 1
+
+    code(0, False)
+    out.sort()
     return out, comments
 
 
@@ -118,11 +138,17 @@ TECH_RE = re.compile(r"^(#[0-9a-fA-F]{3,8}|[\w.-]+\.(qml|js|json|py|sh|svg|png|o
 
 SVG_RE = re.compile(r"^[MmLlHhVvCcSsQqTtAaZz0-9 .,\-]+$")
 DATEFMT_RE = re.compile(r"^[dMyhHmszapAPt :.,/\-']+$")
-STATUS_RE = re.compile(r"\w=(\$\{|\S)|^uso: |^ok: ")
+STATUS_RE = re.compile(r"\w=\S|^uso: |^ok: ")
 
 
-def looks_visible(text):
+UNITS = {"s", "ms", "min", "h", "d", "%", "hz", "ghz", "k", "b", "kb", "mb", "gb", "tb", "px", "fps", "x", "×", "·", "-", "/", ":", "+", "vrr"}
+
+
+def looks_visible(text, spaced=None):
     t = text.strip()
+    # Sólo números y unidades (`${ms} ms`, `${a} × ${b} · ${hz} Hz`): no es texto.
+    if all(w.lower() in UNITS or not re.search(r"[A-Za-zÁÉÍÓÚÑáéíóúñü]", w) for w in (spaced or t).split()):
+        return False
     if not t or not re.search(r"[A-Za-zÁÉÍÓÚÑáéíóúñü]", t):
         return False
     if SVG_RE.match(t) and t[0] in "Mm" or DATEFMT_RE.match(t) or STATUS_RE.search(t):
@@ -217,6 +243,16 @@ def scan():
                 continue
             strings, _ = lex(src)
             lines = src.splitlines()
+            # Bloques apagados: de `// i18n: off` a `// i18n: on` (un IpcHandler
+            # dentro de un archivo de interfaz, por ejemplo).
+            off, skip = set(), False
+            for idx, l in enumerate(lines, 1):
+                if "i18n: off" in l:
+                    skip = True
+                elif "i18n: on" in l:
+                    skip = False
+                if skip:
+                    off.add(idx)
             for k, (s, e, raw, q) in enumerate(strings):
                 ln = line_of(src, s)
                 line = lines[ln - 1] if ln - 1 < len(lines) else ""
@@ -242,11 +278,16 @@ def scan():
                             u["plural"] = unescape(strings[k + 1][2])
                     u["where"].append((folder_of(rel), rel, ln))
                     continue
-                if MARK_OFF in line or SKIP_LINE_RE.match(line):
+                if MARK_OFF in line or ln in off or SKIP_LINE_RE.match(line):
                     continue
                 if in_command(src, s):
                     continue
-                if looks_visible(text if q != "`" else re.sub(r"\$\{[^}]*\}", "x", raw)):
+                if q != "`":
+                    visible = looks_visible(text)
+                else:
+                    flat = re.sub(r"\$\{.*?\}+", "x", raw, flags=re.S)
+                    visible = looks_visible(flat, re.sub(r"\$\{.*?\}+", " x ", raw, flags=re.S))
+                if visible:
                     found.append((folder_of(rel), rel, ln, text.replace("\n", "\\n")[:80]))
     return found, used
 

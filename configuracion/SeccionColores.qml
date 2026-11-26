@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -50,7 +51,7 @@ Flickable {
 
         Tarjeta {
             width: root.width
-            title: "Vista previa"
+            title: I18n.tr("Preview")
             inset: Theme.space.lg
 
             Item {
@@ -135,7 +136,7 @@ Flickable {
                         }
                         Text {
                             anchors.right: parent.right
-                            text: Services.Ajustes.followsWall ? "Del fondo de pantalla" : root.custom ? "De la pantalla" : root.current ? "Elegido" : "El neutro de siempre"
+                            text: Services.Ajustes.followsWall ? I18n.tr("From the wallpaper") : root.custom ? I18n.tr("From the screen") : root.current ? I18n.tr("Chosen") : I18n.tr("The default neutral")
                             font: Theme.type.caption
                             color: Theme.textMuted
                             renderType: Theme.textRenderType
@@ -158,8 +159,8 @@ Flickable {
 
         Tarjeta {
             width: root.width
-            title: "Acento"
-            note: "Elegir un color deja de seguir al fondo"
+            title: I18n.tr("Accent")
+            note: I18n.tr("Picking a color stops following the wallpaper")
             inset: Theme.space.lg
 
             Column {
@@ -171,8 +172,8 @@ Flickable {
                 Fila {
                     width: parent.width
                     symbol: "wallpaper"
-                    name: "Seguir al fondo de pantalla"
-                    detail: "Toma el color dominante del fondo y cambia con él"
+                    name: I18n.tr("Follow the wallpaper")
+                    detail: I18n.tr("Takes the wallpaper's dominant color and changes with it")
                     interactive: true
                     onActivated: Services.Ajustes.setFollowWall(!Services.Ajustes.followsWall)
 
@@ -246,14 +247,14 @@ Flickable {
                     BotonTexto {
                         objectName: "colores.gotero"
                         symbol: "colorize"
-                        label: "Elegir de la pantalla"
+                        label: I18n.tr("Pick from the screen")
                         primary: true
                         onClicked: Configuracion.pickAccent()
                     }
                     BotonTexto {
                         objectName: "colores.restablecer"
                         symbol: "restart_alt"
-                        label: "Restablecer"
+                        label: I18n.tr("Reset")
                         enabled: Services.Ajustes.accent !== "" || Services.Ajustes.followsWall
                         onClicked: Services.Ajustes.setAccent("")
                     }
@@ -265,8 +266,8 @@ Flickable {
 
         Tarjeta {
             width: root.width
-            title: "Cualquier color"
-            note: "Arrastrá para verlo en vivo"
+            title: I18n.tr("Any color")
+            note: I18n.tr("Drag to preview it live")
             inset: Theme.space.lg
 
             RuedaColor {
@@ -277,7 +278,7 @@ Flickable {
         Text {
             x: Theme.space.xs
             width: root.width - x * 2
-            text: "El acento tiñe el contorno de las pastillas, el workspace activo, los interruptores y la campanita. Se guarda solo."
+            text: I18n.tr("The accent tints the pill outlines, the active workspace, the switches and the bell. It saves itself.")
             font: Theme.type.caption
             color: Theme.textMuted
             renderType: Theme.textRenderType

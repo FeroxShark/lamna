@@ -1,11 +1,12 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import qs.i18n
 import qs.theme
 import qs.services as Services
 
-// "Comportamiento": lo que el shell hace solo (Services.Ajustes.generalSpec),
-// en tres tarjetas: la barra, las notificaciones y el bloqueo, cada ajuste
+// "Comportamiento": el idioma y lo que el shell hace solo
+// (Services.Ajustes.generalSpec), en tres tarjetas: la barra, las notificaciones y el bloqueo, cada ajuste
 // en una FilaAjuste. En las notificaciones, además, en qué monitor salen
 // (Ajustes.notifOutput, aparte del principal). La pantalla (apagado, modo
 // ausente, luz nocturna y grises) pasó a su sección, Pantalla y energía
@@ -15,15 +16,18 @@ Flickable {
 
     readonly property var groups: [
         {
-            title: "Barra",
+            key: "barra",
+            title: I18n.tr("Bar"),
             names: ["glance", "volumeOsd", "wheelVolume", "hoverReveal"]
         },
         {
-            title: "Notificaciones",
+            key: "notifs",
+            title: I18n.tr("Notifications"),
             names: ["notifSeconds", "notifSound", "dndAtStart"]
         },
         {
-            title: "Bloqueo",
+            key: "bloqueo",
+            title: I18n.tr("Lock"),
             names: ["autolockMinutes"]
         }
     ]
@@ -48,6 +52,28 @@ Flickable {
 
         width: root.width
         spacing: Theme.space.xl
+
+        // El idioma de la interfaz (qs.i18n; Ajustes.language): primero,
+        // porque es lo que busca quien no entiende el que está puesto.
+        Tarjeta {
+            width: column.width
+            title: I18n.tr("Language")
+
+            Fila {
+                width: column.width
+                symbol: "translate"
+                name: I18n.tr("Interface language")
+                detail: I18n.tr("Menus, settings and messages of the shell")
+
+                Opciones {
+                    objectName: "comportamiento.idioma"
+                    options: I18n.languages
+                    labels: I18n.languageNames
+                    current: Services.Ajustes.language
+                    onPicked: name => Services.Ajustes.setLanguage(name)
+                }
+            }
+        }
 
         // Ferox 2026-10-21: el efecto del cursor al cruzar de monitor.
         // Va primera: al final quedaba bajo el pliegue y no se veía.
@@ -87,17 +113,17 @@ Flickable {
                     readonly property bool connected: Quickshell.screens.some(s => s.name === chosen)
                     readonly property string mainName: Services.Ajustes.mainOutput !== "" && Quickshell.screens.some(s => s.name === Services.Ajustes.mainOutput) ? Services.Ajustes.mainOutput : (Quickshell.env("SHELL_MAIN_OUTPUT") || (Quickshell.screens[0]?.name ?? ""))
 
-                    visible: card.modelData.title === "Notificaciones"
+                    visible: card.modelData.key === "notifs"
                     width: column.width
                     divider: true
                     symbol: "desktop_windows"
-                    name: "Notificaciones en"
-                    detail: chosen === "" ? `Siguen al principal: ${mainName}` : connected ? chosen : `${chosen} no está conectado: van al principal`
+                    name: I18n.tr("Notifications on")
+                    detail: chosen === "" ? I18n.tr("Follow the main display: {name}", { name: mainName }) : connected ? chosen : I18n.tr("{name} isn't connected: they go to the main display", { name: chosen })
 
                     Opciones {
                         objectName: "comportamiento.notifOutput"
                         options: [""].concat(Quickshell.screens.map(s => s.name))
-                        labels: ({ "": "El principal" })
+                        labels: ({ "": I18n.tr("The main one") })
                         current: Services.Ajustes.notifOutput
                         onPicked: name => Services.Ajustes.setNotifOutput(name)
                     }

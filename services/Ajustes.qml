@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.motion
 import qs.theme
+import qs.i18n
 
 // Lo que se elige en la Configuración (configuracion/) y tiene que durar:
 // el acento y qué se ve en la pastilla de la barra. Vive en
@@ -35,34 +36,54 @@ Singleton {
     property string wallAccent: ""
     readonly property bool followsWall: accentMode === "fondo"
 
+    // El idioma de la interfaz (qs.i18n): "en" (por defecto) o "es". Se
+    // guarda en "idioma" de ajustes.json y se aplica a I18n.lang en vivo.
+    property string language: "en"
+    function setLanguage(code: string): bool {
+        if (I18n.languages.indexOf(code) < 0) {
+            lastError = `no hay idioma ${code} (${I18n.languages.join(", ")})`;
+            return false;
+        }
+        lastError = "";
+        language = code;
+        save();
+        return true;
+    }
+    Binding {
+        target: I18n
+        property: "lang"
+        value: root.language
+        when: !Quickshell.env("SHELL_IDIOMA")
+    }
+
     // Las piezas de la pastilla que se pueden sacar, en el orden en que se
     // ven (de izquierda a derecha), con su nombre para la Configuración.
     readonly property var pillNames: ["workspaces", "notebook", "cafeina", "bandeja", "campanita", "clima", "bateria", "volumen", "subtitulos", "ajustes", "apagado"]
     readonly property var pillLabels: ({
             workspaces: "Workspaces",
-            notebook: "Batería de la notebook",
-            cafeina: "Modo cafeína",
-            bandeja: "Apps en segundo plano",
-            campanita: "Notificaciones",
-            clima: "Clima",
-            bateria: "Batería",
-            volumen: "Volumen",
-            subtitulos: "Subtítulos en vivo",
-            ajustes: "Configuración",
-            apagado: "Apagado"
+            notebook: I18n.tr("Laptop battery"),
+            cafeina: I18n.tr("Caffeine mode"),
+            bandeja: I18n.tr("Background apps"),
+            campanita: I18n.tr("Notifications"),
+            clima: I18n.tr("Weather"),
+            bateria: I18n.tr("Battery"),
+            volumen: I18n.tr("Volume"),
+            subtitulos: I18n.tr("Live captions"),
+            ajustes: I18n.tr("Settings"),
+            apagado: I18n.tr("Power")
         })
     readonly property var pillDetails: ({
-            workspaces: "Los escritorios y sus ventanas",
-            notebook: "La de esta máquina, junto a la fecha (sin batería no aparece); click: el perfil de energía",
-            cafeina: "Botón del modo cafeína (la taza, junto a los controles): click prende o apaga con el último tiempo, click derecho cambia el tiempo; prendido muestra lo que falta también en reposo",
-            bandeja: "La bandeja del sistema, con su flechita",
-            campanita: "La campanita (sin ella, el panel se abre con ipc call notifs)",
-            clima: "El clima de afuera (ícono y grados) junto a la hora; click: el pronóstico por horas. Solo en la pastilla dividida",
-            bateria: "La batería del mouse u otro inalámbrico, al pasar el mouse",
-            volumen: "El control de volumen, al pasar el mouse",
-            subtitulos: "Prende y apaga los subtítulos en vivo (Alt+T), al pasar el mouse; sin el script instalado no aparece",
-            ajustes: "La tuerca que abre Configuración, al pasar el mouse",
-            apagado: "El botón de apagado, al pasar el mouse"
+            workspaces: I18n.tr("The desktops and their windows"),
+            notebook: I18n.tr("This machine's, next to the date (hidden without a battery); click: the power profile"),
+            cafeina: I18n.tr("Caffeine mode button (the cup, next to the controls): click turns it on or off with the last duration, right click changes the duration; when on, it shows the time left even at rest"),
+            bandeja: I18n.tr("The system tray, with its arrow"),
+            campanita: I18n.tr("The bell (without it, the panel opens with ipc call notifs)"),
+            clima: I18n.tr("The weather outside (icon and degrees) next to the time; click: the hourly forecast. Split pill only"),
+            bateria: I18n.tr("The battery of the mouse or another wireless device, on hover"),
+            volumen: I18n.tr("The volume control, on hover"),
+            subtitulos: I18n.tr("Turns live captions on and off (Alt+T), on hover; hidden if the script isn't installed"),
+            ajustes: I18n.tr("The gear that opens Settings, on hover"),
+            apagado: I18n.tr("The power button, on hover")
         })
     // nombre → visible; lo que falta es visible.
     property var pills: ({})
@@ -84,10 +105,10 @@ Singleton {
             superPeek: true
         })
     readonly property var behaviorLabels: ({
-            superPeek: "Mantener Super despliega la pastilla"
+            superPeek: I18n.tr("Holding Super unfolds the pill")
         })
     readonly property var behaviorDetails: ({
-            superPeek: "Con Super apretada se ve como con el mouse encima, en los tres monitores"
+            superPeek: I18n.tr("With Super held it looks like the mouse is over it, on every display")
         })
     property var behaviors: ({})
     function behavior(name: string): bool {
@@ -110,11 +131,11 @@ Singleton {
     // 100, y la duración en % (50 a 300, 100 = la de hoy). Se guarda en "cursor" de ajustes.json.
     readonly property var cursorModes: ["costura", "membrana", "mixto", "onda", "apagado"]
     readonly property var cursorModeLabels: ({
-            costura: "Costura",
-            membrana: "Membrana",
-            mixto: "Costura + Membrana",
-            onda: "Onda",
-            apagado: "Apagado"
+            costura: I18n.tr("Seam"),
+            membrana: I18n.tr("Membrane"),
+            mixto: I18n.tr("Seam + Membrane"),
+            onda: I18n.tr("Ripple"),
+            apagado: I18n.tr("Off")
         })
     property string cursorMode: "costura"
     property string cursorColor: "blanco"
@@ -145,8 +166,8 @@ Singleton {
     // en el perfil sigue a `pills` (lo de antes, para los dos).
     readonly property var barProfiles: ["principal", "laterales"]
     readonly property var barProfileLabels: ({
-            principal: "Principal",
-            laterales: "Laterales"
+            principal: I18n.tr("Main"),
+            laterales: I18n.tr("Side")
         })
     readonly property var barModes: ["flotante", "reservada", "muesca"]
     readonly property var barCollapses: ["rayita", "compacta", "nada"]
@@ -360,29 +381,29 @@ Singleton {
             name: "glance",
             kind: "bool",
             def: true,
-            label: "Vistazo al cambiar de workspace",
-            detail: "La rayita del principal sale a pastilla un momento, también al cambiar de monitor"
+            label: I18n.tr("Glance when switching workspaces"),
+            detail: I18n.tr("The main display's line turns into the pill for a moment, also when switching displays")
         },
         {
             name: "volumeOsd",
             kind: "bool",
             def: true,
-            label: "Aviso de volumen",
-            detail: "La barra muestra el nivel al cambiar el volumen o el mute del micrófono"
+            label: I18n.tr("Volume indicator"),
+            detail: I18n.tr("The bar shows the level when the volume or the mic mute changes")
         },
         {
             name: "wheelVolume",
             kind: "bool",
             def: true,
-            label: "La ruedita sobre la barra cambia el volumen",
-            detail: "En los tres monitores, con el mouse encima de la pastilla"
+            label: I18n.tr("Scrolling over the bar changes the volume"),
+            detail: I18n.tr("On every display, with the mouse over the pill")
         },
         {
             name: "hoverReveal",
             kind: "bool",
             def: true,
-            label: "Pasar el mouse despliega la pastilla",
-            detail: "En el monitor principal. Apagado, se despliega con Super"
+            label: I18n.tr("Hovering unfolds the pill"),
+            detail: I18n.tr("On the main display. When off, Super unfolds it")
         },
         {
             name: "notifSeconds",
@@ -392,22 +413,22 @@ Singleton {
             max: 60,
             steps: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 60],
             unit: "s",
-            label: "Duración mínima de cada notificación",
-            detail: "Las largas duran más; las críticas no se van solas; el mouse encima la pausa"
+            label: I18n.tr("Minimum time each notification stays"),
+            detail: I18n.tr("Long ones stay longer; critical ones don't go away on their own; hovering pauses them")
         },
         {
             name: "notifSound",
             kind: "bool",
             def: false,
-            label: "Sonido al llegar una notificación",
-            detail: "Uno del sistema; no suena con No molestar"
+            label: I18n.tr("Sound when a notification arrives"),
+            detail: I18n.tr("A system sound; silent with Do not disturb")
         },
         {
             name: "dndAtStart",
             kind: "bool",
             def: false,
-            label: "Arrancar en No molestar",
-            detail: "Al iniciar el shell; las críticas pasan igual"
+            label: I18n.tr("Start in Do not disturb"),
+            detail: I18n.tr("When the shell starts; critical ones still come through")
         },
         {
             name: "autolockMinutes",
@@ -417,8 +438,8 @@ Singleton {
             max: 240,
             steps: [0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 240],
             unit: "min",
-            label: "Bloqueo automático",
-            detail: "Sin actividad; nunca suspende ni apaga pantallas"
+            label: I18n.tr("Auto-lock"),
+            detail: I18n.tr("When idle; never suspends or turns off screens")
         },
         // Apagado de la pantalla sin uso (Ferox 2026-11-15, sección Pantalla
         // y energía): lo cumple services/Reposo en la máquina sin presencia
@@ -431,15 +452,15 @@ Singleton {
             max: 240,
             steps: [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120],
             unit: "min",
-            label: "Apagar la pantalla",
-            detail: "Sin uso. Un video en pantalla completa lo frena"
+            label: I18n.tr("Turn off the screen"),
+            detail: I18n.tr("When idle. A fullscreen video holds it off")
         },
         {
             name: "pantallaAtenuar",
             kind: "bool",
             def: false,
-            label: "Atenuar antes de apagar",
-            detail: "Un minuto antes se oscurece; tocá algo y vuelve"
+            label: I18n.tr("Dim before turning off"),
+            detail: I18n.tr("It darkens a minute before; touch anything to bring it back")
         },
         // Pantalla (Ferox 2026-11-10): vienen apagados y solo se prenden a
         // mano; services/Pantalla los aplica con la matriz de color.
@@ -447,8 +468,8 @@ Singleton {
             name: "nightLight",
             kind: "bool",
             def: false,
-            label: "Luz nocturna",
-            detail: "Colores más cálidos en todas las pantallas"
+            label: I18n.tr("Night light"),
+            detail: I18n.tr("Warmer colors on every screen")
         },
         {
             name: "nightIntensity",
@@ -458,15 +479,15 @@ Singleton {
             max: 100,
             steps: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
             unit: "%",
-            label: "Intensidad de la luz nocturna",
-            detail: "100 % es una lámpara cálida (2700 K)"
+            label: I18n.tr("Night light intensity"),
+            detail: I18n.tr("100 % is a warm lamp (2700 K)")
         },
         {
             name: "grayscale",
             kind: "bool",
             def: false,
-            label: "Escala de grises",
-            detail: "Saca el color de las pantallas; se combina con la luz nocturna"
+            label: I18n.tr("Grayscale"),
+            detail: I18n.tr("Removes color from the screens; combines with night light")
         },
         {
             name: "grayIntensity",
@@ -476,8 +497,8 @@ Singleton {
             max: 100,
             steps: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
             unit: "%",
-            label: "Intensidad de los grises",
-            detail: "100 % es blanco y negro"
+            label: I18n.tr("Grayscale intensity"),
+            detail: I18n.tr("100 % is black and white")
         }
     ]
     readonly property var generalNames: generalSpec.map(g => g.name)
@@ -595,7 +616,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `acento=${accent || "por defecto"} modo=${accentMode} fondo=${wallAccent || "-"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize}/${cursorDuration} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
+        return `idioma=${language} acento=${accent || "por defecto"} modo=${accentMode} fondo=${wallAccent || "-"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize}/${cursorDuration} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`;
     }
 
     // El acento cambia con un fundido de color (Motion.standard), no de
@@ -642,6 +663,7 @@ Singleton {
         }
         accent = typeof data.accent === "string" && validAccent(data.accent) ? data.accent.toLowerCase() : "";
         accentMode = data.acentoModo === "manual" ? "manual" : "fondo";
+        language = I18n.languages.indexOf(data.idioma) >= 0 ? data.idioma : "en";
         const next = {};
         if (data.pills && typeof data.pills === "object")
             for (const n of pillNames)
@@ -692,7 +714,7 @@ Singleton {
         general = gen;
     }
     function save() {
-        file.setText(JSON.stringify({ accent: accent, acentoModo: accentMode, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars, notifOutput: notifOutput, cursor: { modo: cursorMode, color: cursorColor, intensidad: cursorIntensity, tamano: cursorSize, duracion: cursorDuration } }, null, 2) + "\n");
+        file.setText(JSON.stringify({ accent: accent, acentoModo: accentMode, idioma: language, pills: pills, behaviors: behaviors, comportamiento: general, mainOutput: mainOutput, bars: bars, notifOutput: notifOutput, cursor: { modo: cursorMode, color: cursorColor, intensidad: cursorIntensity, tamano: cursorSize, duracion: cursorDuration } }, null, 2) + "\n");
     }
 
     Process {

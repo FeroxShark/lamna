@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import qs.i18n
 import qs.debug
 import qs.colorpicker
 import qs.services as Services
@@ -34,39 +35,39 @@ Singleton {
     readonly property var sections: [
         {
             id: "inicio",
-            label: "Apps de inicio",
+            label: I18n.tr("Startup apps"),
             icon: "rocket_launch",
-            detail: "Lo que arranca con la sesión. Los cambios valen desde el próximo inicio."
+            detail: I18n.tr("What starts with the session. Changes apply from the next login.")
         },
         {
             id: "colores",
-            label: "Colores",
+            label: I18n.tr("Colors"),
             icon: "palette",
-            detail: "El acento del shell, mientras no salga del fondo de pantalla."
+            detail: I18n.tr("The shell's accent color, unless it comes from the wallpaper.")
         },
         {
             id: "barra",
-            label: "Barra",
+            label: I18n.tr("Bar"),
             icon: "toolbar",
-            detail: "Qué se ve en cada pastilla, en qué orden y cómo se despliega."
+            detail: I18n.tr("What each pill shows, in what order and how it unfolds.")
         },
         {
             id: "comportamiento",
-            label: "Comportamiento",
+            label: I18n.tr("Behavior"),
             icon: "tune",
-            detail: "Lo que el shell hace solo: vistazos, avisos, notificaciones y bloqueo."
+            detail: I18n.tr("What the shell does on its own: language, glances, alerts, notifications and locking.")
         },
         {
             id: "pantalla",
-            label: "Pantalla y energía",
+            label: I18n.tr("Display and power"),
             icon: "brightness_medium",
-            detail: "Cuándo se apaga la pantalla, el perfil de energía y el color."
+            detail: I18n.tr("When the screen turns off, the power profile and color.")
         },
         {
             id: "sistema",
-            label: "Sistema",
+            label: I18n.tr("System"),
             icon: "info",
-            detail: "Este equipo, como lo ve el shell. Solo lectura."
+            detail: I18n.tr("This computer, as the shell sees it. Read only.")
         }
     ]
     readonly property int sectionIndex: Math.max(0, sections.findIndex(s => s.id === section))

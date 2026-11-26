@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.services as Services
@@ -137,7 +138,7 @@ Row {
 
             Text {
                 x: Theme.space.xs
-                text: "Brillo"
+                text: I18n.tr("Brightness")
                 font: Theme.type.caption
                 color: Theme.textMuted
                 renderType: Theme.textRenderType
@@ -270,7 +271,7 @@ Row {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: field.activeFocus ? (field.valid ? "Enter aplica" : "#RRGGBB") : ""
+                text: field.activeFocus ? (field.valid ? I18n.tr("Enter applies") : "#RRGGBB") : ""
                 font: Theme.type.caption
                 color: Theme.textMuted
                 renderType: Theme.textRenderType

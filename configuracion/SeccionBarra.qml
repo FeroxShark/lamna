@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -37,24 +38,24 @@ Flickable {
             superPeek: "keyboard_command_key"
         })
     readonly property var modeLabels: ({
-            flotante: "Flotante",
-            reservada: "Reservada",
-            muesca: "Muesca"
+            flotante: I18n.tr("Floating"),
+            reservada: I18n.tr("Reserved"),
+            muesca: I18n.tr("Notch")
         })
     readonly property var modeDetails: ({
-            flotante: "Sobre las ventanas",
-            reservada: "Las ventanas empiezan debajo",
-            muesca: "Pegada arriba, reserva su franja"
+            flotante: I18n.tr("Over the windows"),
+            reservada: I18n.tr("Windows start below it"),
+            muesca: I18n.tr("Stuck to the top, reserves its strip")
         })
     readonly property var collapseLabels: ({
-            rayita: "Rayita",
-            compacta: "Compacta",
-            nada: "Nada"
+            rayita: I18n.tr("Line"),
+            compacta: I18n.tr("Compact"),
+            nada: I18n.tr("Nothing")
         })
     readonly property var collapseDetails: ({
-            rayita: "Una línea de vidrio arriba",
-            compacta: "Workspaces, hora y fecha corta",
-            nada: "Se va; el mouse arriba la trae"
+            rayita: I18n.tr("A glass line at the top"),
+            compacta: I18n.tr("Workspaces, time and short date"),
+            nada: I18n.tr("Hides; the mouse at the top brings it back")
         })
 
     // La pastilla que se edita (la misma en todas las ventanas).
@@ -65,7 +66,7 @@ Flickable {
     function screensOf(p: string): string {
         if (p === "principal")
             return Services.Ajustes.mainScreenName;
-        return laterals.length > 0 ? laterals.join(" · ") : "Ninguno conectado";
+        return laterals.length > 0 ? laterals.join(" · ") : I18n.tr("None connected");
     }
     readonly property var order: Services.Ajustes.barOrder(profile)
     // La fila con el mouse encima: su pieza se marca en el esquema.
@@ -125,8 +126,8 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: "Qué pastilla editás"
-            note: "Cada una con sus piezas, su orden y su forma"
+            title: I18n.tr("Which pill you're editing")
+            note: I18n.tr("Each with its own pieces, order and shape")
             inset: Theme.space.xs
 
             Pestanas {
@@ -136,13 +137,13 @@ Flickable {
                 width: parent.width
                 divider: true
                 symbol: "content_copy"
-                name: root.lateral ? "Copiar del principal" : "Copiar a las laterales"
-                detail: root.laterals.length === 0 ? "No hay otros monitores conectados" : root.lateral ? "Las piezas y el orden de la principal; la forma queda" : "Que las laterales tengan estas piezas y este orden"
+                name: root.lateral ? I18n.tr("Copy from the main one") : I18n.tr("Copy to the side ones")
+                detail: root.laterals.length === 0 ? I18n.tr("No other displays connected") : root.lateral ? I18n.tr("The main one's pieces and order; the shape stays") : I18n.tr("Give the side ones these pieces and this order")
 
                 BotonTexto {
                     objectName: "barra.copiar"
                     symbol: "content_copy"
-                    label: "Copiar"
+                    label: I18n.tr("Copy")
                     enabled: root.laterals.length > 0
                     onClicked: Services.Ajustes.copyBar("principal", "laterales")
                 }
@@ -153,7 +154,7 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: root.lateral ? "Vista previa · Laterales" : "Vista previa · Principal"
+            title: root.lateral ? I18n.tr("Preview · Side") : I18n.tr("Preview · Main")
             note: root.screensOf(root.profile)
             inset: Theme.space.lg
 
@@ -208,7 +209,7 @@ Flickable {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
-                    text: "La pastilla va centrada en el monitor · volumen y apagado aparecen al pasar el mouse"
+                    text: I18n.tr("The pill is centered on the display · volume and power show up on hover")
                     font: Theme.type.caption
                     color: Theme.textDisabled
                     renderType: Theme.textRenderType
@@ -220,8 +221,8 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: "Piezas"
-            note: "De izquierda a derecha; las flechas las mueven"
+            title: I18n.tr("Pieces")
+            note: I18n.tr("Left to right; the arrows move them")
 
             Item {
                 id: rows
@@ -252,8 +253,8 @@ Flickable {
                         height: rows.rowH
                         divider: at > 0
                         symbol: root.symbols[modelData] ?? ""
-                        name: fixed ? "Hora y fecha" : Services.Ajustes.pillLabels[modelData] ?? modelData
-                        detail: fixed ? "Siempre, en el centro" : Services.Ajustes.pillDetails[modelData] ?? ""
+                        name: fixed ? I18n.tr("Time and date") : Services.Ajustes.pillLabels[modelData] ?? modelData
+                        detail: fixed ? I18n.tr("Always, in the center") : Services.Ajustes.pillDetails[modelData] ?? ""
                         interactive: !fixed
                         onActivated: Services.Ajustes.setBarPiece(root.profile, modelData, !root.shownIn(modelData))
                         onHoveredChanged: {
@@ -297,12 +298,12 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: "Forma"
+            title: I18n.tr("Shape")
 
             Fila {
                 width: column.width
                 symbol: "view_agenda"
-                name: "Modo"
+                name: I18n.tr("Mode")
                 detail: root.modeDetails[Services.Ajustes.barMode(root.profile)] ?? ""
 
                 Opciones {
@@ -321,8 +322,8 @@ Flickable {
                 width: column.width
                 divider: true
                 symbol: "unfold_less"
-                name: "Al taparla una ventana"
-                detail: floats ? root.collapseDetails[Services.Ajustes.barCollapse(root.profile)] ?? "" : "Solo en flotante"
+                name: I18n.tr("When a window covers it")
+                detail: floats ? root.collapseDetails[Services.Ajustes.barCollapse(root.profile)] ?? "" : I18n.tr("Floating only")
 
                 Opciones {
                     objectName: "barra.repliegue"
@@ -337,12 +338,12 @@ Flickable {
                 width: column.width
                 divider: true
                 symbol: "restart_alt"
-                name: "Restablecer"
-                detail: `Piezas, orden y forma de ${root.profile === "principal" ? "la principal" : "las laterales"} como vienen`
+                name: I18n.tr("Reset")
+                detail: (root.profile === "principal" ? I18n.tr("The main one's pieces, order and shape back to default") : I18n.tr("The side ones' pieces, order and shape back to default"))
 
                 BotonTexto {
                     objectName: "barra.restablecer"
-                    label: "Restablecer"
+                    label: I18n.tr("Reset")
                     onClicked: Services.Ajustes.resetBar(root.profile)
                 }
             }
@@ -352,21 +353,21 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: "Monitor principal"
-            note: "El de la pastilla principal (las notificaciones, en Comportamiento)"
+            title: I18n.tr("Main display")
+            note: I18n.tr("The one with the main pill (notifications are in Behavior)")
 
             Fila {
                 readonly property string fallback: Quickshell.env("SHELL_MAIN_OUTPUT") || (Quickshell.screens[0]?.name ?? "")
 
                 width: column.width
                 symbol: "desktop_windows"
-                name: "Pantalla"
-                detail: Services.Ajustes.mainOutput === "" ? `Automático: ${fallback}` : Services.Ajustes.mainOutput
+                name: I18n.tr("Display")
+                detail: Services.Ajustes.mainOutput === "" ? I18n.tr("Automatic: {name}", { name: fallback }) : Services.Ajustes.mainOutput
 
                 Opciones {
                     objectName: "barra.principal"
                     options: [""].concat(Quickshell.screens.map(s => s.name))
-                    labels: ({ "": "Automático" })
+                    labels: ({ "": I18n.tr("Automatic") })
                     current: Services.Ajustes.mainOutput
                     onPicked: name => Services.Ajustes.setMainOutput(name)
                 }
@@ -377,7 +378,7 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: "Comportamiento"
+            title: I18n.tr("Behavior")
 
             Repeater {
                 model: Services.Ajustes.behaviorNames

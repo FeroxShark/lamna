@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -204,7 +205,7 @@ PanelWindow {
                         renderType: Theme.textRenderType
                     }
                     Text {
-                        text: Services.Sistema.info.equipo?.nombre ?? "Configuración"
+                        text: Services.Sistema.info.equipo?.nombre ?? I18n.tr("Settings")
                         font: Theme.type.caption
                         color: Theme.textMuted
                         renderType: Theme.textRenderType
@@ -291,14 +292,14 @@ PanelWindow {
                 spacing: Theme.space.sm
 
                 Text {
-                    text: "↑ ↓ secciones · Esc cierra"
+                    text: I18n.tr("↑ ↓ sections · Esc closes")
                     font: Theme.type.caption
                     color: Theme.textDisabled
                     renderType: Theme.textRenderType
                 }
                 Text {
                     width: parent.width
-                    text: "Lamna · by Ferox (FeroxShark)\nGPL-3.0-or-later"
+                    text: "Lamna · by Ferox (FeroxShark)\nGPL-3.0-or-later" // i18n: no
                     wrapMode: Text.WordWrap
                     font: Theme.type.caption
                     color: Theme.textDisabled

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs.i18n
 import qs.theme
 import qs.services as Services
 
@@ -38,11 +39,11 @@ Flickable {
         }
 
         Grupo {
-            title: "Aplicaciones"
+            title: I18n.tr("Applications")
             entries: Services.Inicio.apps
         }
         Grupo {
-            title: "Sistema"
+            title: I18n.tr("System")
             entries: Services.Inicio.sistema
         }
     }
@@ -55,7 +56,7 @@ Flickable {
 
         width: column.width
         visible: entries.length > 0
-        note: `${on} de ${entries.length} arrancan`
+        note: I18n.tr("{on} of {total} start", { on: on, total: entries.length })
 
         Repeater {
             model: group.entries.length
@@ -86,17 +87,17 @@ Flickable {
             // Una app con unit que además arranca desde hyprland.lua o XDG
             // (inicio.py, `tambien`): apagar la unit no la saca de ahí.
             if (tipo === "unit")
-                return [entry?.detalle ?? "", unit, ...(entry?.tambien ?? []).map(w => `también en ${w}`)].filter(t => t !== "").join(" · ");
+                return [entry?.detalle ?? "", unit, ...(entry?.tambien ?? []).map(w => I18n.tr("also in {where}", { where: w }))].filter(t => t !== "").join(" · ");
             if (tipo === "hyprland")
-                return `hyprland.lua · ${entry?.comando ?? ""}`;
-            return [entry?.detalle ?? "", `autostart · ${entry?.archivo ?? ""}`].filter(t => t !== "").join(" · ");
+                return `hyprland.lua · ${entry?.comando ?? ""}`; // i18n: no
+            return [entry?.detalle ?? "", `autostart · ${entry?.archivo ?? ""}`].filter(t => t !== "").join(" · "); // i18n: no
         }
         status: {
             if (tipo === "unit")
-                return entry?.protegida ? "Siempre" : "";
+                return entry?.protegida ? I18n.tr("Always") : "";
             if (tipo === "xdg" && !entry?.arranca)
-                return "No arranca";
-            return "Solo lectura";
+                return I18n.tr("Doesn't start");
+            return I18n.tr("Read only");
         }
         interactive: switchable
         onActivated: Services.Inicio.setEnabled(row.unit, !Services.Inicio.enabled(row.unit))

@@ -1,12 +1,13 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
 import qs.services as Services
 
-// La tarjeta "Cursor entre monitores" de Comportamiento (Ferox 2026-10-21):
+// La tarjeta I18n.tr("Cursor between displays") de Comportamiento (Ferox 2026-10-21):
 // el efecto del cursor al pasar de un monitor a otro (cursorfx/). Arriba, la
 // vista previa en vivo (VistaCursor: dos monitores en miniatura con el efecto
 // de verdad) y Probar, que lo dispara también en la pantalla real; debajo, el
@@ -20,14 +21,14 @@ Tarjeta {
     id: card
 
     readonly property var modeDetails: ({
-            costura: "El borde que cruzaste se enciende como una línea de luz a la altura del cursor",
-            membrana: "El borde se curva como una tela y rebota al cruzar",
-            mixto: "La tela rebota y vuelve hecha costura de luz",
-            onda: "Dos anillos chicos desde el punto de entrada",
-            apagado: "Sin efecto"
+            costura: I18n.tr("The edge you crossed lights up as a line of light at the cursor's height"),
+            membrana: I18n.tr("The edge bends like fabric and bounces as you cross"),
+            mixto: I18n.tr("The fabric bounces back as a seam of light"),
+            onda: I18n.tr("Two small rings from the entry point"),
+            apagado: I18n.tr("No effect")
         })
     // Blanco, el acento del shell y el resto de las muestras (la primera de
-    // `accentSwatches` es el neutro, que ya es "Blanco").
+    // `accentSwatches` es el neutro, que ya es I18n.tr("White")).
     readonly property var colorChoices: {
         const rest = Theme.accentSwatches.slice(1).map(c => ({
                     value: String(c),
@@ -38,13 +39,13 @@ Tarjeta {
         return [
             {
                 value: "blanco",
-                label: "Blanco",
+                label: I18n.tr("White"),
                 tone: Theme.stripLight,
                 follows: false
             },
             {
                 value: "acento",
-                label: "Acento del shell",
+                label: I18n.tr("Shell accent"),
                 tone: Theme.accent,
                 follows: true
             }
@@ -54,7 +55,7 @@ Tarjeta {
     readonly property bool shown: Configuracion.open && Configuracion.section === "comportamiento"
     readonly property real dimmed: Services.Ajustes.cursorMode === "apagado" ? Theme.mutedOpacity : 1
 
-    title: "Cursor entre monitores"
+    title: I18n.tr("Cursor between displays")
     inset: Theme.space.lg
 
     onShownChanged: {
@@ -108,7 +109,7 @@ Tarjeta {
                 anchors.right: probar.left
                 anchors.rightMargin: Theme.space.md
                 anchors.verticalCenter: parent.verticalCenter
-                text: Services.CursorFx.enabled ? card.modeDetails[Services.Ajustes.cursorMode] ?? "" : Services.Ajustes.cursorMode === "apagado" ? "Elegí un efecto para probarlo" : "Apagado mientras el modo gamer está prendido"
+                text: Services.CursorFx.enabled ? card.modeDetails[Services.Ajustes.cursorMode] ?? "" : Services.Ajustes.cursorMode === "apagado" ? I18n.tr("Pick an effect to try it") : I18n.tr("Off while gamer mode is on")
                 font: Theme.type.caption
                 color: Theme.textMuted
                 renderType: Theme.textRenderType
@@ -122,7 +123,7 @@ Tarjeta {
                 objectName: "cursor.probar"
                 anchors.right: parent.right
                 symbol: "play_arrow"
-                label: "Probar"
+                label: I18n.tr("Try")
                 primary: true
                 enabled: Services.CursorFx.enabled
                 onClicked: {
@@ -160,7 +161,7 @@ Tarjeta {
     // --- Color, intensidad y tamaño ---------------------------------------
 
     Campo {
-        name: "Color"
+        name: I18n.tr("Color")
         detail: card.colorChoices.find(c => c.value === Services.Ajustes.cursorColor)?.label ?? Services.Ajustes.cursorColor
         controlHeight: swatches.height
         opacity: card.dimmed
@@ -188,8 +189,8 @@ Tarjeta {
         }
     }
     Campo {
-        name: "Intensidad"
-        detail: "Brillo y resplandor"
+        name: I18n.tr("Intensity")
+        detail: I18n.tr("Brightness and glow")
         opacity: card.dimmed
 
         Medida {
@@ -199,8 +200,8 @@ Tarjeta {
         }
     }
     Campo {
-        name: "Tamaño"
-        detail: "Largo de la línea y radio de la onda"
+        name: I18n.tr("Size")
+        detail: I18n.tr("Line length and ripple radius")
         opacity: card.dimmed
 
         Medida {
@@ -211,8 +212,8 @@ Tarjeta {
     }
 
     Campo {
-        name: "Duración"
-        detail: "Cuánto tarda el efecto en apagarse"
+        name: I18n.tr("Duration")
+        detail: I18n.tr("How long the effect takes to fade")
         opacity: card.dimmed
 
         Medida {
@@ -230,7 +231,7 @@ Tarjeta {
     // de ahí en segundos con coma.
     function durationText(percent: real): string {
         const ms = Math.round(Motion.cursorFxMs * percent / 100 / 10) * 10;
-        return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
+        return ms < 1000 ? `${ms} ms` : `${I18n.number(ms / 1000, 1)} s`;
     }
 
     // Un campo: su línea de arriba, el nombre con su detalle a la izquierda

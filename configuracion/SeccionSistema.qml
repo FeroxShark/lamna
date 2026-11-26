@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.services as Services
@@ -77,7 +78,7 @@ Flickable {
                         renderType: Theme.textRenderType
                     }
                     Text {
-                        text: root.loaded ? `Encendido hace ${Services.Sistema.duration(root.info.software.encendido)}` : "Leyendo…"
+                        text: root.loaded ? I18n.tr("Up for {time}", { time: Services.Sistema.duration(root.info.software.encendido) }) : I18n.tr("Reading…")
                         font: Theme.type.caption
                         color: Theme.textMuted
                         renderType: Theme.textRenderType
@@ -93,28 +94,28 @@ Flickable {
             spacing: Theme.space.sm
 
             Encabezado {
-                text: "Hardware"
+                text: I18n.tr("Hardware")
             }
             Row {
                 spacing: root.tileGap
 
                 Baldosa {
                     symbol: "memory"
-                    title: "Procesador"
+                    title: I18n.tr("Processor")
                     value: root.info.cpu?.modelo ?? "…"
-                    detail: root.loaded ? `${root.info.cpu.nucleos} núcleos · ${root.info.cpu.hilos} hilos${root.info.cpu.ghz ? ` · hasta ${String(root.info.cpu.ghz).replace(".", ",")} GHz` : ""}` : ""
+                    detail: root.loaded ? I18n.tr("{cores} cores · {threads} threads", { cores: root.info.cpu.nucleos, threads: root.info.cpu.hilos }) + (root.info.cpu.ghz ? " · " + I18n.tr("up to {ghz} GHz", { ghz: I18n.number(root.info.cpu.ghz, 1) }) : "") : ""
                 }
                 Baldosa {
                     symbol: "developer_board"
-                    title: "Gráficos"
-                    value: root.gpu0?.modelo ?? (root.loaded ? "Sin datos" : "…")
-                    detail: root.gpu0 ? `${Services.Sistema.bytes(root.gpu0.vram)} · driver ${root.gpu0.driver}` : ""
+                    title: I18n.tr("Graphics")
+                    value: root.gpu0?.modelo ?? (root.loaded ? I18n.tr("No data") : "…")
+                    detail: root.gpu0 ? `${Services.Sistema.bytes(root.gpu0.vram)} · driver ${root.gpu0.driver}` : "" // i18n: no
                 }
                 Baldosa {
                     symbol: "memory_alt"
-                    title: "Memoria"
+                    title: I18n.tr("Memory")
                     value: root.loaded ? `${Services.Sistema.bytes(root.info.memoria.total)}` : "…"
-                    detail: root.loaded ? `${Services.Sistema.bytes(root.info.memoria.usada)} en uso` : ""
+                    detail: root.loaded ? I18n.tr("{used} in use", { used: Services.Sistema.bytes(root.info.memoria.usada) }) : ""
                     level: root.loaded && root.info.memoria.total > 0 ? root.info.memoria.usada / root.info.memoria.total : -1
                 }
             }
@@ -124,7 +125,7 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: "Almacenamiento"
+            title: I18n.tr("Storage")
             visible: (root.info.discos ?? []).length > 0
 
             Repeater {
@@ -140,7 +141,7 @@ Flickable {
                     divider: index > 0
                     symbol: d?.tipo === "HDD" ? "hard_drive" : "hard_disk"
                     name: d ? `${d.punto}${d.modelo ? ` · ${d.modelo}` : ""}` : ""
-                    detail: d ? `${Services.Sistema.bytes(d.total - d.usado)} libres de ${Services.Sistema.bytes(d.total)} · ${[d.tipo, d.sistema].filter(t => t).join(" · ")}` : ""
+                    detail: d ? [I18n.tr("{free} free of {total}", { free: Services.Sistema.bytes(d.total - d.usado), total: Services.Sistema.bytes(d.total) }), d.tipo, d.sistema].filter(t => t).join(" · ") : ""
 
                     Barra {
                         anchors.verticalCenter: parent.verticalCenter
@@ -155,7 +156,7 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: "Monitores"
+            title: I18n.tr("Displays")
             visible: (root.info.monitores ?? []).length > 0
 
             Repeater {
@@ -169,7 +170,7 @@ Flickable {
                     divider: index > 0
                     symbol: m?.vertical ? "stay_current_portrait" : "monitor"
                     name: m ? [m.marca, m.modelo].filter(t => t).join(" ") : ""
-                    detail: m ? `${m.ancho} × ${m.alto} · ${m.hz} Hz${m.vrr ? " · VRR" : ""}${m.vertical ? " · vertical" : ""}` : ""
+                    detail: m ? `${m.ancho} × ${m.alto} · ${m.hz} Hz${m.vrr ? " · VRR" : ""}${m.vertical ? " · " + I18n.tr("portrait") : ""}` : ""
                     status: m?.salida ?? ""
                 }
             }
@@ -179,33 +180,33 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: "Software"
+            title: I18n.tr("Software")
 
             Fila {
                 width: column.width
                 symbol: "terminal"
-                name: "Kernel"
+                name: "Kernel" // i18n: no
                 status: root.info.software?.kernel ?? "…"
             }
             Fila {
                 width: column.width
                 divider: true
                 symbol: "dashboard"
-                name: "Hyprland"
+                name: "Hyprland" // i18n: no
                 status: root.info.software?.hyprland ?? "…"
             }
             Fila {
                 width: column.width
                 divider: true
                 symbol: "layers"
-                name: "Quickshell"
+                name: "Quickshell" // i18n: no
                 status: root.info.software?.quickshell ?? "…"
             }
             Fila {
                 width: column.width
                 divider: true
                 symbol: "person"
-                name: "Usuario"
+                name: I18n.tr("User")
                 status: root.info.equipo?.usuario ?? "…"
             }
         }

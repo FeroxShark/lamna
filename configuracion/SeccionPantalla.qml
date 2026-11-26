@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs.i18n
 import qs.theme
 import qs.services as Services
 
@@ -32,13 +33,13 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: "Modo cafeína"
+            title: I18n.tr("Caffeine mode")
 
             Fila {
                 width: column.width
                 symbol: "coffee"
-                name: "Mantener despierta la pantalla"
-                detail: !Services.Cafeina.activa ? "Pausa el apagado de la pantalla y el bloqueo automático; nunca suspende" : Services.Cafeina.restante < 0 ? "Prendido hasta que lo apagues" : `Prendido, faltan ${Services.Cafeina.etiqueta()}`
+                name: I18n.tr("Keep the screen awake")
+                detail: !Services.Cafeina.activa ? I18n.tr("Pauses screen blanking and auto-lock; never suspends") : Services.Cafeina.restante < 0 ? I18n.tr("On until you turn it off") : I18n.tr("On, {left} left", { left: Services.Cafeina.etiqueta() })
                 interactive: true
                 onActivated: Services.Cafeina.alternar()
 
@@ -52,8 +53,8 @@ Flickable {
                 width: column.width
                 divider: true
                 symbol: "timer"
-                name: "Cuánto tiempo"
-                detail: "Al vencer se apaga solo y vuelve el reposo normal"
+                name: I18n.tr("How long")
+                detail: I18n.tr("When time runs out it turns off and normal idle returns")
 
                 Opciones {
                     objectName: "pantalla.cafeinaDuracion"
@@ -62,7 +63,7 @@ Flickable {
                             "30": "30 min",
                             "60": "1 h",
                             "120": "2 h",
-                            "0": "Hasta apagarlo"
+                            "0": I18n.tr("Until turned off")
                         })
                     current: String(Services.Cafeina.duracion)
                     // Prendido, cambiar el plazo lo reinicia; apagado, solo lo elige.
@@ -77,7 +78,7 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: "Apagado de la pantalla"
+            title: I18n.tr("Screen off")
 
             // La notebook: lo hace el shell.
             FilaAjuste {
@@ -105,8 +106,8 @@ Flickable {
                 visible: !Services.Reposo.propio
                 width: column.width
                 symbol: "bedtime"
-                name: "Modo ausente"
-                detail: early ? "Se apagan las pantallas antes de que aparezca el bloqueo" : "Apaga las pantallas y libera la GPU; 5 min antes se oscurecen. Conviene después del bloqueo automático."
+                name: I18n.tr("Away mode")
+                detail: early ? I18n.tr("Screens turn off before the lock screen shows up") : I18n.tr("Turns the screens off and frees the GPU; they dim 5 min before. Best set after auto-lock.")
                 detailColor: early ? Theme.warning : Theme.textMuted
 
                 Stepper {
@@ -123,13 +124,13 @@ Flickable {
         Tarjeta {
             visible: Services.BateriaPropia.presente
             width: column.width
-            title: "Energía"
+            title: I18n.tr("Power")
 
             Fila {
                 width: column.width
                 symbol: "bolt"
-                name: "Perfil de energía"
-                detail: Services.BateriaPropia.perfilFallo || "También: click en la batería de la barra"
+                name: I18n.tr("Power profile")
+                detail: Services.BateriaPropia.perfilFallo || I18n.tr("Also: click the battery in the bar")
                 detailColor: Services.BateriaPropia.perfilFallo ? Theme.warning : Theme.textMuted
 
                 Opciones {
@@ -149,7 +150,7 @@ Flickable {
 
         Tarjeta {
             width: column.width
-            title: "Color"
+            title: I18n.tr("Color")
 
             Repeater {
                 model: [

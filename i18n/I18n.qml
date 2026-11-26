@@ -68,6 +68,10 @@ Singleton {
         const t = _table[context + "\u0004" + text];
         return _fill(typeof t === "string" && t !== "" ? t : text, args);
     }
+    // Un número con los decimales y la coma o el punto del idioma.
+    function number(value, decimals): string {
+        return Number(value).toLocaleString(locale, "f", decimals ?? 0);
+    }
     function mark(text): string {
         return text;
     }

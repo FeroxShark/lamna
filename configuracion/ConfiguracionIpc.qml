@@ -105,6 +105,11 @@ Scope {
                 return `error: ${Services.Presencia.lastError}`;
             return `ausente_min=${Services.Presencia.ausenteMin} archivo=${Services.Presencia.path}`;
         }
+        // El idioma de la interfaz: en | es.
+        function idioma(code: string): string {
+            Services.Ajustes.setLanguage(code);
+            return Services.Ajustes.describe();
+        }
         function ajustes(): string {
             return Services.Ajustes.describe();
         }
