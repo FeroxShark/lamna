@@ -7,9 +7,9 @@ import qs.services as Services
 //
 //     qs -p /ruta/a/este/repo ipc call launcher toggle   en la pastilla del monitor enfocado
 //     ./run.sh ipc call launcher open | close
-//     ./run.sh ipc call launcher en DP-2                 abre en la pastilla de ese monitor
+//     ./run.sh ipc call launcher at DP-2                 abre en la pastilla de ese monitor
 //     ./run.sh ipc call launcher status
-//     ./run.sh ipc call launcher iconos                  qué apps quedaron sin ícono y cuáles salieron de disco
+//     ./run.sh ipc call launcher icons                   qué apps quedaron sin ícono y cuáles salieron de disco
 //
 // Para probar sin teclado (el input inyectado no pasa por el foco del
 // compositor: las teclas reales las prueba Ferox):
@@ -32,7 +32,7 @@ Scope {
             Launcher.show("");
             return Launcher.describe();
         }
-        function en(screen: string): string {
+        function at(screen: string): string {
             Launcher.hide();
             Launcher.show(screen);
             return Launcher.describe();
@@ -67,15 +67,19 @@ Scope {
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: spam <cambios por segundo> <segundos>";
+                return "usage: spam <changes per second> <seconds>"; // i18n: no
             Launcher.spamTest(perSecond, seconds);
             return Launcher.describe();
         }
         function status(): string {
             return Launcher.describe();
         }
-        function iconos(): string {
+        function icons(): string {
             return Services.Applications.describeIcons();
         }
+        // lang-check: legacy-start
+        function en(screen: string): string { return at(screen); }
+        function iconos(): string { return icons(); }
+        // lang-check: legacy-end
     }
 }

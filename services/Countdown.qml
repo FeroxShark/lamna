@@ -19,7 +19,7 @@ import Quickshell.Io
 //     Temporizador.start("15m")  "90s", "1h30m", "1:30" (min:seg), "15" (minutos)
 //     Temporizador.stop()
 //
-//     ./run.sh ipc call temporizador start 15m | stop | status
+//     ./run.sh ipc call timer start 15m | stop | status
 Singleton {
     id: root
 
@@ -108,11 +108,12 @@ Singleton {
     }
 
     IpcHandler {
-        target: "temporizador"
+        id: mainIpc
+        target: "timer"
 
-        function start(duracion: string): string {
-            if (!root.start(duracion))
-                return `temporizador: no entiendo "${duracion}" (15m, 90s, 1h30m, 1:30; hasta 24 h)`; // i18n: no
+        function start(duration: string): string {
+            if (!root.start(duration))
+                return `timer: can't parse "${duration}" (15m, 90s, 1h30m, 1:30; up to 24 h)`; // i18n: no
             return root.describe();
         }
         function stop(): string {
@@ -123,8 +124,17 @@ Singleton {
             return root.describe();
         }
     }
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "temporizador"
+
+        function start(duracion: string): string { return mainIpc.start(duracion); }
+        function stop(): string { return mainIpc.stop(); }
+        function status(): string { return mainIpc.status(); }
+    }
+    // lang-check: legacy-end
 
     function describe(): string {
-        return `temporizador=${active ? `${text} de ${format(totalSec)}` : "off"}${ultimo ? ` ultimo=${ultimo}` : ""}`; // i18n: no
+        return `timer=${active ? `${text} of ${format(totalSec)}` : "off"}${ultimo ? ` last=${ultimo}` : ""}`; // i18n: no
     }
 }

@@ -210,15 +210,16 @@ FocusScope {
         id: notches
     }
 
-    // Los mismos gestos por IPC (`qs -p visor/ --pid PID ipc call visor ...`):
+    // Los mismos gestos por IPC (`qs -p visor/ --pid PID ipc call viewer ...`):
     // sirven para probar sin teclado ni mouse reales.
     IpcHandler {
-        target: "visor"
+        id: mainIpc
+        target: "viewer"
 
-        function siguiente(): void {
+        function next(): void {
             root.go(1);
         }
-        function anterior(): void {
+        function prev(): void {
             root.go(-1);
         }
         function play(): void {
@@ -226,65 +227,89 @@ FocusScope {
                 root.viewer.togglePlay();
             root.poke();
         }
-        function buscar(ms: int): void {
+        function seek(ms: int): void {
             if (root.onVideo)
                 root.viewer.seekBy(ms);
             root.poke();
         }
-        function pantalla(): void {
+        function fullscreen(): void {
             root.toggleFullscreen();
         }
-        function controles(): void {
+        function controls(): void {
             root.poke();
         }
-        function rueda(muescas: int): void {
+        function wheel(notches: int): void {
             // Lo mismo que la rueda del mouse (arriba = positivo): aumento de la
             // lupa si está abierta, volumen en un video, zoom al centro en una foto.
             if (root.lupaOpen)
-                lupa.nudgeZoom(muescas * 120);
+                lupa.nudgeZoom(notches * 120);
             else if (root.onVideo)
-                root.nudgeVolume(muescas * 0.05);
+                root.nudgeVolume(notches * 0.05);
             else if (root.onPhoto)
-                root.viewer.zoomCenter(Math.exp(muescas * 120 * 0.0015));
+                root.viewer.zoomCenter(Math.exp(notches * 120 * 0.0015));
         }
-        function abrirLupa(x: real, y: real): string {
+        function openMagnifier(x: real, y: real): string {
             if (!root.onPhoto)
-                return "no-foto";
+                return "no-photo"; // i18n: no
             root.cursorX = x;
             root.cursorY = y;
             root.lupaIpc = true;
-            return `lupa=1 x=${Math.round(x)} y=${Math.round(y)} aumento=${lupa.zoom.toFixed(2)}`;
+            return `magnifier=1 x=${Math.round(x)} y=${Math.round(y)} magnification=${lupa.zoom.toFixed(2)}`; // i18n: no
         }
-        function cerrarLupa(): void {
+        function closeMagnifier(): void {
             root.closeLupa();
         }
-        function lupaAumento(factor: real): string {
+        function magnifierZoom(factor: real): string {
             lupa.setZoom(factor);
-            return `aumento=${lupa.zoom.toFixed(2)}`;
+            return `magnification=${lupa.zoom.toFixed(2)}`; // i18n: no
         }
-        function cerrar(): void {
+        function close(): void {
             root.closeRequested();
         }
         function zoom(factor: real): void {
             if (root.onPhoto)
                 root.viewer.zoomCenter(factor);
         }
-        function abrirMenu(x: real, y: real): string {
+        function openMenu(x: real, y: real): string {
             root.openMenu(x, y);
             return menu.describe();
         }
-        function menuTecla(nombre: string): string {
-            menu.key(nombre);
+        function menuKey(name: string): string {
+            // lang-check: legacy-start
+            const internal = { up: "arriba", down: "abajo", right: "derecha", left: "izquierda" };
+            // lang-check: legacy-end
+            menu.key(internal[name] ?? name);
             return menu.describe();
         }
-        function estado(): string {
-            const v = root.onVideo ? ` pos=${root.viewer.position} dur=${root.viewer.duration} reproduciendo=${root.viewer.playing}` : "";
+        function status(): string {
+            const v = root.onVideo ? ` pos=${root.viewer.position} dur=${root.viewer.duration} playing=${root.viewer.playing}` : ""; // i18n: no
             const z = root.onPhoto ? ` zoom=${root.viewer.zoom.toFixed(2)}` : "";
-            const l = root.lupaOpen ? ` lupa=${lupa.zoom.toFixed(2)}` : "";
-            const f = ` foco=${root.activeFocus} focoPedido=${root.focus} ventanaActiva=${root.Window.active} vol=${Viewer.volume.toFixed(2)}`;
-            return `${Viewer.index + 1}/${Viewer.total} ${Viewer.name} pantalla=${root.fullscreen}${f}${v}${z}${l}`;
+            const l = root.lupaOpen ? ` magnifier=${lupa.zoom.toFixed(2)}` : ""; // i18n: no
+            const f = ` focus=${root.activeFocus} focusRequested=${root.focus} windowActive=${root.Window.active} vol=${Viewer.volume.toFixed(2)}`; // i18n: no
+            return `${Viewer.index + 1}/${Viewer.total} ${Viewer.name} fullscreen=${root.fullscreen}${f}${v}${z}${l}`; // i18n: no
         }
     }
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "visor"
+
+        function siguiente(): void { mainIpc.next(); }
+        function anterior(): void { mainIpc.prev(); }
+        function play(): void { mainIpc.play(); }
+        function buscar(ms: int): void { mainIpc.seek(ms); }
+        function pantalla(): void { mainIpc.fullscreen(); }
+        function controles(): void { mainIpc.controls(); }
+        function rueda(muescas: int): void { mainIpc.wheel(muescas); }
+        function abrirLupa(x: real, y: real): string { return mainIpc.openMagnifier(x, y); }
+        function cerrarLupa(): void { mainIpc.closeMagnifier(); }
+        function lupaAumento(factor: real): string { return mainIpc.magnifierZoom(factor); }
+        function cerrar(): void { mainIpc.close(); }
+        function zoom(factor: real): void { mainIpc.zoom(factor); }
+        function abrirMenu(x: real, y: real): string { return mainIpc.openMenu(x, y); }
+        function menuTecla(nombre: string): string { return mainIpc.menuKey(nombre); }
+        function estado(): string { return mainIpc.status(); }
+    }
+    // lang-check: legacy-end
 
     Item {
         id: stage

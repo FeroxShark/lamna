@@ -15,7 +15,7 @@ import Quickshell.Io
 //     Dependencias.faltan          [{ programa, paquete, para }]
 //     Dependencias.paqueteDe(p)    el paquete de un programa que falta, o ""
 //
-//     ./run.sh ipc call dependencias status | revisar
+//     ./run.sh ipc call dependencies status | check
 Singleton {
     id: root
 
@@ -90,22 +90,31 @@ Singleton {
     }
 
     IpcHandler {
-        target: "dependencias"
+        id: mainIpc
+        target: "dependencies"
 
         function status(): string {
             return root.describe();
         }
         // Revisa de nuevo ahora (sin notificación; el resultado, en status).
-        function revisar(): string {
+        function check(): string {
             root._avisar = false;
             root.revisar();
-            return "revisando";
+            return "checking"; // i18n: no
         }
     }
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "dependencias"
+
+        function status(): string { return mainIpc.status(); }
+        function revisar(): string { return mainIpc.check(); }
+    }
+    // lang-check: legacy-end
 
     function describe(): string {
         if (!checked)
-            return "dependencias=sin revisar";
-        return missing.length === 0 ? "dependencias=ok" : `dependencias=faltan ${missing.map(f => `${f.programa}(${f.paquete})`).join(" ")}`;
+            return "dependencies=not checked"; // i18n: no
+        return missing.length === 0 ? "dependencies=ok" : `dependencies=missing ${missing.map(f => `${f.programa}(${f.paquete})`).join(" ")}`; // i18n: no
     }
 }

@@ -28,7 +28,7 @@ export VIEWER_FILE="$(readlink -f "$arg")"
 export VISOR_ARCHIVO="$VIEWER_FILE" # lang-check: no
 
 # Ya hay un visor: que lo abra él (el más nuevo, si hubiera varios).
-if qs ipc -n -p "$dir" call instancia abrir "$VIEWER_FILE" >/dev/null 2>&1; then
+if qs ipc -n -p "$dir" call instance open "$VIEWER_FILE" >/dev/null 2>&1; then
     exit 0
 fi
 

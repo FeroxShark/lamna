@@ -21,7 +21,7 @@ import qs.i18n
 //                        (las del popup del reloj; vienen en el mismo pedido)
 //     Clima.describe()
 //
-//     ./run.sh ipc call clima status | ya
+//     ./run.sh ipc call weather status | now
 Singleton {
     id: root
 
@@ -134,7 +134,7 @@ Singleton {
             }
             const c = d?.current;
             if (!c || typeof c.temperature_2m !== "number") {
-                root.error = code === 0 ? "respuesta rara" : `curl salió con ${code}`;  // i18n: no
+                root.error = code === 0 ? "unexpected response" : `curl exited with ${code}`;  // i18n: no
                 cada.interval = root.reintentoMin * 60000;
                 cada.restart();
                 return;
@@ -163,20 +163,29 @@ Singleton {
     }
 
     IpcHandler {
-        target: "clima"
+        id: mainIpc
+        target: "weather"
 
         function status(): string {
             return root.describe();
         }
         // Lo pide de nuevo ahora (la respuesta llega en unos segundos).
-        function ya(): string {
+        function now(): string {
             root.pedir();
             return root.describe();
         }
     }
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "clima"
+
+        function status(): string { return mainIpc.status(); }
+        function ya(): string { return mainIpc.now(); }
+    }
+    // lang-check: legacy-end
 
     function describe(): string {
         const edad = _hay ? Math.round((Date.now() - _cuando) / 60000) : -1;
-        return `clima=${_hay ? `${degrees}° ${text} (${symbol}, hace ${edad} min)` : "sin dato"} lugar=${place || "sin configurar"}${error ? " error=" + error : ""} horas=${hours.length}`;  // i18n: no
+        return `weather=${_hay ? `${degrees}° ${text} (${symbol}, ${edad} min ago)` : "no data"} place=${place || "not configured"}${error ? " error=" + error : ""} hours=${hours.length}`;  // i18n: no
     }
 }

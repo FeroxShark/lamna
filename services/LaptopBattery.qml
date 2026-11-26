@@ -52,11 +52,11 @@ import qs.i18n
 // del chip.
 //
 // Para probar sin descargarla (IPC, en el shell que corre):
-//     bateria simular 18 descargando   presente, 18 %, sin cargador
-//     bateria simular 60 cargando      también: enchufada | llena
-//     bateria real                     vuelve a UPower
-//     bateria status
-//     bateria perfil                   como el click: al siguiente perfil
+//     battery simulate 18 discharging  presente, 18 %, sin cargador
+//     battery simulate 60 charging     también: plugged | full
+//     battery real                     vuelve a UPower
+//     battery status
+//     battery profile                  como el click: al siguiente perfil
 // Lo simulado pasa por los mismos avisos que lo real.
 Singleton {
     id: root
@@ -98,15 +98,15 @@ Singleton {
     }
     readonly property int percent: Math.round(level * 100)
     readonly property int estado: dev ? dev.state : UPowerDeviceState.Unknown
-    readonly property bool charging: sim ? sim.estado === "cargando" : estado === UPowerDeviceState.Charging
-    readonly property bool plugged: sim ? sim.estado !== "descargando" : present && (!UPower.onBattery || charging || estado === UPowerDeviceState.FullyCharged || estado === UPowerDeviceState.PendingCharge)
+    readonly property bool charging: sim ? sim.estado === "charging" : estado === UPowerDeviceState.Charging
+    readonly property bool plugged: sim ? sim.estado !== "discharging" : present && (!UPower.onBattery || charging || estado === UPowerDeviceState.FullyCharged || estado === UPowerDeviceState.PendingCharge)
     readonly property int minutesLeft: {
         if (sim) {
             // Una estimación inventada pero creíble: ~3 h la carga entera
             // descargando, ~1,5 h para llenarse.
-            if (sim.estado === "descargando")
+            if (sim.estado === "discharging")
                 return Math.round(sim.porcentaje * 1.8);
-            if (sim.estado === "cargando")
+            if (sim.estado === "charging")
                 return Math.round((100 - sim.porcentaje) * 0.9);
             return -1;
         }
@@ -240,22 +240,28 @@ Singleton {
 
     function describe(): string {
         if (!present)
-            return "sin batería propia";  // i18n: no
-        const est = charging ? "cargando" : plugged ? "enchufada" : "descargando";
-        const queda = minutesLeft >= 0 ? ` queda=${formatDuration(minutesLeft)}` : "";
-        return `${percent} % ${est}${queda} aviso=${aviso || "-"} perfil=${perfilNombre}${_pedido >= 0 ? "(pedido)" : ""}${profileFailed ? " fallo=" + perfilFallo : ""}${sim ? " (simulada)" : ""}`;
+            return "no laptop battery";  // i18n: no
+        const est = charging ? "charging" : plugged ? "plugged" : "discharging";
+        const left = minutesLeft >= 0 ? ` left=${formatDuration(minutesLeft)}` : "";
+        const warn = aviso === "bajo" ? "low" : aviso === "critico" ? "critical" : "-"; // lang-check: no
+        return `${percent} % ${est}${left} warning=${warn} profile=${perfilNombre}${_pedido >= 0 ? "(requested)" : ""}${profileFailed ? " failed=" + profileFailed : ""}${sim ? " (simulated)" : ""}`; // i18n: no
     }
 
     IpcHandler {
-        target: "bateria"
+        id: mainIpc
+        target: "battery"
 
-        // estado: descargando | cargando | enchufada | llena
-        function simular(porcentaje: int, estado: string): string {
-            const e = estado || "descargando";
-            if (["descargando", "cargando", "enchufada", "llena"].indexOf(e) < 0)
-                return "uso: simular <0..100> descargando|cargando|enchufada|llena";
+        // state: discharging | charging | plugged | full
+        function simulate(percentage: int, state: string): string {
+            // lang-check: legacy-start
+            const legacy = { descargando: "discharging", cargando: "charging", enchufada: "plugged", llena: "full" };
+            // lang-check: legacy-end
+            const asked = state || "discharging";
+            const e = legacy[asked] ?? asked;
+            if (["discharging", "charging", "plugged", "full"].indexOf(e) < 0)
+                return "usage: simulate <0..100> discharging|charging|plugged|full"; // i18n: no
             root.sim = {
-                porcentaje: Math.max(0, Math.min(100, percent)),
+                porcentaje: Math.max(0, Math.min(100, percentage)),
                 estado: e
             };
             return root.describe();
@@ -273,4 +279,15 @@ Singleton {
             return root.describe();
         }
     }
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "bateria"
+
+        function simular(porcentaje: int, estado: string): string { return mainIpc.simulate(porcentaje, estado); }
+        function real(): string { return mainIpc.real(); }
+        function status(): string { return mainIpc.status(); }
+        function perfil(): string { return mainIpc.profile(); }
+        function profile(): string { return mainIpc.profile(); }
+    }
+    // lang-check: legacy-end
 }

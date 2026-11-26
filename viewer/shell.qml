@@ -54,11 +54,19 @@ ShellRoot {
     // Una sola ventana: `visor ARCHIVO` con un visor ya abierto le pasa el
     // archivo por acá en vez de abrir otra (como VLC) y la trae al frente.
     IpcHandler {
-        target: "instancia"
+        id: mainIpc
+        target: "instance"
 
-        function abrir(path: string): void {
+        function open(path: string): void {
             Viewer.open(path);
             Hyprland.dispatch(`hl.dsp.focus({ window = "pid:${Quickshell.processId}" })`); // i18n: no
         }
     }
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "instancia"
+
+        function abrir(path: string): void { mainIpc.open(path); }
+    }
+    // lang-check: legacy-end
 }
