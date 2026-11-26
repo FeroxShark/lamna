@@ -67,7 +67,7 @@ Singleton {
                     else
                         root._read();
                 } else {
-                    root.lastError = `no se pudo leer ${reader.target}`;
+                    root.lastError = `no se pudo leer ${reader.target}`; // i18n: no
                     if (root.retries++ < 3)
                         retry.restart();
                 }

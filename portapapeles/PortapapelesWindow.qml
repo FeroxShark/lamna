@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import qs.i18n
 import qs.maquetas
 import qs.motion
 import qs.theme
@@ -128,7 +129,7 @@ PanelWindow {
     HyprlandFocusGrab {
         windows: [win]
         active: win.on
-        onActiveChanged: console.log(`grab portapapeles ${win.screen.name}: ${active ? "activo" : "inactivo"}`)
+        onActiveChanged: console.log(`grab portapapeles ${win.screen.name}: ${active ? "activo" : "inactivo"}`) // i18n: no
         onCleared: {
             console.log(`grab portapapeles ${win.screen.name}: cleared (click afuera o foco perdido)`);
             if (win.on) {
@@ -226,7 +227,7 @@ PanelWindow {
 
                 Text {
                     anchors.fill: parent
-                    text: "Buscar en el portapapeles"
+                    text: I18n.tr("Search clipboard")
                     font: field.font
                     color: Theme.textMuted
                     renderType: Theme.textRenderType
@@ -248,7 +249,7 @@ PanelWindow {
                 TextButton {
                     objectName: "portapapeles.vaciar"
                     anchors.right: parent.right
-                    label: "Vaciar todo"
+                    label: I18n.tr("Clear all")
                     tone: Portapapeles.entries.length > 0 ? Theme.textMuted : Theme.textDisabled
                     opacity: 1 - confirmFade.value
                     visible: opacity > 0
@@ -268,20 +269,20 @@ PanelWindow {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         rightPadding: win.pad
-                        text: "¿Vaciar todo?"
+                        text: I18n.tr("Clear everything?")
                         font: Theme.type.label
                         color: Theme.text
                         renderType: Theme.textRenderType
                     }
                     TextButton {
                         objectName: "portapapeles.confirmar"
-                        label: "Vaciar"
+                        label: I18n.tr("Clear")
                         tone: Theme.critical
                         onClicked: Portapapeles.wipe()
                     }
                     TextButton {
                         objectName: "portapapeles.cancelar"
-                        label: "Cancelar"
+                        label: I18n.tr("Cancel")
                         tone: Theme.textMuted
                         onClicked: Portapapeles.cancelWipe()
                     }
@@ -350,7 +351,7 @@ PanelWindow {
                 anchors.centerIn: parent
                 width: parent.width - win.textX * 2
                 horizontalAlignment: Text.AlignHCenter
-                text: Portapapeles.total === 0 ? "Nada copiado todavía" : `Nada coincide con «${Portapapeles.query}»`
+                text: Portapapeles.total === 0 ? I18n.tr("Nothing copied yet") : I18n.tr("Nothing matches «{query}»", { query: Portapapeles.query })
                 font: Theme.type.body
                 color: Theme.textMuted
                 renderType: Theme.textRenderType
@@ -426,7 +427,7 @@ PanelWindow {
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Portapapeles.menuPinned ? "Desfijar" : "Fijar"
+                        text: Portapapeles.menuPinned ? I18n.tr("Unpin") : I18n.tr("Pin")
                         font: Theme.type.label
                         color: Theme.text
                         renderType: Theme.textRenderType

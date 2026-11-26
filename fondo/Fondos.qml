@@ -181,7 +181,7 @@ Singleton {
         return `fondos=${open ? "on" : "off"} monitor=${screenName} imagenes=${count} vigia=${watcher.running ? "si" : "no"} relecturas=${rescans} escaneo=${scanning ? "corriendo" : (scanned ? "listo" : "no")} seleccion=${selected} original=${original} actual=${current?.name ?? "-"} miniatura=${current?.thumb ? "si" : "no"} animando=${animating} saltoMax=${maxStep.toFixed(4)} aperturas=${opens} aplicadas=${applies} clicksAfuera=${outsideClicks}`;
     }
     function list(): string {
-        return items.map((it, i) => `${i}:${it.name}${it.thumb ? "" : "(sin miniatura)"}`).join(" ");
+        return items.map((it, i) => `${i}:${it.name}${it.thumb ? "" : "(sin miniatura)"}`).join(" "); // i18n: no
     }
 
     // Vuelve a leer las carpetas (las miniaturas que ya están no se rehacen).
@@ -271,7 +271,7 @@ Singleton {
         stdout: SplitParser {
             onRead: _ => rescanDebounce.restart()
         }
-        onExited: code => console.warn(`Fondos: vigilar.py terminó con código ${code}; se relee al abrir`)
+        onExited: code => console.warn(`Fondos: vigilar.py terminó con código ${code}; se relee al abrir`) // i18n: no
     }
     property Timer rescanDebounce: Timer {
         interval: 600

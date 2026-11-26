@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
+import qs.i18n
 import qs.maquetas
 import qs.motion
 import qs.theme
@@ -115,7 +116,7 @@ Item {
                 }
                 Text {
                     width: parent.width
-                    text: "Parece una clave: no se muestra completa"
+                    text: I18n.tr("Looks like a secret: not shown in full")
                     font: Theme.type.caption
                     color: Theme.textMuted
                     renderType: Theme.textRenderType
@@ -157,7 +158,7 @@ Item {
                     x: box.width + root.pad * 2
                     width: parent.width - x
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.kind === "image" ? `Imagen · ${root.shown.ext.toUpperCase()} ${root.shown.w}×${root.shown.h} · ${root.shown.size}` : ""
+                    text: root.kind === "image" ? I18n.tr("Image · {ext} {w}×{h} · {size}", { ext: root.shown.ext.toUpperCase(), w: root.shown.w, h: root.shown.h, size: root.shown.size }) : ""
                     font: Theme.type.label
                     color: Theme.textMuted
                     renderType: Theme.textRenderType

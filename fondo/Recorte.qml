@@ -61,7 +61,7 @@ Singleton {
     }
     function describe(): string {
         const e = entries[`${source}|${size}`];
-        const what = !source ? "sin fondo (o es un video)" : !e ? (proc.running ? "recortando" : "pendiente") : e.sin ? "sin rembg (fondo/recorte-instalar.sh)" : e.error ? `error ${e.error}` : `tapa=${e.tapa} sujeto=${e.sujeto} luz=${luz(source, screen?.width ?? 0, screen?.height ?? 0)} reloj=${e.tapa >= tapaMin && e.tapa <= tapaMax ? "detrás" : "adelante"}${luz(source, screen?.width ?? 0, screen?.height ?? 0) >= Theme.lockInkFrom ? " tinta=acento" : ""}`;
+        const what = !source ? "sin fondo (o es un video)" : !e ? (proc.running ? "recortando" : "pendiente") : e.sin ? "sin rembg (fondo/recorte-instalar.sh)" : e.error ? `error ${e.error}` : `tapa=${e.tapa} sujeto=${e.sujeto} luz=${luz(source, screen?.width ?? 0, screen?.height ?? 0)} reloj=${e.tapa >= tapaMin && e.tapa <= tapaMax ? "detrás" : "adelante"}${luz(source, screen?.width ?? 0, screen?.height ?? 0) >= Theme.lockInkFrom ? " tinta=acento" : ""}`; // i18n: no
         return `recorte fondo=${source || "-"} tam=${size || "-"} ${what} corridas=${runs}`;
     }
 
@@ -99,7 +99,7 @@ Singleton {
             const k = `${target}|${tam}`;
             if (!(k in root.entries)) {
                 const c = Object.assign({}, root.entries);
-                c[k] = { error: "salió sin respuesta" };
+                c[k] = { error: "salió sin respuesta" }; // i18n: no
                 root.entries = c;
                 root.lastError = c[k].error;
             }
@@ -111,7 +111,7 @@ Singleton {
                 try {
                     d = JSON.parse(line);
                 } catch (e) {
-                    root.lastError = `línea rara: ${line}`;
+                    root.lastError = `línea rara: ${line}`; // i18n: no
                     return;
                 }
                 if (!d.path)

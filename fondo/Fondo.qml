@@ -180,8 +180,8 @@ Singleton {
             'set -e; d=$1; p=$(realpath "$2"); s=$3; c=$4; w=$5; shift 5; [ -f "$p" ] || { echo "no existe: $p" >&2; exit 2; }; ' +
             'case "$p" in "$c"/videos/*.jpg) k=$(basename "$p" .jpg); for v in "$w"/videos/*; do [ -f "$v" ] && [ "$(printf %s "$v" | md5sum | cut -c1-32)" = "$k" ] && p=$v && break; done;; esac; ' +
             'case "${p,,}" in *.mp4|*.webm|*.mkv|*.mov|*.m4v) f=$c/videos/$(printf %s "$p" | md5sum | cut -c1-32).jpg; mkdir -p "$c/videos"; ' +
-            '[ -s "$f" ] || { ffmpeg -loglevel error -y -ss 1 -i "$p" -frames:v 1 -q:v 3 "$f.tmp.jpg" </dev/null || true; [ -s "$f.tmp.jpg" ] || ffmpeg -loglevel error -y -i "$p" -frames:v 1 -q:v 3 "$f.tmp.jpg" </dev/null || true; [ ! -s "$f.tmp.jpg" ] || mv -f "$f.tmp.jpg" "$f"; };; esac; ' +
-            'mkdir -p "$d"; printf "%s\\n" "$p" > "$d/$s"; for o; do rm -f "$d/$o"; done',
+            '[ -s "$f" ] || { ffmpeg -loglevel error -y -ss 1 -i "$p" -frames:v 1 -q:v 3 "$f.tmp.jpg" </dev/null || true; [ -s "$f.tmp.jpg" ] || ffmpeg -loglevel error -y -i "$p" -frames:v 1 -q:v 3 "$f.tmp.jpg" </dev/null || true; [ ! -s "$f.tmp.jpg" ] || mv -f "$f.tmp.jpg" "$f"; };; esac; ' + // i18n: no
+            'mkdir -p "$d"; printf "%s\\n" "$p" > "$d/$s"; for o; do rm -f "$d/$o"; done', // i18n: no
             "fondo", dir, job.path, job.output, cacheDir, wallpapersDir].concat(others);
         lastPut = `${job.output}: ${job.path}`;
         writer.running = true;

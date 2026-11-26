@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.configuracion
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -122,7 +123,7 @@ PanelWindow {
     HyprlandFocusGrab {
         windows: [win]
         active: win.on
-        onActiveChanged: console.log(`grab fondos ${win.screen.name}: ${active ? "activo" : "inactivo"}`)
+        onActiveChanged: console.log(`grab fondos ${win.screen.name}: ${active ? "activo" : "inactivo"}`) // i18n: no
         onCleared: {
             console.log(`grab fondos ${win.screen.name}: cleared (click afuera o foco perdido)`);
             if (win.on) {
@@ -300,7 +301,7 @@ PanelWindow {
             width: strip.width
             height: win.captionH
 
-            readonly property string text: Fondos.current ? `${Fondos.current.name}  ·  ${Fondos.selected + 1} / ${Fondos.count}` : (Fondos.scanning ? "Buscando fondos…" : "No hay fondos en " + Fondo.wallpapersDir)
+            readonly property string text: Fondos.current ? `${Fondos.current.name}  ·  ${Fondos.selected + 1} / ${Fondos.count}` : (Fondos.scanning ? I18n.tr("Looking for wallpapers…") : I18n.tr("No wallpapers in {dir}", { dir: Fondo.wallpapersDir }))
             property bool flip: false
             onTextChanged: {
                 if (flip)
@@ -433,7 +434,7 @@ PanelWindow {
                     }
                     Text {
                         anchors.centerIn: parent
-                        text: chip.modelData === "off" ? "Off" : chip.modelData
+                        text: chip.modelData === "off" ? I18n.tr("Off") : chip.modelData
                         font: Theme.type.label
                         color: Theme.mix(Theme.text, Theme.accentText, sel.value)
                         renderType: Theme.textRenderType

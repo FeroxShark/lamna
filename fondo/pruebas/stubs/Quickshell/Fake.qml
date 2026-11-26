@@ -18,13 +18,13 @@ QtObject {
         files = f;
     }
     function layers(n: int): string {
-        return Array(n).fill('{"namespace": "mpvpaper", "pid": -1}').join("\n");
+        return Array(n).fill('{"namespace": "mpvpaper", "pid": -1}').join("\n"); // i18n: no
     }
     // El primer cuadro del mpvpaper vivo (mpv imprime «V: …»).
     function frame() {
         for (const p of procs) {
             if (p.running && p.command[0] === "setpriv")
-                p.stdout.read("V: 00:00:01 / 00:00:10");
+                p.stdout.read("V: 00:00:01 / 00:00:10"); // i18n: no
         }
     }
 }

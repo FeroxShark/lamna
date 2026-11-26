@@ -207,12 +207,12 @@ Singleton {
         if (e.pinned) {
             // Una imagen va con su tipo; el texto, como lo detecte wl-copy
             // (igual que el que sale de cliphist).
-            copier.command = ["bash", "-c", `if [ -n "$2" ]; then wl-copy -t "$2" < "$1"; else wl-copy < "$1"; fi`, "portapapeles", e.file, e.kind === "image" ? `image/${e.ext}` : ""];
+            copier.command = ["bash", "-c", `if [ -n "$2" ]; then wl-copy -t "$2" < "$1"; else wl-copy < "$1"; fi`, "portapapeles", e.file, e.kind === "image" ? `image/${e.ext}` : ""]; // i18n: no
             // cliphist la va a guardar de nuevo con otro id: la próxima
             // lista se lo queda como `src` (_adopt).
             e.adopt = true;
         } else {
-            copier.command = ["bash", "-c", `cliphist decode "$1" | wl-copy`, "portapapeles", e.id];
+            copier.command = ["bash", "-c", `cliphist decode "$1" | wl-copy`, "portapapeles", e.id]; // i18n: no
         }
         copier.running = true;
         lastCopied = e.id;
@@ -297,7 +297,7 @@ Singleton {
         _pinSeq += 1;
         const key = `f${Date.now().toString(36)}${_pinSeq}`;
         _pinning = { key: key, src: e.id, kind: e.kind, preview: e.preview, ext: e.ext, size: e.size, w: e.w, h: e.h };
-        pinner.command = ["bash", "-c", `umask 077; mkdir -p "$1" && cliphist decode "$2" > "$3.tmp" && [ -s "$3.tmp" ] && mv "$3.tmp" "$3"`, "portapapeles", pinDir, e.id, _pinFile(_pinning)];
+        pinner.command = ["bash", "-c", `umask 077; mkdir -p "$1" && cliphist decode "$2" > "$3.tmp" && [ -s "$3.tmp" ] && mv "$3.tmp" "$3"`, "portapapeles", pinDir, e.id, _pinFile(_pinning)]; // i18n: no
         pinner.running = true;
     }
     property int _pinSeq: 0
@@ -311,7 +311,7 @@ Singleton {
         if (!e || !e.pinned || unpinner.running)
             return;
         const kept = _raw.some(r => _covers(e, r));
-        unpinner.command = ["bash", "-c", `if [ "$1" = 1 ]; then cliphist store < "$2" || exit 1; fi; rm -f "$2"`, "portapapeles", kept ? "0" : "1", e.file];
+        unpinner.command = ["bash", "-c", `if [ "$1" = 1 ]; then cliphist store < "$2" || exit 1; fi; rm -f "$2"`, "portapapeles", kept ? "0" : "1", e.file]; // i18n: no
         if (kept) {
             _dropPin(e.key);
             _rebuild();
@@ -333,7 +333,7 @@ Singleton {
         return {
             id: p.key, key: p.key, pinned: true, src: p.src, kind: p.kind, preview: p.preview, ext: p.ext, size: p.size, w: p.w, h: p.h,
             masked: secret ? p.preview.slice(0, secretShown) + "•".repeat(12) : "",
-            haystack: p.kind === "image" ? `imagen ${p.ext} ${p.w}x${p.h}` : p.preview.toLowerCase(),
+            haystack: p.kind === "image" ? `imagen ${p.ext} ${p.w}x${p.h}` : p.preview.toLowerCase(), // i18n: no
             file: _pinFile(p), adopt: false
         };
     }
@@ -409,7 +409,7 @@ Singleton {
             const preview = line.slice(tab + 1);
             const img = /^\[\[ binary data (.+) (\w+) (\d+)x(\d+) \]\]$/.exec(preview);
             if (img) {
-                out.push({ id: id, preview: preview, kind: "image", size: img[1], ext: img[2], w: Number(img[3]), h: Number(img[4]), masked: "", haystack: `imagen ${img[2]} ${img[3]}x${img[4]}` });
+                out.push({ id: id, preview: preview, kind: "image", size: img[1], ext: img[2], w: Number(img[3]), h: Number(img[4]), masked: "", haystack: `imagen ${img[2]} ${img[3]}x${img[4]}` }); // i18n: no
                 continue;
             }
             const secret = _looksSecret(preview);
@@ -463,7 +463,7 @@ Singleton {
     }
     // Lo que se ve de cada resultado (los secretos, tapados; las fijadas, con "*").
     function list(): string {
-        return results.map((e, i) => `${i === selected ? ">" : " "}${e.pinned ? "*" : " "} ${e.id} ${e.kind} ${e.kind === "secret" ? e.masked : e.preview}`).join("\n") || "vacío";
+        return results.map((e, i) => `${i === selected ? ">" : " "}${e.pinned ? "*" : " "} ${e.id} ${e.kind} ${e.kind === "secret" ? e.masked : e.preview}`).join("\n") || "vacío"; // i18n: no
     }
 
     // --- Procesos ---------------------------------------------------------------
@@ -478,7 +478,7 @@ Singleton {
             onStreamFinished: {
                 // Sin base todavía cliphist dice esto: es la lista vacía.
                 const t = text.trim();
-                if (t !== "" && t.indexOf("please store something first") < 0) {
+                if (t !== "" && t.indexOf("please store something first") < 0) { // i18n: no
                     root.lastError = t;
                     console.warn("portapapeles: list:", t);
                 }
@@ -489,7 +489,7 @@ Singleton {
         id: copier
         onExited: code => {
             if (code !== 0) {
-                root.lastError = `copiar terminó con código ${code}`;
+                root.lastError = `copiar terminó con código ${code}`; // i18n: no
                 console.warn("portapapeles:", root.lastError);
             }
         }
@@ -499,7 +499,7 @@ Singleton {
         command: ["bash", "-c", `cliphist wipe && rm -rf "$1"`, "portapapeles", root.tmpDir]
         onExited: code => {
             if (code !== 0) {
-                root.lastError = `vaciar terminó con código ${code}`;
+                root.lastError = `vaciar terminó con código ${code}`; // i18n: no
                 console.warn("portapapeles:", root.lastError);
                 lister.running = true;
             }
@@ -513,7 +513,7 @@ Singleton {
             if (!p)
                 return;
             if (code !== 0) {
-                root.lastError = `fijar terminó con código ${code}`;
+                root.lastError = `fijar terminó con código ${code}`; // i18n: no
                 console.warn("portapapeles:", root.lastError);
                 return;
             }
@@ -534,7 +534,7 @@ Singleton {
             if (code !== 0) {
                 // No se pudo devolver a cliphist: sigue fijada.
                 root._dropping = "";
-                root.lastError = `desfijar terminó con código ${code}`;
+                root.lastError = `desfijar terminó con código ${code}`; // i18n: no
                 console.warn("portapapeles:", root.lastError);
                 return;
             }
@@ -551,7 +551,7 @@ Singleton {
             if (error !== FileViewError.FileNotFound)
                 console.warn("portapapeles: no se pudo leer fijadas.json:", FileViewError.toString(error));
         }
-        onSaveFailed: error => console.warn("portapapeles: no se pudo guardar fijadas.json:", FileViewError.toString(error))
+        onSaveFailed: error => console.warn("portapapeles: no se pudo guardar fijadas.json:", FileViewError.toString(error)) // i18n: no
     }
     Process {
         id: decoder

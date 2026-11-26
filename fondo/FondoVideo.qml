@@ -80,7 +80,7 @@ Singleton {
     // Fuera de NVIDIA (SHELL_FONDO_HWDEC, lo elige run.sh) la interop es la
     // que mpv elija para ese hwdec.
     readonly property string hwdec: Quickshell.env("SHELL_FONDO_HWDEC") || "nvdec"
-    readonly property string mpvOptions: "no-audio loop hwdec=" + hwdec + (hwdec === "nvdec" ? " gpu-hwdec-interop=cuda" : "") + " scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
+    readonly property string mpvOptions: "no-audio loop hwdec=" + hwdec + (hwdec === "nvdec" ? " gpu-hwdec-interop=cuda" : "") + " scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no" // i18n: no
     // Fracción del monitor tapada por ventanas a partir de la cual se pausa.
     // Dos ventanas pegadas dejan los gaps de Hyprland (10 px afuera, 5 entre
     // ellas): ~96% para una maximizada.
@@ -453,7 +453,7 @@ Singleton {
             else if (volviendo)
                 t += " VOLVIENDO";
             if (playing !== "")
-                t += ` mpvpaper=${playing.substring(playing.lastIndexOf("/") + 1)}${up ? " andando" : " arrancando"}${pauseReason !== "" ? " PAUSA:" + pauseReason : ""}`;
+                t += ` mpvpaper=${playing.substring(playing.lastIndexOf("/") + 1)}${up ? " andando" : " arrancando"}${pauseReason !== "" ? " PAUSA:" + pauseReason : ""}`; // i18n: no
             t += ` tapa=${Math.round(covered * 100)}%`;
             if (failedFor !== "")
                 t += " FALLO";

@@ -114,7 +114,7 @@ Singleton {
     }
 
     function _guardar(m: string) {
-        writer.command = ["bash", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$1/aleatorio"', "aleatorio", Fondo.dir, m];
+        writer.command = ["bash", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$1/aleatorio"', "aleatorio", Fondo.dir, m]; // i18n: no
         writer.running = true;
     }
     Process {
