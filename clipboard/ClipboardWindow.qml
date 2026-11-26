@@ -9,28 +9,28 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// La vista del portapapeles en un monitor: una capa centrada (namespace
-// portapapeles-shell, fuera de la regla de vidrio ^shell-.*$ a propósito:
-// sin blur, como la captura), mapeada desde el arranque, transparente y sin
-// input hasta que Portapapeles se abre acá (Portapapeles.screenName).
+// The clipboard view on one monitor: a centered layer (namespace
+// portapapeles-shell, outside the glass rule ^shell-.*$ on purpose: no blur,
+// like capture), mapped from startup, transparent and with no input until
+// Clipboard opens here (Clipboard.screenName).
 //
-// Entra y sale con un fundido lineal de Motion.quickFade (150 ms), sin
-// escala ni desplazamiento. Interrumpido a mitad, sigue desde donde está a
-// la misma velocidad.
+// Fades in and out with a linear fade of Motion.quickFade (150 ms), no scale
+// or shift. Interrupted midway, it carries on from where it is at the same
+// speed.
 //
-// Arriba el campo de búsqueda (filtra en vivo) y "Vaciar todo", que pide
-// confirmación en el mismo lugar. Abajo la lista: filas fijas que se
-// reciclan al scrollear, una selección que viaja con `snappy` y un scroll
-// con `snappy` (como el launcher). Las entradas no se borran sueltas: solo
-// se vacía todo.
+// At the top, the search field (filters live) and "Clear all", which asks for
+// confirmation in the same place. Below, the list: fixed rows that are
+// recycled while scrolling, a selection that travels with `snappy`, and a
+// scroll with `snappy` (like the launcher). Entries are not deleted one by
+// one: only everything can be cleared.
 //
-// Click derecho en una fila (o la tecla Menú sobre la elegida) abre su menú,
-// un Popup que nace al lado del mouse con una sola opción: "Fijar" o
-// "Desfijar" (Portapapeles.pin / unpin). Las fijadas van arriba con un pin.
+// Right click on a row (or the Menu key on the selected one) opens its menu,
+// a Popup that appears next to the mouse with a single option: "Pin" or
+// "Unpin" (Clipboard.pin / unpin). Pinned ones go on top with a pin icon.
 //
-// Teclado (OnDemand solo abierta; el foco lo da el HyprlandFocusGrab):
-// flechas y Tab mueven, Enter copia (o elige la opción del menú), Esc
-// cierra (o suelta el menú o la confirmación). Click afuera cierra.
+// Keyboard (OnDemand only when open; focus is given by HyprlandFocusGrab):
+// arrows and Tab move, Enter copies (or picks the menu option), Esc closes
+// (or drops the menu or the confirmation). Click outside closes.
 PanelWindow {
     id: win
 
@@ -43,10 +43,10 @@ PanelWindow {
     readonly property int textX: pad * 3
     readonly property int slots: Clipboard.visibleRows + 1
     readonly property real rowRadius: Theme.innerRadius(Theme.radius.xl, pad)
-    // Ancho del panel (provisorio hasta que lo vea Ferox).
+    // Panel width (provisional until Ferox sees it).
     readonly property int panelW: Theme.space.xxl * 18
 
-    // Progreso de la entrada: 0 cerrado, 1 abierto. Fundido lineal.
+    // Fade progress: 0 closed, 1 open. Linear fade.
     property real reveal: 0
     NumberAnimation {
         id: fader
@@ -66,16 +66,16 @@ PanelWindow {
         }
     }
 
-    // Desplazamiento de la lista y posición de la selección, en píxeles.
+    // List scroll and selection position, in pixels.
     Spring {
         id: scroll
-        objectName: "portapapeles.scroll"
+        objectName: "clipboard.scroll"
         token: Motion.snappy
         to: Clipboard.offset * win.rowH
     }
     Spring {
         id: selY
-        objectName: "portapapeles.seleccion"
+        objectName: "clipboard.selection"
         token: Motion.snappy
         to: Clipboard.selected * win.rowH
     }
@@ -85,7 +85,7 @@ PanelWindow {
         to: Clipboard.results.length > 0 ? 1 : 0
         fade: true
     }
-    // La confirmación de "Vaciar todo", en crossfade con el botón.
+    // The "Clear all" confirmation, crossfading with the button.
     Spring {
         id: confirmFade
         token: Clipboard.confirmingWipe ? Motion.snappy : Motion.snappyExit
@@ -129,9 +129,9 @@ PanelWindow {
     HyprlandFocusGrab {
         windows: [win]
         active: win.on
-        onActiveChanged: console.log(`grab portapapeles ${win.screen.name}: ${active ? "activo" : "inactivo"}`) // i18n: no
+        onActiveChanged: console.log(`grab clipboard ${win.screen.name}: ${active ? "active" : "inactive"}`) // i18n: no
         onCleared: {
-            console.log(`grab portapapeles ${win.screen.name}: cleared (click afuera o foco perdido)`);
+            console.log(`grab clipboard ${win.screen.name}: cleared (click outside or focus lost)`);
             if (win.on) {
                 Clipboard.outsideClicks += 1;
                 Clipboard.hide();
@@ -162,7 +162,7 @@ PanelWindow {
             }
         }
 
-        // --- Campo y "Vaciar todo" ------------------------------------------
+        // --- Field and "Clear all" ------------------------------------------
 
         Item {
             id: header
@@ -236,8 +236,8 @@ PanelWindow {
                 }
             }
 
-            // El botón y la pregunta ocupan el mismo lugar: el ancho es el
-            // de la pregunta, así el campo no cambia al confirmar.
+            // The button and the question take the same place: the width is the
+            // question's, so the field does not change when confirming.
             Item {
                 id: wipeArea
 
@@ -247,7 +247,7 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
 
                 TextButton {
-                    objectName: "portapapeles.vaciar"
+                    objectName: "clipboard.clear"
                     anchors.right: parent.right
                     label: I18n.tr("Clear all")
                     tone: Clipboard.entries.length > 0 ? Theme.textMuted : Theme.textDisabled
@@ -275,13 +275,13 @@ PanelWindow {
                         renderType: Theme.textRenderType
                     }
                     TextButton {
-                        objectName: "portapapeles.confirmar"
+                        objectName: "clipboard.confirm"
                         label: I18n.tr("Clear")
                         tone: Theme.critical
                         onClicked: Clipboard.wipe()
                     }
                     TextButton {
-                        objectName: "portapapeles.cancelar"
+                        objectName: "clipboard.cancel"
                         label: I18n.tr("Cancel")
                         tone: Theme.textMuted
                         onClicked: Clipboard.cancelWipe()
@@ -290,7 +290,7 @@ PanelWindow {
             }
         }
 
-        // --- Lista ------------------------------------------------------------
+        // --- List ------------------------------------------------------------
 
         Item {
             id: list
@@ -300,7 +300,7 @@ PanelWindow {
             height: Clipboard.visibleRows * win.rowH
             clip: true
 
-            // La fila elegida: hover + press apilados, como en el launcher.
+            // The selected row: hover + press stacked, like in the launcher.
             Item {
                 readonly property real raw: selY.value - scroll.value
 
@@ -361,10 +361,9 @@ PanelWindow {
             }
         }
 
-        // --- Menú de la fila ---------------------------------------------------
+        // --- Row menu ---------------------------------------------------------
 
-        // Con el menú abierto, un click en cualquier otro lado del panel
-        // solo lo cierra.
+        // With the menu open, a click anywhere else on the panel only closes it.
         MouseArea {
             anchors.fill: parent
             enabled: Clipboard.menuIndex >= 0
@@ -372,8 +371,8 @@ PanelWindow {
             onPressed: Clipboard.closeMenu()
         }
 
-        // De dónde nace el menú: el punto del click, en su fila. Se queda
-        // ahí mientras el menú se cierra.
+        // Where the menu comes from: the click point, on its row. It stays there
+        // while the menu closes.
         Item {
             id: menuAnchor
 
@@ -399,7 +398,7 @@ PanelWindow {
         Popup {
             id: menu
 
-            objectName: "portapapeles.menu"
+            objectName: "clipboard.menu"
             origin: menuAnchor
             edge: Qt.RightEdge
             gap: win.pad
@@ -409,7 +408,7 @@ PanelWindow {
             open: win.on && Clipboard.menuIndex >= 0
 
             Pressable {
-                objectName: "portapapeles.fijar"
+                objectName: "clipboard.pin"
                 width: menuRow.implicitWidth + Theme.space.md * 2
                 height: Theme.hitTarget
                 radius: Theme.innerRadius(menu.radius, menu.padding)
@@ -437,7 +436,7 @@ PanelWindow {
         }
     }
 
-    // Un botón de texto del encabezado.
+    // A text button of the header.
     component TextButton: Pressable {
         id: button
 

@@ -6,83 +6,82 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs.debug
 
-// Historial del portapapeles (estilo Super+V), sobre cliphist. La vista es
-// PortapapelesWindow (una capa por monitor, mapeada desde el arranque); el
-// IPC, PortapapelesIpc.
+// Clipboard history (Super+V style), on top of cliphist. The view is
+// ClipboardWindow (one layer per monitor, mapped from startup); the IPC,
+// ClipboardIpc.
 //
-//     Portapapeles.toggle("")      abre en el monitor enfocado o cierra
-//     Portapapeles.choose(-1)      la elegida al portapapeles (wl-copy) y cierra
-//     Portapapeles.askWipe()       pide confirmación para vaciar todo
-//     Portapapeles.wipe()          vacía (solo con la confirmación pedida)
-//     Portapapeles.openMenu(i, x)  el menú de la fila (click derecho): Fijar
-//     Portapapeles.pin(-1)         fija la elegida; unpin(-1) la desfija
+//     Clipboard.toggle("")         opens on the focused monitor, or closes
+//     Clipboard.choose(-1)         copies the selected one to the clipboard (wl-copy) and closes
+//     Clipboard.askWipe()          asks for confirmation to clear everything
+//     Clipboard.wipe()            clears (only with the confirmation asked)
+//     Clipboard.openMenu(i, x)     the row menu (right click): Pin
+//     Clipboard.pin(-1)            pins the selected one; unpin(-1) unpins it
 //
-// Abrir corre `cliphist list` y el panel recién se abre con la lista leída
-// (unos ms): la entrada nunca muestra una lista vieja que cambia a mitad del
-// fade. Las imágenes se decodifican con `cliphist decode` a un temporal en
-// un proceso aparte y entran con un fade al cargar. Elegir NO pega: deja la
-// entrada en el portapapeles.
+// Opening runs `cliphist list` and the panel only appears once the list is
+// read (a few ms): the entry never shows an old list that changes mid-fade.
+// Images are decoded with `cliphist decode` to a temp file in a separate
+// process and fade in when loaded. Choosing does NOT paste: it leaves the
+// entry in the clipboard.
 //
-// Las fijadas (pedido 2026-10-10) son del shell, no de cliphist: al fijar,
-// el contenido se copia a `pinDir` (un archivo por fijada más el índice
-// fijadas.json), así no se van cuando el historial rota, ni con "Vaciar
-// todo", ni al reiniciar el shell. Van siempre arriba, en el orden en que se
-// fijaron, y la del historial que es la misma no se repite debajo.
+// Pins (Ferox's request 2026-10-10) belong to the shell, not to cliphist: when
+// pinning, the content is copied to `pinDir` (one file per pin plus the
+// pins.json index), so they survive history rotation, "Clear all", and a shell
+// restart. They always go on top, in the order they were pinned, and the
+// history copy of the same entry is not repeated below.
 //
-// La base de cliphist es la de siempre; una instancia de prueba la apunta a
-// otro lado con CLIPHIST_DB_PATH (run.sh), que heredan los procesos.
+// cliphist's database is the usual one; a test instance points it elsewhere
+// with CLIPHIST_DB_PATH (run.sh), which the child processes inherit.
 Singleton {
     id: root
 
     property bool open: false
-    // Pidió abrir y está esperando la lista.
+    // Asked to open; waiting for the list.
     property bool loading: false
-    // Monitor donde está (o estuvo) abierto; se conserva al cerrar para que
-    // la salida se vea ahí.
+    // Monitor where it is (or was) open; kept on close so the output shows there.
     property string screenName: ""
     property string query: ""
     property int selected: 0
-    // Primera fila visible, en filas (la vista la lleva a píxeles con un resorte).
+    // First visible row, in rows (the view takes it to pixels with a spring).
     property real offset: 0
-    // El "¿Vaciar todo?" del panel está a la vista.
+    // The panel's "Clear everything?" is on screen.
     property bool confirmingWipe: false
 
-    // Las entradas que se leen de cliphist, de la más nueva a la más vieja.
+    // Entries read from cliphist, newest to oldest.
     readonly property int limit: 50
     readonly property int visibleRows: 7
     readonly property int wheelRows: 3
-    // Ancho de la vista previa que se le pide a cliphist (caracteres): da
-    // para las dos líneas de una fila.
+    // Width of the preview asked from cliphist (characters): enough for the
+    // two lines of a row.
     readonly property int previewWidth: 200
-    // Un texto sin espacios de al menos esto, con letras y números, se toma
-    // por un secreto (token, clave) y no se muestra completo.
+    // Text with no spaces, at least this long, with letters and digits, counts
+    // as a secret (token, key) and is not shown in full.
     readonly property int secretMinLength: 24
     readonly property int secretShown: 4
 
     // { id, preview, kind: "text" | "image" | "secret", ext, size, w, h, masked, haystack }
-    // El historial sin las que ya están fijadas.
+    // The history without the entries that are already pinned.
     property var entries: []
-    // Lo que se ve: las fijadas que coinciden y debajo el historial.
+    // What is shown: the matching pins, and the history below.
     property var results: []
-    // Lo que dio cliphist, sin sacarle las fijadas.
+    // What cliphist returned, pins not removed.
     property var _raw: []
 
-    // Las fijadas: como una entrada, más `pinned`, `key` (= id, empieza con
-    // "f": no choca con los ids de cliphist), `src` (el id de cliphist del que
-    // salió, para no repetirla en el historial) y `file` (su contenido).
+    // Pins: like an entry, plus `pinned`, `key` (= id, starts with "f": does
+    // not clash with cliphist ids), `src` (the cliphist id it came from, so it
+    // is not repeated in the history) and `file` (its content).
     property var pins: []
     readonly property int total: pins.length + entries.length
-    // Carpeta de las fijadas. Una instancia de prueba la apunta a /tmp con
-    // SHELL_CLIPBOARD_PINS (run.sh).
+    // Pins folder. A test instance points it to /tmp with SHELL_CLIPBOARD_PINS
+    // (run.sh).
     readonly property string _pinEnv: Quickshell.env("SHELL_CLIPBOARD_PINS") || Quickshell.env("SHELL_PORTAPAPELES_FIJADAS") // lang-check: no
     readonly property string _dataDir: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/shell"
     readonly property string pinDir: _pinEnv || (_dataDir + "/clipboard")
     readonly property string _legacyPinDir: _dataDir + "/portapapeles" // lang-check: no
     property bool _pinDirReady: _pinEnv !== ""
     property bool _legacyPinTried: false
-    // El menú de una fila (click derecho, o la tecla Menú sobre la elegida):
-    // su índice en `results` (-1 = cerrado), dónde fue el click (x en el
-    // panel; negativo = contra el borde derecho) y qué ofrece.
+    // The menu of a row (right click, or the Menu key on the selected one): its
+    // index in `results` (-1 = closed), where the click was (x in the panel;
+    // negative = against the right edge) and what it offers.
     property int menuIndex: -1
     property real menuX: -1
     property bool menuPinned: false
@@ -90,13 +89,13 @@ Singleton {
     property int unpinCount: 0
     readonly property var current: results[selected] ?? null
     readonly property real maxOffset: Math.max(0, results.length - visibleRows)
-    // id → ruta de la miniatura ya decodificada.
+    // id → path of the already decoded thumbnail.
     property var thumbs: ({})
 
-    readonly property string tmpDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/shell-portapapeles"
+    readonly property string tmpDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/shell-clipboard"
 
-    // Para `status` y el checklist (Debug.spamTargets).
-    readonly property string spamName: "portapapeles"
+    // For `status` and the checklist (Debug.spamTargets).
+    readonly property string spamName: "clipboard"
     property int opens: 0
     property int outsideClicks: 0
     property int copies: 0
@@ -121,7 +120,7 @@ Singleton {
         return Hyprland.focusedMonitor?.name ?? (Quickshell.env("SHELL_MAIN_OUTPUT") || (Quickshell.screens[0]?.name ?? ""));
     }
 
-    // --- Ciclo ----------------------------------------------------------------
+    // --- Cycle ----------------------------------------------------------------
 
     function show(screen: string) {
         if (open || loading)
@@ -149,7 +148,7 @@ Singleton {
     }
 
     function _listed(text: string) {
-        _raw = Debug.measure("portapapeles.leer", () => _parse(text));
+        _raw = Debug.measure("clipboard.read", () => _parse(text));
         _adopt();
         if (_dropping !== "") {
             _dropPin(_dropping);
@@ -164,7 +163,7 @@ Singleton {
         open = true;
     }
 
-    // --- Selección y scroll ---------------------------------------------------
+    // --- Selection and scroll -------------------------------------------------
 
     function up() {
         closeMenu();
@@ -193,7 +192,7 @@ Singleton {
     function scrollTo(rows: real) {
         offset = Math.max(0, Math.min(maxOffset, rows));
     }
-    // El menú cuelga de su fila: si la lista se mueve, se cierra.
+    // The menu hangs off its row: if the list moves, it closes.
     onOffsetChanged: closeMenu()
     function _follow() {
         if (selected < Math.ceil(offset))
@@ -202,22 +201,22 @@ Singleton {
             scrollTo(selected + 1 - visibleRows);
     }
 
-    // --- Acciones -------------------------------------------------------------
+    // --- Actions --------------------------------------------------------------
 
-    // La elegida (o la de `index`) al portapapeles, y cierra.
+    // The selected one (or the one at `index`) to the clipboard, and closes.
     function choose(index: int) {
         const e = results[index >= 0 ? index : selected] ?? null;
         if (!e)
             return;
         if (e.pinned) {
-            // Una imagen va con su tipo; el texto, como lo detecte wl-copy
-            // (igual que el que sale de cliphist).
-            copier.command = ["bash", "-c", `if [ -n "$2" ]; then wl-copy -t "$2" < "$1"; else wl-copy < "$1"; fi`, "portapapeles", e.file, e.kind === "image" ? `image/${e.ext}` : ""]; // i18n: no
-            // cliphist la va a guardar de nuevo con otro id: la próxima
-            // lista se lo queda como `src` (_adopt).
+            // An image goes with its type; text is detected by wl-copy, as it is
+            // for entries from cliphist.
+            copier.command = ["bash", "-c", `if [ -n "$2" ]; then wl-copy -t "$2" < "$1"; else wl-copy < "$1"; fi`, "clipboard", e.file, e.kind === "image" ? `image/${e.ext}` : ""]; // i18n: no
+            // cliphist will store it again with another id: the next list keeps
+            // it as `src` (_adopt).
             e.adopt = true;
         } else {
-            copier.command = ["bash", "-c", `cliphist decode "$1" | wl-copy`, "portapapeles", e.id]; // i18n: no
+            copier.command = ["bash", "-c", `cliphist decode "$1" | wl-copy`, "clipboard", e.id]; // i18n: no
         }
         copier.running = true;
         lastCopied = e.id;
@@ -237,14 +236,14 @@ Singleton {
         if (!confirmingWipe)
             return;
         confirmingWipe = false;
-        // Las fijadas quedan: son del shell, no de cliphist.
+        // Pins stay: they belong to the shell, not to cliphist.
         _raw = [];
         thumbs = {};
         _rebuild();
         wiper.running = true;
     }
 
-    // Esc: primero suelta el menú o la confirmación, después cierra.
+    // Esc: first drops the menu or the confirmation, then closes.
     function back() {
         if (menuIndex >= 0)
             closeMenu();
@@ -253,8 +252,8 @@ Singleton {
         else
             hide();
     }
-    // Enter: la opción del menú si está abierto, confirma el vaciado si está
-    // preguntando, si no copia la elegida.
+    // Enter: the menu option if it is open, confirms the wipe if it is asking,
+    // otherwise copies the selected one.
     function enter() {
         if (menuIndex >= 0)
             menuAct();
@@ -264,9 +263,9 @@ Singleton {
             choose(-1);
     }
 
-    // --- Fijadas ----------------------------------------------------------------
+    // --- Pins -----------------------------------------------------------------
 
-    // Abre el menú de una fila (la elegida con -1) y la deja elegida.
+    // Opens the menu of a row (the selected one with -1) and leaves it selected.
     function openMenu(index: int, x: real) {
         const i = index >= 0 ? index : selected;
         const e = results[i] ?? null;
@@ -291,8 +290,8 @@ Singleton {
             pin(i);
     }
 
-    // Fija una entrada del historial: copia su contenido a `pinDir` y recién
-    // con el archivo escrito (unos ms) la sube; la selección viaja con ella.
+    // Pins a history entry: copies its content to `pinDir`, and only once the
+    // file is written (a few ms) moves it up; the selection moves with it.
     property var _pinning: null
     function pin(index: int) {
         const e = results[index >= 0 ? index : selected] ?? null;
@@ -302,13 +301,14 @@ Singleton {
         _pinSeq += 1;
         const key = `f${Date.now().toString(36)}${_pinSeq}`;
         _pinning = { key: key, src: e.id, kind: e.kind, preview: e.preview, ext: e.ext, size: e.size, w: e.w, h: e.h };
-        pinner.command = ["bash", "-c", `umask 077; mkdir -p "$1" && cliphist decode "$2" > "$3.tmp" && [ -s "$3.tmp" ] && mv "$3.tmp" "$3"`, "portapapeles", pinDir, e.id, _pinFile(_pinning)]; // i18n: no
+        pinner.command = ["bash", "-c", `umask 077; mkdir -p "$1" && cliphist decode "$2" > "$3.tmp" && [ -s "$3.tmp" ] && mv "$3.tmp" "$3"`, "clipboard", pinDir, e.id, _pinFile(_pinning)]; // i18n: no
         pinner.running = true;
     }
     property int _pinSeq: 0
 
-    // Desfija: si el historial todavía la tiene, vuelve a su lugar; si ya
-    // rotó, vuelve a cliphist como la más nueva (desfijar no borra nada).
+    // Unpins: if the history still has it, it goes back to its place; if it
+    // already rotated out, it goes back to cliphist as the newest (unpinning
+    // deletes nothing).
     property string _dropping: ""
     function unpin(index: int) {
         const e = results[index >= 0 ? index : selected] ?? null;
@@ -316,13 +316,13 @@ Singleton {
         if (!e || !e.pinned || unpinner.running)
             return;
         const kept = _raw.some(r => _covers(e, r));
-        unpinner.command = ["bash", "-c", `if [ "$1" = 1 ]; then cliphist store < "$2" || exit 1; fi; rm -f "$2"`, "portapapeles", kept ? "0" : "1", e.file]; // i18n: no
+        unpinner.command = ["bash", "-c", `if [ "$1" = 1 ]; then cliphist store < "$2" || exit 1; fi; rm -f "$2"`, "clipboard", kept ? "0" : "1", e.file]; // i18n: no
         if (kept) {
             _dropPin(e.key);
             _rebuild();
         } else {
-            // Sigue a la vista hasta que cliphist la tenga (unos ms): no
-            // desaparece para volver a aparecer.
+            // Stays on screen until cliphist has it (a few ms): it does not
+            // vanish and come back.
             _dropping = e.key;
         }
         unpinCount += 1;
@@ -332,7 +332,7 @@ Singleton {
     function _pinFile(p: var): string {
         return `${pinDir}/${p.key}.${p.kind === "image" ? p.ext : "txt"}`;
     }
-    // Una fijada guardada, como entrada de la lista.
+    // A saved pin, as an entry of the list.
     function _pinEntry(p: var): var {
         const secret = p.kind === "secret";
         return {
@@ -342,16 +342,16 @@ Singleton {
             file: _pinFile(p), adopt: false
         };
     }
-    // ¿La entrada `e` del historial es la fijada `p`? Por el id del que
-    // salió, o por el texto si la vista previa lo trae entero. Una imagen,
-    // solo por el id: dos capturas distintas dan la misma vista previa.
+    // Is history entry `e` the pin `p`? By the id it came from, or by the text
+    // if the preview has it whole. An image, only by id: two different
+    // screenshots give the same preview.
     function _covers(p: var, e: var): bool {
         if (p.kind !== e.kind || p.preview !== e.preview)
             return false;
         return p.src === e.id || (e.kind !== "image" && e.preview.length < previewWidth);
     }
-    // Una fijada que se volvió a copiar tiene id nuevo en cliphist: es la
-    // más nueva con su misma vista previa.
+    // A pin that was copied again has a new id in cliphist: it is the newest
+    // one with the same preview.
     function _adopt() {
         let changed = false;
         for (const p of pins) {
@@ -383,7 +383,7 @@ Singleton {
         try {
             data = JSON.parse(text);
         } catch (e) {
-            console.warn("portapapeles: fijadas.json roto:", e);
+            console.warn("clipboard: broken pins file:", e);
             return;
         }
         // lang-check: legacy-start
@@ -400,10 +400,10 @@ Singleton {
         spammer.restart();
     }
 
-    // --- Datos ------------------------------------------------------------------
+    // --- Data -----------------------------------------------------------------
 
-    // Una línea de `cliphist list` es "<id>\t<vista previa>"; las imágenes
-    // traen "[[ binary data 52 KiB png 1920x1080 ]]".
+    // A line of `cliphist list` is "<id>\t<preview>"; images come as
+    // "[[ binary data 52 KiB png 1920x1080 ]]".
     function _parse(text: string): var {
         const out = [];
         const lines = text.split("\n");
@@ -431,7 +431,7 @@ Singleton {
     function _search() {
         const words = query.toLowerCase().split(/\s+/).filter(w => w !== "");
         const all = pins.concat(entries);
-        results = words.length === 0 ? all : Debug.measure("portapapeles.buscar", () => all.filter(e => words.every(w => e.haystack.indexOf(w) >= 0)));
+        results = words.length === 0 ? all : Debug.measure("clipboard.search", () => all.filter(e => words.every(w => e.haystack.indexOf(w) >= 0)));
         if (selected >= results.length)
             selected = Math.max(0, results.length - 1);
         scrollTo(offset);
@@ -447,7 +447,7 @@ Singleton {
     function thumbFile(e: var): string {
         return `${tmpDir}/${e.id}-${e.w}x${e.h}.${e.ext}`;
     }
-    // Las imágenes que todavía no tienen miniatura, en un solo proceso.
+    // Images that have no thumbnail yet, in a single process.
     property bool _decodeAgain: false
     function _decodeThumbs() {
         if (decoder.running) {
@@ -460,20 +460,20 @@ Singleton {
                 args.push(e.id, thumbFile(e));
         if (args.length === 0)
             return;
-        decoder.command = ["bash", "-c", `mkdir -p "$1"; shift; while [ $# -gt 1 ]; do id=$1 f=$2; shift 2; { [ -s "$f" ] || { cliphist decode "$id" > "$f.tmp" && mv "$f.tmp" "$f"; }; } && printf '%s\\t%s\\n' "$id" "$f"; done`, "portapapeles", tmpDir].concat(args);
+        decoder.command = ["bash", "-c", `mkdir -p "$1"; shift; while [ $# -gt 1 ]; do id=$1 f=$2; shift 2; { [ -s "$f" ] || { cliphist decode "$id" > "$f.tmp" && mv "$f.tmp" "$f"; }; } && printf '%s\\t%s\\n' "$id" "$f"; done`, "clipboard", tmpDir].concat(args);
         decoder.running = true;
     }
 
     function describe(): string {
         const c = current;
-        return `portapapeles=${open ? "on" : (loading ? "cargando" : "off")} monitor=${screenName || "-"} enfocado=${focusedOutput()} entradas=${entries.length} fijadas=${pins.length} menu=${menuIndex >= 0 ? menuIndex + ":" + (menuPinned ? "desfijar" : "fijar") : "-"} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${c ? c.id + ":" + c.kind : "-"} miniaturas=${Object.keys(thumbs).length} confirmando=${confirmingWipe} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} copiadas=${copies} ultima=${lastCopied || "-"} fijo=${pinCount} desfijo=${unpinCount} error=${lastError || "-"}`;
+        return `clipboard=${open ? "on" : (loading ? "loading" : "off")} monitor=${screenName || "-"} focused=${focusedOutput()} entries=${entries.length} pins=${pins.length} menu=${menuIndex >= 0 ? menuIndex + ":" + (menuPinned ? "unpin" : "pin") : "-"} query="${query}" results=${results.length} selected=${selected} first=${offset.toFixed(2)} current=${c ? c.id + ":" + c.kind : "-"} thumbs=${Object.keys(thumbs).length} confirming=${confirmingWipe} animating=${animating} maxStep=${maxStep.toFixed(4)} spam=${spamLeft} opens=${opens} outsideClicks=${outsideClicks} copied=${copies} last=${lastCopied || "-"} pinsAdded=${pinCount} pinsRemoved=${unpinCount} error=${lastError || "-"}`;
     }
-    // Lo que se ve de cada resultado (los secretos, tapados; las fijadas, con "*").
+    // What is shown for each result (secrets masked; pins marked with "*").
     function list(): string {
-        return results.map((e, i) => `${i === selected ? ">" : " "}${e.pinned ? "*" : " "} ${e.id} ${e.kind} ${e.kind === "secret" ? e.masked : e.preview}`).join("\n") || "vacío"; // i18n: no
+        return results.map((e, i) => `${i === selected ? ">" : " "}${e.pinned ? "*" : " "} ${e.id} ${e.kind} ${e.kind === "secret" ? e.masked : e.preview}`).join("\n") || "empty"; // i18n: no
     }
 
-    // --- Procesos ---------------------------------------------------------------
+    // --- Processes ------------------------------------------------------------
 
     Process {
         id: lister
@@ -483,11 +483,11 @@ Singleton {
         }
         stderr: StdioCollector {
             onStreamFinished: {
-                // Sin base todavía cliphist dice esto: es la lista vacía.
+                // With no database yet, cliphist says this: the list is empty.
                 const t = text.trim();
                 if (t !== "" && t.indexOf("please store something first") < 0) { // i18n: no
                     root.lastError = t;
-                    console.warn("portapapeles: list:", t);
+                    console.warn("clipboard: list:", t);
                 }
             }
         }
@@ -496,18 +496,18 @@ Singleton {
         id: copier
         onExited: code => {
             if (code !== 0) {
-                root.lastError = `copiar terminó con código ${code}`; // i18n: no
-                console.warn("portapapeles:", root.lastError);
+                root.lastError = `copy exited with code ${code}`; // i18n: no
+                console.warn("clipboard:", root.lastError);
             }
         }
     }
     Process {
         id: wiper
-        command: ["bash", "-c", `cliphist wipe && rm -rf "$1"`, "portapapeles", root.tmpDir]
+        command: ["bash", "-c", `cliphist wipe && rm -rf "$1"`, "clipboard", root.tmpDir]
         onExited: code => {
             if (code !== 0) {
-                root.lastError = `vaciar terminó con código ${code}`; // i18n: no
-                console.warn("portapapeles:", root.lastError);
+                root.lastError = `wipe exited with code ${code}`; // i18n: no
+                console.warn("clipboard:", root.lastError);
                 lister.running = true;
             }
         }
@@ -520,8 +520,8 @@ Singleton {
             if (!p)
                 return;
             if (code !== 0) {
-                root.lastError = `fijar terminó con código ${code}`; // i18n: no
-                console.warn("portapapeles:", root.lastError);
+                root.lastError = `pin exited with code ${code}`; // i18n: no
+                console.warn("clipboard:", root.lastError);
                 return;
             }
             root.pins = root.pins.concat([root._pinEntry(p)]);
@@ -539,10 +539,10 @@ Singleton {
             if (root._dropping === "")
                 return;
             if (code !== 0) {
-                // No se pudo devolver a cliphist: sigue fijada.
+                // Could not give it back to cliphist: it stays pinned.
                 root._dropping = "";
-                root.lastError = `desfijar terminó con código ${code}`; // i18n: no
-                console.warn("portapapeles:", root.lastError);
+                root.lastError = `unpin exited with code ${code}`; // i18n: no
+                console.warn("clipboard:", root.lastError);
                 return;
             }
             lister.running = true;
@@ -557,7 +557,7 @@ Singleton {
     FileView {
         id: pinFile
         path: root._pinDirReady ? (root.pinDir + "/pins.json") : ""
-        // Sin fijadas todavía no hay archivo: no es un error.
+        // With no pins yet there is no file: that is not an error.
         printErrors: false
         onLoaded: {
             if (path === "")
@@ -573,9 +573,9 @@ Singleton {
                 return;
             }
             if (error !== FileViewError.FileNotFound)
-                console.warn("portapapeles: no se pudo leer pins.json:", FileViewError.toString(error));
+                console.warn("clipboard: could not read pins.json:", FileViewError.toString(error));
         }
-        onSaveFailed: error => console.warn("portapapeles: no se pudo guardar pins.json:", FileViewError.toString(error)) // i18n: no
+        onSaveFailed: error => console.warn("clipboard: could not save pins.json:", FileViewError.toString(error)) // i18n: no
     }
     FileView {
         id: legacyPinFile

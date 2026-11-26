@@ -6,26 +6,26 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Una fila del portapapeles: el texto en una o dos líneas, la miniatura de
-// una imagen, o un secreto tapado. Las filas están instanciadas
-// de antemano y se reciclan al scrollear (como las del launcher); cada una
-// muestra la entrada de su índice o se apaga con un fade si no hay. La
-// última entrada se conserva mientras se apaga. Una fijada lleva el pin a la
-// derecha; click derecho pide el menú de la fila (Fijar / Desfijar).
+// A row of the clipboard: text in one or two lines, the thumbnail of an
+// image, or a masked secret. The rows are instantiated ahead of time and
+// recycled while scrolling (like the launcher's); each one shows the entry at
+// its index or fades out if there is none. The last entry is kept while it
+// fades out. A pinned one carries the pin on the right; right click asks for
+// the row's menu (Pin / Unpin).
 Item {
     id: root
 
     property int index: 0
-    // Una entrada de Portapapeles.results, o null.
+    // One entry of Clipboard.results, or null.
     property var entry: null
     property real radius: Theme.radius.md
     property int pad: Theme.space.sm
-    // Lado de la caja de la miniatura (alto) y su ancho máximo.
+    // Thumbnail box side (height) and its max width.
     property int thumbH: Theme.space.xxl
     property int thumbMaxW: thumbH * 2
 
     signal picked(int index)
-    // Click derecho: el índice y la x del mouse en la fila.
+    // Right click: the index and the mouse x on the row.
     signal menuRequested(int index, real x)
 
     property var shown: null
@@ -35,9 +35,9 @@ Item {
     }
     readonly property string kind: shown ? shown.kind : ""
     readonly property bool pinned: shown !== null && shown.pinned === true
-    // La miniatura de una fijada es su propio archivo.
+    // The thumbnail of a pinned one is its own file.
     readonly property string thumb: kind === "image" ? (pinned ? shown.file : (Clipboard.thumbs[shown.id] ?? "")) : ""
-    // Lugar del pin, a la derecha: el texto no llega hasta ahí.
+    // Pin place, on the right: the text does not reach there.
     readonly property int pinW: Theme.space.lg + pad * 2
 
     readonly property bool animating: presence.running || thumbFade.running || pinFade.running
@@ -48,7 +48,7 @@ Item {
 
     Spring {
         id: presence
-        objectName: "portapapeles.fila"
+        objectName: "clipboard.row"
         token: root.entry ? Motion.snappy : Motion.snappyExit
         to: root.entry ? 1 : 0
         fade: true
@@ -66,7 +66,7 @@ Item {
         to: root.pinned ? 1 : 0
         fade: true
     }
-    // Dónde está el mouse, para que el menú salga al lado.
+    // Where the mouse is, so the menu comes out beside it.
     HoverHandler {
         id: pointer
     }
@@ -86,7 +86,7 @@ Item {
             anchors.leftMargin: root.pad * 2
             anchors.rightMargin: root.pad * 2 + (root.pinned ? root.pinW : 0)
 
-            // Texto: hasta dos líneas, cortadas con "…".
+            // Text: up to two lines, cut with "…".
             Text {
                 width: parent.width
                 anchors.verticalCenter: parent.verticalCenter
@@ -100,7 +100,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            // Secreto: el principio y el resto tapado.
+            // Secret: the start, and the rest masked.
             Column {
                 width: parent.width
                 anchors.verticalCenter: parent.verticalCenter
@@ -124,8 +124,8 @@ Item {
                 }
             }
 
-            // Imagen: la caja ya tiene el tamaño final mientras carga (sin
-            // pop-in), y la miniatura entra con un fade.
+            // Image: the box already has its final size while loading (no
+            // pop-in), and the thumbnail fades in.
             Item {
                 anchors.fill: parent
                 visible: root.kind === "image"
@@ -168,8 +168,8 @@ Item {
         }
     }
 
-    // El pin de una fijada. Fuera del Pressable: su contenido mide el
-    // tamaño implícito y un hijo ubicado con el ancho lo pone en loop.
+    // The pin of a pinned one. Outside the Pressable: its content measures the
+    // implicit size, and a child placed by width would loop.
     Icon {
         x: root.width - root.pad * 2 - width
         anchors.verticalCenter: parent.verticalCenter

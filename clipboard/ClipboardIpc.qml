@@ -2,26 +2,26 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// IPC del portapapeles. Lo llama el bind de Super+V:
+// IPC of the clipboard history. The Super+V bind calls it:
 //
-//     qs -p /ruta/a/este/repo ipc call clipboard toggle   en el monitor enfocado
+//     qs -p /path/to/this/repo ipc call clipboard toggle   on the focused monitor
 //     ./run.sh ipc call clipboard open | close
-//     ./run.sh ipc call clipboard at DP-2                   abre en ese monitor
+//     ./run.sh ipc call clipboard at DP-2                   opens on that monitor
 //     ./run.sh ipc call clipboard status | list
 //
-// Para probar sin teclado (el input inyectado no pasa por el foco del
-// compositor: las teclas reales las prueba Ferox):
+// To test without a keyboard (injected input does not go through the
+// compositor's focus; Ferox tests the real keys):
 //
-//     ./run.sh ipc call clipboard search texto     escribe la consulta
-//     ./run.sh ipc call clipboard down | up        mueve la selección
-//     ./run.sh ipc call clipboard wheel -1         una muesca de ruedita hacia abajo
-//     ./run.sh ipc call clipboard enter            copia la elegida y cierra
-//     ./run.sh ipc call clipboard wipe           pide la confirmación
-//     ./run.sh ipc call clipboard confirm        vacía (con la confirmación pedida)
+//     ./run.sh ipc call clipboard search text      types the query
+//     ./run.sh ipc call clipboard down | up        moves the selection
+//     ./run.sh ipc call clipboard wheel -1         one wheel notch down
+//     ./run.sh ipc call clipboard enter            copies the selected one and closes
+//     ./run.sh ipc call clipboard wipe           asks for confirmation
+//     ./run.sh ipc call clipboard confirm        empties (after the confirmation)
 //     ./run.sh ipc call clipboard esc
-//     ./run.sh ipc call clipboard menu             el menú de la elegida (como el click derecho)
-//     ./run.sh ipc call clipboard pin            fija la elegida (unpin: la suelta)
-//     ./run.sh ipc call clipboard spam 10 3        10 toggles por segundo, 3 s
+//     ./run.sh ipc call clipboard menu             the menu of the selected one (like right click)
+//     ./run.sh ipc call clipboard pin            pins the selected one (unpin: drops it)
+//     ./run.sh ipc call clipboard spam 10 3        10 toggles per second, 3 s
 Scope {
     IpcHandler {
         id: mainIpc
