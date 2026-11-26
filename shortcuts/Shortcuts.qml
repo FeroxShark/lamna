@@ -29,8 +29,8 @@ Singleton {
     id: root
 
     property bool open: false
-    // Monitor donde está (o estuvo) abierta; se conserva al cerrar para que
-    // la salida se vea ahí.
+    // Monitor where it is (or was) open; kept on close so that
+    // the output shows it there.
     property string screenName: ""
     property string query: ""
 

@@ -345,7 +345,7 @@ for line in lines:
         a = re.search(r'app\((?:[^"]*")?([^" ]+)', code) or re.search(r'exec_cmd\("(?:uwsm app -- )?([^" ]+)', code)
         if a:
             program = a.group(1)
-            # `es_pc and "uno" or "otro"`: el que le toca a este host.
+            # `es_pc and "uno" or "otro"`: the one that applies to this host.
             alt = re.search(r'es_pc and "([^" ]+)[^"]*" or "([^" ]+)', code)
             if alt:
                 program = alt.group(1 if IS_PC else 2)
