@@ -1,0 +1,8 @@
+module qs.lock
+singleton Lock 1.0 Lock.qml
+LockSession 1.0 LockSession.qml
+LockView 1.0 LockView.qml
+LockDemo 1.0 LockDemo.qml
+LockIpc 1.0 LockIpc.qml
+LockVideo 1.0 LockVideo.qml
+LockChip 1.0 LockChip.qml

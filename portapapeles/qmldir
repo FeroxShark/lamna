@@ -1,5 +1,0 @@
-module qs.portapapeles
-singleton Portapapeles 1.0 Portapapeles.qml
-PortapapelesIpc 1.0 PortapapelesIpc.qml
-PortapapelesWindow 1.0 PortapapelesWindow.qml
-PortapapelesRow 1.0 PortapapelesRow.qml

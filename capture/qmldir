@@ -1,0 +1,4 @@
+module qs.capture
+Capture 1.0 Capture.qml
+CaptureWindow 1.0 CaptureWindow.qml
+TextWindow 1.0 TextWindow.qml

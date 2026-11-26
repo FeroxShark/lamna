@@ -6,7 +6,7 @@ import Quickshell.Widgets
 import qs.motion
 import qs.theme
 import qs.ui
-import qs.maquetas
+import qs.bar
 import qs.services as Services
 
 // La vista de workspaces en un monitor (Overview, Ferox 2026-11-11, "tira

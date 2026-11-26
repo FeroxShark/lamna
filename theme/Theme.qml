@@ -3,7 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.vidrio
+import qs.glass
 
 // Único lugar donde viven color, forma, espaciado, tipografía y materiales
 // (SMOOTHNESS §6). Los componentes usan estos tokens, nunca valores sueltos.
@@ -18,12 +18,12 @@ Singleton {
 
     // tokens.json ya se leyó y la fuente elegida está cargada. La entrada del
     // shell espera a esto para no mostrar un frame con los valores de respaldo.
-    readonly property bool ready: file.loaded && Vidrio.ready && fontFile.status !== FontLoader.Loading
+    readonly property bool ready: file.loaded && Glass.ready && fontFile.status !== FontLoader.Loading
 
     // --- Color (§6.4) -----------------------------------------------------
 
     // Tinte del vidrio.
-    readonly property color surface: Vidrio.surface
+    readonly property color surface: Glass.surface
     // El `onSurface` de §6.4. QML reserva los nombres que empiezan con "on"
     // para handlers de señales, por eso se llama `text`.
     readonly property color text: alpha("#ffffff", tuning.text.primary)
@@ -44,9 +44,9 @@ Singleton {
     readonly property color critical: "#f26d6d"
     readonly property color success: "#7ad69b"
     // Borde interno de luz: más claro arriba, más tenue abajo.
-    readonly property color edgeTop: Vidrio.edgeTop
-    readonly property color edgeBottom: Vidrio.edgeBottom
-    readonly property color shadow: Vidrio.shadow
+    readonly property color edgeTop: Glass.edgeTop
+    readonly property color edgeBottom: Glass.edgeBottom
+    readonly property color shadow: Glass.shadow
     // Oscurecido de lo que no está elegido (el selector de capturas).
     readonly property color scrim: alpha("#000000", tuning.scrim)
     // La vista de workspaces (Super sostenida, `overview/`): una tira de vidrio
@@ -116,7 +116,7 @@ Singleton {
     readonly property real outlineAccent: 0.75
     readonly property color outline: alpha(mix(surfaceContrary, accent, outlineAccent), 0.3)
     // Ancho del contorno de la barra (px).
-    readonly property int outlineWidth: Vidrio.outlineWidth
+    readonly property int outlineWidth: Glass.outlineWidth
     // Brillo arriba del vidrio de la barra, que se apaga hacia abajo: le da cuerpo.
     readonly property color sheen: alpha(surfaceContrary, 0.07)
     // El contorno de una notificación crítica (notifs/), en lugar de `outline`.
@@ -212,7 +212,7 @@ Singleton {
     // --- Materiales (§6.1) ------------------------------------------------
 
     // Más opacidad = más separación del fondo. El blur lo pone Hyprland.
-    readonly property QtObject material: Vidrio.material
+    readonly property QtObject material: Glass.material
 
     // --- Forma (§6.2) -----------------------------------------------------
 
@@ -364,21 +364,21 @@ Singleton {
     readonly property real recordingPulseMin: 0.4
 
     // Borde interno de luz del vidrio y anillo de foco de teclado.
-    readonly property int edgeWidth: Vidrio.edgeWidth
+    readonly property int edgeWidth: Glass.edgeWidth
     readonly property int focusWidth: 2
 
     // Sombra del vidrio (§6.1): grande, suave y hacia abajo. Su alfa máximo
     // fuera del vidrio es la mitad de `shadow` (vidrio/tokens.json), justo en el borde de
     // abajo; de ahí sale el ignore_alpha de Hyprland (CLAUDE.md §8).
-    readonly property int shadowBlur: Vidrio.shadowBlur
-    readonly property int shadowOffset: Vidrio.shadowOffset
+    readonly property int shadowBlur: Glass.shadowBlur
+    readonly property int shadowOffset: Glass.shadowOffset
     // Lo que la sombra sobresale del vidrio: la ventana tiene que dejar este
     // margen libre alrededor de cada Surface elevada.
-    readonly property int shadowMargin: Vidrio.shadowMargin
+    readonly property int shadowMargin: Glass.shadowMargin
 
     // Vidrio líquido (qs.vidrio/Surface, docs/vidrio-liquido.md): los tokens
     // viven en vidrio/tokens.json (`liquid`).
-    readonly property QtObject liquid: Vidrio.liquid
+    readonly property QtObject liquid: Glass.liquid
 
     // --- Tipografía (§6.3) ------------------------------------------------
 
@@ -387,7 +387,7 @@ Singleton {
     // saveFont().
     readonly property string fontFamily: tuning.font.family
     // Carpeta de las fuentes que no están instaladas en el sistema.
-    readonly property string fontDir: Quickshell.shellPath("fonts/candidatas")
+    readonly property string fontDir: Quickshell.shellPath("fonts/candidates")
     // En 1080p de baja densidad el texto chico necesita el hinting nativo.
     readonly property int textRenderType: Text.NativeRendering
 

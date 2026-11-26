@@ -52,21 +52,21 @@ PanelWindow {
         target: Services.CursorFx
 
         function onCrossed(enters: string, leaves: string, edge: int, along: real) {
-            const mode = Services.Ajustes.cursorMode;
+            const mode = Services.Settings.cursorMode;
             if (root.screen.name === enters)
                 root.place(edge, along - (edge < 2 ? root.screen.y : root.screen.x), false);
-            else if (root.screen.name === leaves && (mode === "costura" || mode === "mixto"))
+            else if (root.screen.name === leaves && (mode === "seam" || mode === "mixed"))
                 root.place(edge ^ 1, along - (edge < 2 ? root.screen.y : root.screen.x), true);
         }
     }
 
-    Efecto {
+    EdgeEffect {
         id: a
 
         areaWidth: root.width
         areaHeight: root.height
     }
-    Efecto {
+    EdgeEffect {
         id: b
 
         areaWidth: root.width

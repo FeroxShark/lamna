@@ -98,7 +98,7 @@ Singleton {
         if (!option)
             return;
         lastAction = option.action;
-        Debug.mide("power.ejecutar", () => Services.Power.run(option.action));
+        Debug.measure("power.ejecutar", () => Services.Power.run(option.action));
         hide();
     }
 
@@ -113,7 +113,7 @@ Singleton {
         return `power=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} seleccion=${selected} actual=${current ? current.action : "-"} comando=${current ? Services.Power.commandFor(current.action).join(" ") : "-"} seco=${Services.Power.dry} ultimo=${lastAction || "-"} ultimoComando=${Services.Power.lastCommand || "-"} corridas=${Services.Power.runs} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks}`;
     }
 
-    Component.onCompleted: Debug.registrar(root)
+    Component.onCompleted: Debug.register(root)
 
     property Timer spammer: Timer {
         repeat: true

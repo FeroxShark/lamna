@@ -1,0 +1,42 @@
+module qs.bar
+Bars 1.0 Bars.qml
+BarWindow 1.0 BarWindow.qml
+BarA 1.0 BarA.qml
+BarB 1.0 BarB.qml
+BarC 1.0 BarC.qml
+FakeData 1.0 FakeData.qml
+Clock 1.0 Clock.qml
+SwapText 1.0 SwapText.qml
+Icon 1.0 Icon.qml
+IconButton 1.0 IconButton.qml
+Workspaces 1.0 Workspaces.qml
+WorkspaceTile 1.0 WorkspaceTile.qml
+Tray 1.0 Tray.qml
+TrayMenu 1.0 TrayMenu.qml
+TrayMenuPanel 1.0 TrayMenuPanel.qml
+WindowMenu 1.0 WindowMenu.qml
+VolumeControl 1.0 VolumeControl.qml
+VolumeOsd 1.0 VolumeOsd.qml
+LeftControls 1.0 LeftControls.qml
+RightControls 1.0 RightControls.qml
+OutputPicker 1.0 OutputPicker.qml
+singleton HyprlandGaps 1.0 HyprlandGaps.qml
+singleton Bar 1.0 Bar.qml
+StripTone 1.0 StripTone.qml
+Calendar 1.0 Calendar.qml
+NotifPanel 1.0 NotifPanel.qml
+NotifEntry 1.0 NotifEntry.qml
+GamerStats 1.0 GamerStats.qml
+Droplet 1.0 Droplet.qml
+BatteryChip 1.0 BatteryChip.qml
+BatteryDevice 1.0 BatteryDevice.qml
+NotebookBattery 1.0 NotebookBattery.qml
+CaffeineChip 1.0 CaffeineChip.qml
+ProposalData 1.0 ProposalData.qml
+WeatherChip 1.0 WeatherChip.qml
+WeatherPopup 1.0 WeatherPopup.qml
+VolumeChip 1.0 VolumeChip.qml
+VolumePopup 1.0 VolumePopup.qml
+BellChip 1.0 BellChip.qml
+Proposal 1.0 Proposal.qml
+Proposals 1.0 Proposals.qml

@@ -1,0 +1,7 @@
+module qs.disks
+singleton Disks 1.0 Disks.qml
+DisksIpc 1.0 DisksIpc.qml
+DisksWindow 1.0 DisksWindow.qml
+DisksPanel 1.0 DisksPanel.qml
+DiskList 1.0 DiskList.qml
+DiskCard 1.0 DiskCard.qml

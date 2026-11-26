@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import qs.vidrio
+import qs.glass
 
 // Las ventanas de Hyprland que están a la vista en cada monitor: las del
 // workspace activo, con su rectángulo en coordenadas del monitor. Datos
@@ -24,9 +24,9 @@ Singleton {
     // calcula qs.vidrio/Visibles (el vidrio líquido los usa para saber si lo
     // de atrás es el fondo), con el workspace activo de hyprctl monitors como
     // respaldo mientras Quickshell no lo sabe (sin foco queda en null).
-    readonly property var byMonitor: Visibles.byMonitor
+    readonly property var byMonitor: VisibleWindows.byMonitor
     Binding {
-        target: Visibles
+        target: VisibleWindows
         property: "activeFallback"
         value: Workspaces.monitorsActive
     }

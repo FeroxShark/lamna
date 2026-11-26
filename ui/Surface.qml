@@ -2,7 +2,7 @@ import QtQuick
 import qs.motion
 import qs.services as Services
 import qs.theme
-import qs.vidrio as V
+import qs.glass as V
 
 // El vidrio del shell: es qs.vidrio/Surface (vidrio/, el módulo que comparten
 // otras configs de Quickshell; ver CLAUDE.md) con los colores del tema y los

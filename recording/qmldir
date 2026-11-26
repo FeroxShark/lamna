@@ -1,0 +1,3 @@
+module qs.recording
+singleton Recording 1.0 Recording.qml
+RecordingIpc 1.0 RecordingIpc.qml

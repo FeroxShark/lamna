@@ -7,8 +7,8 @@ import QtQuick
 Item {
     id: root
 
-    required property Tema tema
-    property color material: tema.materialRegular
+    required property ThemeTokens theme
+    property color material: theme.materialRegular
     property real radius: height / 2
     property color outline: "transparent"
     property color sheen: "transparent"
@@ -16,18 +16,18 @@ Item {
     default property alias content: holder.data
 
     ShaderEffect {
-        readonly property real margin: root.tema.shadowMargin
+        readonly property real margin: root.theme.shadowMargin
         readonly property size itemSize: Qt.size(width, height)
         readonly property real radius: Math.min(root.radius, root.width / 2, root.height / 2)
-        readonly property real edgeWidth: root.tema.edgeWidth
-        readonly property real shadowBlur: root.tema.shadowBlur
-        readonly property real shadowOffset: root.tema.shadowOffset
+        readonly property real edgeWidth: root.theme.edgeWidth
+        readonly property real shadowBlur: root.theme.shadowBlur
+        readonly property real shadowOffset: root.theme.shadowOffset
         readonly property color tint: root.material
-        readonly property color edgeTop: root.tema.edgeTop
-        readonly property color edgeBottom: root.tema.edgeBottom
-        readonly property color shadowColor: root.tema.shadow
+        readonly property color edgeTop: root.theme.edgeTop
+        readonly property color edgeBottom: root.theme.edgeBottom
+        readonly property color shadowColor: root.theme.shadow
         readonly property color outline: root.outline
-        readonly property real outlineWidth: root.outline.a > 0 ? root.tema.outlineWidth : 0
+        readonly property real outlineWidth: root.outline.a > 0 ? root.theme.outlineWidth : 0
         readonly property color sheen: root.sheen
 
         x: -margin

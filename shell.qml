@@ -5,24 +5,24 @@
 import QtQuick
 import Quickshell
 import qs.debug
-import qs.maquetas
-import qs.captura
+import qs.bar
+import qs.capture
 import qs.launcher
 import qs.power
 import qs.mixer
-import qs.discos
-import qs.fondo
-import qs.portapapeles
-import qs.bloqueo
+import qs.disks
+import qs.wallpaper
+import qs.clipboard
+import qs.lock
 import qs.colorpicker
-import qs.grabacion
+import qs.recording
 import qs.notifs
 import qs.mute
-import qs.reposo
+import qs.idle
 import qs.cursorfx
 import qs.overview
-import qs.atajos
-import qs.configuracion
+import qs.shortcuts
+import qs.settings
 import qs.services as Services
 
 // Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
@@ -32,14 +32,14 @@ ShellRoot {
     // Monitor principal: acá vive el shell (CLAUDE.md §3). El de la
     // Configuración (Barra) manda si está conectado; si no, el de run.sh
     // (Services.Ajustes.mainScreenName).
-    readonly property ShellScreen mainScreen: Quickshell.screens.find(s => s.name === Services.Ajustes.mainScreenName) ?? Quickshell.screens[0]
+    readonly property ShellScreen mainScreen: Quickshell.screens.find(s => s.name === Services.Settings.mainScreenName) ?? Quickshell.screens[0]
     // Las notificaciones: en el principal, salvo que la Configuración
     // (Comportamiento) elija otro monitor conectado.
-    readonly property string notifOutput: Services.Ajustes.notifOutput
+    readonly property string notifOutput: Services.Settings.notifOutput
     readonly property ShellScreen notifScreen: Quickshell.screens.find(s => s.name === notifOutput) ?? mainScreen
     // Los programas de afuera que faltan (dependencias.sh): se revisan al
     // arrancar y avisan con una notificación. Nombrarlo acá lo crea.
-    readonly property bool dependenciasRevisadas: Services.Dependencias.revisado
+    readonly property bool dependenciasRevisadas: Services.Dependencies.checked
 
     DebugOverlay {
         id: debugOverlay
@@ -58,7 +58,7 @@ ShellRoot {
     }
 
     // Fase 3: las maquetas del elemento siempre visible (SHELL_MAQUETA).
-    Maquetas {
+    Bars {
         id: maquetas
 
         screen: root.mainScreen
@@ -67,20 +67,20 @@ ShellRoot {
     // Propuestas de pastilla dividida (SHELL_PROPUESTA, ipc call propuesta):
     // apagadas por defecto, no cambian la pastilla real. Al prenderse una,
     // apagan la maqueta elegida.
-    Propuestas {
+    Proposals {
         screen: root.mainScreen
-        onActivada: maquetas.variant = ""
+        onActivated: maquetas.variant = ""
     }
 
     // Fase 4: selector de capturas (ipc call captura iniciar).
-    Captura {
+    Capture {
         id: captura
     }
 
     // Grabación de pantalla (ipc call grabacion toggle | region | parar):
     // gpu-screen-recorder; la región la elige el selector de captura.
-    GrabacionIpc {
-        captura: captura
+    RecordingIpc {
+        capture: captura
     }
 
     // Launcher (ipc call launcher toggle) y menú de apagado (ipc call power
@@ -96,16 +96,16 @@ ShellRoot {
 
     // Discos (ipc call discos open, el comando shell-discos): otra ventana
     // normal, para mirar qué discos y pendrives hay conectados.
-    DiscosWindow {}
-    DiscosIpc {}
+    DisksWindow {}
+    DisksIpc {}
 
     // Fondo de pantalla (SHELL_FONDO=1: una capa background por monitor,
     // fondo/FondoWindow) y su selector (ipc call fondos toggle: una capa por
     // monitor, mapeada desde el arranque, se abre en el enfocado).
     Variants {
-        model: Fondo.enabled ? Quickshell.screens : []
+        model: Wallpaper.enabled ? Quickshell.screens : []
 
-        FondoWindow {
+        WallpaperWindow {
             required property ShellScreen modelData
             screen: modelData
         }
@@ -113,36 +113,36 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
 
-        FondosWindow {
+        WallpaperPickerWindow {
             required property ShellScreen modelData
             screen: modelData
         }
     }
-    FondoIpc {}
+    WallpaperIpc {}
 
     // Historial del portapapeles (ipc call portapapeles alternar, Super+V):
     // una capa por monitor, mapeada desde el arranque, se abre en el enfocado.
     Variants {
         model: Quickshell.screens
 
-        PortapapelesWindow {
+        ClipboardWindow {
             required property ShellScreen modelData
             screen: modelData
         }
     }
-    PortapapelesIpc {}
+    ClipboardIpc {}
 
     // Hoja de atajos (ipc call atajos toggle): lista buscable de los atajos
     // de hyprland.lua, una capa por monitor, mapeada desde el arranque.
     Variants {
         model: Quickshell.screens
 
-        AtajosWindow {
+        ShortcutsWindow {
             required property ShellScreen modelData
             screen: modelData
         }
     }
-    AtajosIpc {}
+    ShortcutsIpc {}
 
     // Selector de color (ipc call colorpicker pick): hyprpicker en un proceso
     // aparte, copia el hex y avisa con una muestra.
@@ -155,7 +155,7 @@ ShellRoot {
     NotifsWindow {
         screen: root.notifScreen
         topGap: HyprlandGaps.top
-        pillBottom: Barra.restBottomOf(root.notifScreen.name)
+        pillBottom: Bar.restBottomOf(root.notifScreen.name)
     }
     NotifsIpc {}
     // No molestar automático (Notifs.autoReason): modo gamer, una ventana en
@@ -164,7 +164,7 @@ ShellRoot {
     Binding {
         target: Notifs
         property: "autoReason"
-        value: Services.Gamer.active ? "gamer" : Services.Clients.fullscreenOn(root.notifScreen.name) ? "fullscreen" : Grabacion.recording ? "recording" : "" // i18n: no
+        value: Services.Gamer.active ? "gamer" : Services.Clients.fullscreenOn(root.notifScreen.name) ? "fullscreen" : Recording.recording ? "recording" : "" // i18n: no
     }
 
     // Configuración (ipc call configuracion toggle, Super+I): una capa por
@@ -172,12 +172,12 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
 
-        ConfiguracionWindow {
+        SettingsWindow {
             required property ShellScreen modelData
             screen: modelData
         }
     }
-    ConfiguracionIpc {}
+    SettingsIpc {}
 
     // Micrófono muteado (Services.MicMute: el del sistema o el de Discord,
     // con Handy incluido): el marco rojo, una capa overlay por monitor sin
@@ -198,14 +198,14 @@ ShellRoot {
     // de "Atenuar antes de apagar", una capa overlay por monitor sin input,
     // mapeada desde el arranque. IPC: ipc call reposo status.
     Variants {
-        model: Services.Reposo.propio ? Quickshell.screens : []
+        model: Services.Idle.own ? Quickshell.screens : []
 
-        AtenuarWindow {
+        DimWindow {
             required property ShellScreen modelData
             screen: modelData
         }
     }
-    ReposoIpc {}
+    IdleIpc {}
 
     // El efecto del cursor al pasar de un monitor a otro (Services.CursorFx;
     // modo, color y demás en Configuración > Comportamiento): una capa overlay
@@ -236,12 +236,12 @@ ShellRoot {
     // Pantalla de bloqueo (ipc call bloqueo bloquear): un WlSessionLock, que
     // crea una superficie por monitor solo mientras está bloqueado. La demo
     // (ipc call bloqueo demo) es la misma UI en una ventana, sin lock.
-    BloqueoLock {}
-    BloqueoIpc {}
+    LockSession {}
+    LockIpc {}
     LazyLoader {
-        active: Bloqueo.demo
+        active: Lock.demo
 
-        BloqueoDemo {}
+        LockDemo {}
     }
 
     LazyLoader {

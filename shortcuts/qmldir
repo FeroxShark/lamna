@@ -1,0 +1,5 @@
+module qs.shortcuts
+singleton Shortcuts 1.0 Shortcuts.qml
+ShortcutsIpc 1.0 ShortcutsIpc.qml
+ShortcutsWindow 1.0 ShortcutsWindow.qml
+ShortcutCard 1.0 ShortcutCard.qml

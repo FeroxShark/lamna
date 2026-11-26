@@ -607,7 +607,7 @@ Singleton {
         const candidates = [props["application.icon-name"] ?? "", binary, appLabel(node).toLowerCase()].filter(c => c !== "");
         const key = candidates.join("|");
         if (_appIcons[key] === undefined) {
-            _appIcons[key] = Debug.mide("audio.iconoApp", () => {
+            _appIcons[key] = Debug.measure("audio.iconoApp", () => {
                 for (const c of candidates) {
                     const path = Quickshell.iconPath(c, true);
                     if (path)

@@ -64,7 +64,7 @@ Scope {
 
     // Cambia el token real: todo el shell reevalúa sus resortes.
     function setA(response: real, dampingRatio: real) {
-        Debug.mide("lab.setToken", () => Motion.setToken(selected, response, dampingRatio));
+        Debug.measure("lab.setToken", () => Motion.setToken(selected, response, dampingRatio));
     }
 
     function setB(name: string, response: real, dampingRatio: real) {
@@ -91,9 +91,9 @@ Scope {
 
     Component.onCompleted: {
         loadB();
-        Debug.registrar(root);
+        Debug.register(root);
     }
-    Component.onDestruction: Debug.quitar(root)
+    Component.onDestruction: Debug.unregister(root)
 
     Connections {
         target: Motion
@@ -152,11 +152,11 @@ Scope {
             return root.describe();
         }
         function save(): string {
-            Debug.mide("lab.guardar", () => Motion.saveTokens());
+            Debug.measure("lab.guardar", () => Motion.saveTokens());
             return root.describe();
         }
         function reset(): string {
-            Debug.mide("lab.restablecer", () => Motion.resetTokens());
+            Debug.measure("lab.restablecer", () => Motion.resetTokens());
             return root.describe();
         }
         function status(): string {
@@ -168,7 +168,7 @@ Scope {
         id: spammer
 
         repeat: true
-        onTriggered: Debug.mide("lab.spam", () => {
+        onTriggered: Debug.measure("lab.spam", () => {
             root.popupOpen = !root.popupOpen;
             root.spamLeft -= 1;
             if (root.spamLeft > 0)
@@ -430,12 +430,12 @@ Scope {
 
                         Chip {
                             label: "Restablecer"
-                            onClicked: Debug.mide("lab.restablecer", () => Motion.resetTokens())
+                            onClicked: Debug.measure("lab.restablecer", () => Motion.resetTokens())
                         }
                         Chip {
                             label: "Guardar"
                             selected: Motion.dirty
-                            onClicked: Debug.mide("lab.guardar", () => Motion.saveTokens())
+                            onClicked: Debug.measure("lab.guardar", () => Motion.saveTokens())
                         }
                     }
                 }

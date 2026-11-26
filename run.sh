@@ -13,7 +13,7 @@
 set -euo pipefail
 
 repo="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-source "$repo/entorno.sh"
+source "$repo/env.sh"
 
 # Render loop de Qt Quick. Con el driver propietario de NVIDIA Qt elige solo
 # `basic`, que renderiza en el hilo de UI; `threaded` lo saca a un hilo aparte

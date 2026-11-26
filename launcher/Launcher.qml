@@ -134,10 +134,10 @@ Singleton {
         if (!app)
             return;
         if (app.kind) {
-            Services.Buscador.run(app);
+            Services.Search.run(app);
             lastLaunched = `${app.kind}:${app.name}`;
         } else {
-            Debug.mide("launcher.lanzar", () => Services.Applications.launch(app));
+            Debug.measure("launcher.lanzar", () => Services.Applications.launch(app));
             lastLaunched = app.id;
         }
         hide();
@@ -157,7 +157,7 @@ Singleton {
     function _search() {
         // La cuenta o la conversión arriba, las apps, y después emojis y
         // archivos recientes (Services.Buscador).
-        results = Debug.mide("launcher.buscar", () => Services.Buscador.results(query).concat(Services.Applications.search(query, Services.Applications.count), Services.Buscador.tail(query)));
+        results = Debug.measure("launcher.buscar", () => Services.Search.results(query).concat(Services.Applications.search(query, Services.Applications.count), Services.Search.tail(query)));
         if (selected >= results.length)
             selected = 0;
         scrollTo(offset);
@@ -176,7 +176,7 @@ Singleton {
         }
     }
     Connections {
-        target: Services.Buscador
+        target: Services.Search
 
         function onEmojisChanged() {
             if (root.query !== "")
@@ -189,7 +189,7 @@ Singleton {
     }
     Component.onCompleted: {
         _search();
-        Debug.registrar(root);
+        Debug.register(root);
     }
 
     property Timer spammer: Timer {

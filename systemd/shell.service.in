@@ -11,7 +11,7 @@ ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
 # La pastilla (maqueta A) y el fondo de pantalla dibujado por el shell. Con
 # SHELL_FONDO=1, fondo.service (el fondo provisorio) tiene que quedar
 # deshabilitada: las dos capas se taparían (run.sh).
-Environment=SHELL_MAQUETA=a SHELL_FONDO=1
+Environment=SHELL_BAR_VARIANT=a SHELL_WALLPAPER=1
 ExecStart="@REPO@/run.sh"
 Restart=on-failure
 RestartSec=2

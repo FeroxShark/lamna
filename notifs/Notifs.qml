@@ -88,7 +88,7 @@ Singleton {
     // Con esto en true suena un sonido del sistema al salir una tarjeta
     // (Ajustes.notifSound, apagado de entrada; el sonido es de
     // /usr/share/sounds/freedesktop, no uno sintetizado).
-    readonly property bool soundOn: Services.Ajustes.notifSound
+    readonly property bool soundOn: Services.Settings.notifSound
     property int sounds: 0
     // Solo para probar el deslizar sin mouse (NotifsIpc `deslizarPrueba`): px.
     property real swipePreview: -1
@@ -691,7 +691,7 @@ Singleton {
     function holdMs(timeout: int, urgency: int, summary: string, body: string, hasActions: bool): int {
         if (urgency === 2)
             return 0;
-        const base = Services.Ajustes.notifSeconds * 1000;
+        const base = Services.Settings.notifSeconds * 1000;
         // Lo que pide la app, nunca menos que el mínimo de Configuración ni más
         // que el tope (Ferox 2026-11-19: apps que piden 2-3 s pasaban sin verse).
         if (timeout > 0)
@@ -722,7 +722,7 @@ Singleton {
         if (name.startsWith("/"))
             return "file://" + name;
         if (_icons[name] === undefined)
-            _icons[name] = Debug.mide("notifs.icono", () => Quickshell.iconPath(name, true));
+            _icons[name] = Debug.measure("notifs.icono", () => Quickshell.iconPath(name, true));
         return _icons[name];
     }
 
@@ -882,7 +882,7 @@ Singleton {
             imageSupported: true
             inlineReplySupported: true
 
-            onNotification: n => Debug.mide("notifs.llegada", () => root._received(n))
+            onNotification: n => Debug.measure("notifs.llegada", () => root._received(n))
         }
     }
 
@@ -891,14 +891,14 @@ Singleton {
     // el no molestar de ahora.
     property bool _dndStartApplied: false
     function _applyDndAtStart() {
-        if (_dndStartApplied || !Services.Ajustes.ready)
+        if (_dndStartApplied || !Services.Settings.ready)
             return;
         _dndStartApplied = true;
-        if (Services.Ajustes.dndAtStart)
+        if (Services.Settings.dndAtStart)
             setDnd(true);
     }
     property Connections _ajustes: Connections {
-        target: Services.Ajustes
+        target: Services.Settings
 
         function onReadyChanged() {
             root._applyDndAtStart();

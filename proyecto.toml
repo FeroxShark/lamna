@@ -58,7 +58,7 @@ paquetes = [
   "ttf-jetbrains-mono-nerd",
 ]
 
-instalar = "./instalar.sh"
+instalar = "./install.sh"
 
 units = [
   {nombre = "shell.service", ambito = "usuario", habilitada = true, activa = true},
@@ -67,11 +67,13 @@ units = [
 enlaces = [
   {ruta = "~/.config/MangoHud/MangoHud.conf", destino = "gamer/MangoHud.conf"},
   # La ventana Discos: el comando y su entrada en el lanzador (docs/discos.md).
-  {ruta = "~/.local/bin/shell-discos", destino = "discos/shell-discos"},
-  {ruta = "~/.local/share/applications/shell-discos.desktop", destino = "discos/shell-discos.desktop"},
+  {ruta = "~/.local/bin/shell-disks", destino = "disks/shell-disks"},
+    {ruta = "~/.local/bin/shell-discos", destino = "disks/shell-disks"},
+  {ruta = "~/.local/share/applications/shell-disks.desktop", destino = "disks/shell-disks.desktop"},
   # El visor de fotos y videos: el comando y su entrada (docs/visor.md).
-  {ruta = "~/.local/bin/visor", destino = "visor/visor"},
-  {ruta = "~/.local/share/applications/visor-ferox.desktop", destino = "visor/visor-ferox.desktop"},
+  {ruta = "~/.local/bin/viewer", destino = "viewer/viewer"},
+    {ruta = "~/.local/bin/visor", destino = "viewer/viewer"},
+  {ruta = "~/.local/share/applications/visor-ferox.desktop", destino = "viewer/visor-ferox.desktop"},
 ]
 
 # Entre ellos, el tema de SDDM instalado y elegido: lo arma sddm/instalar.sh,

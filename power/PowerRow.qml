@@ -1,5 +1,5 @@
 import QtQuick
-import qs.maquetas
+import qs.bar
 import qs.theme
 import qs.ui
 

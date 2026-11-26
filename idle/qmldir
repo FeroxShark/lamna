@@ -1,0 +1,3 @@
+module qs.idle
+DimWindow 1.0 DimWindow.qml
+IdleIpc 1.0 IdleIpc.qml

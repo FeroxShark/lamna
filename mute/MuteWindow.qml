@@ -61,7 +61,7 @@ PanelWindow {
         fade: true
     }
 
-    Borde {
+    EdgeFrame {
         anchors.fill: parent
         amount: edge.value
     }

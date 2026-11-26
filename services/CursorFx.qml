@@ -27,17 +27,17 @@ import qs.theme
 Singleton {
     id: root
 
-    readonly property bool enabled: Ajustes.cursorMode !== "apagado" && !Gamer.active
+    readonly property bool enabled: Settings.cursorMode !== "off" && !Gamer.active
 
     signal crossed(string enters, string leaves, int edge, real along)
 
     // De 0 a 100 de la Configuración a lo que usa el efecto.
-    readonly property real sizeFactor: Theme.cursorFxSizeMin + (1 - Theme.cursorFxSizeMin) * 2 * Ajustes.cursorSize / 100
-    readonly property real alphaFactor: Theme.cursorFxAlphaMin + (1 - Theme.cursorFxAlphaMin) * Ajustes.cursorIntensity / 100
+    readonly property real sizeFactor: Theme.cursorFxSizeMin + (1 - Theme.cursorFxSizeMin) * 2 * Settings.cursorSize / 100
+    readonly property real alphaFactor: Theme.cursorFxAlphaMin + (1 - Theme.cursorFxAlphaMin) * Settings.cursorIntensity / 100
     // La duración en % a un factor sobre el `response` de los resortes.
-    readonly property real durationFactor: Ajustes.cursorDuration / 100
-    readonly property real glowFactor: 0.5 + Ajustes.cursorIntensity / 100
-    readonly property color color: Ajustes.cursorColor === "blanco" ? "#ffffff" : Ajustes.cursorColor === "acento" ? Theme.accent : Ajustes.cursorColor
+    readonly property real durationFactor: Settings.cursorDuration / 100
+    readonly property real glowFactor: 0.5 + Settings.cursorIntensity / 100
+    readonly property color color: Settings.cursorColor === "white" ? "#ffffff" : Settings.cursorColor === "accent" ? Theme.accent : Settings.cursorColor
 
     property int crossings: 0
     property string lastEvent: "-"
@@ -49,7 +49,7 @@ Singleton {
     // El monitor enfocado ahora (donde está el cursor, salvo que se enfocara
     // con el teclado).
     function focusedName(): string {
-        return Hyprland.focusedMonitor?.name ?? Ajustes.mainScreenName;
+        return Hyprland.focusedMonitor?.name ?? Settings.mainScreenName;
     }
 
     function screenNamed(name: string): var {
@@ -155,7 +155,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `activo=${enabled} modo=${Ajustes.cursorMode} color=${Ajustes.cursorColor} intensidad=${Ajustes.cursorIntensity} tamano=${Ajustes.cursorSize} duracion=${Ajustes.cursorDuration} cruces=${crossings} ultimo=${lastEvent}`;
+        return `activo=${enabled} modo=${Settings.cursorMode} color=${Settings.cursorColor} intensidad=${Settings.cursorIntensity} tamano=${Settings.cursorSize} duracion=${Settings.cursorDuration} cruces=${crossings} ultimo=${lastEvent}`;
     }
 
     Connections {

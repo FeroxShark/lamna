@@ -1,0 +1,4 @@
+module qs.services
+singleton Clients 1.0 Clients.qml
+singleton Gamer 1.0 Gamer.qml
+singleton Dependencies 1.0 Dependencies.qml

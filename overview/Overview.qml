@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import qs.motion
-import qs.maquetas
+import qs.bar
 
 // Estado de la vista de workspaces: mientras está abierta, debajo de la
 // pastilla del monitor `screenName` cuelga una tira de vidrio con las
@@ -113,11 +113,11 @@ Singleton {
     // --- Super sostenida --------------------------------------------------
 
     Connections {
-        target: Barra
+        target: Bar
 
         function onPeekHeldChanged() {
-            root.armed = Barra.peekHeld;
-            if (!Barra.peekHeld && root.open && root.byHold)
+            root.armed = Bar.peekHeld;
+            if (!Bar.peekHeld && root.open && root.byHold)
                 root.hide();
         }
     }

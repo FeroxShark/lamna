@@ -4,6 +4,6 @@ Pressable 1.0 Pressable.qml
 Popup 1.0 Popup.qml
 Slider 1.0 Slider.qml
 WheelScroll 1.0 WheelScroll.qml
-ScrollSuave 1.0 ScrollSuave.qml
+SmoothScroll 1.0 SmoothScroll.qml
 WheelNotches 1.0 WheelNotches.qml
-Deslizar 1.0 Deslizar.qml
+Swipe 1.0 Swipe.qml

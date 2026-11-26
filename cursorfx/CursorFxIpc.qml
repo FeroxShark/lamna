@@ -23,19 +23,19 @@ Scope {
             return Services.CursorFx.describe();
         }
         function modo(mode: string): string {
-            return Services.Ajustes.setCursorMode(mode) ? "ok" : Services.Ajustes.lastError;
+            return Services.Settings.setCursorMode(mode) ? "ok" : Services.Settings.lastError;
         }
         function color(color: string): string {
-            return Services.Ajustes.setCursorColor(color) ? "ok" : Services.Ajustes.lastError;
+            return Services.Settings.setCursorColor(color) ? "ok" : Services.Settings.lastError;
         }
         function intensidad(value: int): string {
-            return Services.Ajustes.setCursorIntensity(value) ? "ok" : Services.Ajustes.lastError;
+            return Services.Settings.setCursorIntensity(value) ? "ok" : Services.Settings.lastError;
         }
         function tamano(value: int): string {
-            return Services.Ajustes.setCursorSize(value) ? "ok" : Services.Ajustes.lastError;
+            return Services.Settings.setCursorSize(value) ? "ok" : Services.Settings.lastError;
         }
         function duracion(value: int): string {
-            return Services.Ajustes.setCursorDuration(value) ? "ok" : Services.Ajustes.lastError;
+            return Services.Settings.setCursorDuration(value) ? "ok" : Services.Settings.lastError;
         }
     }
 }

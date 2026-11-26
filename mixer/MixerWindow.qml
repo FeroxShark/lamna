@@ -42,10 +42,10 @@ FloatingWindow {
         // ventana Discos (discos/) es del mismo proceso.
         function onFocusedChanged() {
             if (Mixer.focused)
-                Services.Ventanas.track();
+                Services.Windows.track();
         }
         function onFocusRequested() {
-            Services.Ventanas.focusOwn(win.title);
+            Services.Windows.focusOwn(win.title);
         }
     }
     Binding {

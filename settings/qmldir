@@ -1,0 +1,23 @@
+module qs.settings
+singleton SettingsPanel 1.0 SettingsPanel.qml
+SettingsIpc 1.0 SettingsIpc.qml
+SettingsWindow 1.0 SettingsWindow.qml
+ListRow 1.0 ListRow.qml
+Toggle 1.0 Toggle.qml
+TextButton 1.0 TextButton.qml
+StartupSection 1.0 StartupSection.qml
+ColorsSection 1.0 ColorsSection.qml
+BarSection 1.0 BarSection.qml
+SymbolIcon 1.0 SymbolIcon.qml
+Card 1.0 Card.qml
+SystemSection 1.0 SystemSection.qml
+Stepper 1.0 Stepper.qml
+BehaviorSection 1.0 BehaviorSection.qml
+ColorWheel 1.0 ColorWheel.qml
+Options 1.0 Options.qml
+CursorCard 1.0 CursorCard.qml
+CursorPreview 1.0 CursorPreview.qml
+ModeTile 1.0 ModeTile.qml
+SettingRow 1.0 SettingRow.qml
+DisplaySection 1.0 DisplaySection.qml
+CaffeineCustomRow 1.0 CaffeineCustomRow.qml

@@ -51,7 +51,7 @@ Singleton {
     }
 
     function rebuild() {
-        Debug.mide("apps.indexar", () => {
+        Debug.measure("apps.indexar", () => {
             const rows = [];
             for (const e of entries) {
                 if (!e || e.noDisplay)
@@ -100,7 +100,7 @@ Singleton {
     signal iconsResolved()
     function iconOf(app: var): string {
         if (app.iconPath === undefined)
-            app.iconPath = Debug.mide("apps.icono", () => _resolveIcon(app));
+            app.iconPath = Debug.measure("apps.icono", () => _resolveIcon(app));
         return app.iconPath;
     }
 
@@ -134,7 +134,7 @@ Singleton {
     // hasta reiniciarlo. services/iconos.py mira el disco de verdad, fuera
     // del hilo de UI; los nombres se juntan `settleMs` y van en una sola
     // corrida.
-    readonly property string iconScript: Quickshell.shellPath("services/iconos.py")
+    readonly property string iconScript: Quickshell.shellPath("services/icons.py")
     property var _wanted: ({})
     Timer {
         id: ask
@@ -207,7 +207,7 @@ Singleton {
     property var _classIcons: ({})
     function iconForClass(klass: string): string {
         if (_classIcons[klass] === undefined) {
-            _classIcons[klass] = Debug.mide("apps.iconoClase", () => {
+            _classIcons[klass] = Debug.measure("apps.iconoClase", () => {
                 const entry = klass !== "" ? DesktopEntries.heuristicLookup(klass) : null;
                 const name = entry?.icon || "";
                 return name !== "" ? Quickshell.iconPath(name, genericIcon) : Quickshell.iconPath(genericIcon, true);
@@ -222,7 +222,7 @@ Singleton {
     property var _classNames: ({})
     function nameForClass(klass: string): string {
         if (_classNames[klass] === undefined) {
-            _classNames[klass] = Debug.mide("apps.nombreClase", () => {
+            _classNames[klass] = Debug.measure("apps.nombreClase", () => {
                 const entry = klass !== "" ? DesktopEntries.heuristicLookup(klass) : null;
                 return entry?.name || klass;
             });

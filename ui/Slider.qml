@@ -75,9 +75,9 @@ Item {
     }
     // Mide lo que hace el dueño en onMoved (Debug.active).
     function _emitMoved(v: real) {
-        const t0 = Debug.desde();
+        const t0 = Debug.mark();
         moved(v);
-        Debug.hasta("Slider.moved", t0, objectName); // i18n: no
+        Debug.elapsed("Slider.moved", t0, objectName); // i18n: no
     }
 
     implicitWidth: Theme.space.xxl * 6

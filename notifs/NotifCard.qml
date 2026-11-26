@@ -529,7 +529,7 @@ Item {
 
     // Deslizar hacia la derecha la descarta (Ferox 2026-11-19); un click
     // normal sigue andando.
-    Deslizar {
+    Swipe {
         id: swipe
 
         anchors.fill: parent

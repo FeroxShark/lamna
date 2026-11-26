@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell.Widgets
-import qs.configuracion
+import qs.settings
 import qs.motion
 import qs.services as Services
 import qs.theme
@@ -108,7 +108,7 @@ Item {
                 opacity: genericFade.value
                 visible: opacity > 0
 
-                Simbolo {
+                SymbolIcon {
                     anchors.centerIn: parent
                     visible: !(root.shown?.glyph)
                     name: root.shown?.symbol ?? "apps"

@@ -48,9 +48,9 @@ Item {
             clicked();
             return;
         }
-        const t0 = Debug.desde();
+        const t0 = Debug.mark();
         clicked();
-        Debug.hasta("Pressable.clicked", t0, _label); // i18n: no
+        Debug.elapsed("Pressable.clicked", t0, _label); // i18n: no
     }
 
     // Para el log: el objectName, o el texto del primer hijo que tenga.

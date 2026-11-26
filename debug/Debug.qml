@@ -46,17 +46,17 @@ Singleton {
     //   shown (opcional)      si existe, el checklist lo abre para probarlo
     property list<QtObject> spamTargets: []
 
-    function registrar(target: QtObject) {
+    function register(target: QtObject) {
         if (spamTargets.indexOf(target) < 0)
             spamTargets.push(target);
     }
-    function quitar(target: QtObject) {
+    function unregister(target: QtObject) {
         const i = spamTargets.indexOf(target);
         if (i >= 0)
             spamTargets.splice(i, 1);
     }
 
-    function mide(name: string, fn: var): var {
+    function measure(name: string, fn: var): var {
         if (!active)
             return fn();
         const t0 = Date.now();
@@ -68,13 +68,13 @@ Singleton {
     }
 
     // Marca de inicio para `hasta`. -1 si no se está midiendo.
-    function desde(): real {
+    function mark(): real {
         return active ? Date.now() : -1;
     }
 
     // `detalle` se agrega al nombre solo si la operación fue lenta. Puede ser
     // una función: así armar el texto no cuesta nada en el caso normal.
-    function hasta(name: string, t0: real, detalle: var) {
+    function elapsed(name: string, t0: real, detalle: var) {
         if (t0 >= 0)
             _check(name, detalle, Date.now() - t0);
     }

@@ -80,7 +80,7 @@ Scope {
         // Ocupa el hilo de UI `ms` milisegundos adentro de Debug.mide: para
         // ver que el log de operaciones lentas anda.
         function lento(ms: real): string {
-            Debug.mide("debug.lento", () => {
+            Debug.measure("debug.lento", () => {
                 const end = Date.now() + ms;
                 while (Date.now() < end) {}
             });

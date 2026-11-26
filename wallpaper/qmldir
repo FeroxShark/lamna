@@ -1,0 +1,10 @@
+module qs.wallpaper
+singleton Wallpaper 1.0 Wallpaper.qml
+singleton WallpaperPicker 1.0 WallpaperPicker.qml
+singleton WallpaperVideo 1.0 WallpaperVideo.qml
+WallpaperWindow 1.0 WallpaperWindow.qml
+WallpaperPickerWindow 1.0 WallpaperPickerWindow.qml
+WallpaperIpc 1.0 WallpaperIpc.qml
+singleton Shuffle 1.0 Shuffle.qml
+singleton Accent 1.0 Accent.qml
+singleton Cutout 1.0 Cutout.qml

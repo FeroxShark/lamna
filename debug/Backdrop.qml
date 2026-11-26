@@ -54,7 +54,7 @@ Scope {
     }
 
     function _path(name: string): string {
-        return Quickshell.shellPath(`fondos/${name}.png`);
+        return Quickshell.shellPath(`backdrops/${name}.png`);
     }
 
     Spring {
@@ -68,16 +68,16 @@ Scope {
     Process {
         id: generator
 
-        command: ["python3", Quickshell.shellPath("fondos/generar.py"), "--si-faltan"]
+        command: ["python3", Quickshell.shellPath("backdrops/generate.py"), "--si-faltan"]
         stderr: StdioCollector {
             onStreamFinished: {
                 if (text.trim() !== "")
-                    console.warn("fondos/generar.py:", text.trim());
+                    console.warn("backdrops/generate.py:", text.trim());
             }
         }
         onExited: code => {
             if (code !== 0) {
-                console.warn(`fondos/generar.py terminó con código ${code}`);
+                console.warn(`backdrops/generate.py terminó con código ${code}`);
                 return;
             }
             root._ready = true;

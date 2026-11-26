@@ -30,8 +30,8 @@ Scope {
     readonly property string spamName: "demo"
     readonly property bool spamQuiet: !popup.open && !popup.animating
 
-    Component.onCompleted: Debug.registrar(root)
-    Component.onDestruction: Debug.quitar(root)
+    Component.onCompleted: Debug.register(root)
+    Component.onDestruction: Debug.unregister(root)
 
     function spamTest(perSecond: real, seconds: real) {
         maxStep = 0;
@@ -49,7 +49,7 @@ Scope {
 
         function toggle(): string {
             root.maxStep = 0;
-            Debug.mide("demo.toggle", () => popup.toggle());
+            Debug.measure("demo.toggle", () => popup.toggle());
             return root.describe();
         }
         function spam(perSecond: real, seconds: real): string {
@@ -67,7 +67,7 @@ Scope {
         id: spammer
 
         repeat: true
-        onTriggered: Debug.mide("demo.spam", () => {
+        onTriggered: Debug.measure("demo.spam", () => {
             popup.toggle();
             root.spamLeft -= 1;
             if (root.spamLeft > 0)

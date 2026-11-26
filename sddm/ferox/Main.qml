@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Window
-import "Textos.js" as Textos
+import "Strings.js" as Textos
 
 // El login de SDDM con la cara de la pantalla de bloqueo del shell
 // (bloqueo/BloqueoVista.qml): fondo desenfocado con un velo, reloj grande
@@ -27,7 +27,7 @@ Rectangle {
     height: Screen.height
     color: tema.surface
 
-    Tema {
+    ThemeTokens {
         id: tema
         conf: config
     }
@@ -338,7 +338,7 @@ Rectangle {
     Glass {
         id: field
 
-        tema: tema
+        theme: tema
         visible: root.withField
         x: Math.round((root.width - width) / 2) + shake.value
         y: Math.round(root.height / 2) + tema.space.xl + tema.offsetAt(root.uiShown)
@@ -566,7 +566,7 @@ Rectangle {
         readonly property int pad: tema.space.xs
         readonly property real armedShown: Math.max(0, armedIn.value)
 
-        tema: tema
+        theme: tema
         visible: root.withField && (root.canPowerOff || root.canReboot)
         anchors.right: parent.right
         anchors.rightMargin: tema.space.xxl

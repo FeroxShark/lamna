@@ -1,0 +1,5 @@
+module qs.clipboard
+singleton Clipboard 1.0 Clipboard.qml
+ClipboardIpc 1.0 ClipboardIpc.qml
+ClipboardWindow 1.0 ClipboardWindow.qml
+ClipboardRow 1.0 ClipboardRow.qml

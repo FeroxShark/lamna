@@ -1,0 +1,5 @@
+module qs.glass
+singleton Glass 1.0 Glass.qml
+singleton VisibleWindows 1.0 VisibleWindows.qml
+Surface 1.0 Surface.qml
+internal GlassSpring GlassSpring.qml

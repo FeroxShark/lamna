@@ -57,11 +57,11 @@ Item {
     function place() {
         if (!origin || !parent)
             return;
-        const t0 = Debug.desde();
+        const t0 = Debug.mark();
         const p = origin.mapToItem(parent, 0, 0);
         _left = p.x;
         _top = p.y;
-        Debug.hasta("Popup.place", t0, objectName); // i18n: no
+        Debug.elapsed("Popup.place", t0, objectName); // i18n: no
     }
 
     function _follow() {

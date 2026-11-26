@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell.Services.Pipewire
-import qs.maquetas
+import qs.bar
 import qs.motion
 import qs.theme
 import qs.ui

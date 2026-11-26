@@ -1,5 +1,0 @@
-module qs.vidrio
-singleton Vidrio 1.0 Vidrio.qml
-singleton Visibles 1.0 Visibles.qml
-Surface 1.0 Surface.qml
-internal Resorte Resorte.qml

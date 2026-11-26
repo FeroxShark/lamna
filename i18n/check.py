@@ -30,7 +30,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 I18N = os.path.join(ROOT, "i18n")
 # Carpetas que no son del shell de Quickshell o no se publican como UI.
-SKIP_DIRS = {"docs", "i18n", ".git", "fonts", "fondos", "ejemplos", "systemd", "node_modules"}
+SKIP_DIRS = {"docs", "i18n", ".git", "fonts", "backdrops", "examples", "systemd", "node_modules"}
 FUNCS = ("tr", "trn", "trc", "mark")
 MARK_OFF = "i18n: no"
 

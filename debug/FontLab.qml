@@ -544,7 +544,7 @@ Scope {
                             visible: root.missing
                             // Ruta absoluta y con bash: se puede pegar desde
                             // cualquier carpeta y en cualquier shell (fish incluido).
-                            text: `Faltan las candidatas. Corré bash ${Quickshell.shellPath("fonts/bajar.sh")} y aparecen acá.`
+                            text: `Faltan las candidatas. Corré bash ${Quickshell.shellPath("fonts/download.sh")} y aparecen acá.`
                             color: Theme.warning
                             wrapMode: Text.Wrap
                         }
