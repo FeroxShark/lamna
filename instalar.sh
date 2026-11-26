@@ -44,7 +44,7 @@ set -euo pipefail
 
 repo="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 mirar=0
-[[ "${1:-}" == "--mirar" ]] && mirar=1
+[[ "${1:-}" == "--dry-run" || "${1:-}" == "--mirar" ]] && mirar=1 # lang-check: no
 
 # Desde un worktree los enlaces quedarían apuntando a una carpeta que se
 # borra: solo se instala desde el tree principal.

@@ -35,8 +35,18 @@ import tomllib
 
 path = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/.config/hypr/hyprland.lua")
 
-config_path = os.environ.get("SHELL_ATAJOS_CONFIG") or os.path.join(
-    os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "shell/atajos.toml")
+# lang-check: legacy-start
+_env_cfg = os.environ.get("SHELL_SHORTCUTS_CONFIG") or os.environ.get("SHELL_ATAJOS_CONFIG")
+if _env_cfg:
+    config_path = _env_cfg
+else:
+    _cfg_dir = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    config_path = os.path.join(_cfg_dir, "shell/shortcuts.toml")
+    if not os.path.exists(config_path):
+        _legacy_cfg = os.path.join(_cfg_dir, "shell/atajos.toml")
+        if os.path.exists(_legacy_cfg):
+            config_path = _legacy_cfg
+# lang-check: legacy-end
 CONFIG = {}
 try:
     with open(config_path, "rb") as fh:
@@ -49,26 +59,41 @@ except (OSError, ValueError) as e:
 # Los bloques `if es_pc then ... end` del archivo solo cuentan en los hosts de
 # `hosts_pc`; `variable_host` nombra la variable que pisa el hostname, si el
 # hyprland.lua usa una.
-HOST = os.environ.get(CONFIG.get("variable_host") or "") or socket.gethostname()
-ES_PC = HOST in CONFIG.get("hosts_pc", [])
+# lang-check: legacy-start
+_host_var = CONFIG.get("host_var") or CONFIG.get("variable_host") or ""
+_pc_hosts = CONFIG["pc_hosts"] if "pc_hosts" in CONFIG else CONFIG.get("hosts_pc", [])
+CAT_ALIASES = {
+    "windows": "ventanas",
+    "voice": "voz",
+    "utilities": "utilidades",
+}
+# lang-check: legacy-end
+
+
+def normalize_cat(cat: str) -> str:
+    return CAT_ALIASES.get(cat, cat) if cat else ""
+
+
+HOST = os.environ.get(_host_var) or socket.gethostname()
+ES_PC = HOST in _pc_hosts
 
 # (regex sobre el código de la acción, nombre, descripción si la línea no trae
 # comentario, categoría). La primera que coincide gana; sin categoría se deduce.
 ACCIONES = [
     # El shell: `qs ... ipc call <objetivo> <función>`
     (r"ipc call launcher", "Buscar apps", "Abre el buscador de apps que sale de la pastilla", "shell"),
-    (r"ipc call portapapeles", "Portapapeles", "Historial de lo que copiaste", "shell"),
-    (r"ipc call bloqueo bloquear", "Bloquear la pantalla", "Pantalla de bloqueo del shell, sin suspender", "shell"),
-    (r"ipc call captura texto", "Leer el texto de la pantalla", "Elegís un área y copia el texto que lee", "shell"),
-    (r"ipc call captura", "Captura de pantalla", "Selector de área o ventana", "shell"),
-    (r"ipc call configuracion", "Configuración", "Ajustes del shell", "shell"),
-    (r"ipc call fondos", "Fondos de pantalla", "Selector de fondos", "shell"),
+    (r"ipc call (?:clipboard|portapapeles)", "Portapapeles", "Historial de lo que copiaste", "shell"),  # lang-check: no
+    (r"ipc call (?:lock lock|bloqueo bloquear)", "Bloquear la pantalla", "Pantalla de bloqueo del shell, sin suspender", "shell"),  # lang-check: no
+    (r"ipc call (?:capture text|captura texto)", "Leer el texto de la pantalla", "Elegís un área y copia el texto que lee", "shell"),  # lang-check: no
+    (r"ipc call (?:capture|captura)", "Captura de pantalla", "Selector de área o ventana", "shell"),  # lang-check: no
+    (r"ipc call (?:settings|configuracion)", "Configuración", "Ajustes del shell", "shell"),  # lang-check: no
+    (r"ipc call (?:wallpapers|fondos)", "Fondos de pantalla", "Selector de fondos", "shell"),  # lang-check: no
     (r"ipc call colorpicker", "Selector de color", "Copia el hex del píxel que elijas", "shell"),
-    (r"ipc call grabacion region", "Grabar una región", "Elegís el área y graba", "shell"),
-    (r"ipc call grabacion", "Grabar la pantalla", "Graba el monitor enfocado; otra vez para parar", "shell"),
+    (r"ipc call (?:recording|grabacion) region", "Grabar una región", "Elegís el área y graba", "shell"),  # lang-check: no
+    (r"ipc call (?:recording|grabacion)", "Grabar la pantalla", "Graba el monitor enfocado; otra vez para parar", "shell"),  # lang-check: no
     (r"ipc call power", "Menú de apagado", "Apagar o reiniciar; pregunta antes", "shell"),
     (r"ipc call notifs", "Notificaciones", "Panel de notificaciones", "shell"),
-    (r"ipc call atajos", "Atajos de teclado", "Esta hoja", "shell"),
+    (r"ipc call (?:shortcuts|atajos)", "Atajos de teclado", "Esta hoja", "shell"),  # lang-check: no
     (r"restart shell\.service", "Reiniciar el shell", "Por si se cayó o se colgó", "shell"),
     # Ventanas y workspaces
     (r"grim -g", "Captura de una región a un archivo", "Guarda en Imágenes/Screenshots y copia la imagen", "utilidades"),
@@ -181,13 +206,26 @@ TECLAS = {
 
 # Lo del usuario: sus acciones y apps van primero (ganan a las de arriba).
 try:
-    ACCIONES[:0] = [(a["regex"], a["nombre"], a.get("desc", ""), a.get("cat", "")) for a in CONFIG.get("accion", [])]
-    APPS[:0] = [(a["regex"], a["nombre"], a.get("desc", "")) for a in CONFIG.get("app", [])]
+    # lang-check: legacy-start
+    _user_actions = [*CONFIG.get("action", []), *CONFIG.get("accion", [])]
+    ACCIONES[:0] = [
+        (a["regex"], a["name"] if "name" in a else a["nombre"], a.get("desc", ""), normalize_cat(a.get("cat", "")))
+        for a in _user_actions
+    ]
+    APPS[:0] = [
+        (a["regex"], a["name"] if "name" in a else a["nombre"], a.get("desc", ""))
+        for a in CONFIG.get("app", [])
+    ]
+    # lang-check: legacy-end
     for p in [a[0] for a in ACCIONES] + [a[0] for a in APPS]:
         re.compile(p)
     OVERRIDES.update({k: (v[0], v[1]) for k, v in CONFIG.get("override", {}).items()})
+    # lang-check: legacy-start
     CORTOS.update(CONFIG.get("cortos", {}))
+    CORTOS.update(CONFIG.get("short_names", {}))
     ICONOS.update(CONFIG.get("iconos", {}))
+    ICONOS.update(CONFIG.get("icons", {}))
+    # lang-check: legacy-end
 except (KeyError, IndexError, TypeError, re.error) as e:
     sys.exit(f"atajos.py: {config_path}: entrada mal escrita ({e!r})")
 
@@ -207,7 +245,10 @@ def limpio(c: str) -> str:
 
 def descripcion(c: str) -> str:
     c = re.sub(r"\s+", " ", c.strip()).rstrip(".")
-    for prefijo in CONFIG.get("quitar_prefijos", []):
+    # lang-check: legacy-start
+    _prefixes = CONFIG["strip_prefixes"] if "strip_prefixes" in CONFIG else CONFIG.get("quitar_prefijos", [])
+    # lang-check: legacy-end
+    for prefijo in _prefixes:
         c = c.removeprefix(prefijo)
     # Una ruta entre paréntesis es una nota para quien edita el archivo.
     c = re.sub(r"\s*\([\w.-]+/[\w./-]+\)", "", c)
@@ -221,9 +262,12 @@ def descripcion(c: str) -> str:
 def categoria(code: str) -> str:
     if "ipc call" in code or "shell.service" in code:
         return "shell"
-    for cat, patron in CONFIG.get("categorias_comandos", {}).items():
+    # lang-check: legacy-start
+    _cat_cmds = list(CONFIG.get("category_commands", {}).items()) + list(CONFIG.get("categorias_comandos", {}).items())
+    # lang-check: legacy-end
+    for cat, patron in _cat_cmds:
         if re.search(patron, code):
-            return cat
+            return normalize_cat(cat)
     if re.search(r"hl\.dsp\.(window|focus|layout|submap|workspace)|ciclar\(|ws_scroll\(|kill -TERM", code):
         return "ventanas"
     return "utilidades"
@@ -339,4 +383,11 @@ if re.search(r'for _, dir in ipairs\(\{ "left"', texto):
     agregar("Super + flechas", "Mover el foco", "Entre ventanas, en la dirección de la flecha", "ventanas")
     agregar("Super + Shift + flechas", "Mover la ventana", "En la dirección de la flecha", "ventanas")
 
-print(json.dumps({"categorias": CONFIG.get("categorias_nombres", {}), "atajos": out}, ensure_ascii=False))
+# lang-check: legacy-start
+_cat_names = {}
+for _k, _v in CONFIG.get("categorias_nombres", {}).items():
+    _cat_names[normalize_cat(_k)] = _v
+for _k, _v in CONFIG.get("category_names", {}).items():
+    _cat_names[normalize_cat(_k)] = _v
+# lang-check: legacy-end
+print(json.dumps({"categorias": _cat_names, "atajos": out}, ensure_ascii=False))

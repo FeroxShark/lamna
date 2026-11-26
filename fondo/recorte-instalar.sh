@@ -21,7 +21,7 @@ modelo="$dir/models/isnet-anime/isnet-anime.onnx"
 # La versión con la que se probó (2026-11-15); otra puede cambiar el recorte.
 rembg="rembg==2.0.87"
 
-if [[ ${1:-} == --mirar ]]; then
+if [[ ${1:-} == --check || ${1:-} == --mirar ]]; then # lang-check: no
     [[ -x $venv/bin/python ]] && echo "venv: $venv" || echo "venv: falta"
     [[ -s $modelo ]] && echo "modelo: $modelo" || echo "modelo: falta"
     exit 0

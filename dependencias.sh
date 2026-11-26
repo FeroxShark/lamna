@@ -68,7 +68,7 @@ faltan() {
 }
 
 case "${1:-}" in
---todas)
+--all|--todas) # lang-check: no
     printf 'programa\tpaquete\ttipo\tpara\n'
     filas | tr '|' '\t'
     ;;

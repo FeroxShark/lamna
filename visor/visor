@@ -12,7 +12,7 @@ set -euo pipefail
 
 dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 
-if [[ "${1:-}" == "--listar" ]]; then
+if [[ "${1:-}" == "--list" || "${1:-}" == "--listar" ]]; then # lang-check: no
     shift
     exec python3 "$dir/visor-listar" "${1:?falta el archivo}"
 fi
@@ -24,10 +24,11 @@ if [[ "$arg" == file://* ]]; then
 fi
 [[ -e "$arg" ]] || { echo "visor: no existe: $arg" >&2; exit 1; }
 
-export VISOR_ARCHIVO="$(readlink -f "$arg")"
+export VIEWER_FILE="$(readlink -f "$arg")"
+export VISOR_ARCHIVO="$VIEWER_FILE" # lang-check: no
 
 # Ya hay un visor: que lo abra él (el más nuevo, si hubiera varios).
-if qs ipc -n -p "$dir" call instancia abrir "$VISOR_ARCHIVO" >/dev/null 2>&1; then
+if qs ipc -n -p "$dir" call instancia abrir "$VIEWER_FILE" >/dev/null 2>&1; then
     exit 0
 fi
 

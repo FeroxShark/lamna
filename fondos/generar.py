@@ -96,7 +96,7 @@ def saturado():
 if __name__ == "__main__":
     import sys
 
-    solo_faltantes = "--si-faltan" in sys.argv[1:]
+    solo_faltantes = "--if-missing" in sys.argv[1:] or "--si-faltan" in sys.argv[1:]  # lang-check: no
     for generar in (claro, oscuro, saturado):
         if solo_faltantes and (HERE / f"{generar.__name__}.png").exists():
             continue

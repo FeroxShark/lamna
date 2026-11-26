@@ -142,7 +142,7 @@ echo "tema armado en $staging"
 # --probar abre una copia con `prueba=1`: los botones de apagado se ven
 # aunque el greeter de prueba no los ofrezca, y no llaman a sddm. El staging
 # (lo que se instala) queda sin eso.
-if [[ "${1:-}" == "--probar" ]]; then
+if [[ "${1:-}" == "--test" || "${1:-}" == "--probar" ]]; then # lang-check: no
     prueba="$(mktemp -d)/ferox"
     cp -r "$staging" "$prueba"
     echo "prueba=1" >>"$prueba/theme.conf"
