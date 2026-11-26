@@ -282,13 +282,28 @@ PanelWindow {
                 }
             }
 
-            Text {
+            // El pie: los atajos y el "Acerca de" (la atribución que pide
+            // LICENSE, en dos renglones porque la columna es angosta).
+            Column {
                 x: Theme.space.sm
+                width: parent.width - x
                 anchors.bottom: parent.bottom
-                text: "↑ ↓ secciones · Esc cierra"
-                font: Theme.type.caption
-                color: Theme.textDisabled
-                renderType: Theme.textRenderType
+                spacing: Theme.space.sm
+
+                Text {
+                    text: "↑ ↓ secciones · Esc cierra"
+                    font: Theme.type.caption
+                    color: Theme.textDisabled
+                    renderType: Theme.textRenderType
+                }
+                Text {
+                    width: parent.width
+                    text: "Lamna · by Ferox (FeroxShark)\nGPL-3.0-or-later"
+                    wrapMode: Text.WordWrap
+                    font: Theme.type.caption
+                    color: Theme.textDisabled
+                    renderType: Theme.textRenderType
+                }
             }
         }
 
