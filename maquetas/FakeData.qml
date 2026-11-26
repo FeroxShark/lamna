@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.i18n
 
 // Datos de mentira para las maquetas (CLAUDE.md §6, Fase 3). Lo real es la
 // hora, los workspaces (services/Workspaces) y el volumen (services/Audio).
@@ -18,7 +19,7 @@ QtObject {
     // Qt abrevia con punto ("mié."): se saca.
     readonly property string dateShort: locale.toString(clock.date, "ddd d").replace(/\./g, "")
 
-    readonly property var locale: Qt.locale("es_AR")
+    readonly property var locale: I18n.locale
     readonly property SystemClock clock: SystemClock {
         precision: SystemClock.Minutes
     }

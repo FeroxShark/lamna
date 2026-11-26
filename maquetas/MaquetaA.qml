@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Hyprland
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -1820,7 +1821,7 @@ MaquetaWindow {
         gap: Math.round(bar.y + bar.baseH - subs.y - subs.height) + Theme.space.sm
 
         Text {
-            text: "Subtítulos en vivo (Alt+T)"
+            text: I18n.tr("Live captions (Alt+T)")
             font: Theme.type.label
             color: Theme.text
             renderType: Theme.textRenderType

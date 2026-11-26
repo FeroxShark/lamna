@@ -224,14 +224,14 @@ Singleton {
         GlobalShortcut {
             appid: "shell"
             name: "asomar"
-            description: "Super apretada: las barras se asoman"
+            description: "Holding Super unfolds the bars" // i18n: no
             onPressed: root.peek(true)
             onReleased: root.peek(false)
         }
     }
 
     function cover(name: string): bool {
-        const v = { auto: -1, no: 0, si: 1, "sí": 1 }[name];
+        const v = { auto: -1, no: 0, si: 1, "sí": 1 }[name]; // i18n: no
         if (v === undefined)
             return false;
         coveredOverride = v;

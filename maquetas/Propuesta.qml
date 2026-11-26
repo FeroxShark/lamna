@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.configuracion
+import qs.i18n
 import qs.motion
 import qs.notifs
 import qs.services as Services
@@ -461,9 +462,9 @@ PanelWindow {
             Column {
                 Repeater {
                     model: [
-                        { action: "apagar", label: "Apagar", icon: "power" },
-                        { action: "reiniciar", label: "Reiniciar", icon: "restart" },
-                        { action: "salir", label: "Cerrar sesión", icon: "logout" }
+                        { action: "apagar", label: I18n.tr("Shut down"), icon: "power" },
+                        { action: "reiniciar", label: I18n.tr("Restart"), icon: "restart" },
+                        { action: "salir", label: I18n.tr("Log out"), icon: "logout" }
                     ]
 
                     Pressable {

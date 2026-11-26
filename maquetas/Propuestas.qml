@@ -68,15 +68,15 @@ Scope {
         }
         function abrir(name: string): string {
             if (!root.current)
-                return "no hay propuesta a la vista";
+                return "no proposal shown"; // i18n: no
             root.current.abrir(name);
             return root.describe();
         }
         function capturar(path: string): string {
             if (!root.current)
-                return "no hay propuesta a la vista";
+                return "no proposal shown"; // i18n: no
             root.current.capturar(path);
-            return `capturando ${path}`;
+            return `capturing ${path}`; // i18n: no
         }
         function status(): string {
             return root.describe();

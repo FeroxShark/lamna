@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.debug
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -59,7 +60,7 @@ Item {
     // El título de la ventana, arriba de la fila cuando es una sola: no es
     // una fila (ni el mouse ni el teclado lo eligen).
     readonly property real headerH: rowH - Theme.space.xs
-    readonly property string header: entries.length === 1 ? (entries[0].title !== "" ? entries[0].title : "Ventana sin título") : ""
+    readonly property string header: entries.length === 1 ? (entries[0].title !== "" ? entries[0].title : I18n.tr("Untitled window")) : ""
     readonly property real headH: header !== "" ? headerH : 0
     readonly property real minW: Theme.space.xxl * 5
     readonly property real maxW: Theme.space.xxl * 11
@@ -91,8 +92,8 @@ Item {
         if (!e)
             return "";
         if (entries.length === 1)
-            return "Finalizar tarea";
-        return `Finalizar ${e.title !== "" ? `“${e.title}”` : "ventana sin título"}`;
+            return I18n.tr("End task");
+        return I18n.tr("End {title}", { title: e.title !== "" ? `“${e.title}”` : I18n.tr("untitled window") });
     }
 
     function place() {
@@ -433,7 +434,7 @@ Item {
     function spamTest(perSecond: real, seconds: real): string {
         spamTarget = spamSource ? spamSource() : null;
         if (!spamTarget)
-            return "sin ventanas en los workspaces de esta pastilla";
+            return "no windows on this pill's workspaces"; // i18n: no
         maxStep = 0;
         spamLeft = Math.max(1, Math.round(perSecond * seconds));
         spammer.interval = Math.max(1, Math.round(1000 / Math.max(1, perSecond)));
@@ -474,6 +475,6 @@ Item {
     function describe(): string {
         if (!open)
             return "cerrado";
-        return `${entries.length} filas ${targetW}x${targetH} en ${targetX},${targetY} ${header !== "" ? `título=${JSON.stringify(header)} (${Math.ceil(headText.implicitWidth)} px en ${Math.floor(headText.width)}) ` : ""}[${current >= 0 ? label(current) : "-"}] ${entries.map(e => e.address).join(",")}`;
+        return `${entries.length} rows ${targetW}x${targetH} at ${targetX},${targetY} ${header !== "" ? `title=${JSON.stringify(header)} (${Math.ceil(headText.implicitWidth)} px in ${Math.floor(headText.width)}) ` : ""}[${current >= 0 ? label(current) : "-"}] ${entries.map(e => e.address).join(",")}`; // i18n: no
     }
 }

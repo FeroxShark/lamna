@@ -1,4 +1,5 @@
 import QtQuick
+import qs.i18n
 import qs.notifs
 import qs.theme
 import qs.services as Services
@@ -19,7 +20,7 @@ QtObject {
     readonly property bool climaListo: demo ? true : Services.Clima.listo
     readonly property int grados: demo ? 21 : Services.Clima.grados
     readonly property string simbolo: demo ? "rainy" : Services.Clima.simbolo
-    readonly property string climaTexto: demo ? "Lluvia" : Services.Clima.texto
+    readonly property string climaTexto: demo ? I18n.tr("Rain") : Services.Clima.texto
     readonly property var horas: demo ? [
         { hora: "15:00", grados: 21, simbolo: "rainy", lluvia: 70 },
         { hora: "16:00", grados: 20, simbolo: "rainy", lluvia: 85 },
@@ -43,8 +44,8 @@ QtObject {
 
     // --- Baterías (auriculares y mouse) ----------------------------------------
     readonly property var baterias: demo ? [
-        { name: "HyperX Cloud Flight S", kind: "headset", level: 0.82, charging: false, off: false, hours: 14 },
-        { name: "Logitech PRO X", kind: "mouse", level: 0.46, charging: false, off: false, hours: 30 }
+        { name: "HyperX Cloud Flight S", kind: "headset", level: 0.82, charging: false, off: false, hours: 14 }, // i18n: no
+        { name: "Logitech PRO X", kind: "mouse", level: 0.46, charging: false, off: false, hours: 30 } // i18n: no
     ] : Services.Bateria.devices.slice(0, 2)
 
     // --- Notificaciones ----------------------------------------------------------

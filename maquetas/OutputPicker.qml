@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.debug
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -270,7 +271,7 @@ Popup {
             x: root.pad
             height: root.rowH
             verticalAlignment: Text.AlignVCenter
-            text: "Salida"
+            text: I18n.tr("Output")
             font: Theme.type.label
             color: Theme.textMuted
             renderType: Theme.textRenderType
@@ -467,7 +468,7 @@ Popup {
             Text {
                 x: root.pad + root.iconSize + root.pad
                 y: Math.round((parent.height - height) / 2)
-                text: root.showOthers ? "− menos" : `+ otras (${root.othersCount})`
+                text: root.showOthers ? I18n.tr("− less") : I18n.tr("+ {n} more", { n: root.othersCount })
                 font: Theme.type.body
                 color: Theme.textMuted
                 renderType: Theme.textRenderType
@@ -500,7 +501,7 @@ Popup {
             Text {
                 x: root.pad + root.iconSize + root.pad
                 y: Math.round((parent.height - height) / 2)
-                text: "Mezclador…"
+                text: I18n.tr("Mixer…")
                 font: Theme.type.body
                 color: Theme.textMuted
                 renderType: Theme.textRenderType

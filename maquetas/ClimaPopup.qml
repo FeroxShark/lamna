@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.configuracion
+import qs.i18n
 import qs.theme
 import qs.ui
 
@@ -53,7 +54,7 @@ Popup {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.datos.climaListo ? root.datos.climaTexto : "Sin datos del clima"
+                text: root.datos.climaListo ? root.datos.climaTexto : I18n.tr("No weather data")
                 font: Theme.type.body
                 color: Theme.textMuted
                 renderType: Theme.textRenderType

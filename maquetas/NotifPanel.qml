@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -221,7 +222,7 @@ Popup {
             y: Math.round((root.headerH - height) / 2)
             width: implicitWidth
             height: implicitHeight
-            text: root.showAll ? "Historial" : "Sin leer"
+            text: root.showAll ? I18n.tr("History") : I18n.tr("Unread")
             font: Theme.type.label
         }
         // Los botones y la pregunta de "Vaciar historial" ocupan el mismo
@@ -245,7 +246,7 @@ Popup {
 
                     objectName: "notifs.panel.borrarTodo"
                     anchors.right: parent.right
-                    label: "Borrar todo"
+                    label: I18n.trc("notifications", "Clear all")
                     shown: 1 - viewFade.value
                     enabled: !root.showAll && Notifs.unread > 0
                     onClicked: Notifs.dismissUnread()
@@ -255,7 +256,7 @@ Popup {
 
                     objectName: "notifs.panel.vaciar"
                     anchors.right: parent.right
-                    label: "Vaciar historial"
+                    label: I18n.tr("Clear history")
                     shown: viewFade.value
                     enabled: root.showAll && Notifs.kept > 0
                     onClicked: root.confirmingClear = true
@@ -285,14 +286,14 @@ Popup {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 rightPadding: Theme.space.xs
-                text: "¿Vaciar el historial?"
+                text: I18n.tr("Clear history?")
                 font: Theme.type.label
                 color: Theme.text
                 renderType: Theme.textRenderType
             }
             TextChip {
                 objectName: "notifs.panel.confirmar"
-                label: "Vaciar"
+                label: I18n.trc("notifications", "Clear")
                 tone: Theme.critical
                 onClicked: {
                     root.confirmingClear = false;
@@ -301,7 +302,7 @@ Popup {
             }
             TextChip {
                 objectName: "notifs.panel.cancelar"
-                label: "Cancelar"
+                label: I18n.tr("Cancel")
                 tone: Theme.textMuted
                 onClicked: root.confirmingClear = false
             }
@@ -352,7 +353,7 @@ Popup {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: implicitWidth
                     height: implicitHeight
-                    text: Notifs.kept === 0 ? "Sin notificaciones" : root.showAll ? "El historial está vacío" : "Nada sin leer"
+                    text: Notifs.kept === 0 ? I18n.tr("No notifications") : root.showAll ? I18n.tr("History is empty") : I18n.tr("Nothing unread")
                     font: Theme.type.body
                     color: Theme.textMuted
                 }

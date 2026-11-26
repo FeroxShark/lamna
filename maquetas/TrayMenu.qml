@@ -342,7 +342,7 @@ Item {
     function spamTest(perSecond: real, seconds: real): string {
         spamCell = firstMenuCell();
         if (!spamCell)
-            return "sin ícono con menú en la bandeja";
+            return "no tray icon with a menu"; // i18n: no
         maxStep = 0;
         spamLeft = Math.max(1, Math.round(perSecond * seconds));
         spammer.interval = Math.max(1, Math.round(1000 / Math.max(1, perSecond)));
@@ -389,7 +389,7 @@ Item {
         for (let i = 0; i < depth; i++) {
             const p = panel(i);
             const e = p.entries[p.current];
-            parts.push(`${i}:${p.count} filas ${p.targetW}x${p.targetH}${e ? ` [${p.label(e.text)}]` : ""}`);
+            parts.push(`${i}:${p.count} rows ${p.targetW}x${p.targetH}${e ? ` [${p.label(e.text)}]` : ""}`); // i18n: no
         }
         return `${itemId} ${parts.join(" > ")}`;
     }

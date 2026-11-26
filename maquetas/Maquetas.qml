@@ -158,7 +158,7 @@ Scope {
         // Despliega o repliega la bandeja de la A del principal.
         function bandeja(): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             root.pillDrift = 0;
             loader.item.toggleTray();
             return root.describe();
@@ -169,7 +169,7 @@ Scope {
             if (perSecond <= 0 || seconds <= 0)
                 return "uso: bandejaspam <cambios por segundo> <segundos>";
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             root.pillDrift = 0;
             root.maxStep = 0;
             root.traySpamLeft = Math.round(perSecond * seconds);
@@ -200,7 +200,7 @@ Scope {
 
         function toggle(): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             const p = loader.item.picker();
             if (p.open)
                 p.open = false;
@@ -210,7 +210,7 @@ Scope {
         }
         function open(): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             loader.item.closePickers();
             loader.item.focusedPicker().open = true;
             return root.describeAudio();
@@ -222,19 +222,19 @@ Scope {
         }
         function editar(): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             loader.item.picker().editing = !loader.item.picker().editing;
             return root.describeAudio();
         }
         function otras(): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             loader.item.picker().showOthers = !loader.item.picker().showOthers;
             return root.describeAudio();
         }
         function elegir(name: string): string {
             if (!Services.Audio.setDefault(name))
-                return `no se cambió: ${name || "sin nombre"} (ya es la de defecto o vacío)`;
+                return `unchanged: ${name || "unnamed"} (already default or empty)`; // i18n: no
             return root.describeAudio();
         }
         function fijar(name: string): string {
@@ -269,7 +269,7 @@ Scope {
             if (perSecond <= 0 || seconds <= 0)
                 return "uso: spam <cambios por segundo> <segundos>";
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             loader.item.picker().spamTest(perSecond, seconds);
             return root.describeAudio();
         }
@@ -290,7 +290,7 @@ Scope {
 
         function toggle(): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             const c = loader.item.calendar();
             if (c.open)
                 c.open = false;
@@ -300,7 +300,7 @@ Scope {
         }
         function open(): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             loader.item.closeCalendars();
             loader.item.focusedCalendar().open = true;
             return root.describeCalendar();
@@ -329,7 +329,7 @@ Scope {
             if (perSecond <= 0 || seconds <= 0)
                 return "uso: spam <cambios por segundo> <segundos>";
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             loader.item.calendar().spamTest(perSecond, seconds);
             return root.describeCalendar();
         }
@@ -355,7 +355,7 @@ Scope {
 
         function menu(id: string): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             const items = SystemTray.items.values.filter(t => t.hasMenu).map(t => t.id);
             if (items.indexOf(id) < 0)
                 return `uso: menu <id>; con menú: ${items.join(", ")}`;
@@ -364,13 +364,13 @@ Scope {
             const m = loader.item.trayMenu();
             const cell = m.tray.cellFor(id);
             if (!cell)
-                return `sin celda para ${id}`;
+                return `no cell for ${id}`; // i18n: no
             m.show(cell);
             return m.describe();
         }
         function tecla(name: string): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             if (["arriba", "abajo", "derecha", "izquierda", "esc"].indexOf(name) < 0)
                 return "uso: tecla arriba|abajo|derecha|izquierda|esc";
             const m = loader.item.trayMenu();
@@ -386,13 +386,13 @@ Scope {
             if (perSecond <= 0 || seconds <= 0)
                 return "uso: spam <cambios por segundo> <segundos>";
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             loader.item.setTray(true);
             return loader.item.trayMenu().spamTest(perSecond, seconds);
         }
         function status(): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             const m = loader.item.trayMenu();
             return `${m.describe()} animando=${m.busy} saltoMax=${m.maxStep.toFixed(4)} spam=${m.spamLeft} aperturas=${m.opens} activadas=${m.triggers}`;
         }
@@ -414,7 +414,7 @@ Scope {
 
         function menu(address: string): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             const w = loader.item.windowMenuFor(address);
             if (!w)
                 return `uso: menu <dirección>; a la vista: ${loader.item.windowAddresses().join(", ")}`;
@@ -425,7 +425,7 @@ Scope {
         }
         function tecla(name: string): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             if (["arriba", "abajo", "enter", "esc"].indexOf(name) < 0)
                 return "uso: tecla arriba|abajo|enter|esc";
             const m = loader.item.windowMenu();
@@ -441,12 +441,12 @@ Scope {
             if (perSecond <= 0 || seconds <= 0)
                 return "uso: spam <cambios por segundo> <segundos>";
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             return loader.item.mainWindowMenu().spamTest(perSecond, seconds);
         }
         function status(): string {
             if (!root.loaded)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             const m = loader.item.windowMenu();
             return `${m.describe()} animando=${m.busy} saltoMax=${m.maxStep.toFixed(4)} spam=${m.spamLeft} aperturas=${m.opens} pedidas=${m.triggers} ${Services.Ventanas.describe()}`;
         }
@@ -464,7 +464,7 @@ Scope {
         // A qué se repliega la pastilla cubierta: rayita, compacta o nada.
         function abrir(name: string): string {
             if (!loader.item?.a)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             if (["clima", "volumen", "calendario", "cerrar"].indexOf(name) < 0)
                 return "uso: abrir <clima|volumen|calendario|cerrar>";
             loader.item.a.abrirPopup(name);
@@ -480,17 +480,17 @@ Scope {
         // PNG, sin fondo: para las capturas de la documentación.
         function capturar(path: string): string {
             if (!loader.item?.a)
-                return "la maqueta A no está cargada";
+                return "mockup A is not loaded"; // i18n: no
             loader.item.a.capturar(path);
-            return `capturando ${path}`;
+            return `capturing ${path}`; // i18n: no
         }
         // Lo mismo con la pastilla de otro monitor (un secundario).
         function capturarsalida(path: string, output: string): string {
             const w = loader.item?.byScreen(output);
             if (!w || w.screen.name !== output)
-                return `no hay pastilla en ${output}`;
+                return `no pill on ${output}`; // i18n: no
             w.capturar(path);
-            return `capturando ${output} en ${path}`;
+            return `capturing ${output} to ${path}`; // i18n: no
         }
         function repliegue(name: string): string {
             if (!Barra.setCollapse(name))
@@ -535,7 +535,7 @@ Scope {
         // Como Super apretada (true) o soltada (false): las barras se
         // asoman en los tres monitores.
         function asomar(on: string): string {
-            const v = { "true": true, "1": true, si: true, "sí": true, "false": false, "0": false, no: false }[on];
+            const v = { "true": true, "1": true, si: true, "sí": true, "false": false, "0": false, no: false }[on]; // i18n: no
             if (v === undefined)
                 return "uso: asomar <true|false>";
             Barra.peek(v);
@@ -616,7 +616,7 @@ Scope {
         property int step: 0
 
         repeat: true
-        readonly property list<string> classes: ["kitty", "thunar", "google-chrome", "vesktop", "Spotify"]
+        readonly property list<string> classes: ["kitty", "thunar", "google-chrome", "vesktop", "Spotify"] // i18n: no
 
         onTriggered: {
             const base = Services.Workspaces.of(root.screen.name);

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.configuracion
 import qs.debug
+import qs.i18n
 import qs.motion
 import qs.services as Services
 import qs.theme
@@ -59,8 +60,16 @@ Popup {
     readonly property int timerH: Theme.hitTarget * 2 + Theme.space.sm
     readonly property var presets: [5, 10, 15, 30]
     readonly property real cellRadius: cell / 2
-    readonly property var weekdays: ["lu", "ma", "mi", "ju", "vi", "sá", "do"]
-    readonly property var locale: Qt.locale("es_AR")
+    readonly property var weekdays: [
+        I18n.trc("weekday", "Mo"),
+        I18n.trc("weekday", "Tu"),
+        I18n.trc("weekday", "We"),
+        I18n.trc("weekday", "Th"),
+        I18n.trc("weekday", "Fr"),
+        I18n.trc("weekday", "Sa"),
+        I18n.trc("weekday", "Su")
+    ]
+    readonly property var locale: I18n.locale
 
     readonly property int shownYear: _ym(offset).year
     readonly property int shownMonth: _ym(offset).month
@@ -495,7 +504,7 @@ Popup {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             visible: field.text === ""
-                            text: "Otra: 20m, 1h30, 1:30"
+                            text: I18n.tr("Other: 20m, 1h30, 1:30")
                             font: Theme.type.body
                             color: Theme.textDisabled
                             renderType: Theme.textRenderType
@@ -532,7 +541,7 @@ Popup {
                     anchors.left: left.right
                     anchors.leftMargin: Theme.space.sm
                     y: left.y + left.baselineOffset - baselineOffset
-                    text: `de ${Services.Temporizador.formato(Services.Temporizador.totalSeg)}`
+                    text: I18n.tr("of {duration}", { duration: Services.Temporizador.formato(Services.Temporizador.totalSeg) })
                     font: Theme.type.body
                     color: Theme.textMuted
                     renderType: Theme.textRenderType

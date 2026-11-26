@@ -107,7 +107,7 @@ Shape {
     // Cuadrado redondeado de la grilla de "apps".
     function _square(x: real, y: real): string {
         const s = 4.5, r = 1.25, l = s - r * 2;
-        return `M ${x + r} ${y} h ${l} a ${r} ${r} 0 0 1 ${r} ${r} v ${l} a ${r} ${r} 0 0 1 ${-r} ${r} h ${-l} a ${r} ${r} 0 0 1 ${-r} ${-r} v ${-l} a ${r} ${r} 0 0 1 ${r} ${-r} Z `;
+        return `M ${x + r} ${y} h ${l} a ${r} ${r} 0 0 1 ${r} ${r} v ${l} a ${r} ${r} 0 0 1 ${-r} ${r} h ${-l} a ${r} ${r} 0 0 1 ${-r} ${-r} v ${-l} a ${r} ${r} 0 0 1 ${r} ${-r} Z `; // i18n: no
     }
 
     // Shape toma como tamaño implícito el rectángulo que ocupan los trazos, no
