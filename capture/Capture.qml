@@ -6,95 +6,93 @@ import qs.motion
 import qs.services as Services
 import qs.theme
 
-// Selector de capturas de pantalla (Fase 4, "Capturas"). Reemplaza al
-// grim + slurp de ~/.local/bin/captura.
+// Screenshot selector. Replaces the grim + slurp script in ~/.local/bin/captura.
 //
-//     ./run.sh ipc call capture start     congela la pantalla y abre el selector
-//     ./run.sh ipc call capture text       lo mismo, pero lee el texto del área (OCR)
+//     ./run.sh ipc call capture start     freezes the screen and opens the selector
+//     ./run.sh ipc call capture text       same, but reads the text of the area (OCR)
 //     ./run.sh ipc call capture cancel
 //     ./run.sh ipc call capture status
 //
-// Al iniciar se saca un grim de cada monitor a un temporal y recién con las
-// imágenes cargadas se muestran, en una capa overlay por monitor (namespace
-// shell-captura), con el oscurecido entrando animado. Hover sobre una
-// ventana (las de los workspaces visibles, por hyprctl clients): el realce
-// viaja y cambia de tamaño con resorte de una a otra; fuera de las ventanas
-// el realce es el monitor entero. Click sin arrastrar = eso. Arrastrar = un
-// área libre, con el mismo realce siguiendo al cursor 1:1. Esc o click
-// derecho = cancelar, con la salida más rápida que la entrada.
+// On start, one grim per monitor goes to a temp file, and the frozen images are
+// shown only once loaded, in one overlay layer per monitor (namespace
+// shell-captura), with the dimming fading in animated. Hover over a window (the
+// ones on the visible workspaces, from hyprctl clients): the highlight travels
+// and resizes with a spring from one to the next; outside the windows the
+// highlight is the whole monitor. Click without dragging = that. Drag = a free
+// area, with the same highlight following the cursor 1:1. Esc or right click =
+// cancel, with the exit faster than the entry.
 //
-// La captura se recorta del congelado (no se saca otra), se guarda en
-// ~/Pictures/Screenshots/screenshot_<fecha>.png y se copia al portapapeles
-// con wl-copy. Si el área cruza monitores se recorta al monitor donde está
-// su centro. La grabación de pantalla (grabacion/) usa el mismo selector
-// con pickForRecording(): el área elegida sale por areaPicked, recortada
-// igual, en vez de guardarse. Y con readText() el recorte no se guarda: lo lee
-// tesseract en otro proceso (leer-texto.sh) y el texto va al portapapeles.
-// Con el click DERECHO (arrastre o click en una ventana) pasa lo mismo y
-// además se abre junto a la zona TextoWindow, con el texto seleccionable y
-// "Copiar todo". El izquierdo es la captura de siempre.
+// The capture is cropped from the frozen frame (no new grab), saved to
+// ~/Pictures/Screenshots/screenshot_<date>.png and copied to the clipboard with
+// wl-copy. If the area crosses monitors it is cropped to the monitor where its
+// center is. The screen recording (recording/) uses the same selector through
+// pickForRecording(): the chosen area comes out of areaPicked, cropped the same
+// way, instead of being saved. And with readText() the crop is not saved: tesseract
+// reads it in another process (read-text.sh) and the text goes to the clipboard.
+// With the RIGHT click (drag or click on a window) the same happens, and the
+// TextWindow also opens next to the zone, with selectable text and "Copy all".
+// The left button is the usual screenshot.
 //
-// Las ventanas están mapeadas desde el arranque, transparentes y sin input:
-// abrir es cargar las imágenes y mover resortes.
+// The windows are mapped from startup, transparent and without input: opening
+// means loading the images and moving springs.
 //
-// Para probar sin mover el mouse real (coordenadas globales de Hyprland):
+// To test without moving the real mouse (global Hyprland coordinates):
 //     ./run.sh ipc call capture move X Y      hover
-//     ./run.sh ipc call capture press        click izquierdo abajo donde está
-//     ./run.sh ipc call capture release         ... y arriba (sin arrastre = ventana)
+//     ./run.sh ipc call capture press        left button down where it is
+//     ./run.sh ipc call capture release         ... and up (no drag = the window)
 //     ./run.sh ipc call capture click X Y      move + press + release
-//     ./run.sh ipc call capture esc   
-//     ./run.sh ipc call capture windows       las ventanas que ve el selector
+//     ./run.sh ipc call capture esc
+//     ./run.sh ipc call capture windows       the windows the selector sees
 Scope {
     id: root
 
-    // idle → freezing (grim + hyprctl) → loading (imágenes) → active →
-    // closing (sale animado) → idle.
+    // idle → freezing (grim + hyprctl) → loading (images) → active →
+    // closing (animated exit) → idle.
     property string state: "idle"
     readonly property bool active: state === "active"
     readonly property bool frozen: state === "loading" || state === "active" || state === "closing"
 
-    // Ventanas visibles: { x, y, width, height, floating, address, title }.
+    // Visible windows: { x, y, width, height, floating, address, title }.
     property var windows: []
-    // Monitores: { name, x, y, width, height }.
+    // Monitors: { name, x, y, width, height }.
     property var monitors: []
 
-    // Puntero en coordenadas globales.
+    // Pointer in global coordinates.
     property real px: 0
     property real py: 0
     property bool pressed: false
     property bool dragging: false
     property real pressX: 0
     property real pressY: 0
-    // Lo que el realce está yendo a mostrar (rect global).
+    // What the highlight is heading to (global rect).
     property rect target: Qt.rect(0, 0, 0, 0)
-    // Qué es el target: "ventana", "monitor" o "area".
+    // What the target is: "window", "monitor" or "area".
     property string targetKind: ""
 
-    // Para qué se abrió: "captura" (recorta y guarda), "texto" (recorta y
-    // lee el texto con tesseract) o "grabacion" (el área elegida se le pasa
-    // a grabacion/ con areaPicked, recién cuando la capa ya se fue, así no
-    // sale en el video).
-    property string purpose: "captura"
+    // What it was opened for: "capture" (crop and save), "text" (crop and read
+    // the text with tesseract) or "recording" (the chosen area goes to recording/
+    // through areaPicked, only once the layer is gone, so it does not show in the video).
+    property string purpose: "capture"
     property var _picked: null
     signal areaPicked(rect r)
 
-    // Dónde quedó la última captura, y cómo le fue.
+    // Where the last capture went, and how it went.
     property string lastFile: ""
     property string lastError: ""
-    // El último texto leído (modo "texto").
+    // The last text read (text mode).
     property string lastText: ""
-    // La ventanita del texto (click derecho): "leyendo" → "listo", "vacio" o
-    // "error". `textoRect` es la zona elegida en globales (de ahí nace) y
-    // `textoOutput` el monitor donde se abre.
+    // The text popup (right click): "reading" → "done", "empty" or "error".
+    // `textRect` is the chosen zone in globals (it starts there) and
+    // `textOutput` the monitor where it opens.
     property bool textOpen: false
-    property string textState: "leyendo"
+    property string textState: "reading"
     property rect textRect: Qt.rect(0, 0, 0, 0)
     property string textOutput: ""
-    // Si la lectura en curso es la de la ventanita (el IPC `texto` no la abre).
+    // Whether the reading in progress is the popup's (the IPC `text` does not open it).
     property bool _readerPopup: false
-    // Botón con el que se apretó (Qt.LeftButton o Qt.RightButton).
+    // Button that was pressed (Qt.LeftButton or Qt.RightButton).
     property int pressedButton: 0
-    // Veces que una ventana del selector recibió un movimiento del mouse real.
+    // Times a window of the selector got a real mouse movement.
     property int hovers: 0
 
     readonly property string tmpDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/shell-captura"
@@ -102,47 +100,45 @@ Scope {
 
     readonly property real dragDistance: Application.styleHints.startDragDistance
 
-    // --- Realce ------------------------------------------------------------
+    // --- Highlight ------------------------------------------------------------
 
-    // El realce que viaja: un solo objeto, resorte `snappy` sobre su centro y
-    // su tamaño (los cuatro con el mismo token). Durante el arrastre sigue
-    // al cursor 1:1 (shift).
+    // The traveling highlight: a single object, `snappy` spring on its center and
+    // its size (all four with the same token). While dragging it follows the
+    // cursor 1:1 (shift).
     readonly property rect hole: Qt.rect(cx.value - sw.value / 2, cy.value - sh.value / 2, sw.value, sh.value)
-    Spring { id: cx; objectName: "captura.cx"; token: Motion.snappy; precision: 0.05 }
-    Spring { id: cy; objectName: "captura.cy"; token: Motion.snappy; precision: 0.05 }
-    Spring { id: sw; objectName: "captura.w"; token: Motion.snappy; precision: 0.05 }
-    Spring { id: sh; objectName: "captura.h"; token: Motion.snappy; precision: 0.05 }
+    Spring { id: cx; objectName: "capture.cx"; token: Motion.snappy; precision: 0.05 }
+    Spring { id: cy; objectName: "capture.cy"; token: Motion.snappy; precision: 0.05 }
+    Spring { id: sw; objectName: "capture.w"; token: Motion.snappy; precision: 0.05 }
+    Spring { id: sh; objectName: "capture.h"; token: Motion.snappy; precision: 0.05 }
 
-    // Crossfade del recorte: la ventana que se deja sigue iluminada y se
-    // apaga mientras la nueva se prende, cada una en su lugar. Así ningún
-    // borde del realce barre el contenido de una ventana; el realce que
-    // viaja solo une las dos. Tres lugares: con hover rápido por varias
-    // ventanas las que se van apagando conviven; si hacen falta más se
-    // recicla la más apagada.
+    // Crossfade of the crop: the window being left stays lit and fades out while
+    // the new one lights up, each in its place. This way no edge of the highlight
+    // sweeps the content of a window; the traveling highlight alone joins the two.
+    // Three slots: with fast hover over several windows the ones fading out
+    // coexist; if more are needed the dimmest one is recycled.
     readonly property list<rect> slots: [slot0.rect, slot1.rect, slot2.rect]
     readonly property vector4d lights: Qt.vector4d(_clamp(slot0.value), _clamp(slot1.value), _clamp(slot2.value), 0)
     function _clamp(v: real): real { return Math.max(0, Math.min(1, v)); }
-    Spring { id: slot0; objectName: "captura.luz0"; property rect rect; token: Motion.snappy; fade: true }
-    Spring { id: slot1; objectName: "captura.luz1"; property rect rect; token: Motion.snappy; fade: true }
-    Spring { id: slot2; objectName: "captura.luz2"; property rect rect; token: Motion.snappy; fade: true }
+    Spring { id: slot0; objectName: "capture.light0"; property rect rect; token: Motion.snappy; fade: true }
+    Spring { id: slot1; objectName: "capture.light1"; property rect rect; token: Motion.snappy; fade: true }
+    Spring { id: slot2; objectName: "capture.light2"; property rect rect; token: Motion.snappy; fade: true }
     readonly property list<Spring> _slots: [slot0, slot1, slot2]
 
-    // Esquinas del realce y de los huecos: el decoration:rounding de
-    // Hyprland, leído al iniciar. Igual para ventanas, áreas y monitores.
+    // Corners of the highlight and of the holes: Hyprland's decoration:rounding,
+    // read at startup. Same for windows, areas and monitors.
     property real rounding: 0
 
-    // Oscurecido: entra con gentle al activarse. Al cerrar no se apaga
-    // solo: se va todo junto (congelado y oscurecido) con `exitFade`.
+    // Dimming: fades in with gentle when activated. On close it does not turn off
+    // by itself: everything goes together (frozen and dimmed) with `exitFade`.
     readonly property real dim: Math.max(0, Math.min(1, dimSpring.value))
     Spring {
         id: dimSpring
-        objectName: "captura.dim"
+        objectName: "capture.dim"
         token: Motion.gentle
         to: root.active || root.state === "closing" ? 1 : 0
         fade: true
     }
-    // Salida corta (Ferox, 2026-10-07): un fundido lineal a 0, sin escala,
-    // sin retardo y sin curva.
+    // Short exit (Ferox, 2026-10-07): a linear fade to 0, no scale, no delay, no curve.
     property real exitFade: 1
     NumberAnimation {
         id: exitAnim
@@ -173,7 +169,7 @@ Scope {
     function _same(a: rect, b: rect): bool {
         return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
     }
-    // Prende el lugar de `r` (o le da uno) y apaga los demás. "" = ninguno.
+    // Takes the slot of `r` (or gets one) and turns off the others. "" = none.
     function _light(r: rect, kind: string, jump: bool) {
         let chosen = null;
         if (kind !== "area") {
@@ -207,8 +203,8 @@ Scope {
         sh.jump(sh.to);
         _light(r, kind, true);
     }
-    // Durante el arrastre: el destino cambia y el valor se corre lo mismo,
-    // así el resorte que todavía viene llegando no agrega lag (§3.6).
+    // While dragging: the target changes and the value is shifted the same, so the
+    // spring still arriving adds no lag (§3.6).
     function _dragTarget(r: rect) {
         cx.shift((r.x + r.width / 2) - (target.x + target.width / 2));
         cy.shift((r.y + r.height / 2) - (target.y + target.height / 2));
@@ -217,8 +213,8 @@ Scope {
         _setTarget(r, "area");
     }
 
-    // La ventana bajo el punto: flotantes primero (están encima), y entre
-    // las que quedan la más chica (una anidada o una que asoma).
+    // The window under the point: floating ones first (they are on top), and among
+    // the rest the smallest (a nested one or one that peeks out).
     function windowAt(x: real, y: real): var {
         let best = null;
         for (const w of windows) {
@@ -238,7 +234,7 @@ Scope {
     function _hoverTarget(x: real, y: real): var {
         const w = windowAt(x, y);
         if (w)
-            return { rect: Qt.rect(w.x, w.y, w.width, w.height), kind: "ventana" };
+            return { rect: Qt.rect(w.x, w.y, w.width, w.height), kind: "window" };
         const m = monitorAt(x, y);
         if (m)
             return { rect: Qt.rect(m.x, m.y, m.width, m.height), kind: "monitor" };
@@ -250,7 +246,7 @@ Scope {
         return Qt.rect(Math.round(x0), Math.round(y0), Math.round(x1 - x0), Math.round(y1 - y0));
     }
 
-    // --- Input (lo llaman las ventanas y el IPC de prueba) ------------------
+    // --- Input (called by the windows and the test IPC) -----------------------
 
     function pointerMoved(x: real, y: real) {
         px = x;
@@ -273,13 +269,13 @@ Scope {
         pointerMoved(x, y);
         if (!active)
             return;
-        // El derecho cancela solo al grabar: al capturar (o leer texto) elige
-        // igual que el izquierdo, y lo que sale es el texto de la zona.
-        if (button === Qt.RightButton && purpose === "grabacion") {
+        // The right button cancels only when recording: when capturing (or reading
+        // text) it picks just like the left one, and what comes out is the zone's text.
+        if (button === Qt.RightButton && purpose === "recording") {
             cancel();
             return;
         }
-        // Mientras hay un botón apretado, el otro no cuenta.
+        // While one button is down, the other does not count.
         if (pressed)
             return;
         pressedButton = button;
@@ -297,34 +293,34 @@ Scope {
         const r = dragging ? _areaRect() : target;
         dragging = false;
         if (r.width < 1 || r.height < 1) {
-            // Un arrastre de nada: queda abierto, el realce vuelve al hover.
+            // A drag of nothing: it stays open, the highlight goes back to hover.
             const t = _hoverTarget(x, y);
             _setTarget(t.rect, t.kind);
             return;
         }
-        capture(r, button === Qt.RightButton && purpose === "captura" ? "popup" : purpose);
+        capture(r, button === Qt.RightButton && purpose === "capture" ? "popup" : purpose);
     }
 
-    // --- Ciclo ----------------------------------------------------------------
+    // --- Cycle ----------------------------------------------------------------
 
     function start(): string {
-        return _startFor("captura");
+        return _startFor("capture");
     }
-    // El mismo selector, para elegir el área de una grabación.
+    // The same selector, to pick the area of a recording.
     function pickForRecording(): string {
-        return _startFor("grabacion");
+        return _startFor("recording");
     }
-    // El mismo selector, para leer el texto de lo elegido (tesseract).
+    // The same selector, to read the text of what is picked (tesseract).
     function readText(): string {
-        // El lector es un solo proceso: mientras lee no se abre otro.
+        // The reader is a single process: while it reads, another one does not open.
         if (reader.running)
             return describe();
-        return _startFor("texto");
+        return _startFor("text");
     }
     function _startFor(what: string): string {
         if (state !== "idle")
             return describe();
-        // Una ventanita de texto abierta se va: el selector es lo que sigue.
+        // A text popup that is open goes away: the selector is what follows.
         closeText();
         purpose = what;
         _picked = null;
@@ -359,7 +355,7 @@ Scope {
             return;
         state = "loading";
         loaded = 0;
-        // Las ventanas cargan sus imágenes y avisan con imageReady().
+        // The windows load their images and report with imageReady().
     }
     property int loaded: 0
     function imageReady(ok: bool) {
@@ -367,19 +363,19 @@ Scope {
             return;
         if (!ok) {
             lastError = "could not load frozen frame"; // i18n: no
-            console.warn("captura:", lastError);
+            console.warn("capture:", lastError);
             state = "idle";
             return;
         }
         loaded += 1;
         if (loaded < Quickshell.screens.length)
             return;
-        // Todo listo: el realce arranca ya donde está el cursor, sin viajar.
+        // All ready: the highlight starts right where the cursor is, without travelling.
         const t = _hoverTarget(px, py);
         _jumpTarget(t.rect, t.kind);
-        // Los congelados ya se ven (idénticos a la pantalla), pero sus
-        // texturas suben al render en el primer frame. Activar recién
-        // después: el oscurecido no arranca en ese frame y no pierde frames.
+        // The frozen frames already look right (identical to the screen), but their
+        // textures upload on the first render frame. Activate only after that: the
+        // dimming does not start in that frame and does not lose frames.
         warmLeft = warmFrames;
         warmer.running = true;
     }
@@ -400,9 +396,9 @@ Scope {
         }
     }
 
-    // Recorta del congelado del monitor donde cae el centro del área. `what`:
-    // lo que se hace con el recorte ("popup" = leer el texto y abrir la
-    // ventanita; si no, el `purpose` del selector).
+    // Crops from the frozen frame of the monitor where the center of the area falls.
+    // `what`: what is done with the crop ("popup" = read the text and open the
+    // popup; otherwise the selector's `purpose`).
     function capture(r: rect, what: string) {
         const m = monitorAt(r.x + r.width / 2, r.y + r.height / 2);
         if (!m) {
@@ -416,19 +412,19 @@ Scope {
             _close();
             return;
         }
-        if (what === "grabacion") {
+        if (what === "recording") {
             _picked = Qt.rect(x0, y0, x1 - x0, y1 - y0);
             _close();
             return;
         }
-        // El congelado está en píxeles físicos: con escala != 1 (la laptop,
-        // 1.25) recortar con los lógicos sacaba un pedazo chico de arriba a
-        // la izquierda. Se pasan los bordes a físicos y se ajustan al monitor.
+        // The frozen frame is in physical pixels: with scale != 1 (the laptop, 1.25),
+        // cropping with logical ones took a small piece from the top left. The edges
+        // are converted to physical and clamped to the monitor.
         const fx0 = Math.max(0, Math.round((x0 - m.x) * m.scale)), fy0 = Math.max(0, Math.round((y0 - m.y) * m.scale));
         const fx1 = Math.min(m.physW, Math.round((x1 - m.x) * m.scale)), fy1 = Math.min(m.physH, Math.round((y1 - m.y) * m.scale));
         const geometry = `${fx1 - fx0}x${fy1 - fy0}+${fx0}+${fy0}`;
-        if (what === "texto" || what === "popup") {
-            // El lector es un solo proceso: si todavía lee, esta lectura no se lanza.
+        if (what === "text" || what === "popup") {
+            // The reader is a single process: if it is still reading, this one is not launched.
             if (reader.running) {
                 _close();
                 return;
@@ -440,7 +436,7 @@ Scope {
             if (_readerPopup) {
                 textRect = Qt.rect(x0, y0, x1 - x0, y1 - y0);
                 textOutput = m.name;
-                textState = "leyendo";
+                textState = "reading";
                 textOpen = true;
             }
             _close();
@@ -450,8 +446,8 @@ Scope {
         const fileName = lastFile.split("/").pop();
         saver.command = [
             "bash", "-c",
-            "set -e; mkdir -p \"$3\"; magick \"$1\" -crop \"$2\" +repage \"$4\"; wl-copy --type image/png < \"$4\"; timeout 3 notify-send -a captura -i \"$4\" \"$5\" \"$6\" 2>/dev/null || true", // i18n: no
-            "captura", frozenPath(m.name), geometry, outDir, lastFile,
+            "set -e; mkdir -p \"$3\"; magick \"$1\" -crop \"$2\" +repage \"$4\"; wl-copy --type image/png < \"$4\"; timeout 3 notify-send -a capture -i \"$4\" \"$5\" \"$6\" 2>/dev/null || true", // i18n: no
+            "capture", frozenPath(m.name), geometry, outDir, lastFile,
             I18n.tr("Screenshot saved"),
             I18n.tr("{file} · copied to clipboard", { file: fileName })
         ];
@@ -467,7 +463,7 @@ Scope {
         return `state=${state} for=${purpose} windows=${windows.length} monitors=${monitors.length} pointer=${Math.round(px)},${Math.round(py)} target=${targetKind}:${target.x},${target.y},${target.width}x${target.height} highlight=${hole.x.toFixed(1)},${hole.y.toFixed(1)},${hole.width.toFixed(1)}x${hole.height.toFixed(1)} radius=${rounding} lights=${lights.x.toFixed(2)},${lights.y.toFixed(2)},${lights.z.toFixed(2)} exit=${exitFade.toFixed(3)} dim=${dim.toFixed(3)} animating=${animating} pressed=${pressed} drag=${dragging} hovers=${hovers} text=${lastText.length} textwindow=${textOpen ? textState : "-"} file=${lastFile || "-"} error=${lastError || "-"}`;
     }
 
-    // --- Procesos ---------------------------------------------------------------
+    // --- Processes --------------------------------------------------------------
 
     Process {
         id: clientsProc
@@ -499,7 +495,7 @@ Scope {
                     root.px = c.x;
                     root.py = c.y;
                 } catch (e) {
-                    console.warn("captura: cursorpos:", e);
+                    console.warn("capture: cursorpos:", e);
                 }
                 root._froze();
             }
@@ -513,14 +509,14 @@ Scope {
                 try {
                     root.rounding = JSON.parse(text).int;
                 } catch (e) {
-                    console.warn("captura: decoration:rounding:", e);
+                    console.warn("capture: decoration:rounding:", e);
                 }
                 root._froze();
             }
         }
     }
-    // Un grim por monitor, los tres a la vez. -l 1: lo que menos tarda en
-    // comprimir; el temporal se pisa en cada captura.
+    // One grim per monitor, all three at once. -l 1: the fastest to compress; the
+    // temp file is overwritten on each capture.
     Variants {
         id: grims
         model: Quickshell.screens
@@ -532,11 +528,11 @@ Scope {
 
             Process {
                 id: grimProc
-                command: ["bash", "-c", `mkdir -p "$1" && grim -l 1 -o "$2" "$1/$2.png"`, "captura", root.tmpDir, grimScope.modelData.name]
+                command: ["bash", "-c", `mkdir -p "$1" && grim -l 1 -o "$2" "$1/$2.png"`, "capture", root.tmpDir, grimScope.modelData.name]
                 onExited: code => {
                     if (code !== 0) {
                         root.lastError = `grim ${grimScope.modelData.name} exited with code ${code}`; // i18n: no
-                        console.warn("captura:", root.lastError);
+                        console.warn("capture:", root.lastError);
                         root.state = "idle";
                         return;
                     }
@@ -552,35 +548,35 @@ Scope {
             onStreamFinished: {
                 saver.err = text.trim();
                 if (saver.err !== "")
-                    console.warn("captura: guardar:", saver.err);
+                    console.warn("capture: save:", saver.err);
             }
         }
-        // Que no falle callado: un programa que falta (127) o un recorte
-        // que no sale se avisa con una notificación, además del log.
+        // Do not fail silently: a missing program (127) or a crop that does not come
+        // out is reported with a notification, besides the log.
         onExited: code => {
             if (code !== 0)
                 root._failed("save", I18n.tr("Could not save screenshot"), saver.err, code);
         }
     }
-    // El modo "texto": recorta, lee con tesseract, copia y avisa
-    // (leer-texto.sh). Por la salida vuelve el texto; si falla, la última
-    // línea del error es la oración que va a la notificación.
+    // The "text" mode: crops, reads with tesseract, copies and notifies
+    // (read-text.sh). Its output is the text; if it fails, the last line of the
+    // error is the sentence that goes into the notification.
     Process {
         id: reader
         property string err: ""
         stdout: StdioCollector {
             onStreamFinished: {
                 root.lastText = text.trim();
-                // Si ya falló (onExited), el error manda.
-                if (root._readerPopup && root.textState === "leyendo")
-                    root.textState = root.lastText === "" ? "vacio" : "listo";
+                // If it already failed (onExited), the error wins.
+                if (root._readerPopup && root.textState === "reading")
+                    root.textState = root.lastText === "" ? "empty" : "done";
             }
         }
         stderr: StdioCollector {
             onStreamFinished: {
                 reader.err = text.trim();
                 if (reader.err !== "")
-                    console.warn("captura: leer el texto:", reader.err);
+                    console.warn("capture: read text:", reader.err);
             }
         }
         onExited: code => {
@@ -591,31 +587,31 @@ Scope {
             }
         }
     }
-    // "Copiar todo" de la ventanita (la vista no ejecuta comandos). wl-copy
-    // queda vivo sirviendo el portapapeles: se lanza suelto.
+    // "Copy all" of the popup (the view runs no commands). wl-copy stays alive
+    // serving the clipboard: it is launched detached.
     function copyAllText() {
         if (lastText === "")
             return;
-        Quickshell.execDetached(["bash", "-c", "printf '%s' \"$1\" | wl-copy --type text/plain >/dev/null 2>&1", "copiar-texto", lastText]);
+        Quickshell.execDetached(["bash", "-c", "printf '%s' \"$1\" | wl-copy --type text/plain >/dev/null 2>&1", "copy-text", lastText]);
     }
     function closeText(): string {
         textOpen = false;
         return describe();
     }
-    // Un proceso de salida que falló: al log y a una notificación, con el
-    // programa que falta y su paquete si fue eso.
+    // A process that exited with an error: to the log and to a notification, with
+    // the missing program and its package if that was the cause.
     function _failed(what: string, title: string, err: string, code: int) {
         lastError = `${what} exited with code ${code}`; // i18n: no
-        console.warn("captura:", lastError);
-        const falta = (err.match(/([\w.-]+): command not found/) || [])[1];
-        const pkg = falta ? Services.Dependencies.packageOf(falta) : "";
-        const cuerpo = falta ? (pkg ? I18n.tr("Missing program {program} (package {pkg}).", { program: falta, pkg: pkg }) : I18n.tr("Missing program {program}.", { program: falta })) : (err.split("\n").pop() || lastError);
-        Quickshell.execDetached(["notify-send", "-a", "captura", "-u", "critical", "-i", "dialog-error", title, cuerpo]);
+        console.warn("capture:", lastError);
+        const missing = (err.match(/([\w.-]+): command not found/) || [])[1];
+        const pkg = missing ? Services.Dependencies.packageOf(missing) : "";
+        const body = missing ? (pkg ? I18n.tr("Missing program {program} (package {pkg}).", { program: missing, pkg: pkg }) : I18n.tr("Missing program {program}.", { program: missing })) : (err.split("\n").pop() || lastError);
+        Quickshell.execDetached(["notify-send", "-a", "capture", "-u", "critical", "-i", "dialog-error", title, body]);
     }
 
-    // Las ventanas que se ven: mapeadas, no ocultas, en el workspace activo
-    // (o el especial abierto) de algún monitor. El radio de las esquinas sale
-    // de decoration:rounding. `at` y `size` ya son globales.
+    // The visible windows: mapped, not hidden, on the active workspace (or the
+    // special one open) of some monitor. The corner radius comes from
+    // decoration:rounding. `at` and `size` are already global.
     property var _visibleWorkspaces: []
     function _parseMonitors(text: string) {
         try {
@@ -627,10 +623,10 @@ Scope {
                     ws.push(m.specialWorkspace.id);
             }
             _visibleWorkspaces = ws;
-            // hyprctl da el modo en píxeles físicos (y sin girar si el
-            // transform es impar), pero x/y, las ventanas y el puntero van en
-            // lógicos: width/height son lógicos (físicos / scale) y physW/
-            // physH, el tamaño del congelado de grim, que es físico.
+            // hyprctl gives the mode in physical pixels (and unrotated if the transform
+            // is odd), but x/y, the windows and the pointer are in logical units:
+            // width/height are logical (physical / scale), and physW/physH, the size
+            // of grim's frozen frame, is physical.
             monitors = ms.map(m => {
                 const pw = m.transform % 2 ? m.height : m.width;
                 const ph = m.transform % 2 ? m.width : m.height;
@@ -638,7 +634,7 @@ Scope {
                 return { name: m.name, x: m.x, y: m.y, width: Math.round(pw / s), height: Math.round(ph / s), scale: s, physW: pw, physH: ph };
             });
         } catch (e) {
-            console.warn("captura: monitors:", e);
+            console.warn("capture: monitors:", e);
             monitors = [];
         }
         _filterWindows();
@@ -648,7 +644,7 @@ Scope {
         try {
             _clients = JSON.parse(text);
         } catch (e) {
-            console.warn("captura: clients:", e);
+            console.warn("capture: clients:", e);
             _clients = [];
         }
         return _filterWindows();
@@ -659,7 +655,7 @@ Scope {
         return windows;
     }
 
-    // --- Ventanas ---------------------------------------------------------------
+    // --- Windows ---------------------------------------------------------------
 
     Variants {
         model: Quickshell.screens
@@ -667,7 +663,7 @@ Scope {
         CaptureWindow {
             required property ShellScreen modelData
             screen: modelData
-            captura: root
+            capture: root
         }
     }
 
@@ -677,7 +673,7 @@ Scope {
         TextWindow {
             required property ShellScreen modelData
             screen: modelData
-            captura: root
+            capture: root
         }
     }
 
@@ -719,7 +715,7 @@ Scope {
         function esc(): string {
             return root.cancel();
         }
-        // Click derecho de prueba: leer el texto de lo que hay bajo X Y.
+        // Test right click: reads the text under X Y.
         function rightclick(x: real, y: real): string {
             root.pointerPressed(x, y, Qt.RightButton);
             root.pointerReleased(x, y, Qt.RightButton);

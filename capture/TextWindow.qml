@@ -9,28 +9,28 @@ import qs.services as Services
 import qs.theme
 import qs.ui
 
-// La ventanita del click derecho del selector de capturas, en un monitor: el
-// texto que leyó tesseract (seleccionable, para copiar una parte con Ctrl+C) y
-// "Copiar todo". Nace de la zona elegida (Captura.textoRect) y vuelve a ella.
+// The screenshot selector's right-click popup, on one monitor: the text tesseract
+// read (selectable, to copy part of it with Ctrl+C) and "Copy all". It is born from
+// the chosen zone (Capture.textRect) and goes back to it.
 //
-// Es un Popup en una capa a pantalla completa (namespace shell-captura-texto,
-// con el vidrio de ^shell-.*$), mapeada desde el arranque, transparente y sin
-// input ni foco hasta abrirse: la máscara es solo la ventanita, así un click
-// afuera llega a la app de abajo y el HyprlandFocusGrab la cierra. Esc también.
-// Tamaño fijo (el texto scrollea adentro): nada cambia de tamaño al llegar.
-// Se abre al soltar el click, mientras tesseract lee ("Leyendo…"), y el aviso,
-// el texto o "No se encontró texto" entran por crossfade.
+// It is a Popup in a fullscreen layer (namespace shell-captura-texto, with the
+// glass of ^shell-.*$), mapped from startup, transparent and without input or
+// focus until it opens: the mask is only the popup, so a click outside reaches
+// the app below and the HyprlandFocusGrab closes it. Esc too.
+// Fixed size (the text scrolls inside): nothing changes size when it arrives.
+// It opens on mouse release, while tesseract reads ("Reading…"), and the notice,
+// the text or "No text found" arrive with a crossfade.
 PanelWindow {
     id: win
 
-    required property Capture captura
+    required property Capture capture
 
-    readonly property bool on: captura.textOpen && captura.textOutput === outputName
-    // El nombre de la salida, aparte: leer `screen` dentro de `visible` es un
-    // binding loop (la ventana renotifica `screen` al mapearse).
+    readonly property bool on: capture.textOpen && capture.textOutput === outputName
+    // The output name, kept apart: reading `screen` inside `visible` is a binding
+    // loop (the window renotifies `screen` when it maps).
     readonly property string outputName: screen?.name ?? ""
-    readonly property string state: captura.textState
-    readonly property bool ready: state === "listo"
+    readonly property string state: capture.textState
+    readonly property bool ready: state === "done"
 
     readonly property int gap: Theme.space.sm
     readonly property int bodyW: Theme.space.xxl * 12
@@ -57,7 +57,7 @@ PanelWindow {
         active: win.on
         onCleared: {
             if (win.on)
-                win.captura.closeText();
+                win.capture.closeText();
         }
     }
 
@@ -68,11 +68,11 @@ PanelWindow {
         copied.to = 0;
     }
 
-    // Qué se ve en el cuerpo: el texto, "Leyendo…" o el aviso.
-    Spring { id: textFade; token: Motion.snappy; to: win.state === "listo" ? 1 : 0; fade: true }
-    Spring { id: readingFade; token: Motion.snappy; to: win.state === "leyendo" ? 1 : 0; fade: true }
-    Spring { id: noticeFade; token: Motion.snappy; to: win.state === "vacio" || win.state === "error" ? 1 : 0; fade: true }
-    // "Copiar todo" ↔ "Copiado": un instante después de apretarlo.
+    // What the body shows: the text, "Reading…" or the notice.
+    Spring { id: textFade; token: Motion.snappy; to: win.state === "done" ? 1 : 0; fade: true }
+    Spring { id: readingFade; token: Motion.snappy; to: win.state === "reading" ? 1 : 0; fade: true }
+    Spring { id: noticeFade; token: Motion.snappy; to: win.state === "empty" || win.state === "error" ? 1 : 0; fade: true }
+    // "Copy all" ↔ "Copied": a moment after pressing it.
     Spring { id: copied; token: Motion.snappy; to: 0; fade: true }
     Timer {
         id: copiedTimer
@@ -83,7 +83,7 @@ PanelWindow {
     function copyAll() {
         if (!ready)
             return;
-        captura.copyAllText();
+        capture.copyAllText();
         copied.to = 1;
         copiedTimer.restart();
     }
@@ -94,7 +94,7 @@ PanelWindow {
         anchors.fill: parent
         focus: true
 
-        Keys.onEscapePressed: win.captura.closeText()
+        Keys.onEscapePressed: win.capture.closeText()
         Keys.onPressed: event => {
             if (event.matches(StandardKey.Copy)) {
                 win.copyAll();
@@ -102,10 +102,10 @@ PanelWindow {
             }
         }
 
-        // La zona elegida, local a esta ventana. Si no entra la ventanita ni
-        // abajo ni arriba (una zona enorme, el monitor entero), nace de una raya
-        // en la parte baja de la zona, adentro.
-        readonly property rect zone: Qt.rect(win.captura.textRect.x - (win.screen?.x ?? 0), win.captura.textRect.y - (win.screen?.y ?? 0), win.captura.textRect.width, win.captura.textRect.height)
+        // The chosen zone, local to this window. If neither the popup fits below nor
+        // above (a huge zone, the whole monitor), it starts from a line near the
+        // bottom of the zone, inside it.
+        readonly property rect zone: Qt.rect(win.capture.textRect.x - (win.screen?.x ?? 0), win.capture.textRect.y - (win.screen?.y ?? 0), win.capture.textRect.width, win.capture.textRect.height)
         readonly property real need: popup.height + win.gap * 2
         readonly property bool below: height - (zone.y + zone.height) >= need
         readonly property bool above: zone.y >= need
@@ -121,7 +121,7 @@ PanelWindow {
 
         Popup {
             id: popup
-            objectName: "captura.texto"
+            objectName: "capture.text"
 
             origin: origin
             open: win.on
@@ -150,7 +150,7 @@ PanelWindow {
                         id: edit
 
                         width: flick.width
-                        text: win.captura.lastText
+                        text: win.capture.lastText
                         readOnly: true
                         selectByMouse: true
                         wrapMode: TextEdit.Wrap
@@ -160,8 +160,8 @@ PanelWindow {
                         selectionColor: Theme.accent
                         selectedTextColor: Theme.accentText
                         opacity: textFade.value
-                        // Ctrl+C con una parte elegida copia esa parte; sin nada
-                        // elegido, todo.
+                        // Ctrl+C with a part selected copies that part; with nothing
+                        // selected, everything.
                         Keys.onPressed: event => {
                             if (!event.matches(StandardKey.Copy))
                                 return;
@@ -193,8 +193,8 @@ PanelWindow {
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    // Lo que vea el que lee, nunca el aviso viejo: el texto no
-                    // cambia mientras se desvanece porque `state` cambia junto.
+                    // What the reader sees is never the old notice: the text does not
+                    // change while it fades, because `state` changes with it.
                     text: win.state === "error" ? I18n.tr("Could not read text.") : I18n.tr("No text found.\nTry a tighter area around the letters.")
                     font: Theme.type.body
                     color: Theme.textMuted
@@ -229,7 +229,7 @@ PanelWindow {
 
                         Item {
                             anchors.centerIn: parent
-                            // El ancho es el de la palabra más larga: no se mueve al cambiar.
+                            // The width is that of the longest word: it does not move when it changes.
                             implicitWidth: Math.max(allLabel.implicitWidth, doneLabel.implicitWidth)
                             implicitHeight: allLabel.implicitHeight
                             width: implicitWidth

@@ -7,34 +7,34 @@ import qs.theme
 import qs.services as Services
 import qs.ui
 
-// La capa del selector de capturas en un monitor: el congelado de ese
-// monitor, el oscurecido alrededor del realce y el marco del realce. El
-// estado (realce, puntero, ventanas) vive en Captura; acá solo se dibuja y
-// se le pasa el input en coordenadas globales.
+// The screenshot selector's layer on one monitor: that monitor's frozen frame, the
+// dimming around the highlight and the highlight's frame. The state (highlight,
+// pointer, windows) lives in Capture; here it is only drawn and given input in
+// global coordinates.
 //
-// Mapeada desde el arranque, transparente, sin input ni foco de teclado
-// hasta que el selector está activo (CLAUDE.md §8).
+// Mapped from startup, transparent, without input or keyboard focus until the
+// selector is active (CLAUDE.md §8).
 PanelWindow {
     id: root
 
-    required property Capture captura
+    required property Capture capture
 
-    readonly property bool on: captura.active
-    // Un rect global en coordenadas de esta ventana, como vector4d del shader.
+    readonly property bool on: capture.active
+    // A global rect in this window's coordinates, as the shader's vector4d.
     function local(r: rect): vector4d {
         return Qt.vector4d(r.x - screen.x, r.y - screen.y, r.width, r.height);
     }
 
-    // El nombre de la salida, aparte: leer `screen` dentro de `visible`
-    // es un binding loop (la ventana renotifica `screen` al mapearse).
+    // The output name, kept apart: reading `screen` inside `visible` is a binding
+    // loop (the window renotifies `screen` when it maps).
     readonly property string outputName: screen?.name ?? ""
-    // Con un fullscreen en este monitor se desmapea hasta que el selector se
-    // abre (Clients.fullscreenOn): mapeada bloquea el direct scanout del juego.
+    // With a fullscreen on this monitor it unmaps until the selector opens
+    // (Clients.fullscreenOn): mapped, it blocks the game's direct scanout.
     visible: on || !Services.Clients.fullscreenOn(outputName)
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    // Fuera de ^shell-.*$ a propósito: la layerrule de vidrio le ponía blur, y
-    // al desvanecerse se veía el escritorio desenfocado detrás del congelado.
+    // Outside ^shell-.*$ on purpose: the glass layerrule would blur it, and while
+    // fading out the desktop behind the frozen frame would show blurred.
     WlrLayershell.namespace: "captura-shell"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: on ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -53,17 +53,17 @@ PanelWindow {
         id: stage
 
         anchors.fill: parent
-        // El congelado es idéntico a lo que hay debajo: entra sin fade, lo que
-        // se ve entrar es el oscurecido. Al salir se va todo junto, rápido.
-        opacity: root.captura.exitFade
-        visible: root.captura.frozen
+        // The frozen frame is identical to what is below: it comes in without a fade;
+        // what is seen coming in is the dimming. On exit everything goes together, fast.
+        opacity: root.capture.exitFade
+        visible: root.capture.frozen
 
         Image {
             id: frozen
 
             anchors.fill: parent
-            source: root.captura.frozen ? "file://" + root.captura.frozenPath(root.screen.name) : ""
-            // En físicos: con escala != 1 el congelado no se ve borroso.
+            source: root.capture.frozen ? "file://" + root.capture.frozenPath(root.screen.name) : ""
+            // In physical pixels: with scale != 1 the frozen frame does not look blurry.
             sourceSize.width: Math.round(root.screen.width * root.screen.devicePixelRatio)
             sourceSize.height: Math.round(root.screen.height * root.screen.devicePixelRatio)
             asynchronous: true
@@ -71,39 +71,39 @@ PanelWindow {
             smooth: false
             onStatusChanged: {
                 if (status === Image.Ready)
-                    root.captura.imageReady(true);
+                    root.capture.imageReady(true);
                 else if (status === Image.Error)
-                    root.captura.imageReady(false);
+                    root.capture.imageReady(false);
             }
         }
 
-        // Oscurecido con los huecos redondeados (el realce que viaja y las
-        // ventanas en crossfade) y su borde de luz, en un solo shader
-        // (captura/shaders/scrim.frag): afuera Theme.scrim, adentro limpio.
+        // Dimming with the rounded holes (the traveling highlight and the windows
+        // in crossfade) and their light border, in a single shader
+        // (capture/shaders/scrim.frag): Theme.scrim outside, clean inside.
         ShaderEffect {
             readonly property size itemSize: Qt.size(width, height)
-            readonly property vector4d mover: root.local(root.captura.hole)
-            readonly property vector4d hole0: root.local(root.captura.slots[0])
-            readonly property vector4d hole1: root.local(root.captura.slots[1])
-            readonly property vector4d hole2: root.local(root.captura.slots[2])
-            readonly property vector4d lights: root.captura.lights
-            readonly property real radius: root.captura.rounding
+            readonly property vector4d travel: root.local(root.capture.hole)
+            readonly property vector4d hole0: root.local(root.capture.slots[0])
+            readonly property vector4d hole1: root.local(root.capture.slots[1])
+            readonly property vector4d hole2: root.local(root.capture.slots[2])
+            readonly property vector4d lights: root.capture.lights
+            readonly property real radius: root.capture.rounding
             readonly property real edgeSoft: Theme.focusWidth
             readonly property color scrim: Theme.scrim
             readonly property color edge: Theme.edgeTop
 
             anchors.fill: parent
-            opacity: root.captura.dim
+            opacity: root.capture.dim
             fragmentShader: Qt.resolvedUrl("shaders/scrim.frag.qsb")
         }
     }
 
-    // La pista, abajo al centro: solo al capturar (al leer texto o grabar el
-    // clic derecho no es eso) y se va mientras se arrastra, para no tapar.
+    // The hint, bottom center: only when capturing (not when reading text or on
+    // the recording's right click) and it leaves while dragging, so it does not cover.
     Spring {
         id: hintFade
         token: Motion.snappy
-        to: root.captura.purpose === "captura" && root.captura.active && !root.captura.dragging ? 1 : 0
+        to: root.capture.purpose === "capture" && root.capture.active && !root.capture.dragging ? 1 : 0
         fade: true
     }
     Surface {
@@ -115,7 +115,7 @@ PanelWindow {
         height: Theme.hitTarget
         material: Theme.material.opaque
         radius: Theme.radius.md
-        opacity: hintFade.value * root.captura.exitFade
+        opacity: hintFade.value * root.capture.exitFade
         visible: opacity > 0
 
         Text {
@@ -140,11 +140,11 @@ PanelWindow {
         focus: true
 
         onPositionChanged: mouse => {
-            root.captura.hovers += 1;
-            root.captura.pointerMoved(mouse.x + root.screen.x, mouse.y + root.screen.y);
+            root.capture.hovers += 1;
+            root.capture.pointerMoved(mouse.x + root.screen.x, mouse.y + root.screen.y);
         }
-        onPressed: mouse => root.captura.pointerPressed(mouse.x + root.screen.x, mouse.y + root.screen.y, mouse.button)
-        onReleased: mouse => root.captura.pointerReleased(mouse.x + root.screen.x, mouse.y + root.screen.y, mouse.button)
-        Keys.onEscapePressed: root.captura.cancel()
+        onPressed: mouse => root.capture.pointerPressed(mouse.x + root.screen.x, mouse.y + root.screen.y, mouse.button)
+        onReleased: mouse => root.capture.pointerReleased(mouse.x + root.screen.x, mouse.y + root.screen.y, mouse.button)
+        Keys.onEscapePressed: root.capture.cancel()
     }
 }

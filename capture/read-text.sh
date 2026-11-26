@@ -1,106 +1,105 @@
 #!/usr/bin/env bash
-# Lee el texto de un pedazo de pantalla (el modo "texto" de captura/Captura.qml,
-# `ipc call captura texto`): recorta el congelado, lo pasa por tesseract
-# (español e inglés), copia el texto al portapapeles y avisa con un adelanto.
+# Reads the text of a piece of screen (the "text" mode of capture/Capture.qml,
+# `ipc call capture text`): crops the frozen frame, runs it through tesseract
+# (Spanish and English), copies the text to the clipboard and notifies with a preview.
 #
-#   leer-texto.sh CONGELADO GEOMETRIA CARPETA [-q]
-#     CONGELADO   el png del monitor (grim), en píxeles físicos
-#     GEOMETRIA   el recorte, como lo quiere magick: ANCHOxALTO+X+Y
-#     CARPETA     dónde dejar el recorte (texto.png, se pisa cada vez)
-#     -q          sin notificación (el click derecho del selector: el aviso es
-#                 la ventanita de TextoWindow, que lee el texto por la salida)
+#   read-text.sh FROZEN GEOMETRY DIR [-q]
+#     FROZEN    the monitor png (grim), in physical pixels
+#     GEOMETRY  the crop, as magick wants it: WIDTHxHEIGHT+X+Y
+#     DIR       where to leave the crop (text.png, overwritten each time)
+#     -q        no notification (the right click of the selector: the TextWindow
+#               popup is the notice, and it reads the text from stdout)
 #
-# Sale 0 con el texto por la salida (vacía si en esa zona no había texto: avisa
-# y no toca el portapapeles). Si no pudo, sale distinto de 0 y la última línea
-# del error dice qué pasó en una oración: Captura.qml la muestra en una
-# notificación. 3 = falta tesseract, 4 = faltan idiomas, 127 = falta otro
-# programa (bash dice cuál).
+# Exits 0 with the text on stdout (empty if there was no text in that zone: it
+# notifies and does not touch the clipboard). If it could not, it exits non-zero
+# and the last line of the error says what happened in one sentence: Capture.qml
+# shows it in a notification. 3 = tesseract missing, 4 = languages missing,
+# 127 = another program missing (bash says which).
 set -euo pipefail
 
-congelado="$1"
-geometria="$2"
-carpeta="$3"
-silencio=0
-[[ ${4:-} == -q ]] && silencio=1
-idiomas=(spa eng)
+frozen="$1"
+geometry="$2"
+dir="$3"
+quiet=0
+[[ ${4:-} == -q ]] && quiet=1
+langs=(spa eng)
 
 if ! command -v tesseract >/dev/null 2>&1; then
-    echo "Falta el programa tesseract. Se instala con: sudo pacman -S tesseract tesseract-data-spa tesseract-data-eng" >&2
+    echo "tesseract: command not found" >&2
     exit 3
 fi
-instalados="$(tesseract --list-langs 2>/dev/null || true)"
-faltan=()
-for idioma in "${idiomas[@]}"; do
-    grep -qx "$idioma" <<<"$instalados" || faltan+=("tesseract-data-$idioma")
+installed="$(tesseract --list-langs 2>/dev/null || true)"
+missing=()
+for lang in "${langs[@]}"; do
+    grep -qx "$lang" <<<"$installed" || missing+=("tesseract-data-$lang")
 done
-if ((${#faltan[@]})); then
-    echo "Faltan idiomas de tesseract. Se instalan con: sudo pacman -S ${faltan[*]}" >&2
+if ((${#missing[@]})); then
+    echo "Faltan idiomas de tesseract. Se instalan con: sudo pacman -S ${missing[*]}" >&2
     exit 4
 fi
 
-mkdir -p "$carpeta"
-recorte="$carpeta/texto.png"
+mkdir -p "$dir"
+crop="$dir/text.png"
 
-# A tesseract le va mejor el texto oscuro sobre claro y letras más grandes
-# que las de una pantalla: en gris, invertido si el recorte es oscuro, y al
-# doble si no es enorme (un monitor entero de 1080p entra; uno de 4K, no).
-magick "$congelado" -crop "$geometria" +repage -colorspace Gray -depth 8 "$recorte"
-read -r oscuro chico < <(magick "$recorte" -format '%[fx:mean<0.5?1:0] %[fx:w*h<=2200000?1:0]\n' info:)
-ajustes=()
-[[ $oscuro == 1 ]] && ajustes+=(-negate)
-[[ $chico == 1 ]] && ajustes+=(-resize 200%)
-if ((${#ajustes[@]})); then
-    magick "$recorte" "${ajustes[@]}" "$recorte"
+# Tesseract reads dark text on light best, and letters bigger than a screen's:
+# gray, inverted if the crop is dark, and doubled if it is not huge (a whole 1080p
+# monitor fits; a 4K one does not).
+magick "$frozen" -crop "$geometry" +repage -colorspace Gray -depth 8 "$crop"
+read -r dark small < <(magick "$crop" -format '%[fx:mean<0.5?1:0] %[fx:w*h<=2200000?1:0]\n' info:)
+adjust=()
+[[ $dark == 1 ]] && adjust+=(-negate)
+[[ $small == 1 ]] && adjust+=(-resize 200%)
+if ((${#adjust[@]})); then
+    magick "$crop" "${adjust[@]}" "$crop"
 fi
 
-# nice: que leer no le saque CPU al shell. Lo que tesseract dice por el error
-# (avisos de resolución) solo importa si falla.
-avisos="$(mktemp)"
-trap 'rm -f "$avisos"' EXIT
-lista="$(IFS=+; echo "${idiomas[*]}")"
-if ! texto="$(nice timeout 30 tesseract "$recorte" - -l "$lista" 2>"$avisos")"; then
-    cat "$avisos" >&2
+# nice: reading must not take CPU from the shell. What tesseract says on stderr
+# (resolution warnings) only matters if it fails.
+warnings="$(mktemp)"
+trap 'rm -f "$warnings"' EXIT
+list="$(IFS=+; echo "${langs[*]}")"
+if ! text="$(nice timeout 30 tesseract "$crop" - -l "$list" 2>"$warnings")"; then
+    cat "$warnings" >&2
     echo "tesseract no pudo leer el recorte." >&2
     exit 1
 fi
 
-# Sin el salto de página del final, sin espacios colgando ni renglones vacíos
-# en las puntas, ni espacios delante del primero.
-texto="${texto//$'\f'/}"
-texto="$(sed -e 's/[[:space:]]*$//' <<<"$texto" | sed -e '/./,$!d')"
-texto="${texto#"${texto%%[![:space:]]*}"}"
+# Without the form feed at the end, no trailing spaces or empty lines at the edges,
+# and no spaces before the first one.
+text="${text//$'\f'/}"
+text="$(sed -e 's/[[:space:]]*$//' <<<"$text" | sed -e '/./,$!d')"
+text="${text#"${text%%[![:space:]]*}"}"
 
-avisar() {
-    ((silencio)) && return 0
-    timeout 3 notify-send -a captura "$@" 2>/dev/null || true
+notify() {
+    ((quiet)) && return 0
+    timeout 3 notify-send -a capture "$@" 2>/dev/null || true
 }
 
-if [[ -z $texto ]]; then
-    avisar "No se encontró texto" "Probá con un área más ajustada a las letras."
+if [[ -z $text ]]; then
+    notify "No se encontró texto" "Probá con un área más ajustada a las letras."
     exit 0
 fi
 
-# wl-copy queda vivo sirviendo el portapapeles y se lleva abiertas la salida y
-# el error que herede (medido: el error lo retiene hasta que otro copia). Que
-# no sean los de este script, así Captura.qml no se queda esperándolos.
-printf '%s' "$texto" | wl-copy --type text/plain >/dev/null 2>"$avisos" || {
-    codigo=$?
-    cat "$avisos" >&2
-    exit "$codigo"
+# wl-copy stays alive serving the clipboard and holds the stdout and stderr it
+# inherits (measured: stderr is held until another copy happens). Give it our
+# stderr file, so Capture.qml does not wait for them.
+printf '%s' "$text" | wl-copy --type text/plain >/dev/null 2>"$warnings" || {
+    code=$?
+    cat "$warnings" >&2
+    exit "$code"
 }
 
-# El adelanto: en un renglón, cortado, y sin que el aviso tome un < o un &
-# del texto como marcado.
-adelanto="$(tr -s '[:space:]' ' ' <<<"$texto")"
-adelanto="${adelanto% }"
-if ((${#adelanto} > 140)); then
-    adelanto="${adelanto:0:140}…"
+# The preview: one line, cut, and so the notice does not take a < or & from the
+# text as markup.
+preview="$(tr -s '[:space:]' ' ' <<<"$text")"
+preview="${preview% }"
+if ((${#preview} > 140)); then
+    preview="${preview:0:140}…"
 fi
-# (Entre comillas: desde bash 5.2 un & suelto en el reemplazo es "lo que
-# coincidió".)
-adelanto="${adelanto//&/"&amp;"}"
-adelanto="${adelanto//</"&lt;"}"
-adelanto="${adelanto//>/"&gt;"}"
-avisar "Texto copiado" "$adelanto"
+# (Quoted: since bash 5.2 a loose & in the replacement means "what matched".)
+preview="${preview//&/"&amp;"}"
+preview="${preview//</"&lt;"}"
+preview="${preview//>/"&gt;"}"
+notify "Texto copiado" "$preview"
 
-printf '%s\n' "$texto"
+printf '%s\n' "$text"

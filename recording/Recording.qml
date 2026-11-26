@@ -6,47 +6,47 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs.i18n
 
-// Grabación de pantalla con gpu-screen-recorder (encoder de la GPU, NVENC:
-// liviano). El IPC está en GrabacionIpc; la región la elige el selector de
-// captura/ (Captura.pickForRecording) y llega acá con startRegion().
+// Screen recording with gpu-screen-recorder (the GPU encoder, NVENC: light).
+// The IPC is in RecordingIpc; the region is picked by the selector in capture/
+// (Capture.pickForRecording) and arrives here through startRegion().
 //
-//     Grabacion.toggle()          graba el monitor enfocado, o para
-//     Grabacion.startRegion(r)    graba ese rect global (ya recortado a un monitor)
-//     Grabacion.stop()            para y guarda
+//     Recording.toggle()          records the focused monitor, or stops
+//     Recording.startRegion(r)    records that global rect (already cropped to one monitor)
+//     Recording.stop()            stops and saves
 //
-// Guarda en ~/Videos/Grabaciones/grabacion_<fecha>.mp4. El audio del sistema
-// (default_output) va si `audio` (SHELL_GRABACION_AUDIO, en vivo con
-// `ipc call grabacion audio`). Parar es un SIGINT: gpu-screen-recorder
-// cierra el archivo y sale; recién ahí avisa (notify-send, click abre la
-// carpeta). Mientras graba, la pastilla del monitor grabado lleva un punto
-// rojo (maquetas/MaquetaA).
+// Saves to ~/Videos/Grabaciones/grabacion_<date>.mp4 (the output names are kept
+// as they were, so existing files and paths still match). The system audio
+// (default_output) is recorded if `audio` (SHELL_RECORDING_AUDIO, or the legacy
+// SHELL_GRABACION_AUDIO; live with `ipc call recording audio`). Stopping sends a
+// SIGINT: gpu-screen-recorder closes the file and exits; only then it notifies
+// (notify-send, clicking opens the folder). While recording, the pill of the
+// recorded monitor shows a red dot (maquetas/MaquetaA).
 //
-// El proceso es hijo del shell: si Quickshell recarga o se cierra en medio
-// de una grabación, la corta.
+// The process is a child of the shell: if Quickshell reloads or closes in the
+// middle of a recording, it cuts it.
 Singleton {
     id: root
 
-    // idle → grabando → guardando (esperando que salga) → idle.
+    // idle → recording → saving (waiting for it to exit) → idle.
     property string state: "idle"
-    readonly property bool recording: state === "grabando"
+    readonly property bool recording: state === "recording"
     readonly property bool busy: state !== "idle"
 
-    // Qué se graba: el monitor (para el punto rojo) y, si es región, el rect.
+    // What is recorded: the monitor (for the red dot) and, if it is a region, the rect.
     property string screenName: ""
     property string region: ""
     readonly property string _audioEnv: Quickshell.env("SHELL_RECORDING_AUDIO") || Quickshell.env("SHELL_GRABACION_AUDIO") || "" // lang-check: no
     property bool audio: (_audioEnv || "1") !== "0"
 
-    // El archivo de la grabación en curso, el último guardado y el último error.
+    // The file of the recording in progress, the last one saved and the last error.
     property string file: ""
     property string lastFile: ""
     property string lastError: ""
     property int recordings: 0
 
     readonly property string outDir: Quickshell.env("HOME") + "/Videos/Grabaciones"
-    // Cuadros por segundo del video: el de defecto de gpu-screen-recorder.
-    // Grabar a los 200 Hz del principal pesa el triple y no se ve en ningún
-    // reproductor común.
+    // Frames per second of the video: gpu-screen-recorder's default. Recording at
+    // the main monitor's 200 Hz weighs three times as much and does not show in any common player.
     readonly property int fps: 60
 
     function focusedOutput(): string {
@@ -66,8 +66,8 @@ Singleton {
         region = "";
         _start(["-w", screenName]);
     }
-    // `r` en coordenadas globales de Hyprland, dentro de un solo monitor.
-    // Lados pares: el encoder trabaja en bloques de 2 px.
+    // `r` in Hyprland's global coordinates, inside a single monitor.
+    // Even sides: the encoder works in 2 px blocks.
     function startRegion(r: rect) {
         if (busy)
             return;
@@ -82,9 +82,9 @@ Singleton {
         _start(["-w", "region", "-region", region]);
     }
     function stop() {
-        if (state !== "grabando")
+        if (state !== "recording")
             return;
-        state = "guardando";
+        state = "saving";
         recorder.signal(2);
     }
 
@@ -95,26 +95,26 @@ Singleton {
         if (audio)
             args.push("-a", "default_output");
         args.push("-o", file);
-        // exec: el SIGINT de stop() le llega a gpu-screen-recorder, no a bash.
-        recorder.command = ["bash", "-c", `mkdir -p "$1" && shift && exec gpu-screen-recorder "$@"`, "grabacion", outDir].concat(args); // i18n: no
+        // exec: the SIGINT from stop() reaches gpu-screen-recorder, not bash.
+        recorder.command = ["bash", "-c", `mkdir -p "$1" && shift && exec gpu-screen-recorder "$@"`, "recording", outDir].concat(args); // i18n: no
         recorder.running = true;
-        state = "grabando";
+        state = "recording";
     }
 
     function _finished(code: int) {
-        const wasStopped = state === "guardando";
+        const wasStopped = state === "saving";
         state = "idle";
         if (code === 0 && wasStopped) {
             lastFile = file;
             recordings += 1;
-            // Detached: notify-send con acción espera el click, y eso no
-            // puede depender de la vida del shell.
-            Quickshell.execDetached(["bash", "-c", 'act=$(notify-send -a grabacion -i video-x-generic -A default="$3" "$4" "${1/#$HOME/\\~}" 2>/dev/null) && [ -n "$act" ] && xdg-open "$2"', "grabacion", file, outDir, I18n.tr("Open folder"), I18n.tr("Recording saved")]);
+            // Detached: notify-send with an action waits for the click, and that
+            // cannot depend on the shell being alive.
+            Quickshell.execDetached(["bash", "-c", 'act=$(notify-send -a recording -i video-x-generic -A default="$3" "$4" "${1/#$HOME/\\~}" 2>/dev/null) && [ -n "$act" ] && xdg-open "$2"', "recording", file, outDir, I18n.tr("Open folder"), I18n.tr("Recording saved")]);
             return;
         }
         lastError = wasStopped ? I18n.tr("gpu-screen-recorder exited with code {code}", { code: code }) : I18n.tr("gpu-screen-recorder stopped unexpectedly (code {code}){detail}", { code: code, detail: root._lastLine(errors.text) });
-        console.warn("grabacion:", lastError);
-        Quickshell.execDetached(["bash", "-c", 'timeout 3 notify-send -a grabacion -u critical "$2" "$1" 2>/dev/null || true', "grabacion", lastError, I18n.tr("Recording failed")]);
+        console.warn("recording:", lastError);
+        Quickshell.execDetached(["bash", "-c", 'timeout 3 notify-send -a recording -u critical "$2" "$1" 2>/dev/null || true', "recording", lastError, I18n.tr("Recording failed")]);
     }
 
     function _lastLine(text: string): string {
@@ -123,7 +123,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `estado=${state} monitor=${screenName || "-"} region=${region || "-"} audio=${audio} archivo=${file || "-"} ultimo=${lastFile || "-"} grabaciones=${recordings} error=${lastError || "-"}`;
+        return `state=${state} monitor=${screenName || "-"} region=${region || "-"} audio=${audio} file=${file || "-"} last=${lastFile || "-"} recordings=${recordings} error=${lastError || "-"}`;
     }
 
     Process {

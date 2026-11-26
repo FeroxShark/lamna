@@ -3,21 +3,21 @@ import Quickshell
 import Quickshell.Io
 import qs.capture
 
-// IPC de la grabación de pantalla:
+// Screen recording IPC:
 //
-//     qs -p /ruta/a/este/repo ipc call recording toggle   graba el monitor enfocado, o para
-//     ./run.sh ipc call recording region     elige un área con el selector de captura y la graba
-//                                            (grabando: para, como toggle)
+//     qs -p /path/to/this/repo ipc call recording toggle   records the focused monitor, or stops
+//     ./run.sh ipc call recording region     picks an area with the capture selector and records it
+//                                            (while recording: stops, like toggle)
 //     ./run.sh ipc call recording stop
-//     ./run.sh ipc call recording at DP-2    graba ese monitor
-//     ./run.sh ipc call recording audio      prende o apaga el audio del sistema
-//                                            (desde la próxima grabación)
+//     ./run.sh ipc call recording at DP-2    records that monitor
+//     ./run.sh ipc call recording audio      turns the system audio on or off
+//                                            (from the next recording)
 //     ./run.sh ipc call recording status
 Scope {
     id: root
 
-    // El selector de captura/ (shell.qml): elige el área y avisa con
-    // areaPicked cuando su capa ya se fue, así no sale en el video.
+    // The screenshot selector in capture/ (shell.qml): it picks the area and reports
+    // with areaPicked once its layer is gone, so it does not show in the video.
     required property Capture capture
 
     Connections {

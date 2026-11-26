@@ -1,20 +1,19 @@
 #version 440
 
-// Oscurecido del selector de capturas: `scrim` en todo el quad menos donde
-// hay luz. La luz la dan hasta cuatro huecos con las esquinas redondeadas
-// igual que las ventanas (decoration:rounding de Hyprland):
+// Dimming for the screenshot selector: `scrim` over the whole quad except where
+// there is light. Light comes from up to four holes with rounded corners, the same
+// as the windows (Hyprland's decoration:rounding):
 //
-//   mover          el realce que viaja (siempre prendido);
-//   hole0..hole2   las ventanas de donde viene y adonde va, cada una con su
-//                  nivel de luz en `lights` (crossfade: la que se deja se
-//                  apaga mientras la nueva se prende, sin bordes que barran
-//                  el contenido).
+//   travel         the traveling highlight (always on);
+//   hole0..hole2  the windows it comes from and goes to, each with its light level
+//                  in `lights` (crossfade: the one being left fades out while the
+//                  new one lights up, with no edges sweeping the content).
 //
-// Cada hueco lleva un borde fino y suave de luz (`edge`, de ancho `edgeSoft`)
-// sobre su contorno, pesado por su nivel de luz. Adentro queda limpio.
+// Each hole has a thin soft light border (`edge`, width `edgeSoft`) on its outline,
+// weighted by its light level. Inside stays clean.
 //
-// Recompilar después de tocarlo:
-//     /usr/lib/qt6/bin/qsb --qt6 -o captura/shaders/scrim.frag.qsb captura/shaders/scrim.frag
+// Recompile after touching it:
+//     /usr/lib/qt6/bin/qsb --qt6 -o capture/shaders/scrim.frag.qsb capture/shaders/scrim.frag
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -23,12 +22,12 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     vec2 itemSize;
-    // Huecos en píxeles del quad: x, y, ancho, alto.
-    vec4 mover;
+    // Holes in quad pixels: x, y, width, height.
+    vec4 travel;
     vec4 hole0;
     vec4 hole1;
     vec4 hole2;
-    // Luz de hole0, hole1 y hole2 (0 = apagado, 1 = limpio).
+    // Light of hole0, hole1 and hole2 (0 = off, 1 = clean).
     vec4 lights;
     float radius;
     float edgeSoft;
@@ -36,7 +35,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 edge;
 };
 
-// Distancia con signo al contorno del rect redondeado (negativa adentro).
+// Signed distance to the outline of the rounded rect (negative inside).
 float sdf(vec2 p, vec4 hole) {
     vec2 half_ = hole.zw * 0.5;
     vec2 c = hole.xy + half_;
@@ -45,7 +44,7 @@ float sdf(vec2 p, vec4 hole) {
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
 
-// (luz, borde) de un hueco con nivel `l`.
+// (light, border) of a hole with level `l`.
 vec2 lit(vec2 p, vec4 hole, float l) {
     if (l <= 0.0 || hole.z <= 0.0 || hole.w <= 0.0)
         return vec2(0.0);
@@ -57,10 +56,10 @@ vec2 lit(vec2 p, vec4 hole, float l) {
 
 void main() {
     vec2 p = qt_TexCoord0 * itemSize;
-    vec2 a = lit(p, mover, 1.0);
+    vec2 a = lit(p, travel, 1.0);
     a = max(a, lit(p, hole0, lights.x));
     a = max(a, lit(p, hole1, lights.y));
     a = max(a, lit(p, hole2, lights.z));
-    // Salida premultiplicada: oscurecido donde no hay luz, más el borde.
+    // Premultiplied output: dimming where there is no light, plus the border.
     fragColor = (scrim * (1.0 - a.x) + edge * a.y) * qt_Opacity;
 }
