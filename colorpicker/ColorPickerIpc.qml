@@ -2,10 +2,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// IPC del selector de color. Pensado para un bind en los dotfiles:
+// Color picker IPC. Meant for a bind in the dotfiles:
 //
-//     qs -p /ruta/a/este/repo ipc call colorpicker pick
-//     ./run.sh ipc call colorpicker notify "#7AA2F7"    solo el aviso, sin elegir
+//     qs -p /path/to/this/repo ipc call colorpicker pick
+//     ./run.sh ipc call colorpicker notify "#7AA2F7"    only the notification, no pick
 //     ./run.sh ipc call colorpicker status
 Scope {
     IpcHandler {

@@ -3,23 +3,23 @@ import Quickshell
 import Quickshell.Io
 import qs.services as Services
 
-// IPC del launcher. Lo llama el bind de F19 (tap de Super, vía keyd):
+// Launcher IPC. Called by the F19 bind (Super tap, via keyd):
 //
-//     qs -p /ruta/a/este/repo ipc call launcher toggle   en la pastilla del monitor enfocado
+//     qs -p /path/to/this/repo ipc call launcher toggle   on the focused monitor's pill
 //     ./run.sh ipc call launcher open | close
-//     ./run.sh ipc call launcher at DP-2                 abre en la pastilla de ese monitor
+//     ./run.sh ipc call launcher at DP-2                 opens on that monitor's pill
 //     ./run.sh ipc call launcher status
-//     ./run.sh ipc call launcher icons                   qué apps quedaron sin ícono y cuáles salieron de disco
+//     ./run.sh ipc call launcher icons                   which apps were left without an icon and which came out of disk
 //
-// Para probar sin teclado (el input inyectado no pasa por el foco del
-// compositor: las teclas reales las prueba Ferox):
+// To test without a keyboard (injected input doesn't go through the
+// compositor's focus: real keys are tested by Ferox):
 //
-//     ./run.sh ipc call launcher query firefox    escribe la consulta
-//     ./run.sh ipc call launcher down | up        mueve la selección
-//     ./run.sh ipc call launcher wheel 1          una muesca de ruedita (−1 = hacia abajo)
-//     ./run.sh ipc call launcher scroll 4         la lista arranca en la fila 4
-//     ./run.sh ipc call launcher enter            lanza la seleccionada
-//     ./run.sh ipc call launcher spam 10 3        10 toggles por segundo, 3 s
+//     ./run.sh ipc call launcher query firefox    writes the query
+//     ./run.sh ipc call launcher down | up        moves the selection
+//     ./run.sh ipc call launcher wheel 1          one wheel notch (−1 = down)
+//     ./run.sh ipc call launcher scroll 4         the list starts at row 4
+//     ./run.sh ipc call launcher enter            launches the selected one
+//     ./run.sh ipc call launcher spam 10 3        10 toggles per second, 3 s
 Scope {
     IpcHandler {
         target: "launcher"

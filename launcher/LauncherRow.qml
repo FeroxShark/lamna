@@ -6,44 +6,43 @@ import qs.services as Services
 import qs.theme
 import qs.ui
 
-// Una fila del launcher: ícono, nombre y nombre genérico. Las filas están
-// instanciadas de antemano (una más que las visibles, fijas, y se reciclan
-// al scrollear); cada una muestra el resultado de su índice o se apaga con
-// un fade si no hay. El último texto se conserva mientras se apaga, así no
-// cambia a vacío a mitad del fade.
+// A launcher row: icon, name and generic name. The rows are instantiated in
+// advance (one more than visible, fixed, and recycled when scrolling); each one
+// shows the result of its index or fades out if there is none. The last text is
+// kept while it fades out, so it doesn't turn empty halfway through the fade.
 Item {
     id: root
 
-    // Índice del resultado que muestra (el que manda picked).
+    // Index of the result it shows (the one picked sends).
     property int index: 0
-    // Fila del índice de Applications, o null si no hay resultado acá.
+    // Row of the Applications index, or null if there is no result here.
     property var app: null
     property bool selected: false
     property real radius: Theme.radius.md
     property int pad: Theme.space.sm
-    // Tamaño del ícono: el texto arranca después de la columna del ícono.
+    // Icon size: the text starts after the icon column.
     property int iconSize: Theme.space.xl
 
     signal picked(int index)
 
-    // Lo que se muestra: el último app que hubo.
+    // What is shown: the last app there was.
     property var shown: null
     onAppChanged: {
         if (app)
             shown = app;
     }
-    // La ruta del ícono se resuelve en el handler y no en un binding: iconOf
-    // la guarda en la app la primera vez, y escribir desde un binding hace
-    // que Qt lo tome por un binding loop.
+    // The icon path is resolved in the handler and not in a binding: iconOf
+    // stores it in the app the first time, and writing from a binding makes Qt
+    // take it for a binding loop.
     onShownChanged: refreshIcon()
     function refreshIcon() {
-        // Un resultado de Services.Buscador (cuenta, emoji, archivo) no
-        // tiene ícono de app: va su símbolo o su emoji en la baldosa.
+        // A result from Services.Search (count, emoji, file) has no app icon:
+        // it gets its symbol or its emoji on the tile.
         icon.source = shown && !shown.kind ? Services.Applications.iconOf(shown) : "";
         searching = shown && !shown.kind ? shown.iconPending : false;
     }
-    // Applications todavía está buscando el ícono en disco: ni ícono ni
-    // genérico hasta que conteste (pasa al arrancar, antes de abrir).
+    // Applications is still looking up the icon on disk: neither icon nor
+    // generic until it answers (happens on startup, before opening).
     property bool searching: false
     Connections {
         target: Services.Applications
@@ -51,7 +50,7 @@ Item {
             root.refreshIcon();
         }
     }
-    // Sin ícono que se encuentre, o con uno que no carga: el genérico.
+    // No icon found, or one that doesn't load: the generic one.
     readonly property bool generic: shown !== null && !searching && (icon.source.toString() === "" || icon.status === Image.Error)
 
     readonly property bool animating: presence.running || iconFade.running || genericFade.running
@@ -67,7 +66,7 @@ Item {
         to: root.app ? 1 : 0
         fade: true
     }
-    // El ícono entra con un fade cuando termina de cargar: nada de pop-in.
+    // The icon fades in when it finishes loading: no pop-in.
     Spring {
         id: iconFade
         token: Motion.snappy
@@ -99,8 +98,7 @@ Item {
                 asynchronous: true
                 opacity: iconFade.value
             }
-            // El genérico: la baldosa con el símbolo de apps, como las
-            // filas de la Configuración.
+            // The generic one: the tile with the apps symbol, like the Settings rows.
             Rectangle {
                 anchors.fill: icon
                 radius: Theme.radius.sm

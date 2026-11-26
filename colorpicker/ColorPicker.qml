@@ -5,21 +5,21 @@ import Quickshell
 import Quickshell.Io
 import qs.i18n
 
-// Selector de color sobre hyprpicker. El IPC es ColorPickerIpc.
+// Color picker on top of hyprpicker. The IPC is ColorPickerIpc.
 //
-//     ColorPicker.pick()          lanza hyprpicker; al elegir, copia y avisa
-//     ColorPicker.notify("#hex")  solo el aviso (para probar sin elegir)
-//     ColorPicker.pickQuiet()     lanza hyprpicker sin copiar ni avisar: el
-//                                 color sale solo por `picked` (el acento de
-//                                 la Configuración)
+//     ColorPicker.pick()          runs hyprpicker; on pick, copies and notifies
+//     ColorPicker.notify("#hex")  only the notification (to test without picking)
+//     ColorPicker.pickQuiet()     runs hyprpicker without copying or notifying: the
+//                                 color comes out only through `picked` (the accent
+//                                 in Settings)
 //
-// `hyprpicker -a -b -f hex` congela la pantalla, deja elegir un píxel, copia el
-// hex al portapapeles (él mismo llama a wl-copy) y lo imprime. Todo corre en
-// procesos aparte: el shell no espera. Esc en hyprpicker no imprime nada y no
-// avisa. El aviso es notify-send con una muestra del color (un SVG en
-// $XDG_RUNTIME_DIR/shell-colorpicker) como ícono y el hex en el hint
-// `x-shell-color`, para que el servidor de notificaciones del shell, cuando
-// exista, pueda dibujar la muestra él mismo.
+// `hyprpicker -a -b -f hex` freezes the screen, lets you pick a pixel, copies the
+// hex to the clipboard (it calls wl-copy itself) and prints it. Everything runs in
+// separate processes: the shell doesn't wait. Esc in hyprpicker prints nothing and
+// doesn't notify. The notification is notify-send with a swatch of the color (an
+// SVG in $XDG_RUNTIME_DIR/shell-colorpicker) as icon and the hex in the
+// `x-shell-color` hint, so the shell's notification server, when it exists, can
+// draw the swatch itself.
 Singleton {
     id: root
 
@@ -27,10 +27,10 @@ Singleton {
     property string lastColor: ""
     property string lastError: ""
     property int picks: 0
-    // La elección en curso no copia ni avisa.
+    // The current pick neither copies nor notifies.
     property bool quiet: false
 
-    // Cada color elegido, copiado o no.
+    // Each picked color, copied or not.
     signal picked(string hex)
 
     readonly property string tmpDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/shell-colorpicker"
@@ -66,7 +66,7 @@ Singleton {
         return `picking ${picking}  picks ${picks}  last ${lastColor || "-"}  error ${lastError || "-"}`; // i18n: no
     }
 
-    // $1 = hex, $2 = carpeta de las muestras, $3 = título del aviso.
+    // $1 = hex, $2 = swatch folder, $3 = notification title.
     // i18n: off
     readonly property string notifyScript: 'mkdir -p "$2" && f="$2/${1#\\#}.svg" && '
         + '{ [ -e "$f" ] || printf \'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">'
@@ -78,14 +78,14 @@ Singleton {
     Process {
         id: picker
 
-        // Sin -q: hyprpicker imprime el color con el mismo log que -q apaga
-        // (Debug::log(NONE)), así que con -q no salía nada y el acento de la
-        // Configuración nunca llegaba. -b: sin colores ANSI alrededor del hex.
+        // No -q: hyprpicker prints the color with the same log that -q turns off
+        // (Debug::log(NONE)), so with -q nothing came out and the Settings accent
+        // never arrived. -b: no ANSI colors around the hex.
         command: root.quiet ? ["hyprpicker", "-b", "-f", "hex"] : ["hyprpicker", "-a", "-b", "-f", "hex"]
         stdout: StdioCollector {
             onStreamFinished: {
-                // Además del color salen líneas de log ([LOG] ...): vale la
-                // última que sea un hex.
+                // Besides the color, log lines come out ([LOG] ...): take the
+                // last one that is a hex.
                 const lines = text.split("\n").map(l => l.trim()).filter(l => /^#[0-9a-fA-F]{6}$/.test(l));
                 const hex = lines.pop() ?? "";
                 if (hex === "")

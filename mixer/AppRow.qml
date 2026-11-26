@@ -7,11 +7,11 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// Una ranura de app del mixer: [ícono, que es el mute] [nombre] [slider
-// 0..150 %, con el tramo sobre 100 en ámbar; doble click vuelve a 100 %;
-// la ruedita cae en la grilla de 5] [%]. Muestra la app de su índice o se
-// apaga con un fade si no hay; mientras se apaga conserva la última, así
-// no cambia a vacío a mitad del fade.
+// A mixer app slot: [icon, which is the mute] [name] [slider 0..150 %, with the
+// range above 100 in amber; double click returns to 100 %; the wheel lands on
+// the grid of 5] [%]. It shows the app of its index or fades out if there is
+// none; while it fades out it keeps the last one, so it doesn't turn empty
+// halfway through the fade.
 Item {
     id: root
 
@@ -19,21 +19,21 @@ Item {
     property real radius: Theme.radius.md
     readonly property int iconSize: Theme.space.xl
 
-    // La última app que hubo.
+    // The last app there was.
     property PwNode shown: null
     onNodeChanged: {
         if (node) {
             shown = node;
             label = Services.Audio.appLabel(node);
-            // Se resuelve acá y no en un binding: la primera vez recorre el
-            // tema en disco y escribe la caché.
+            // Resolved here and not in a binding: the first time it walks the
+            // theme on disk and writes the cache.
             icon.source = Services.Audio.appIcon(node);
         }
         pull();
     }
     property string label: ""
 
-    // Copia local del volumen (UI optimista).
+    // Local copy of the volume (optimistic UI).
     property real volume: 0
     property bool muted: false
     Connections {
@@ -76,7 +76,7 @@ Item {
         fade: true
     }
 
-    // El ícono es el mute: apagado se ve gris con un parlante tachado encima.
+    // The icon is the mute: off it looks gray with a crossed-out speaker on top.
     Pressable {
         id: muteButton
 
@@ -103,7 +103,7 @@ Item {
                 asynchronous: true
                 opacity: iconFade.value * (1 - muteFade.value * (1 - Theme.tuning.text.disabled))
             }
-            // Sin ícono en el tema: un parlante.
+            // No icon in the theme: a speaker.
             Icon {
                 anchors.centerIn: parent
                 name: "speaker"

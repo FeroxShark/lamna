@@ -2,19 +2,18 @@ import QtQuick
 import qs.motion
 import qs.theme
 
-// La vista del menú de apagado: tres filas (apagar, reiniciar, cerrar
-// sesión). No tiene vidrio propio: lo dibuja la pastilla de la maqueta A,
-// que crece hasta el tamaño de esto, y vive adentro de un item recortado al
-// vidrio, así que el vidrio lo va descubriendo. Las filas están instanciadas
-// de antemano: abrir es mover resortes.
+// The power menu view: three rows (shut down, restart, log out). It has no
+// glass of its own: the pill of mockup A draws it, growing to the size of
+// this, and it lives inside an item clipped to the glass, so the glass reveals
+// it gradually. The rows are instantiated in advance: opening is moving springs.
 //
-// Teclado (mientras la ventana tiene el foco exclusivo): flechas y Tab
-// mueven la selección con vuelta al principio, Enter ejecuta, Esc cierra.
-// Click en una fila ejecuta. La selección viaja entre filas con un resorte.
+// Keyboard (while the window has exclusive focus): arrows and Tab move the
+// selection wrapping around, Enter runs, Esc closes. Click on a row runs it.
+// The selection travels between rows with a spring.
 Item {
     id: panel
 
-    // Radio del vidrio que lo contiene; las filas van concéntricas.
+    // Radius of the glass that contains it; the rows are concentric.
     property real radius: Theme.radius.xl
     readonly property int pad: Theme.space.sm
     readonly property int rowHeight: Theme.hitTarget + Theme.space.sm
@@ -26,8 +25,8 @@ Item {
     implicitHeight: maxHeight
     focus: true
 
-    // Al abrirse en esta pastilla toma el teclado (el launcher, en la misma
-    // ventana, lo pide igual cuando le toca).
+    // Opening on this pill takes the keyboard (the launcher, in the same
+    // window, requests it too when its turn comes).
     onEnabledChanged: {
         if (enabled)
             forceActiveFocus();
@@ -56,16 +55,15 @@ Item {
         event.accepted = true;
     }
 
-    // La selección viaja entre filas.
+    // The selection travels between rows.
     Spring {
         id: selY
-        objectName: "power.seleccion"
+        objectName: "power.selection"
         token: Motion.snappy
         to: panel.pad + Power.selected * panel.rowHeight
     }
 
-    // La fila elegida: hover + press apilados, igual que un Pressable
-    // apretado.
+    // The chosen row: hover + press stacked, like a pressed Pressable.
     Item {
         x: panel.pad
         y: selY.running ? selY.value : Math.round(selY.value)

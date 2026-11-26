@@ -5,20 +5,19 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// La ventana del mixer: una ventana normal (toplevel xdg, no una capa), así
-// se queda abierta hasta que Ferox la cierre (pedido 2026-10-07). La clase
-// es `shell-mixer` (el `//@ pragma AppId` de shell.qml: Quickshell no tiene
-// app id por ventana; la comparte con la ventana Discos, discos/) y el título
-// "Mezclador". El monitor (DP-1), el flotar, el centrado y el radio los pone
-// una window rule de Hyprland en los dotfiles de Ferox; sin la regla abre
-// flotante (mínimo = máximo) en el monitor enfocado.
+// The mixer window: a normal window (xdg toplevel, not a layer), so it stays
+// open until Ferox closes it (request 2026-10-07). The class is `shell-mixer`
+// (the `//@ pragma AppId` of shell.qml: Quickshell has no app id per window;
+// it shares it with the Disks window, discos/) and the title "Mixer". The
+// monitor (DP-1), floating, centering and radius are set by a Hyprland window
+// rule in Ferox's dotfiles; without the rule it opens floating (minimum =
+// maximum) on the focused monitor.
 //
-// Cierra con Esc (enfocada), con el cierre de ventana del compositor
-// (Super+Q) o por IPC (`close`, o `toggle` estando enfocada). Nada de click
-// afuera ni perder el foco. La entrada y la salida las anima Hyprland (popin
-// de `windows` / `windowsOut`): un resorte propio adentro duplicaría el
-// movimiento. El contenido está instanciado desde el arranque (oculto);
-// abrir es mapear la ventana.
+// Closes with Esc (when focused), with the compositor's window close (Super+Q)
+// or via IPC (`close`, or `toggle` while focused). No click-outside or losing
+// focus. Hyprland animates the entry and the exit (popin of `windows` /
+// `windowsOut`): a spring of our own inside would double the motion. The
+// content is instantiated from startup (hidden); opening maps the window.
 FloatingWindow {
     id: win
 
@@ -30,16 +29,16 @@ FloatingWindow {
     minimumSize: Qt.size(panel.width, panel.height)
     maximumSize: Qt.size(panel.width, panel.height)
 
-    // Sin binding a `visible`: el compositor también la cierra (Super+Q), y
-    // eso tiene que llegar a Mixer.open.
+    // No binding to `visible`: the compositor also closes it (Super+Q), and
+    // that has to reach Mixer.open.
     Connections {
         target: Mixer
 
         function onOpenChanged() {
             win.visible = Mixer.open;
         }
-        // Ya abierta: se enfoca en vez de duplicarse. Por título y pid: la
-        // ventana Discos (discos/) es del mismo proceso.
+        // Already open: it gets focused instead of duplicated. By title and
+        // pid: the Disks window (discos/) is from the same process.
         function onFocusedChanged() {
             if (Mixer.focused)
                 Services.Windows.track();
@@ -65,8 +64,8 @@ FloatingWindow {
 
         width: content.width + content.pad * 2
         height: content.height + content.pad * 2
-        // Sin sombra propia (la ventana es justo el vidrio; la sombra y el
-        // blur los pone Hyprland) y el radio igual al `rounding` de la regla.
+        // No own shadow (the window is just the glass; Hyprland sets the shadow
+        // and the blur) and the radius equal to the rule's `rounding`.
         elevated: false
         focus: true
         material: Theme.material.thick

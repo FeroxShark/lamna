@@ -6,22 +6,22 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// Una fila de placa en la cabecera del mixer: [ícono + nombre] (click cicla
-// a la siguiente placa) [slider 0..max] [%] [mute]. El volumen viene de
-// `node` (el micrófono) o de `value`/`muted` (la salida por defecto, que
-// services/Audio ya sigue). No guarda nada: avisa y el dueño escribe.
+// A device row in the mixer header: [icon + name] (click cycles to the next
+// device) [slider 0..max] [%] [mute]. The volume comes from `node` (the
+// microphone) or from `value`/`muted` (the default output, which services/Audio
+// already follows). It stores nothing: it notifies and the owner writes.
 Item {
     id: root
 
     property string icon: "speaker"
     property string label: ""
     property real radius: Theme.radius.md
-    // Micrófono: el nodo manda. Salida: `value` y `muted` de afuera.
+    // Microphone: the node rules. Output: `value` and `muted` from outside.
     property PwNode node: null
     property real value: 0
     property bool muted: false
-    // Tope del slider: una placa, 100 %; la salida por defecto,
-    // Audio.volumeMax (150 %, el tramo de más de 100 % de advertencia).
+    // Slider cap: a device, 100 %; the default output, Audio.volumeMax (150 %,
+    // the range above 100 % that warns).
     property real max: Services.Audio.deviceMax
 
     signal moved(real value)
@@ -29,8 +29,8 @@ Item {
     signal muteToggled()
     signal cycle()
 
-    // Copia local del volumen del nodo (UI optimista: el slider no vuelve
-    // atrás mientras PipeWire confirma).
+    // Local copy of the node's volume (optimistic UI: the slider doesn't snap
+    // back while PipeWire confirms).
     property real nodeVolume: 0
     property bool nodeMuted: false
     readonly property real shownVolume: node ? nodeVolume : value
@@ -61,7 +61,7 @@ Item {
         fade: true
     }
 
-    // Ícono y nombre: el ciclador.
+    // Icon and name: the cycler.
     Pressable {
         id: picker
 

@@ -4,10 +4,10 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// El contenido del mixer: la cabecera con la salida general y el micrófono,
-// y las apps en ranuras fijas que se reciclan (AppRow): las filas están
-// instanciadas de antemano, cada una muestra la app de su índice o se apaga
-// con un fade. Tamaño fijo: ancho `Mixer.panelW`, alto el de las ranuras.
+// The mixer content: the header with the main output and the microphone, and
+// the apps in fixed slots that get recycled (AppRow): the rows are instantiated
+// in advance, each one shows the app of its index or fades out. Fixed size:
+// width `Mixer.panelW`, height that of the slots.
 Item {
     id: root
 
@@ -35,8 +35,8 @@ Item {
             color: Theme.text
             renderType: Theme.textRenderType
         }
-        // Salida general: el ícono y el nombre ciclan entre las fijadas,
-        // el volumen es el del sink por defecto (services/Audio).
+        // Main output: the icon and name cycle through the pinned ones; the
+        // volume is that of the default sink (services/Audio).
         DeviceRow {
             objectName: "mixer.salida"
             width: parent.width
@@ -67,7 +67,7 @@ Item {
         }
     }
 
-    // Las apps.
+    // The apps.
     Item {
         id: list
 
@@ -109,7 +109,7 @@ Item {
         }
     }
 
-    // Pie: las apps que no entraron.
+    // Foot: the apps that didn't fit.
     Text {
         id: foot
 

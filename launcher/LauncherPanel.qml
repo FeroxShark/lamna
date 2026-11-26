@@ -3,37 +3,35 @@ import qs.i18n
 import qs.motion
 import qs.theme
 
-// La vista del launcher: campo de búsqueda arriba (a la altura de la
-// pastilla, que es lo que se transforma) y la lista de resultados abajo. No
-// tiene vidrio propio: lo dibuja la pastilla de la maqueta A, que crece
-// hasta el tamaño de esto. Vive adentro de un item recortado al vidrio, así
-// que el vidrio lo va descubriendo.
+// The launcher view: search field on top (at the height of the pill, which is
+// what transforms) and the results list below. It has no glass of its own: the
+// pill of mockup A draws it, growing to the size of this. It lives inside an
+// item clipped to the glass, so the glass reveals it gradually.
 //
-// El alto sigue a la cantidad de filas visibles con un resorte: escribir
-// hace que la lista crezca o se achique, nunca que salte. `maxHeight` es lo
-// que la ventana tiene que dejarle.
+// The height follows the number of visible rows with a spring: typing makes the
+// list grow or shrink, never jump. `maxHeight` is what the window has to leave
+// for it.
 //
-// Scroll: la lista muestra Launcher.visibleRows filas a partir de
-// Launcher.offset (en filas). Un resorte lleva ese destino a píxeles y las
-// filas se reciclan: hay una más que las visibles, y cada ranura muestra el
-// resultado cuyo índice le toca (índice ≡ ranura, módulo ranuras), así que
-// al correr una fila solo cambia de contenido la que ya salió por arriba y
-// vuelve a entrar por abajo, fuera de la vista. La ruedita y el touchpad
-// mueven el destino; las flechas corren la lista lo justo para que la
-// selección quede visible.
+// Scroll: the list shows Launcher.visibleRows rows starting at Launcher.offset
+// (in rows). A spring takes that target to pixels and the rows are recycled:
+// there is one more than visible, and each slot shows the result whose index is
+// due to it (index ≡ slot, modulo slots), so when scrolling by a row only the one
+// that left at the top changes content and re-enters at the bottom, out of view.
+// The wheel and the touchpad move the target; the arrows move the list just
+// enough to keep the selection visible.
 Item {
     id: root
 
-    // Alto de la fila del campo: el de la pastilla en reposo.
+    // Height of the field row: the pill's height at rest.
     property real fieldHeight: Theme.hitTarget
-    // Radio del vidrio que lo contiene; las filas van concéntricas.
+    // Radius of the glass that contains it; the rows are concentric.
     property real radius: Theme.radius.xl
     readonly property int pad: Theme.space.sm
     readonly property int rowHeight: Theme.hitTarget + Theme.space.sm
     readonly property real rowRadius: Theme.innerRadius(radius, pad)
     readonly property int iconSize: Theme.space.xl
-    // Donde arranca el texto de una fila (después de la columna del ícono):
-    // el campo se alinea a eso, y de paso queda con aire respecto del radio.
+    // Where a row's text starts (after the icon column): the field aligns to
+    // that, and gets some room away from the radius.
     readonly property int textX: pad * 2 + iconSize + pad
     readonly property int slots: Launcher.visibleRows + 1
     readonly property real maxHeight: fieldHeight + Launcher.visibleRows * rowHeight + pad
@@ -45,8 +43,8 @@ Item {
 
     implicitHeight: fieldHeight + Math.max(0, listH.value)
 
-    // Al abrirse en esta pastilla el campo toma el teclado (el menú de
-    // apagado, en la misma ventana, lo pide igual cuando le toca).
+    // Opening on this pill focuses the field (the power menu, in the same
+    // window, requests it too when its turn comes).
     onEnabledChanged: {
         if (enabled)
             field.forceActiveFocus();
@@ -58,18 +56,18 @@ Item {
         token: Motion.smooth
         to: root.rows > 0 ? root.shownRows * root.rowHeight + root.pad : 0
     }
-    // Desplazamiento de la lista, en píxeles.
+    // List scroll offset, in pixels.
     Spring {
         id: scroll
         objectName: "launcher.scroll"
         token: Motion.snappy
         to: Launcher.offset * root.rowHeight
     }
-    // La selección viaja entre filas (en el espacio de la lista, sin
-    // descontar el scroll: eso se hace al dibujar, así van sincronizados).
+    // The selection travels between rows (in list space, without subtracting
+    // the scroll: that happens at draw time, so they stay in sync).
     Spring {
         id: selY
-        objectName: "launcher.seleccion"
+        objectName: "launcher.selection"
         token: Motion.snappy
         to: Launcher.selected * root.rowHeight
     }
@@ -80,9 +78,8 @@ Item {
         fade: true
     }
 
-    // La ruedita y el touchpad sobre el panel scrollean la lista. (La
-    // ruedita de volumen de la ventana está apagada mientras el launcher
-    // tiene el teclado.)
+    // The wheel and the touchpad over the panel scroll the list. (The volume
+    // wheel of the window is off while the launcher has the keyboard.)
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
@@ -93,8 +90,8 @@ Item {
         }
     }
 
-    // Campo de búsqueda. El texto va a Launcher.query y vuelve de ahí (el
-    // IPC también lo escribe).
+    // Search field. The text goes to Launcher.query and comes back from there
+    // (the IPC also writes it).
     Item {
         id: fieldRow
 
@@ -164,9 +161,9 @@ Item {
         }
     }
 
-    // La lista, recortada a las filas visibles: lo que scrollea desaparece
-    // bajo el campo o por abajo, y el pad de abajo queda vacío (ninguna
-    // fila asoma a medias).
+    // The list, clipped to the visible rows: what scrolls away disappears under
+    // the field or at the bottom, and the bottom pad stays empty (no row peeks
+    // out halfway).
     Item {
         id: list
 
@@ -175,8 +172,7 @@ Item {
         height: Math.max(0, listH.value - root.pad)
         clip: true
 
-        // La fila elegida: hover + press apilados, igual que un Pressable
-        // apretado.
+        // The chosen row: hover + press stacked, like a pressed Pressable.
         Item {
             readonly property real raw: selY.value - scroll.value
 
@@ -198,9 +194,8 @@ Item {
             }
         }
 
-        // Primera fila que toca dibujar. Acotada a la lista, así el rebote
-        // del resorte en los extremos no le cambia el contenido a ninguna
-        // ranura.
+        // First row to draw. Bounded to the list, so the spring's overshoot at
+        // the ends doesn't change any slot's content.
         readonly property int base: Math.max(0, Math.min(Math.floor(scroll.value / root.rowHeight), root.rows - Launcher.visibleRows))
 
         Repeater {
@@ -210,8 +205,7 @@ Item {
                 id: row
 
                 required property int modelData
-                // El resultado de esta ranura: el primer índice >= base que
-                // cae en ella.
+                // The result of this slot: the first index >= base that falls in it.
                 readonly property int at: list.base + (((row.modelData - list.base) % root.slots) + root.slots) % root.slots
 
                 index: row.at

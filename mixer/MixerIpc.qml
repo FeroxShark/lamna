@@ -4,21 +4,20 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.services as Services
 
-// IPC del mixer:
+// Mixer IPC:
 //
-//     qs -p /ruta/a/este/repo ipc call mixer toggle   abre; abierta y enfocada, cierra; abierta sin foco, la enfoca
-//     ./run.sh ipc call mixer open | close    open con la ventana abierta la enfoca
-//     ./run.sh ipc call mixer status          estado del mixer más apps y micrófonos
+//     qs -p /path/to/this/repo ipc call mixer toggle   opens; open and focused, closes; open without focus, focuses it
+//     ./run.sh ipc call mixer open | close    open with the window already open focuses it
+//     ./run.sh ipc call mixer status          mixer state plus apps and microphones
 //
-// Para probar sin mouse (NOMBRE es el node.name, APP el nombre de la app
-// tal como sale en `status`; el volumen va de 0 a 1,5 para una app y de 0 a
-// 1 para una placa):
+// To test without a mouse (NAME is the node.name, APP the app name as it shows
+// in `status`; volume goes 0 to 1.5 for an app and 0 to 1 for a device):
 //
-//     ./run.sh ipc call mixer app APP V        volumen de esa app
-//     ./run.sh ipc call mixer mute APP         alterna el mute de esa app
-//     ./run.sh ipc call mixer mic NOMBRE       elige ese micrófono
-//     ./run.sh ipc call mixer micvol V         volumen del micrófono por defecto
-//     ./run.sh ipc call mixer micmute          alterna el mute del micrófono
+//     ./run.sh ipc call mixer app APP V        volume of that app
+//     ./run.sh ipc call mixer mute APP         toggles that app's mute
+//     ./run.sh ipc call mixer mic NAME         chooses that microphone
+//     ./run.sh ipc call mixer micvol V         default microphone volume
+//     ./run.sh ipc call mixer micmute          toggles the microphone mute
 Scope {
     id: root
 
@@ -49,20 +48,20 @@ Scope {
         function app(label: string, volume: real): string {
             const n = root.appNamed(label);
             if (!n)
-                return `no hay app "${label}": ${Services.Audio.describeMixer()}`;
+                return `no app "${label}": ${Services.Audio.describeMixer()}`;
             Services.Audio.setNodeVolume(n, volume, Services.Audio.appMax);
             return Services.Audio.describeMixer();
         }
         function mute(label: string): string {
             const n = root.appNamed(label);
             if (!n)
-                return `no hay app "${label}": ${Services.Audio.describeMixer()}`;
+                return `no app "${label}": ${Services.Audio.describeMixer()}`;
             Services.Audio.toggleNodeMuted(n);
             return Services.Audio.describeMixer();
         }
         function mic(name: string): string {
             if (!Services.Audio.findMic(name))
-                return `no hay micrófono "${name}": ${Services.Audio.describeMixer()}`;
+                return `no microphone "${name}": ${Services.Audio.describeMixer()}`;
             Services.Audio.setDefaultSource(name);
             return Services.Audio.describeMixer();
         }

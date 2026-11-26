@@ -3,8 +3,8 @@ import qs.bar
 import qs.theme
 import qs.ui
 
-// Una opción del menú de apagado: ícono y nombre. Las tres filas están
-// instanciadas de antemano y no cambian de contenido.
+// One option of the power menu: icon and name. The three rows are
+// instantiated in advance and don't change content.
 Item {
     id: root
 

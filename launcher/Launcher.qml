@@ -8,61 +8,60 @@ import qs.motion
 import qs.power
 import qs.services as Services
 
-// Estado del launcher (buscador de apps, estilo Spotlight). La vista es
-// LauncherPanel, que vive adentro de la pastilla de la maqueta A de cada
-// monitor y la transforma; el IPC está en LauncherIpc. Se abre en la
-// pastilla del monitor enfocado de Hyprland (con follow_mouse, donde está
-// el mouse), o en la que se pida. Hay una vista por monitor, pero el índice
-// de apps es uno solo (Services.Applications).
+// Launcher state (Spotlight-style app search). The view is LauncherPanel, which
+// lives inside the pill of mockup A on each monitor and transforms it; the IPC
+// is in LauncherIpc. It opens on the focused Hyprland monitor's pill (with
+// follow_mouse, where the mouse is), or on the one requested. There is one view
+// per monitor, but the app index is only one (Services.Applications).
 //
-//     Launcher.toggle()        abre (en el monitor enfocado) o cierra
-//     Launcher.show("DP-2")    abre en la pastilla de ese monitor
-//     Launcher.query = "fire"  los resultados se recalculan solos
-//     Launcher.down() / up()   mueven la selección (y la lista la sigue)
-//     Launcher.wheel(notches)  la ruedita: desplaza la lista
-//     Launcher.activate()      lanza la seleccionada y cierra
+//     Launcher.toggle()        opens (on the focused monitor) or closes
+//     Launcher.show("DP-2")    opens on that monitor's pill
+//     Launcher.query = "fire"  results are recomputed automatically
+//     Launcher.down() / up()   move the selection (and the list follows)
+//     Launcher.wheel(notches)  the wheel: scrolls the list
+//     Launcher.activate()      launches the selected one and closes
 //
-// Los resultados son todos los que matchean; la vista muestra una ventana
-// de `visibleRows` filas a partir de `offset` (en filas, puede ser
-// fraccionario por el touchpad). Los de la consulta vacía se calculan al
-// arrancar: abrir no busca nada, solo mueve un resorte.
+// Results are all that match; the view shows a window of `visibleRows` rows
+// starting at `offset` (in rows, can be fractional because of the touchpad).
+// The empty-query results are computed on startup: opening doesn't search, it
+// only moves a spring.
 Singleton {
     id: root
 
     property bool open: false
-    // Monitor donde está (o estuvo) abierto: la pastilla de ese monitor es
-    // la que se transforma. Se conserva al cerrar, así la salida se ve ahí.
+    // Monitor where it is (or was) open: that monitor's pill is the one that
+    // transforms. It is kept on close, so the output shows there.
     property string screenName: ""
     property string query: ""
     property int selected: 0
-    // Cuántas filas muestra la lista a la vez.
+    // How many rows the list shows at once.
     readonly property int visibleRows: 8
-    // Todos los resultados, ordenados.
+    // All results, sorted.
     property var results: []
     readonly property var current: results[selected] ?? null
-    // Primera fila visible, en filas. La vista la convierte a píxeles con
-    // un resorte, así que scrollear es mover un destino.
+    // First visible row, in rows. The view converts it to pixels with a
+    // spring, so scrolling is moving a target.
     property real offset: 0
     readonly property real maxOffset: Math.max(0, results.length - visibleRows)
-    // Filas por muesca de la ruedita.
+    // Rows per wheel notch.
     readonly property int wheelRows: 3
 
-    // Veces que se abrió, y la última app lanzada (para `status`).
+    // Times opened, and the last app launched (for `status`).
     property int opens: 0
-    // Veces que un click afuera (el grab de foco de la pastilla) lo cerró.
+    // Times a click outside (the pill's focus grab) closed it.
     property int outsideClicks: 0
     property string lastLaunched: ""
 
-    // Para el checklist de §11 (ver Debug.spamTargets).
+    // For the §11 checklist (see Debug.spamTargets).
     readonly property string spamName: "launcher"
     property int spamLeft: 0
-    // Salto más grande de progreso entre dos frames; lo mide la vista
-    // (LauncherPanel) desde su resorte.
+    // Largest progress jump between two frames; the view (LauncherPanel)
+    // measures it from its spring.
     property real maxStep: 0
-    // Lo pone la vista: hay algún resorte del launcher moviéndose.
+    // Set by the view: some spring of the launcher is moving.
     property bool animating: false
     readonly property bool spamQuiet: !open && !animating
-    // El checklist abre y cierra por acá; es lo mismo que `open`.
+    // The checklist opens and closes through here; it's the same as `open`.
     property bool shown: false
     onShownChanged: {
         if (shown !== open) {
@@ -74,7 +73,7 @@ Singleton {
     }
     onOpenChanged: shown = open
 
-    // El monitor enfocado de Hyprland, o el principal si no se sabe.
+    // Hyprland's focused monitor, or the main one if unknown.
     function focusedOutput(): string {
         return Hyprland.focusedMonitor?.name ?? (Quickshell.env("SHELL_MAIN_OUTPUT") || (Quickshell.screens[0]?.name ?? ""));
     }
@@ -109,8 +108,8 @@ Singleton {
             selected = (selected + 1) % results.length;
         _follow();
     }
-    // Desplaza la lista `rows` filas (positivo = hacia abajo). La ruedita
-    // manda muescas (wheel) o píxeles ya convertidos a filas (la vista).
+    // Scrolls the list `rows` rows (positive = down). The wheel sends notches
+    // (wheel) or pixels already converted to rows (the view).
     function scrollBy(rows: real) {
         scrollTo(offset + rows);
     }
@@ -120,15 +119,15 @@ Singleton {
     function scrollTo(rows: real) {
         offset = Math.max(0, Math.min(maxOffset, rows));
     }
-    // La selección siempre queda a la vista: si se fue por arriba o por
-    // abajo, la lista se corre lo justo.
+    // The selection is always kept in view: if it went off the top or bottom,
+    // the list moves just enough.
     function _follow() {
         if (selected < Math.ceil(offset))
             scrollTo(selected);
         else if (selected + 1 > offset + visibleRows)
             scrollTo(selected + 1 - visibleRows);
     }
-    // Lanza la seleccionada (o la de `index`) y cierra animado.
+    // Launches the selected one (or the one at `index`) and closes animated.
     function activate(index: int) {
         const app = results[index >= 0 ? index : selected] ?? null;
         if (!app)
@@ -137,7 +136,7 @@ Singleton {
             Services.Search.run(app);
             lastLaunched = `${app.kind}:${app.name}`;
         } else {
-            Debug.measure("launcher.lanzar", () => Services.Applications.launch(app));
+            Debug.measure("launcher.launch", () => Services.Applications.launch(app));
             lastLaunched = app.id;
         }
         hide();
@@ -151,13 +150,13 @@ Singleton {
     }
 
     function describe(): string {
-        return `launcher=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} apps=${Services.Applications.count} consulta="${query}" resultados=${results.length} seleccion=${selected} primera=${offset.toFixed(2)} actual=${current ? (current.kind ? `${current.kind}:${current.name}` : current.id) : "-"} comando=${current && !current.kind ? Services.Applications.launchCommand(current).join(" ") : "-"} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} ultima=${lastLaunched || "-"}`;
+        return `launcher=${open ? "on" : "off"} monitor=${screenName || "-"} focused=${focusedOutput()} apps=${Services.Applications.count} query="${query}" results=${results.length} selection=${selected} first=${offset.toFixed(2)} current=${current ? (current.kind ? `${current.kind}:${current.name}` : current.id) : "-"} command=${current && !current.kind ? Services.Applications.launchCommand(current).join(" ") : "-"} animating=${animating} maxStep=${maxStep.toFixed(4)} spam=${spamLeft} opens=${opens} clicksOutside=${outsideClicks} last=${lastLaunched || "-"}`;
     }
 
     function _search() {
-        // La cuenta o la conversión arriba, las apps, y después emojis y
-        // archivos recientes (Services.Buscador).
-        results = Debug.measure("launcher.buscar", () => Services.Search.results(query).concat(Services.Applications.search(query, Services.Applications.count), Services.Search.tail(query)));
+        // The count or conversion above, the apps, and then emojis and recent
+        // files (Services.Search).
+        results = Debug.measure("launcher.search", () => Services.Search.results(query).concat(Services.Applications.search(query, Services.Applications.count), Services.Search.tail(query)));
         if (selected >= results.length)
             selected = 0;
         scrollTo(offset);
@@ -195,8 +194,8 @@ Singleton {
     property Timer spammer: Timer {
         repeat: true
         onTriggered: {
-            // En la misma pastilla donde se abrió, no en la del monitor
-            // enfocado (abrir un panel ahí mueve el foco de Hyprland).
+            // In the same pill where it was opened, not in the focused
+            // monitor's (opening a panel there moves Hyprland's focus).
             root.toggle(root.screenName);
             root.spamLeft -= 1;
             if (root.spamLeft > 0)

@@ -3,21 +3,21 @@ import Quickshell
 import Quickshell.Io
 import qs.services as Services
 
-// IPC del menú de apagado:
+// Power menu IPC:
 //
-//     qs -p /ruta/a/este/repo ipc call power toggle
-//     ./run.sh ipc call power open | close       en la pastilla del monitor enfocado
-//     ./run.sh ipc call power at DP-2            abre en la pastilla de ese monitor
+//     qs -p /path/to/this/repo ipc call power toggle
+//     ./run.sh ipc call power open | close       on the focused monitor's pill
+//     ./run.sh ipc call power at DP-2            opens on that monitor's pill
 //     ./run.sh ipc call power status
 //
-// Para probar sin teclado ni mouse (el input inyectado no pasa por el foco
-// del compositor: las teclas reales las prueba Ferox):
+// To test without keyboard or mouse (injected input doesn't go through the
+// compositor's focus: real keys are tested by Ferox):
 //
-//     ./run.sh ipc call power dry                prende o apaga el modo seco:
-//                                                 en seco el comando se loguea y no corre
-//     ./run.sh ipc call power down | up          mueve la selección
-//     ./run.sh ipc call power enter              ejecuta la elegida (¡en seco para probar!)
-//     ./run.sh ipc call power spam 10 3          10 toggles por segundo, 3 s
+//     ./run.sh ipc call power dry                toggles dry mode:
+//                                                 in dry mode the command is logged and doesn't run
+//     ./run.sh ipc call power down | up          moves the selection
+//     ./run.sh ipc call power enter              runs the chosen one (dry, to test!)
+//     ./run.sh ipc call power spam 10 3          10 toggles per second, 3 s
 Scope {
     IpcHandler {
         target: "power"
