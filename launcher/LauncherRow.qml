@@ -61,7 +61,7 @@ Item {
 
     Spring {
         id: presence
-        objectName: "launcher.fila"
+        objectName: "launcher.row"
         token: root.app ? Motion.snappy : Motion.snappyExit
         to: root.app ? 1 : 0
         fade: true

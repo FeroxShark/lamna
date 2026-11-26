@@ -38,7 +38,7 @@ Item {
         // Main output: the icon and name cycle through the pinned ones; the
         // volume is that of the default sink (services/Audio).
         DeviceRow {
-            objectName: "mixer.salida"
+            objectName: "mixer.output"
             width: parent.width
             height: root.rowH
             radius: root.rowRadius

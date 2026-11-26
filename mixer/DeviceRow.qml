@@ -65,7 +65,7 @@ Item {
     Pressable {
         id: picker
 
-        objectName: root.objectName + ".ciclar"
+        objectName: root.objectName + ".cycle"
         x: 0
         width: Theme.space.xxl * 4
         height: parent.height

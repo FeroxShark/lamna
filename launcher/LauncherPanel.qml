@@ -52,7 +52,7 @@ Item {
 
     Spring {
         id: listH
-        objectName: "launcher.lista"
+        objectName: "launcher.list"
         token: Motion.smooth
         to: root.rows > 0 ? root.shownRows * root.rowHeight + root.pad : 0
     }

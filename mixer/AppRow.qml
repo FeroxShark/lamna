@@ -58,7 +58,7 @@ Item {
 
     Spring {
         id: presence
-        objectName: "mixer.fila"
+        objectName: "mixer.row"
         token: root.node ? Motion.snappy : Motion.snappyExit
         to: root.node ? 1 : 0
         fade: true
