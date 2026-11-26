@@ -8,6 +8,7 @@ import qs.motion
 import qs.theme
 import qs.ui
 import qs.fondo
+import qs.i18n
 import qs.maquetas
 import qs.notifs
 import qs.configuracion
@@ -624,7 +625,7 @@ Item {
                     readonly property var bp: Services.BateriaPropia
                     readonly property string t: bp.duracion(bp.minutosRestantes)
                     visible: text !== ""
-                    text: bp.cargando ? (t ? `llena en ${t}` : "") : bp.enchufada ? "" : t
+                    text: bp.cargando ? (t ? I18n.tr("full in {time}", { time: t }) : "") : bp.enchufada ? "" : t
                     font: Theme.type.body
                     color: Theme.textMuted
                 }
@@ -773,7 +774,7 @@ Item {
         Text {
             x: root.dotsLeft
             anchors.verticalCenter: parent.verticalCenter
-            text: Bloqueo.userName !== "" ? `Contraseña de ${Bloqueo.userName}` : "Contraseña"
+            text: Bloqueo.userName !== "" ? I18n.tr("Password for {user}", { user: Bloqueo.userName }) : I18n.tr("Password")
             font: Theme.type.body
             color: Theme.textMuted
             renderType: Theme.textRenderType
@@ -870,13 +871,13 @@ Item {
         StatusRow {
             kind: "busy"
             symbol: "key"
-            label: "Verificando…"
+            label: I18n.tr("Verifying…")
             tone: Theme.textMuted
         }
         StatusRow {
             kind: "caps"
             symbol: "keyboard_capslock"
-            label: "Bloq Mayús activado"
+            label: I18n.tr("Caps Lock on")
             tone: Theme.warning
         }
     }
@@ -1094,7 +1095,7 @@ Item {
             Text {
                 id: armedLabel
 
-                text: root._armedLast === "reiniciar" ? "Tocá de nuevo para reiniciar" : "Tocá de nuevo para apagar"
+                text: root._armedLast === "reiniciar" ? I18n.tr("Tap again to restart") : I18n.tr("Tap again to power off")
                 font: Theme.type.body
                 color: Theme.critical
                 renderType: Theme.textRenderType

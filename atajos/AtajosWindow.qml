@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.configuracion
+import qs.i18n
 import qs.maquetas
 import qs.motion
 import qs.theme
@@ -246,7 +247,7 @@ PanelWindow {
 
                 Text {
                     anchors.fill: parent
-                    text: "Buscar un atajo, una tecla o una acción"
+                    text: I18n.tr("Search a shortcut, key or action")
                     font: field.font
                     color: Theme.textMuted
                     renderType: Theme.textRenderType
@@ -261,7 +262,7 @@ PanelWindow {
 
                 x: parent.width - width - win.pad
                 anchors.verticalCenter: parent.verticalCenter
-                text: Atajos.query.trim() === "" ? `${Atajos.entries.length} atajos` : `${Atajos.matches} de ${Atajos.entries.length}`
+                text: Atajos.query.trim() === "" ? I18n.trn("{n} shortcut", "{n} shortcuts", Atajos.entries.length) : I18n.tr("{n} of {total}", { n: Atajos.matches, total: Atajos.entries.length })
                 font: Theme.type.label
                 color: Theme.textDisabled
                 renderType: Theme.textRenderType
@@ -372,7 +373,7 @@ PanelWindow {
             y: win.headerH + (list.height - height) / 2
             width: parent.width - win.pad * 2
             horizontalAlignment: Text.AlignHCenter
-            text: `Nada coincide con «${Atajos.query}»`
+            text: I18n.tr("Nothing matches «{query}»", { query: Atajos.query })
             font: Theme.type.body
             color: Theme.textMuted
             renderType: Theme.textRenderType

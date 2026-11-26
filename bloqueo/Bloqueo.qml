@@ -6,6 +6,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Pam
 import Quickshell.Wayland
+import qs.i18n
 import qs.motion
 import qs.services as Services
 
@@ -281,7 +282,7 @@ Singleton {
         message = "";
         if (!pam.start()) {
             _pending = "";
-            _reject("No se pudo verificar");
+            _reject(I18n.tr("Could not verify"));
         }
     }
 
@@ -372,13 +373,13 @@ Singleton {
             }
             root.lastResult = PamResult.toString(result);
             console.log(`bloqueo: contraseña rechazada (${root.lastResult})`);
-            root._reject("Contraseña incorrecta");
+            root._reject(I18n.tr("Incorrect password"));
         }
         onError: error => {
             root._pending = "";
             root.lastResult = PamError.toString(error);
             console.log(`bloqueo: error de PAM (${root.lastResult})`);
-            root._reject("No se pudo verificar");
+            root._reject(I18n.tr("Could not verify"));
         }
     }
 

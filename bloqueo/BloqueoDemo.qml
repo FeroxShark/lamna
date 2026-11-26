@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.i18n
 
 // La pantalla de bloqueo en una ventana normal, sin tomar el lock: para ver
 // y probar la UI sin bloquear la sesión (ipc call bloqueo demo). Muestra lo
@@ -11,7 +12,7 @@ FloatingWindow {
 
     readonly property ShellScreen target: Quickshell.screens.find(s => s.name === Bloqueo.fieldScreen) ?? Quickshell.screens[0]
 
-    title: "Bloqueo (demo)"
+    title: I18n.tr("Lock (demo)")
     color: "black"
     implicitWidth: Math.round(target.width * 2 / 3)
     implicitHeight: Math.round(target.height * 2 / 3)

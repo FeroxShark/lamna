@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.services as Services
@@ -121,7 +122,7 @@ PanelWindow {
             id: hintText
 
             anchors.centerIn: parent
-            text: "clic derecho: copiar texto"
+            text: I18n.tr("right click: copy text")
             font: Theme.type.caption
             color: Theme.textMuted
             renderType: Theme.textRenderType

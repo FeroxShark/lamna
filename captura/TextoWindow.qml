@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import qs.i18n
 import qs.motion
 import qs.services as Services
 import qs.theme
@@ -181,7 +182,7 @@ PanelWindow {
                     anchors.fill: flick
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
-                    text: "Leyendo…"
+                    text: I18n.tr("Reading…")
                     font: Theme.type.body
                     color: Theme.textMuted
                     renderType: Theme.textRenderType
@@ -194,7 +195,7 @@ PanelWindow {
                     wrapMode: Text.Wrap
                     // Lo que vea el que lee, nunca el aviso viejo: el texto no
                     // cambia mientras se desvanece porque `state` cambia junto.
-                    text: win.state === "error" ? "No se pudo leer el texto." : "No se encontró texto.\nProbá con un área más ajustada a las letras."
+                    text: win.state === "error" ? I18n.tr("Could not read text.") : I18n.tr("No text found.\nTry a tighter area around the letters.")
                     font: Theme.type.body
                     color: Theme.textMuted
                     renderType: Theme.textRenderType
@@ -208,7 +209,7 @@ PanelWindow {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Todo el texto ya está copiado"
+                        text: I18n.tr("All text is already copied")
                         font: Theme.type.caption
                         color: Theme.textMuted
                         renderType: Theme.textRenderType
@@ -238,7 +239,7 @@ PanelWindow {
                                 id: allLabel
 
                                 anchors.centerIn: parent
-                                text: "Copiar todo"
+                                text: I18n.tr("Copy all")
                                 font: Theme.type.labelStrong
                                 color: Theme.text
                                 renderType: Theme.textRenderType
@@ -248,7 +249,7 @@ PanelWindow {
                                 id: doneLabel
 
                                 anchors.centerIn: parent
-                                text: "Copiado"
+                                text: I18n.tr("Copied")
                                 font: Theme.type.labelStrong
                                 color: Theme.text
                                 renderType: Theme.textRenderType

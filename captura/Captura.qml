@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.i18n
 import qs.motion
 import qs.services as Services
 import qs.theme
@@ -365,7 +366,7 @@ Scope {
         if (state !== "loading")
             return;
         if (!ok) {
-            lastError = "no se pudo cargar el congelado";
+            lastError = "could not load frozen frame"; // i18n: no
             console.warn("captura:", lastError);
             state = "idle";
             return;
@@ -405,7 +406,7 @@ Scope {
     function capture(r: rect, what: string) {
         const m = monitorAt(r.x + r.width / 2, r.y + r.height / 2);
         if (!m) {
-            lastError = "sin monitor";
+            lastError = "no monitor"; // i18n: no
             _close();
             return;
         }
@@ -446,7 +447,14 @@ Scope {
             return;
         }
         lastFile = `${outDir}/screenshot_${Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH-mm-ss")}.png`;
-        saver.command = ["bash", "-c", `set -e; mkdir -p "$3"; magick "$1" -crop "$2" +repage "$4"; wl-copy --type image/png < "$4"; timeout 3 notify-send -a captura -i "$4" "Captura guardada" "$(basename "$4") · copiada al portapapeles" 2>/dev/null || true`, "captura", frozenPath(m.name), geometry, outDir, lastFile];
+        const fileName = lastFile.split("/").pop();
+        saver.command = [
+            "bash", "-c",
+            "set -e; mkdir -p \"$3\"; magick \"$1\" -crop \"$2\" +repage \"$4\"; wl-copy --type image/png < \"$4\"; timeout 3 notify-send -a captura -i \"$4\" \"$5\" \"$6\" 2>/dev/null || true", // i18n: no
+            "captura", frozenPath(m.name), geometry, outDir, lastFile,
+            I18n.tr("Screenshot saved"),
+            I18n.tr("{file} · copied to clipboard", { file: fileName })
+        ];
         saver.running = true;
         _close();
     }
@@ -527,7 +535,7 @@ Scope {
                 command: ["bash", "-c", `mkdir -p "$1" && grim -l 1 -o "$2" "$1/$2.png"`, "captura", root.tmpDir, grimScope.modelData.name]
                 onExited: code => {
                     if (code !== 0) {
-                        root.lastError = `grim ${grimScope.modelData.name} terminó con código ${code}`;
+                        root.lastError = `grim ${grimScope.modelData.name} exited with code ${code}`; // i18n: no
                         console.warn("captura:", root.lastError);
                         root.state = "idle";
                         return;
@@ -551,7 +559,7 @@ Scope {
         // que no sale se avisa con una notificación, además del log.
         onExited: code => {
             if (code !== 0)
-                root._failed("guardar", "No se pudo guardar la captura", saver.err, code);
+                root._failed("save", I18n.tr("Could not save screenshot"), saver.err, code);
         }
     }
     // El modo "texto": recorta, lee con tesseract, copia y avisa
@@ -579,7 +587,7 @@ Scope {
             if (code !== 0) {
                 if (root._readerPopup)
                     root.textoState = "error";
-                root._failed("leer el texto", "No se pudo leer el texto", reader.err, code);
+                root._failed("read-text", I18n.tr("Could not read text"), reader.err, code);
             }
         }
     }
@@ -597,10 +605,11 @@ Scope {
     // Un proceso de salida que falló: al log y a una notificación, con el
     // programa que falta y su paquete si fue eso.
     function _failed(what: string, title: string, err: string, code: int) {
-        lastError = `${what} terminó con código ${code}`;
+        lastError = `${what} exited with code ${code}`; // i18n: no
         console.warn("captura:", lastError);
         const falta = (err.match(/([\w.-]+): command not found/) || [])[1];
-        const cuerpo = falta ? `Falta el programa ${falta}${Services.Dependencias.paqueteDe(falta) ? " (paquete " + Services.Dependencias.paqueteDe(falta) + ")" : ""}.` : (err.split("\n").pop() || lastError);
+        const pkg = falta ? Services.Dependencias.paqueteDe(falta) : "";
+        const cuerpo = falta ? (pkg ? I18n.tr("Missing program {program} (package {pkg}).", { program: falta, pkg: pkg }) : I18n.tr("Missing program {program}.", { program: falta })) : (err.split("\n").pop() || lastError);
         Quickshell.execDetached(["notify-send", "-a", "captura", "-u", "critical", "-i", "dialog-error", title, cuerpo]);
     }
 

@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs.debug
+import qs.i18n
 
 // Hoja de atajos en vivo: lista buscable de los atajos que de verdad tiene
 // Hyprland, agrupados por categoría. La vista es AtajosWindow (una capa por
@@ -60,10 +61,10 @@ Singleton {
     // Nombres de categoría que pisa la config del usuario (atajos.py).
     property var catNames: ({})
     readonly property var categories: [
-        { id: "shell", name: catNames.shell ?? "Shell", icon: "widgets" },
-        { id: "ventanas", name: catNames.ventanas ?? "Ventanas", icon: "select_window" },
-        { id: "voz", name: catNames.voz ?? "Voz", icon: "graphic_eq" },
-        { id: "utilidades", name: catNames.utilidades ?? "Utilidades", icon: "build" }
+        { id: "shell", name: catNames.shell ?? I18n.tr("Shell"), icon: "widgets" },
+        { id: "ventanas", name: catNames.ventanas ?? I18n.tr("Windows"), icon: "select_window" },
+        { id: "voz", name: catNames.voz ?? I18n.tr("Voice"), icon: "graphic_eq" },
+        { id: "utilidades", name: catNames.utilidades ?? I18n.tr("Utilities"), icon: "build" }
     ]
 
     // La vista pide mover la lista (px; el IPC y las teclas).
@@ -109,14 +110,14 @@ Singleton {
         try {
             data = JSON.parse(text);
         } catch (e) {
-            lastError = `atajos.py no devolvió JSON: ${e}`;
+            lastError = `atajos.py did not return JSON: ${e}`; // i18n: no
             console.warn("Atajos:", lastError);
             return;
         }
         const names = data?.categorias ?? {};
         data = data?.atajos;
         if (!Array.isArray(data)) {
-            lastError = "atajos.py no devolvió una lista";
+            lastError = "atajos.py did not return a list"; // i18n: no
             return;
         }
         // Solo si cambian: reasignar rearma las secciones de la vista.
@@ -277,7 +278,7 @@ Singleton {
         }
         onExited: code => {
             if (code !== 0)
-                root.lastError = `atajos.py terminó con código ${code}`;
+                root.lastError = `atajos.py exited with code ${code}`; // i18n: no
             if (root._again) {
                 root._again = false;
                 root.refresh();
