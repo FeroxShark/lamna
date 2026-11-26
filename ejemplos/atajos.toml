@@ -1,0 +1,45 @@
+# Lo propio de cada uno para la hoja de atajos (overview/atajos.py).
+# Copiar a ~/.config/shell/atajos.toml. Todo es opcional; los textos en
+# comillas simples ('...') no necesitan escapar las barras de una regex.
+
+# Si hyprland.lua tiene bloques `if es_pc then ... end`: en qué hosts valen, y
+# la variable de entorno que pisa el hostname (si el archivo usa una).
+#hosts_pc = ["mi-pc"]
+#variable_host = "MI_HOST"
+
+# Prefijos de los comentarios que no hace falta mostrar.
+#quitar_prefijos = ["Música: "]
+
+# Otro nombre para una categoría: shell, ventanas, voz o utilidades.
+#[categorias_nombres]
+#voz = "Voz y asistente"
+
+# Comandos sin acción conocida que caen en una categoría (regex).
+#[categorias_comandos]
+#voz = 'mi-dictado|leer-en-voz-alta'
+
+# Ponerle nombre a un comando propio: la primera regex que coincide gana.
+#[[accion]]
+#regex = 'mi-dictado'
+#nombre = "Dictado"
+#desc = "Dictar un texto"
+#cat = "voz"
+
+# Descripción de una app (nombre: Terminal, Navegador, Archivos...).
+#[[app]]
+#regex = 'dolphin'
+#nombre = "Archivos"
+#desc = "Dolphin con tema oscuro"
+
+# Nombre y descripción de un atajo, por sus teclas tal como se ven.
+#[override]
+#"Alt + D" = ["Descargar un enlace", "Baja la URL del portapapeles"]
+
+# Nombre corto de la tarjeta, por nombre del atajo.
+#[cortos]
+#"Descargar un enlace" = "Descargar"
+
+# Símbolo (Material Symbols Rounded), por nombre del atajo.
+#[iconos]
+#"Dictado" = "keyboard_voice"
+#"Descargar un enlace" = "download"

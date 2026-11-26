@@ -14,7 +14,8 @@ import qs.debug
 //     Atajos.query           lo que se escribió; `hitInfo` dice cuáles coinciden
 //
 // Los atajos no se escriben acá: los lee overview/atajos.py de
-// ~/.config/hypr/hyprland.lua en un proceso aparte, al arrancar y cada vez
+// ~/.config/hypr/hyprland.lua (con lo propio de cada uno en
+// ~/.config/shell/atajos.toml) en un proceso aparte, al arrancar y cada vez
 // que el archivo cambia (FileView vigila el archivo; un Timer junta los
 // cambios seguidos). Abrir no lee nada: la lista ya está.
 //
@@ -56,11 +57,13 @@ Singleton {
     readonly property string luaPath: Quickshell.env("SHELL_ATAJOS_ARCHIVO") || Quickshell.env("HOME") + "/.config/hypr/hyprland.lua"
     readonly property string script: Quickshell.shellPath("overview/atajos.py")
 
+    // Nombres de categoría que pisa la config del usuario (atajos.py).
+    property var catNames: ({})
     readonly property var categories: [
-        { id: "shell", name: "Shell", icon: "widgets" },
-        { id: "ventanas", name: "Ventanas", icon: "select_window" },
-        { id: "voz", name: "Voz y Shark", icon: "graphic_eq" },
-        { id: "utilidades", name: "Utilidades", icon: "build" }
+        { id: "shell", name: catNames.shell ?? "Shell", icon: "widgets" },
+        { id: "ventanas", name: catNames.ventanas ?? "Ventanas", icon: "select_window" },
+        { id: "voz", name: catNames.voz ?? "Voz", icon: "graphic_eq" },
+        { id: "utilidades", name: catNames.utilidades ?? "Utilidades", icon: "build" }
     ]
 
     // La vista pide mover la lista (px; el IPC y las teclas).
@@ -110,10 +113,15 @@ Singleton {
             console.warn("Atajos:", lastError);
             return;
         }
+        const names = data?.categorias ?? {};
+        data = data?.atajos;
         if (!Array.isArray(data)) {
             lastError = "atajos.py no devolvió una lista";
             return;
         }
+        // Solo si cambian: reasignar rearma las secciones de la vista.
+        if (JSON.stringify(names) !== JSON.stringify(catNames))
+            catNames = names;
         const catName = {};
         for (const c of categories)
             catName[c.id] = c.name;

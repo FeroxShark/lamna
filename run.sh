@@ -306,6 +306,9 @@ export SHELL_DISCOS_SERVIDOR="${SHELL_DISCOS_SERVIDOR:-}"
 # toggle`) con overview/atajos.py y vigila para releer. Vacío =
 # ~/.config/hypr/hyprland.lua. Una instancia de prueba lo apunta a una copia.
 export SHELL_ATAJOS_ARCHIVO="${SHELL_ATAJOS_ARCHIVO:-}"
+# Lo propio de cada uno para esa hoja (ejemplos/atajos.toml). Vacío =
+# ~/.config/shell/atajos.toml.
+export SHELL_ATAJOS_CONFIG="${SHELL_ATAJOS_CONFIG:-}"
 
 # Solo para diagnóstico, sin valor por defecto:
 #   QSG_INFO=1   imprime el render loop y el backend gráfico al arrancar.

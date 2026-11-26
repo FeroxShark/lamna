@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Los atajos de teclado de Ferox, leídos de hyprland.lua, para la hoja de
+"""Los atajos de teclado, leídos de hyprland.lua, para la hoja de
 atajos del shell (atajos/, `ipc call atajos toggle`).
 
-Uso: atajos.py [hyprland.lua]  ->  una línea JSON [{keys, label, desc, cat}].
+Uso: atajos.py [hyprland.lua]  ->  una línea JSON
+{"categorias": {id: nombre}, "atajos": [{keys, label, desc, cat}]}.
 
 Lee los `hl.bind(...)` de primer nivel (no los de un submap ni los de las
 teclas multimedia XF86), cada uno con:
@@ -20,19 +21,36 @@ teclas multimedia XF86), cada uno con:
 Los que salen de un `for` (workspaces, flechas, Super+Alt+N) van resumidos en
 una línea cada uno. Lo que no se puede nombrar no aparece. Corre en otro
 proceso, al arrancar y cuando cambia el archivo (el shell vigila hyprland.lua).
-Antes (franja de atajos de la vista de workspaces) solo leía los de Super.
+
+Lo propio de cada uno (qué host es "la PC", nombres para sus scripts, textos
+e íconos) va fuera del repo, en ~/.config/shell/atajos.toml
+(SHELL_ATAJOS_CONFIG lo cambia). Ejemplo: ejemplos/atajos.toml.
 """
 import json
 import os
 import re
 import socket
 import sys
+import tomllib
 
 path = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/.config/hypr/hyprland.lua")
 
-# Lo propio de la PC (`if es_pc then ... end` en el archivo) solo cuenta en la
-# PC; SHELL_HOST pisa el hostname, como en hyprland.lua.
-ES_PC = (os.environ.get("SHELL_HOST") or socket.gethostname()) == "mi-pc"
+config_path = os.environ.get("SHELL_ATAJOS_CONFIG") or os.path.join(
+    os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "shell/atajos.toml")
+CONFIG = {}
+try:
+    with open(config_path, "rb") as fh:
+        CONFIG = tomllib.load(fh)
+except FileNotFoundError:
+    pass
+except (OSError, ValueError) as e:
+    print(f"atajos.py: {config_path}: {e}", file=sys.stderr)
+
+# Los bloques `if es_pc then ... end` del archivo solo cuentan en los hosts de
+# `hosts_pc`; `variable_host` nombra la variable que pisa el hostname, si el
+# hyprland.lua usa una.
+HOST = os.environ.get(CONFIG.get("variable_host") or "") or socket.gethostname()
+ES_PC = HOST in CONFIG.get("hosts_pc", [])
 
 # (regex sobre el código de la acción, nombre, descripción si la línea no trae
 # comentario, categoría). La primera que coincide gana; sin categoría se deduce.
@@ -52,14 +70,6 @@ ACCIONES = [
     (r"ipc call notifs", "Notificaciones", "Panel de notificaciones", "shell"),
     (r"ipc call atajos", "Atajos de teclado", "Esta hoja", "shell"),
     (r"restart shell\.service", "Reiniciar el shell", "Por si se cayó o se colgó", "shell"),
-    # Voz y Shark
-    (r"widgets-reactivos/gpu", "Modelos en la GPU", "Panel para cargar y descargar modelos", "utilidades"),
-    (r"shark-ctl ptt", "Hablarle a Shark", "Push-to-talk: al soltar manda el turno", "voz"),
-    (r"shark-ctl paleta", "Paleta de Shark", "Comandos de Shark: silencio, modelo, tamaño, workers", "voz"),
-    (r"handy", "Dictado", "Dictar con Handy", "voz"),
-    (r"tts-selection", "Leer en voz alta", "Lee la selección", "voz"),
-    (r"subtitulos", "Subtítulos en vivo", "De lo que suena; prende o apaga", "voz"),
-    (r"shazam", "Reconocer la canción", "Escucha lo que suena y avisa cuál es", "voz"),
     # Ventanas y workspaces
     (r"grim -g", "Captura de una región a un archivo", "Guarda en Imágenes/Screenshots y copia la imagen", "utilidades"),
     (r"window\.close\(", "Cerrar la ventana", "", "ventanas"),
@@ -82,24 +92,21 @@ ACCIONES = [
     (r'move\(\{\s*monitor\s*=\s*"r"', "Mandar la ventana al monitor de la derecha", "", "ventanas"),
     (r"ws_scroll\(-1\)", "Workspace siguiente", "Sin salir del bloque del monitor", "ventanas"),
     (r"ws_scroll\(1\)", "Workspace anterior", "Sin salir del bloque del monitor", "ventanas"),
-    (r"toggle_special", "Terminal flotante", "Muestra o esconde la terminal de los 60 %", "ventanas"),
+    (r"toggle_special", "Terminal flotante", "Muestra o esconde la terminal flotante", "ventanas"),
 ]
 
 # Apps: `app("comando ...")` o la primera palabra de un exec_cmd conocido.
 APPS = [
     (r"kitty", "Terminal", "Abre kitty"),
-    (r"google-chrome|firefox", "Navegador", "Abre Chrome" if ES_PC else "Abre Firefox"),
-    (r"dolphin", "Archivos", "Dolphin con tema oscuro"),
+    (r"google-chrome", "Navegador", "Abre Chrome"),
+    (r"firefox", "Navegador", "Abre Firefox"),
+    (r"dolphin", "Archivos", "Abre Dolphin"),
     (r"pavucontrol", "Volumen y dispositivos", "Abre pavucontrol"),
 ]
 
-# Lo que el comentario de la línea dice mal para una hoja de atajos.
-OVERRIDES = {
-    "Super + Shift + V": ("Salir del modo Viaje", "Apaga Viaje y prende los monitores. Salida de emergencia: no mover"),
-    "Alt + C": ("Hablarle a Shark", "Mantenelo apretado para hablar; al soltar manda el turno"),
-    "Alt + D": ("Descargar un enlace", "Baja la URL del portapapeles con yt-dlp o gallery-dl"),
-    "Alt + Z": ("Grabar con gpu-screen-recorder", "Su overlay; si no corre, lo arranca abierto"),
-}
+# Lo que el comentario de la línea dice mal para una hoja de atajos
+# (`[override]` de la config): teclas -> (nombre, descripción).
+OVERRIDES = {}
 
 # Nombre corto para la tarjeta cuando el label es largo (el label entero
 # sigue siendo lo que se busca y lo que dice el tooltip).
@@ -113,11 +120,9 @@ CORTOS = {
     "Mover la ventana al workspace": "Ventana al workspace",
     "Fijar en todos los workspaces": "Fijar en todos",
     "Leer el texto de la pantalla": "Leer texto",
-    "Grabar con gpu-screen-recorder": "Grabar con overlay",
     "Volumen y dispositivos": "Volumen",
     "Ir al workspace del monitor": "Workspace del monitor",
     "Bloquear la pantalla": "Bloquear pantalla",
-    "Reconocer la canción": "Reconocer canción",
 }
 
 # Símbolo (Material Symbols Rounded) por nombre de atajo.
@@ -125,14 +130,9 @@ ICONOS = {
     "Terminal": "terminal", "Navegador": "public", "Archivos": "folder",
     "Volumen y dispositivos": "volume_up", "Captura de pantalla": "screenshot_region",
     "Atajos de teclado": "keyboard", "Portapapeles": "content_paste",
-    "Bloquear la pantalla": "lock", "Salir del modo Viaje": "flight_land",
-    "Hablarle a Shark": "mic", "Paleta de Shark": "bolt",
-    "Modelos en la GPU": "memory", "Fondos de pantalla": "wallpaper",
+    "Bloquear la pantalla": "lock", "Fondos de pantalla": "wallpaper",
     "Selector de color": "colorize", "Grabar la pantalla": "videocam",
     "Grabar una región": "crop_free", "Reiniciar el shell": "restart_alt",
-    "Dictado": "keyboard_voice", "Leer en voz alta": "record_voice_over",
-    "Subtítulos en vivo": "closed_caption", "Reconocer la canción": "music_note",
-    "Descargar un enlace": "download", "Grabar con gpu-screen-recorder": "screen_record",
     "Cerrar la ventana": "close", "Forzar el cierre": "cancel", "Finalizar tarea": "block",
     "Pantalla completa": "fullscreen", "Maximizar": "crop_square",
     "Ventana flotante": "picture_in_picture", "Fijar en todos los workspaces": "push_pin",
@@ -155,7 +155,7 @@ ICONOS = {
 }
 ICONO_APP = {
     "Terminal": "kitty", "Archivos": "org.kde.dolphin", "Volumen y dispositivos": "pavucontrol",
-    "Navegador": "google-chrome" if ES_PC else "firefox",
+    "Navegador": "firefox",
 }
 
 # Teclas especiales que salen sin `mod`.
@@ -179,6 +179,19 @@ TECLAS = {
 }
 
 
+# Lo del usuario: sus acciones y apps van primero (ganan a las de arriba).
+try:
+    ACCIONES[:0] = [(a["regex"], a["nombre"], a.get("desc", ""), a.get("cat", "")) for a in CONFIG.get("accion", [])]
+    APPS[:0] = [(a["regex"], a["nombre"], a.get("desc", "")) for a in CONFIG.get("app", [])]
+    for p in [a[0] for a in ACCIONES] + [a[0] for a in APPS]:
+        re.compile(p)
+    OVERRIDES.update({k: (v[0], v[1]) for k, v in CONFIG.get("override", {}).items()})
+    CORTOS.update(CONFIG.get("cortos", {}))
+    ICONOS.update(CONFIG.get("iconos", {}))
+except (KeyError, IndexError, TypeError, re.error) as e:
+    sys.exit(f"atajos.py: {config_path}: entrada mal escrita ({e!r})")
+
+
 def teclas(spec: str) -> str:
     parts = [p.strip() for p in spec.split("+") if p.strip()]
     return " + ".join(TECLAS.get(p, p) for p in parts)
@@ -194,7 +207,8 @@ def limpio(c: str) -> str:
 
 def descripcion(c: str) -> str:
     c = re.sub(r"\s+", " ", c.strip()).rstrip(".")
-    c = re.sub(r"^Shark: ", "", c)
+    for prefijo in CONFIG.get("quitar_prefijos", []):
+        c = c.removeprefix(prefijo)
     # Una ruta entre paréntesis es una nota para quien edita el archivo.
     c = re.sub(r"\s*\([\w.-]+/[\w./-]+\)", "", c)
     # "Fijar (visible en todos…)": lo de adentro es la descripción.
@@ -207,8 +221,9 @@ def descripcion(c: str) -> str:
 def categoria(code: str) -> str:
     if "ipc call" in code or "shell.service" in code:
         return "shell"
-    if re.search(r"shark-ctl|handy|tts-selection|subtitulos|shazam", code):
-        return "voz"
+    for cat, patron in CONFIG.get("categorias_comandos", {}).items():
+        if re.search(patron, code):
+            return cat
     if re.search(r"hl\.dsp\.(window|focus|layout|submap|workspace)|ciclar\(|ws_scroll\(|kill -TERM", code):
         return "ventanas"
     return "utilidades"
@@ -275,6 +290,7 @@ for line in lines:
     keys = teclas(spec)
 
     label = desc = cat = ""
+    app_desc = {}
     for p, n, d, c in ACCIONES:
         if re.search(p, code):
             label, desc, cat = n, d, c
@@ -282,9 +298,17 @@ for line in lines:
     if not label:
         a = re.search(r'app\((?:[^"]*")?([^" ]+)', code) or re.search(r'exec_cmd\("(?:uwsm app -- )?([^" ]+)', code)
         if a:
+            programa = a.group(1)
+            # `es_pc and "uno" or "otro"`: el que le toca a este host.
+            alt = re.search(r'es_pc and "([^" ]+)[^"]*" or "([^" ]+)', code)
+            if alt:
+                programa = alt.group(1 if ES_PC else 2)
             for p, n, d in APPS:
-                if re.search(p, a.group(1)):
+                if re.search(p, programa):
                     label, desc = n, d
+                    app_desc[n] = d
+                    if n == "Navegador":
+                        ICONO_APP[n] = "google-chrome" if "chrome" in programa else "firefox"
                     break
             if not label and not comentario:
                 label = f"Abrir {a.group(1).split('/')[-1]}"
@@ -300,7 +324,7 @@ for line in lines:
     # Los de la laptop o la PC según `es_pc`: el comentario puede ser una
     # nota del archivo y no del atajo; las apps ya traen su descripción.
     if label in ("Navegador", "Terminal", "Archivos", "Volumen y dispositivos"):
-        desc = next(d for p, n, d in APPS if n == label)
+        desc = app_desc.get(label) or next(d for p, n, d in APPS if n == label)
     cat = cat or categoria(code)
     agregar(keys, label, desc, cat)
 
@@ -315,4 +339,4 @@ if re.search(r'for _, dir in ipairs\(\{ "left"', texto):
     agregar("Super + flechas", "Mover el foco", "Entre ventanas, en la dirección de la flecha", "ventanas")
     agregar("Super + Shift + flechas", "Mover la ventana", "En la dirección de la flecha", "ventanas")
 
-print(json.dumps(out, ensure_ascii=False))
+print(json.dumps({"categorias": CONFIG.get("categorias_nombres", {}), "atajos": out}, ensure_ascii=False))
