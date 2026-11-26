@@ -22,8 +22,8 @@ import qs.vidrio
 //
 //     Fondo.pathOf("DP-1")               la imagen que ese monitor tiene que mostrar
 //     Fondo.poner(ruta, "todos")         la aplica a todos (y borra las propias)
-//     Fondo.poner(ruta, "HDMI-A-1")      solo a ese monitor
-//     Fondo.preview("HDMI-A-1", ruta)    la muestra ahí sin escribir nada
+//     Fondo.poner(ruta, "DP-1")          solo a ese monitor
+//     Fondo.preview("DP-1", ruta)        la muestra ahí sin escribir nada
 //     Fondo.previewAll(ruta)             la muestra en todos (lo que haría «todos»)
 //     Fondo.clearPreviews()              vuelve a lo que dicen los archivos
 Singleton {

@@ -15,8 +15,8 @@ import qs.vidrio
 // flotante con el mouse no emite evento, así que esa geometría se actualiza
 // recién con el siguiente evento.
 //
-//     Clients.of("HDMI-A-1")                 [{ x, y, w, h, floating, fullscreen, address, cls, title }]
-//     Clients.covers("HDMI-A-1", rect)       alguna de esas se cruza con rect
+//     Clients.of("DP-1")                 [{ x, y, w, h, floating, fullscreen, address, cls, title }]
+//     Clients.covers("DP-1", rect)       alguna de esas se cruza con rect
 Singleton {
     id: root
 

@@ -76,7 +76,7 @@ Singleton {
 
     // El monitor enfocado de Hyprland, o el principal si no se sabe.
     function focusedOutput(): string {
-        return Hyprland.focusedMonitor?.name ?? (Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1");
+        return Hyprland.focusedMonitor?.name ?? (Quickshell.env("SHELL_MAIN_OUTPUT") || (Quickshell.screens[0]?.name ?? ""));
     }
 
     function show(screen: string) {

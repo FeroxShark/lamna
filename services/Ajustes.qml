@@ -98,7 +98,7 @@ Singleton {
 
     // El monitor principal (decidido 2026-10-09: se elige en la
     // Configuración): el de la rayita y lo que vive en uno solo. "" = el de
-    // SHELL_MAIN_OUTPUT (run.sh, HDMI-A-1).
+    // SHELL_MAIN_OUTPUT (run.sh) o, sin él, la primera salida.
     property string mainOutput: ""
     // Dónde salen las notificaciones (Ferox 2026-10-09: aparte del
     // principal). "" = en el principal, lo siga a donde vaya.
@@ -127,7 +127,7 @@ Singleton {
     // laterales (los del perfil "laterales").
     readonly property string mainScreenName: {
         const names = Quickshell.screens.map(s => s.name);
-        const env = Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1";
+        const env = Quickshell.env("SHELL_MAIN_OUTPUT") || "";
         return names.indexOf(mainOutput) >= 0 ? mainOutput : names.indexOf(env) >= 0 ? env : (names[0] ?? env);
     }
     readonly property var lateralScreenNames: Quickshell.screens.map(s => s.name).filter(n => n !== mainScreenName)

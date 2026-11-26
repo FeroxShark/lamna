@@ -84,7 +84,7 @@ Singleton {
     onOpenChanged: shown = open
 
     function focusedOutput(): string {
-        return Hyprland.focusedMonitor?.name ?? (Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1");
+        return Hyprland.focusedMonitor?.name ?? (Quickshell.env("SHELL_MAIN_OUTPUT") || (Quickshell.screens[0]?.name ?? ""));
     }
     function indexOf(path: string): int {
         return items.findIndex(it => it.path === path);

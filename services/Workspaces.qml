@@ -17,7 +17,7 @@ import Quickshell.Hyprland
 // muestran, de menor a mayor. La vista los usa como equilibrador: agrega los
 // que hagan falta a la izquierda para que la hora quede centrada.
 //
-//     Workspaces.of("HDMI-A-1")
+//     Workspaces.of("DP-1")
 //         { ids: [15, 16], active: 16,
 //           shown: [{ id: 15, windows: [{ class: "kitty", address }, ...] }, { id: 16, windows: [...] }],
 //           spare: [11, 12, 13, 14, 17, 18, 19, 20] }

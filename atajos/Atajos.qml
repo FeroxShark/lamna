@@ -67,7 +67,7 @@ Singleton {
     signal scrolled(real px)
 
     function focusedOutput(): string {
-        return Hyprland.focusedMonitor?.name ?? (Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1");
+        return Hyprland.focusedMonitor?.name ?? (Quickshell.env("SHELL_MAIN_OUTPUT") || (Quickshell.screens[0]?.name ?? ""));
     }
 
     function show(screen: string) {

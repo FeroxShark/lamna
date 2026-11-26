@@ -356,7 +356,7 @@ Flickable {
             note: "El de la pastilla principal (las notificaciones, en Comportamiento)"
 
             Fila {
-                readonly property string fallback: Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1"
+                readonly property string fallback: Quickshell.env("SHELL_MAIN_OUTPUT") || (Quickshell.screens[0]?.name ?? "")
 
                 width: column.width
                 symbol: "desktop_windows"

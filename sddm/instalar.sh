@@ -20,14 +20,19 @@
 #   SHELL_FONDO_CONFIG   carpeta de config del fondo (la misma que run.sh)
 #   SHELL_AJUSTES        ajustes del shell (la misma que run.sh)
 #   SDDM_STAGING         dónde armar el tema (~/.cache/shell/sddm/ferox)
-#   SDDM_SALIDA          monitor del fondo (HDMI-A-1)
+#   SDDM_SALIDA          monitores del formulario, separados por coma (el
+#                        fondo sale del primero); vacío = el primario.
+#                        Se puede dejar en ~/.config/shell/entorno
 set -euo pipefail
 
 repo="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
+source "$repo/entorno.sh"
+cargar_entorno
 fondo_dir="${SHELL_FONDO_CONFIG:-$HOME/.config/fondo/}"
 ajustes="${SHELL_AJUSTES:-$HOME/.config/shell/ajustes.json}"
 staging="${SDDM_STAGING:-${XDG_CACHE_HOME:-$HOME/.cache}/shell/sddm/ferox}"
-salida="${SDDM_SALIDA:-HDMI-A-1}"
+salidas="${SDDM_SALIDA:-}"
+salida="${salidas%%,*}"
 # El desenfoque del bloqueo (Theme.lockBlur × lockBlurMax, 48 px en
 # MultiEffect) hecho una vez con ImageMagick, sobre la imagen a 1080p.
 blur_sigma=24
@@ -44,7 +49,7 @@ cp "$repo/vidrio/glass.frag.qsb" "$staging"/
 # --- Fondo -----------------------------------------------------------------
 
 wall=""
-for f in "$fondo_dir/$salida" "$fondo_dir/todos"; do
+for f in ${salida:+"$fondo_dir/$salida"} "$fondo_dir/todos"; do
     if [[ -s "$f" ]]; then
         wall="$(head -n1 "$f")"
         break
@@ -102,7 +107,7 @@ m() { jq -r "$1" "$motion"; }
     echo "avatar=$avatar"
     echo "usuario=$USER"
     echo "sesion=hyprland-uwsm.desktop"
-    echo "salidas=$salida,HDMI-0,HDMI-1"
+    echo "salidas=$salidas"
     echo "fuente=$(t '.font.family')"
     echo "acento=$acento"
     echo "materialRegular=$(t '.material.regular')"

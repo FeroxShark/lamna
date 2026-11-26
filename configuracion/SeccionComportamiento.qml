@@ -85,7 +85,7 @@ Flickable {
                 Fila {
                     readonly property string chosen: Services.Ajustes.notifOutput
                     readonly property bool connected: Quickshell.screens.some(s => s.name === chosen)
-                    readonly property string mainName: Services.Ajustes.mainOutput !== "" && Quickshell.screens.some(s => s.name === Services.Ajustes.mainOutput) ? Services.Ajustes.mainOutput : (Quickshell.env("SHELL_MAIN_OUTPUT") || "HDMI-A-1")
+                    readonly property string mainName: Services.Ajustes.mainOutput !== "" && Quickshell.screens.some(s => s.name === Services.Ajustes.mainOutput) ? Services.Ajustes.mainOutput : (Quickshell.env("SHELL_MAIN_OUTPUT") || (Quickshell.screens[0]?.name ?? ""))
 
                     visible: card.modelData.title === "Notificaciones"
                     width: column.width
