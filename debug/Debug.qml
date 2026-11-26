@@ -1,4 +1,5 @@
 pragma Singleton
+// i18n: no
 
 import QtQuick
 import Quickshell

@@ -1,3 +1,4 @@
+// i18n: no
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
