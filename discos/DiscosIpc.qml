@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.i18n
 import qs.services as Services
 
 // IPC de la ventana Discos (lo que llama `shell-discos` y la entrada "Discos"
@@ -40,7 +41,7 @@ Scope {
             return Services.Discos.describe();
         }
         function status(): string {
-            return `${Discos.describe()} ventana=${Services.Ventanas.own("Discos") || "-"} ${Services.Discos.describe()}`;
+            return `${Discos.describe()} ventana=${Services.Ventanas.own(I18n.tr("Disks")) || "-"} ${Services.Discos.describe()}`;
         }
     }
 }

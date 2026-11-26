@@ -1,5 +1,6 @@
 import QtQuick
 import qs.configuracion
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.ui
@@ -25,10 +26,6 @@ Item {
     readonly property var local: Services.Discos.local
     readonly property var remote: Services.Discos.remote
 
-    function count(n: int, one: string, many: string): string {
-        return `${n} ${n === 1 ? one : many}`;
-    }
-
     width: Services.Discos.hasRemote ? Discos.colW * 2 + Discos.gap : Discos.colW
     height: Discos.titleH + Theme.space.sm + listH
 
@@ -45,7 +42,7 @@ Item {
 
             height: Discos.titleH
             verticalAlignment: Text.AlignVCenter
-            text: "Esta PC"
+            text: I18n.tr("This PC")
             font: Theme.type.title
             color: Theme.text
             renderType: Theme.textRenderType
@@ -60,7 +57,10 @@ Item {
                 if (root.local.length === 0)
                     return "";
                 const usb = Services.Discos.usb(root.local);
-                return root.count(root.local.length, "disco", "discos") + (usb > 0 ? ` · ${root.count(usb, "extraíble", "extraíbles")}` : "");
+                const disks = I18n.trn("{n} disk", "{n} disks", root.local.length);
+                if (usb <= 0)
+                    return disks;
+                return disks + " · " + I18n.trn("{n} removable drive", "{n} removable drives", usb);
             }
         }
 
@@ -80,8 +80,8 @@ Item {
             height: Discos.titleH
             message: {
                 if (Services.Discos.localError !== "")
-                    return `No se pudieron leer los discos: ${Services.Discos.localError}`;
-                return Services.Discos.localLoaded && root.local.length === 0 ? "No hay ningún disco" : "";
+                    return I18n.tr("Could not read the disks: {error}", { error: Services.Discos.localError });
+                return Services.Discos.localLoaded && root.local.length === 0 ? I18n.tr("No disks") : "";
             }
         }
     }
@@ -99,7 +99,7 @@ Item {
         Text {
             height: Discos.titleH
             verticalAlignment: Text.AlignVCenter
-            text: "Servidor"
+            text: I18n.tr("Server")
             font: Theme.type.title
             color: Theme.text
             renderType: Theme.textRenderType
@@ -111,11 +111,11 @@ Item {
             font: Theme.type.caption
             message: {
                 if (Services.Discos.remoteLoading)
-                    return "Consultando…";
+                    return I18n.tr("Checking…");
                 // Si no contestó, lo dice el renglón de abajo.
                 if (Services.Discos.remoteError !== "")
                     return "";
-                return Services.Discos.remoteAt > 0 ? `Leído a las ${Qt.formatTime(new Date(Services.Discos.remoteAt), "HH:mm")}` : "";
+                return Services.Discos.remoteAt > 0 ? I18n.tr("Read at {time}", { time: Qt.formatTime(new Date(Services.Discos.remoteAt), "HH:mm") }) : "";
             }
         }
         DiskList {
@@ -135,8 +135,8 @@ Item {
             height: Discos.titleH
             message: {
                 if (Services.Discos.remoteError !== "")
-                    return `No se pudo leer el servidor: ${Services.Discos.remoteError}`;
-                return Services.Discos.remoteLoaded && root.remote.length === 0 ? "El servidor no tiene discos" : "";
+                    return I18n.tr("Could not read the server: {error}", { error: Services.Discos.remoteError });
+                return Services.Discos.remoteLoaded && root.remote.length === 0 ? I18n.tr("The server has no disks") : "";
             }
         }
     }

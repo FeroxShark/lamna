@@ -1,5 +1,6 @@
 import QtQuick
 import qs.configuracion
+import qs.i18n
 import qs.motion
 import qs.theme
 import qs.services as Services
@@ -28,11 +29,11 @@ Rectangle {
     readonly property string kind: {
         const link = disk.conexion;
         if (removable)
-            return link === "USB" || link === "" ? "USB" : `Extraíble · ${link}`;
-        return link === "" ? "Interno" : `Interno · ${link}`;
+            return link === "USB" || link === "" ? "USB" : I18n.tr("Removable · {link}", { link: link });
+        return link === "" ? I18n.tr("Internal") : I18n.tr("Internal · {link}", { link: link });
     }
     readonly property string icon: {
-        if (disk.conexion === "Tarjeta")
+        if (disk.conexion === "Tarjeta") // i18n: no
             return "sd_card";
         return removable ? "usb" : "hard_drive";
     }
@@ -80,7 +81,7 @@ Rectangle {
         height: Discos.headH / 2
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
-        text: card.disk.nombre || "Disco sin nombre"
+        text: card.disk.nombre || I18n.tr("Unnamed disk")
         font: Theme.type.bodyStrong
         color: Theme.text
         renderType: Theme.textRenderType
@@ -124,7 +125,7 @@ Rectangle {
             x: noteIcon.width + Theme.space.xs
             width: parent.width - x
             elide: Text.ElideRight
-            text: note.dead ? "No responde: está enchufado pero no se puede leer" : `Vacío: ${card.disk.detalle}`
+            text: note.dead ? I18n.tr("Not responding: plugged in but unreadable") : I18n.tr("Empty: {detail}", { detail: card.disk.detalle })
             font: Theme.type.label
             color: note.tone
             renderType: Theme.textRenderType
@@ -148,9 +149,9 @@ Rectangle {
                 if (info === null)
                     return "";
                 if (info.junto !== "")
-                    return `con ${info.junto}`;
+                    return I18n.tr("with {what}", { what: info.junto });
                 if (info.montaje === "")
-                    return "sin montar";
+                    return I18n.tr("not mounted");
                 return info.otros > 0 ? `${info.montaje}  +${info.otros}` : info.montaje;
             }
 
@@ -177,7 +178,7 @@ Rectangle {
                 height: parent.height / 2
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
-                text: part.info === null ? "" : (part.info.etiqueta || "Sin etiqueta")
+                text: part.info === null ? "" : (part.info.etiqueta || I18n.tr("No label"))
                 font: Theme.type.labelStrong
                 color: part.info !== null && part.info.etiqueta !== "" ? Theme.text : Theme.textMuted
                 renderType: Theme.textRenderType
@@ -208,7 +209,7 @@ Rectangle {
                 height: parent.height / 2
                 horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
-                text: part.mounted ? `${Services.Sistema.bytes(part.info.usado)} de ${Services.Sistema.bytes(part.info.total)}` : ""
+                text: part.mounted ? I18n.tr("{used} of {total}", { used: Services.Sistema.bytes(part.info.usado), total: Services.Sistema.bytes(part.info.total) }) : ""
                 font: Theme.type.caption
                 color: Theme.textMuted
                 renderType: Theme.textRenderType

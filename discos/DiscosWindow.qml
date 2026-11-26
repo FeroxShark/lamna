@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.i18n
 import qs.theme
 import qs.ui
 import qs.services as Services
@@ -31,7 +32,7 @@ FloatingWindow {
         listH = Math.max(Discos.listMin, Math.min(Discos.listMax, need));
     }
 
-    title: "Discos"
+    title: I18n.tr("Disks")
     color: "transparent"
     visible: false
     implicitWidth: panel.width
