@@ -107,6 +107,8 @@ atajos = [
 # cuando se fija la primera: por eso no va acá.
 datos = [
   "~/.config/shell/ajustes.json",
+  "~/.config/shell/entorno",        # ejemplos/entorno
+  "~/.config/shell/atajos.toml",    # ejemplos/atajos.toml
   "~/.config/fondo",
 ]
 
