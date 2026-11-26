@@ -1,0 +1,6 @@
+# Leftover test PNGs from before the rename (generate.py now writes in
+# backdrops/, which has its own .gitignore).
+# lang-check: legacy-start
+/fondos/*.png
+# lang-check: legacy-end
+__pycache__/
