@@ -4,6 +4,27 @@ import QtQuick
 import Quickshell
 // Un archivo por carpeta del shell y por idioma (ver CLAUDE.md, «Idiomas»).
 import "es/configuracion.js" as EsConfiguracion
+import "es/services.js" as EsServices
+import "es/debug.js" as EsDebug
+import "es/maquetas.js" as EsMaquetas
+import "es/visor.js" as EsVisor
+import "es/fondo.js" as EsFondo
+import "es/portapapeles.js" as EsPortapapeles
+import "es/discos.js" as EsDiscos
+import "es/captura.js" as EsCaptura
+import "es/atajos.js" as EsAtajos
+import "es/bloqueo.js" as EsBloqueo
+import "es/notifs.js" as EsNotifs
+import "es/mixer.js" as EsMixer
+import "es/colorpicker.js" as EsColorpicker
+import "es/theme.js" as EsTheme
+import "es/grabacion.js" as EsGrabacion
+import "es/ui.js" as EsUi
+import "es/motion.js" as EsMotion
+import "es/power.js" as EsPower
+import "es/launcher.js" as EsLauncher
+import "es/vidrio.js" as EsVidrio
+import "es/raiz.js" as EsRaiz
 
 // Los textos de la interfaz en el idioma elegido. Quickshell no carga
 // traducciones Qt (.qm, qsTr): no instala un QTranslator ni expone
@@ -39,7 +60,7 @@ Singleton {
 
     // idioma → lista de tablas (una por carpeta del shell).
     readonly property var _tables: ({
-            es: [EsConfiguracion.strings]
+            es: [EsConfiguracion.strings, EsServices.strings, EsDebug.strings, EsMaquetas.strings, EsVisor.strings, EsFondo.strings, EsPortapapeles.strings, EsDiscos.strings, EsCaptura.strings, EsAtajos.strings, EsBloqueo.strings, EsNotifs.strings, EsMixer.strings, EsColorpicker.strings, EsTheme.strings, EsGrabacion.strings, EsUi.strings, EsMotion.strings, EsPower.strings, EsLauncher.strings, EsVidrio.strings, EsRaiz.strings]
         })
     readonly property var _table: {
         const merged = {};
