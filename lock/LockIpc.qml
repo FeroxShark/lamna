@@ -4,36 +4,37 @@ import Quickshell.Io
 
 // IPC de la pantalla de bloqueo:
 //
-//     qs -p /ruta/a/este/repo ipc call bloqueo bloquear     bloquea (campo en el monitor enfocado)
-//     ./run.sh ipc call bloqueo en DP-2                      bloquea con el campo en ese monitor
-//     ./run.sh ipc call bloqueo demo                         abre o cierra la UI en una ventana, sin lock
-//     ./run.sh ipc call bloqueo demolateral                  lo mismo, como se ve un monitor sin el campo
-//     ./run.sh ipc call bloqueo status
-//     ./run.sh ipc call bloqueo foto /tmp/bloqueo.png        guarda lo que dibuja la demo
-//     ./run.sh ipc call bloqueo autolock true|false|status   reanuda, pausa o muestra el autolock
-//     ./run.sh ipc call bloqueo despertar                    como tocar una tecla: sale de fantasma
-//     ./run.sh ipc call bloqueo dormir                       vuelve a fantasma ya (demo o SHELL_BLOQUEO_PRUEBA)
+//     qs -p /ruta/a/este/repo ipc call lock lock     bloquea (campo en el monitor enfocado)
+//     ./run.sh ipc call lock at DP-2                      bloquea con el campo en ese monitor
+//     ./run.sh ipc call lock demo                         abre o cierra la UI en una ventana, sin lock
+//     ./run.sh ipc call lock demoside                  lo mismo, como se ve un monitor sin el campo
+//     ./run.sh ipc call lock status
+//     ./run.sh ipc call lock photo /tmp/bloqueo.png        guarda lo que dibuja la demo
+//     ./run.sh ipc call lock autolock true|false|status   reanuda, pausa o muestra el autolock
+//     ./run.sh ipc call lock wake                    como tocar una tecla: sale de fantasma
+//     ./run.sh ipc call lock sleep                       vuelve a fantasma ya (demo o SHELL_BLOQUEO_PRUEBA)
 //
 // No hay `desbloquear`: solo desbloquea la contraseña. Para probar sin
 // teclado (el input inyectado no pasa por el foco del compositor), solo en
 // la demo o en una instancia con SHELL_BLOQUEO_PRUEBA:
 //
-//     ./run.sh ipc call bloqueo probar <contraseña>          la escribe y la envía
-//     ./run.sh ipc call bloqueo escribir <texto> | esc | enter
-//     ./run.sh ipc call bloqueo mayus true|false             finge Bloq Mayús (la próxima tecla lo corrige)
+//     ./run.sh ipc call lock attempt <password>          la escribe y la envía
+//     ./run.sh ipc call lock type <text> | esc | enter
+//     ./run.sh ipc call lock caps true|false             finge Bloq Mayús (la próxima tecla lo corrige)
 //
 // Solo en la demo (ahí nunca se apaga nada, solo se loguea):
 //
-//     ./run.sh ipc call bloqueo energia apagar|reiniciar     toca ese botón: el primero lo arma, el segundo lo pide
+//     ./run.sh ipc call lock power poweroff|reboot      toca ese botón: el primero lo arma, el segundo lo pide
 Scope {
     IpcHandler {
-        target: "bloqueo"
+        id: mainIpc
+        target: "lock"
 
-        function bloquear(): string {
+        function lock(): string {
             Lock.lock("");
             return Lock.describe();
         }
-        function en(screen: string): string {
+        function at(screen: string): string {
             Lock.lock(screen);
             return Lock.describe();
         }
@@ -44,30 +45,30 @@ Scope {
                 Lock.openDemo("", false);
             return Lock.describe();
         }
-        function demolateral(): string {
+        function demoside(): string {
             if (Lock.demo)
                 Lock.closeDemo();
             else
                 Lock.openDemo("", true);
             return Lock.describe();
         }
-        function despertar(): string {
+        function wake(): string {
             Lock.wake();
             return Lock.describe();
         }
-        function dormir(): string {
+        function sleep(): string {
             if (!testable())
                 return refused();
             Lock.sleep();
             return Lock.describe();
         }
-        function mayus(on: bool): string {
+        function caps(on: bool): string {
             if (!testable())
                 return refused();
             Lock.capsLock = on;
             return Lock.describe();
         }
-        function probar(password: string): string {
+        function attempt(password: string): string {
             if (!testable())
                 return refused();
             Lock.wake();
@@ -76,7 +77,7 @@ Scope {
             Lock.submit();
             return Lock.describe();
         }
-        function escribir(text: string): string {
+        function type(text: string): string {
             if (!testable())
                 return refused();
             Lock.wake();
@@ -95,21 +96,24 @@ Scope {
             Lock.submit();
             return Lock.describe();
         }
-        function energia(action: string): string {
+        function power(action: string): string {
             const view = Lock.demoView;
             if (!Lock.demo || !view)
-                return "solo en la demo";
-            if (!Lock.powerActions.includes(action))
-                return "energia apagar|reiniciar";
-            view.tocarEnergia(action);
-            return `armado=${view.armed || "-"} ${Lock.describe()}`;
+                return "demo only";
+            // Lock.powerActions y LockView todavía usan los valores en español.
+            const internal = ({ poweroff: "apagar", reboot: "reiniciar" })[action] ?? action; // lang-check: no
+            if (!Lock.powerActions.includes(internal))
+                return "power poweroff|reboot";
+            view.tocarEnergia(internal); // lang-check: no
+            const armed = ({ apagar: "poweroff", reiniciar: "reboot" })[view.armed] ?? "-"; // lang-check: no
+            return `armed=${armed} ${Lock.describe()}`;
         }
-        function foto(path: string): string {
+        function photo(path: string): string {
             const view = Lock.demoView;
             if (!view)
-                return "sin demo abierta";
+                return "no demo open";
             view.grabToImage(r => console.log(`bloqueo: foto ${r.saveToFile(path) ? "guardada en" : "no se pudo guardar en"} ${path}`));
-            return `foto pedida: ${path}`;
+            return `photo requested: ${path}`;
         }
         function autolock(state: string): string {
             if (state === "true")
@@ -128,7 +132,28 @@ Scope {
             return Lock.demo || Lock.testSeconds > 0;
         }
         function refused(): string {
-            return "solo en la demo o con SHELL_LOCK_TEST";
+            return "only in the demo or with SHELL_LOCK_TEST";
         }
     }
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "bloqueo"
+
+        function bloquear(): string { return mainIpc.lock(); }
+        function en(screen: string): string { return mainIpc.at(screen); }
+        function demo(): string { return mainIpc.demo(); }
+        function demolateral(): string { return mainIpc.demoside(); }
+        function despertar(): string { return mainIpc.wake(); }
+        function dormir(): string { return mainIpc.sleep(); }
+        function mayus(on: bool): string { return mainIpc.caps(on); }
+        function probar(password: string): string { return mainIpc.attempt(password); }
+        function escribir(text: string): string { return mainIpc.type(text); }
+        function esc(): string { return mainIpc.esc(); }
+        function enter(): string { return mainIpc.enter(); }
+        function energia(action: string): string { return mainIpc.power(action); }
+        function foto(path: string): string { return mainIpc.photo(path); }
+        function autolock(state: string): string { return mainIpc.autolock(state); }
+        function status(): string { return mainIpc.status(); }
+    }
+    // lang-check: legacy-end
 }

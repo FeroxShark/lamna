@@ -9,10 +9,10 @@ import qs.theme
 // Selector de capturas de pantalla (Fase 4, "Capturas"). Reemplaza al
 // grim + slurp de ~/.local/bin/captura.
 //
-//     ./run.sh ipc call captura iniciar     congela la pantalla y abre el selector
-//     ./run.sh ipc call captura texto       lo mismo, pero lee el texto del área (OCR)
-//     ./run.sh ipc call captura cancelar
-//     ./run.sh ipc call captura status
+//     ./run.sh ipc call capture start     congela la pantalla y abre el selector
+//     ./run.sh ipc call capture text       lo mismo, pero lee el texto del área (OCR)
+//     ./run.sh ipc call capture cancel
+//     ./run.sh ipc call capture status
 //
 // Al iniciar se saca un grim de cada monitor a un temporal y recién con las
 // imágenes cargadas se muestran, en una capa overlay por monitor (namespace
@@ -38,12 +38,12 @@ import qs.theme
 // abrir es cargar las imágenes y mover resortes.
 //
 // Para probar sin mover el mouse real (coordenadas globales de Hyprland):
-//     ./run.sh ipc call captura mover X Y      hover
-//     ./run.sh ipc call captura apretar        click izquierdo abajo donde está
-//     ./run.sh ipc call captura soltar         ... y arriba (sin arrastre = ventana)
-//     ./run.sh ipc call captura click X Y      mover + apretar + soltar
-//     ./run.sh ipc call captura esc   
-//     ./run.sh ipc call captura ventanas       las ventanas que ve el selector
+//     ./run.sh ipc call capture move X Y      hover
+//     ./run.sh ipc call capture press        click izquierdo abajo donde está
+//     ./run.sh ipc call capture release         ... y arriba (sin arrastre = ventana)
+//     ./run.sh ipc call capture click X Y      move + press + release
+//     ./run.sh ipc call capture esc   
+//     ./run.sh ipc call capture windows       las ventanas que ve el selector
 Scope {
     id: root
 
@@ -464,7 +464,7 @@ Scope {
     }
 
     function describe(): string {
-        return `estado=${state} para=${purpose} ventanas=${windows.length} monitores=${monitors.length} puntero=${Math.round(px)},${Math.round(py)} target=${targetKind}:${target.x},${target.y},${target.width}x${target.height} realce=${hole.x.toFixed(1)},${hole.y.toFixed(1)},${hole.width.toFixed(1)}x${hole.height.toFixed(1)} radio=${rounding} luces=${lights.x.toFixed(2)},${lights.y.toFixed(2)},${lights.z.toFixed(2)} salida=${exitFade.toFixed(3)} oscurecido=${dim.toFixed(3)} animando=${animating} apretado=${pressed} arrastre=${dragging} hovers=${hovers} texto=${lastText.length} ventanita=${textOpen ? textState : "-"} archivo=${lastFile || "-"} error=${lastError || "-"}`;
+        return `state=${state} for=${purpose} windows=${windows.length} monitors=${monitors.length} pointer=${Math.round(px)},${Math.round(py)} target=${targetKind}:${target.x},${target.y},${target.width}x${target.height} highlight=${hole.x.toFixed(1)},${hole.y.toFixed(1)},${hole.width.toFixed(1)}x${hole.height.toFixed(1)} radius=${rounding} lights=${lights.x.toFixed(2)},${lights.y.toFixed(2)},${lights.z.toFixed(2)} exit=${exitFade.toFixed(3)} dim=${dim.toFixed(3)} animating=${animating} pressed=${pressed} drag=${dragging} hovers=${hovers} text=${lastText.length} textwindow=${textOpen ? textState : "-"} file=${lastFile || "-"} error=${lastError || "-"}`;
     }
 
     // --- Procesos ---------------------------------------------------------------
@@ -684,29 +684,30 @@ Scope {
     // --- IPC ----------------------------------------------------------------------
 
     IpcHandler {
-        target: "captura"
+        id: mainIpc
+        target: "capture"
 
-        function iniciar(): string {
+        function start(): string {
             return root.start();
         }
-        function texto(): string {
+        function text(): string {
             return root.readText();
         }
-        function cancelar(): string {
+        function cancel(): string {
             return root.cancel();
         }
         function status(): string {
             return root.describe();
         }
-        function mover(x: real, y: real): string {
+        function move(x: real, y: real): string {
             root.pointerMoved(x, y);
             return root.describe();
         }
-        function apretar(): string {
+        function press(): string {
             root.pointerPressed(root.px, root.py, Qt.LeftButton);
             return root.describe();
         }
-        function soltar(): string {
+        function release(): string {
             root.pointerReleased(root.px, root.py, Qt.LeftButton);
             return root.describe();
         }
@@ -719,28 +720,49 @@ Scope {
             return root.cancel();
         }
         // Click derecho de prueba: leer el texto de lo que hay bajo X Y.
-        function clickder(x: real, y: real): string {
+        function rightclick(x: real, y: real): string {
             root.pointerPressed(x, y, Qt.RightButton);
             root.pointerReleased(x, y, Qt.RightButton);
             return root.describe();
         }
-        function apretarder(): string {
+        function rightpress(): string {
             root.pointerPressed(root.px, root.py, Qt.RightButton);
             return root.describe();
         }
-        function soltarder(): string {
+        function rightrelease(): string {
             root.pointerReleased(root.px, root.py, Qt.RightButton);
             return root.describe();
         }
-        function cerrartexto(): string {
+        function closetext(): string {
             return root.closeText();
         }
-        function copiartodo(): string {
+        function copyall(): string {
             root.copyAllText();
             return root.describe();
         }
-        function ventanas(): string {
-            return root.windows.map(w => `${w.x},${w.y} ${w.width}x${w.height}${w.floating ? " flotante" : ""} ${w.title}`).join("\n") || "ninguna";
+        function windows(): string {
+            return root.windows.map(w => `${w.x},${w.y} ${w.width}x${w.height}${w.floating ? " floating" : ""} ${w.title}`).join("\n") || "none";
         }
     }
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "captura"
+
+        function iniciar(): string { return mainIpc.start(); }
+        function texto(): string { return mainIpc.text(); }
+        function cancelar(): string { return mainIpc.cancel(); }
+        function status(): string { return mainIpc.status(); }
+        function mover(x: real, y: real): string { return mainIpc.move(x, y); }
+        function apretar(): string { return mainIpc.press(); }
+        function soltar(): string { return mainIpc.release(); }
+        function click(x: real, y: real): string { return mainIpc.click(x, y); }
+        function esc(): string { return mainIpc.esc(); }
+        function clickder(x: real, y: real): string { return mainIpc.rightclick(x, y); }
+        function apretarder(): string { return mainIpc.rightpress(); }
+        function soltarder(): string { return mainIpc.rightrelease(); }
+        function cerrartexto(): string { return mainIpc.closetext(); }
+        function copiartodo(): string { return mainIpc.copyall(); }
+        function ventanas(): string { return mainIpc.windows(); }
+    }
+    // lang-check: legacy-end
 }

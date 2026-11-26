@@ -5,14 +5,14 @@ import qs.capture
 
 // IPC de la grabación de pantalla:
 //
-//     qs -p /ruta/a/este/repo ipc call grabacion toggle   graba el monitor enfocado, o para
-//     ./run.sh ipc call grabacion region     elige un área con el selector de captura y la graba
+//     qs -p /ruta/a/este/repo ipc call recording toggle   graba el monitor enfocado, o para
+//     ./run.sh ipc call recording region     elige un área con el selector de captura y la graba
 //                                            (grabando: para, como toggle)
-//     ./run.sh ipc call grabacion parar
-//     ./run.sh ipc call grabacion en DP-2    graba ese monitor
-//     ./run.sh ipc call grabacion audio      prende o apaga el audio del sistema
+//     ./run.sh ipc call recording stop
+//     ./run.sh ipc call recording at DP-2    graba ese monitor
+//     ./run.sh ipc call recording audio      prende o apaga el audio del sistema
 //                                            (desde la próxima grabación)
-//     ./run.sh ipc call grabacion status
+//     ./run.sh ipc call recording status
 Scope {
     id: root
 
@@ -29,7 +29,8 @@ Scope {
     }
 
     IpcHandler {
-        target: "grabacion"
+        id: mainIpc
+        target: "recording"
 
         function toggle(): string {
             Recording.toggle();
@@ -42,11 +43,11 @@ Scope {
                 root.capture.pickForRecording();
             return Recording.describe();
         }
-        function parar(): string {
+        function stop(): string {
             Recording.stop();
             return Recording.describe();
         }
-        function en(screen: string): string {
+        function at(screen: string): string {
             Recording.startMonitor(screen);
             return Recording.describe();
         }
@@ -58,4 +59,16 @@ Scope {
             return Recording.describe();
         }
     }
+    // lang-check: legacy-start
+    IpcHandler {
+        target: "grabacion"
+
+        function toggle(): string { return mainIpc.toggle(); }
+        function region(): string { return mainIpc.region(); }
+        function parar(): string { return mainIpc.stop(); }
+        function en(screen: string): string { return mainIpc.at(screen); }
+        function audio(): string { return mainIpc.audio(); }
+        function status(): string { return mainIpc.status(); }
+    }
+    // lang-check: legacy-end
 }
