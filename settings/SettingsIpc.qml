@@ -5,127 +5,204 @@ import qs.services as Services
 
 // IPC de la Configuración. Lo llama el bind de Super+I:
 //
-//     qs -p /ruta/a/este/repo ipc call configuracion toggle    en el monitor enfocado
-//     ./run.sh ipc call configuracion abrir | cerrar
-//     ./run.sh ipc call configuracion en DP-2                  abre en ese monitor
-//     ./run.sh ipc call configuracion seccion colores          inicio | colores | barra | comportamiento | pantalla | sistema
-//     ./run.sh ipc call configuracion perfil laterales          la pastilla que se edita en Barra
-//     ./run.sh ipc call configuracion status
+//     qs -p /ruta/a/este/repo ipc call settings toggle    en el monitor enfocado
+//     ./run.sh ipc call settings open | close
+//     ./run.sh ipc call settings at DP-2                  abre en ese monitor
+//     ./run.sh ipc call settings section colors           startup | colors | bar | behavior | display | system
+//     ./run.sh ipc call settings profile side          la pastilla que se edita en Barra
+//     ./run.sh ipc call settings status
 //
 // Lo mismo que los clicks, para probar sin mouse:
 //
-//     ./run.sh ipc call configuracion inicio                   la lista, con su estado
-//     ./run.sh ipc call configuracion unidad prueba.service false
-//     ./run.sh ipc call configuracion acento "#8fb5f0"         "" = el por defecto
-//     ./run.sh ipc call configuracion pastilla bandeja false
-//     ./run.sh ipc call configuracion comportamiento superPeek false
-//     ./run.sh ipc call configuracion ajuste glance false      los de la sección Comportamiento
-//     ./run.sh ipc call configuracion ajuste autolockMinutes 15
-//     ./run.sh ipc call configuracion ausente 60               el modo ausente de presencia (5 a 240)
-//     ./run.sh ipc call configuracion ajustes
-//     ./run.sh ipc call configuracion sistema                  la ficha del equipo
-//     ./run.sh ipc call configuracion pantalla                 luz nocturna y grises (ajuste nightLight true, nightIntensity 60, grayscale…)
-//     ./run.sh ipc call configuracion spam 10 3                10 toggles por segundo, 3 s
+//     ./run.sh ipc call settings startup                  la lista, con su estado
+//     ./run.sh ipc call settings unit prueba.service false
+//     ./run.sh ipc call settings accent "#8fb5f0"         "" = el por defecto
+//     ./run.sh ipc call settings pill tray false
+//     ./run.sh ipc call settings behavior superPeek false
+//     ./run.sh ipc call settings setting glance false      los de la sección Comportamiento
+//     ./run.sh ipc call settings setting autolockMinutes 15
+//     ./run.sh ipc call settings away 60               el modo ausente de presencia (5 a 240)
+//     ./run.sh ipc call settings settings
+//     ./run.sh ipc call settings system                  la ficha del equipo
+//     ./run.sh ipc call settings display                 luz nocturna y grises (setting nightLight true, nightIntensity 60, grayscale…)
+//     ./run.sh ipc call settings spam 10 3                10 toggles por segundo, 3 s
 Scope {
     // La luz nocturna y los grises tienen que aplicarse al arrancar, aunque
     // nadie abra la Configuración (services/Pantalla).
     Component.onCompleted: Services.Display.describe()
 
     IpcHandler {
-        target: "configuracion"
+        id: mainIpc
+        target: "settings"
 
         function toggle(): string {
             SettingsPanel.toggle("");
             return SettingsPanel.describe();
         }
-        function abrir(): string {
+        function open(): string {
             SettingsPanel.show("");
             return SettingsPanel.describe();
         }
-        function en(screen: string): string {
+        function at(screen: string): string {
             SettingsPanel.hide();
             SettingsPanel.show(screen);
             return SettingsPanel.describe();
         }
-        function cerrar(): string {
+        function close(): string {
             SettingsPanel.hide();
             return SettingsPanel.describe();
         }
-        function seccion(name: string): string {
-            if (!SettingsPanel.go(name))
-                return `no hay sección ${name} (${SettingsPanel.sections.map(s => s.id).join(", ")})`;
+        function section(name: string): string {
+            // lang-check: legacy-start
+            const oldNames = { inicio: "startup", colores: "colors", barra: "bar", comportamiento: "behavior", pantalla: "display", sistema: "system" };
+            // El panel todavía nombra así sus secciones.
+            const panelIds = { startup: "inicio", colors: "colores", bar: "barra", display: "pantalla", system: "sistema" };
+            // lang-check: legacy-end
+            const wanted = oldNames[name] ?? name;
+            if (!SettingsPanel.go(panelIds[wanted] ?? wanted) && !SettingsPanel.go(wanted))
+                return `no section ${name} (${SettingsPanel.sections.map(s => oldNames[s.id] ?? s.id).join(", ")})`;
             return SettingsPanel.describe();
         }
-        // La pastilla que se edita en Barra: principal o laterales.
-        function perfil(name: string): string {
+        // La pastilla que se edita en Barra: main o side.
+        function profile(name: string): string {
             name = Services.Settings.normProfile(name);
             if (Services.Settings.barProfiles.indexOf(name) < 0)
-                return `no hay perfil ${name} (${Services.Settings.barProfiles.join(", ")})`;
+                return `no profile ${name} (${Services.Settings.barProfiles.join(", ")})`;
             SettingsPanel.barProfile = name;
             return SettingsPanel.describe();
         }
         // Para probar sin mouse: baja (o sube, con negativo) `delta` px la lista de la sección activa por el objetivo de ScrollSuave.
-        function rueda(delta: real): string {
+        function wheel(delta: real): string {
             SettingsPanel.wheelRequested(delta);
-            return `rueda ${delta}`;
+            return `wheel ${delta}`;
         }
         function status(): string {
             return `${SettingsPanel.describe()}\n${Services.Autostart.describe()}\n${Services.Settings.describe()}`;
         }
-        function inicio(): string {
+        function startup(): string {
             return Services.Autostart.list();
         }
-        function unidad(unit: string, on: bool): string {
+        function unit(unit: string, on: bool): string {
             Services.Autostart.setEnabled(unit, on);
             return Services.Autostart.describe();
         }
-        function releer(): string {
+        function reload(): string {
             Services.Autostart.refresh();
             return Services.Autostart.describe();
         }
-        function acento(hex: string): string {
+        function accent(hex: string): string {
             Services.Settings.setAccent(hex);
             return Services.Settings.describe();
         }
-        function pastilla(name: string, on: bool): string {
+        function pill(name: string, on: bool): string {
             Services.Settings.setPill(name, on);
             return Services.Settings.describe();
         }
-        function comportamiento(name: string, on: bool): string {
+        function behavior(name: string, on: bool): string {
             Services.Settings.setBehavior(name, on);
             return Services.Settings.describe();
         }
         // `value`: true | false o un entero, según el ajuste.
-        function ajuste(name: string, value: string): string {
+        function setting(name: string, value: string): string {
             const v = value === "true" ? true : value === "false" ? false : /^-?\d+$/.test(value) ? parseInt(value) : value;
             Services.Settings.setSetting(name, v);
             return Services.Settings.describe();
         }
-        function ausente(value: string): string {
+        function away(value: string): string {
             if (value !== "" && !Services.Presence.setAway(/^-?\d+$/.test(value) ? parseInt(value) : -1))
                 return `error: ${Services.Presence.lastError}`;
-            return `ausente_min=${Services.Presence.awayMin} archivo=${Services.Presence.path}`;
+            return `awayMin=${Services.Presence.awayMin} file=${Services.Presence.path}`;
         }
         // El idioma de la interfaz: en | es.
-        function idioma(code: string): string {
+        function language(code: string): string {
             Services.Settings.setLanguage(code);
             return Services.Settings.describe();
         }
-        function ajustes(): string {
+        function settings(): string {
             return Services.Settings.describe();
         }
-        function sistema(): string {
+        function system(): string {
             return Services.System.describe();
         }
         // Luz nocturna y escala de grises (services/Pantalla).
-        function pantalla(): string {
+        function display(): string {
             return Services.Display.describe();
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: spam <cambios por segundo> <segundos>";
+                return "usage: spam <changes per second> <seconds>";
             SettingsPanel.spamTest(perSecond, seconds);
             return SettingsPanel.describe();
         }
     }
+    // lang-check: legacy-start
+    // Nombres de antes del renombre.
+    IpcHandler {
+        target: "configuracion"
+
+        function toggle(): string {
+            return mainIpc.toggle();
+        }
+        function abrir(): string {
+            return mainIpc.open();
+        }
+        function en(screen: string): string {
+            return mainIpc.at(screen);
+        }
+        function cerrar(): string {
+            return mainIpc.close();
+        }
+        function seccion(name: string): string {
+            return mainIpc.section(name);
+        }
+        function perfil(name: string): string {
+            return mainIpc.profile(name);
+        }
+        function rueda(delta: real): string {
+            return mainIpc.wheel(delta);
+        }
+        function status(): string {
+            return mainIpc.status();
+        }
+        function inicio(): string {
+            return mainIpc.startup();
+        }
+        function unidad(unit: string, on: bool): string {
+            return mainIpc.unit(unit, on);
+        }
+        function releer(): string {
+            return mainIpc.reload();
+        }
+        function acento(hex: string): string {
+            return mainIpc.accent(hex);
+        }
+        function pastilla(name: string, on: bool): string {
+            return mainIpc.pill(name, on);
+        }
+        function comportamiento(name: string, on: bool): string {
+            return mainIpc.behavior(name, on);
+        }
+        function ajuste(name: string, value: string): string {
+            return mainIpc.setting(name, value);
+        }
+        function ausente(value: string): string {
+            return mainIpc.away(value);
+        }
+        function idioma(code: string): string {
+            return mainIpc.language(code);
+        }
+        function ajustes(): string {
+            return mainIpc.settings();
+        }
+        function sistema(): string {
+            return mainIpc.system();
+        }
+        function pantalla(): string {
+            return mainIpc.display();
+        }
+        function spam(perSecond: real, seconds: real): string {
+            return mainIpc.spam(perSecond, seconds);
+        }
+    }
+    // lang-check: legacy-end
 }
