@@ -31,8 +31,10 @@ Singleton {
 
     readonly property string script: Quickshell.shellPath("services/discos.py")
     // El equipo de la sección "Servidor": un Host de ~/.ssh/config al que se
-    // entra sin contraseña (SHELL_DISCOS_SERVIDOR en run.sh).
-    property string host: Quickshell.env("SHELL_DISCOS_SERVIDOR") || "servidor"
+    // entra sin contraseña (SHELL_DISCOS_SERVIDOR, en ~/.config/shell/entorno).
+    // Vacío = no hay servidor: no corre ssh y la ventana no muestra la columna.
+    property string host: Quickshell.env("SHELL_DISCOS_SERVIDOR") || ""
+    readonly property bool hasRemote: host !== ""
 
     property var local: []
     property string localError: ""
@@ -83,6 +85,8 @@ Singleton {
             watcher.write("\n");
     }
     function refreshRemote() {
+        if (!hasRemote)
+            return;
         remoteReader.quiet = false;
         // Un pedido en medio de una lectura no se pierde: se relee al terminar.
         if (remoteReader.running)
@@ -93,7 +97,7 @@ Singleton {
     // La lectura automática: callada, y solo si no hay otra en curso ni una
     // recién terminada. El ciclo vuelve a contar desde acá.
     function pollRemote() {
-        if (!watching || remoteReader.running || Date.now() - remoteTried < remoteGap)
+        if (!hasRemote || !watching || remoteReader.running || Date.now() - remoteTried < remoteGap)
             return;
         cycle.restart();
         remoteReader.quiet = true;
@@ -108,7 +112,7 @@ Singleton {
     }
     function describe(): string {
         return `locales=${local.length} extraibles=${usb(local)} lecturas=${localReads} errorLocal=${localError || "-"} vigia=${watcher.running}`
-            + ` servidor=${host} discosServidor=${remote.length} leyendo=${remoteReader.running} lecturasServidor=${remoteReads} errorServidor=${remoteError || "-"}`
+            + ` servidor=${host || "-"} discosServidor=${remote.length} leyendo=${remoteReader.running} lecturasServidor=${remoteReads} errorServidor=${remoteError || "-"}`
             + ` mirando=${watching} ciclo=${cycle.running} leido=${remoteAt > 0 ? Qt.formatTime(new Date(remoteAt), "HH:mm:ss") : "-"}`
             + ` local=${brief(local)} remoto=${brief(remote)}`;
     }
@@ -163,7 +167,7 @@ Singleton {
         id: cycle
         interval: root.remoteEvery
         repeat: true
-        running: root.watching
+        running: root.watching && root.hasRemote
         onTriggered: root.pollRemote()
     }
     // La ventana se fue con una lectura en vuelo: se corta (discos.py se

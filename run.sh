@@ -275,9 +275,10 @@ export SHELL_GAMER_FPS_DIR="${SHELL_GAMER_FPS_DIR:-/tmp/shell-fps}"
 
 # El equipo de la sección "Servidor" de la ventana Discos (discos/): un Host
 # de ~/.ssh/config al que se entra sin contraseña (se lee con
-# `ssh -o BatchMode=yes`). En vivo, hasta reiniciar:
+# `ssh -o BatchMode=yes`). Vacío = sin columna. Se pone en
+# ~/.config/shell/entorno. En vivo, hasta reiniciar:
 # `./run.sh ipc call discos host NOMBRE`.
-export SHELL_DISCOS_SERVIDOR="${SHELL_DISCOS_SERVIDOR:-servidor}"
+export SHELL_DISCOS_SERVIDOR="${SHELL_DISCOS_SERVIDOR:-}"
 
 # Recolector de basura de JavaScript de Qt (QV4). Desde Qt 6.8 marca en
 # rebanadas de 5 ms (incremental) y el de Qt 6.12.0 tiene un defecto: un

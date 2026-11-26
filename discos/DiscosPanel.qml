@@ -6,8 +6,9 @@ import qs.ui
 import qs.services as Services
 
 // El contenido de la ventana Discos: dos columnas del mismo ancho, "Esta PC"
-// y "Servidor", cada una con su título, un renglón de estado y sus discos
-// (DiskList). El botón de la derecha relee las dos.
+// y "Servidor" (esta solo si hay uno configurado), cada una con su título, un
+// renglón de estado y sus discos (DiskList). El botón de arriba a la derecha
+// relee lo que haya.
 //
 // Ancho fijo (`Discos.colW` por columna); el alto de las listas lo fija la
 // ventana al abrirse (`listH`).
@@ -28,7 +29,7 @@ Item {
         return `${n} ${n === 1 ? one : many}`;
     }
 
-    width: Discos.colW * 2 + Discos.gap
+    width: Services.Discos.hasRemote ? Discos.colW * 2 + Discos.gap : Discos.colW
     height: Discos.titleH + Theme.space.sm + listH
 
     // --- Esta PC ---------------------------------------------------------------
@@ -51,6 +52,8 @@ Item {
         }
         Notice {
             anchors.right: parent.right
+            // Sin la columna del servidor, el botón de releer queda acá.
+            anchors.rightMargin: Services.Discos.hasRemote ? 0 : Theme.hitTarget + Theme.space.sm
             height: Discos.titleH
             font: Theme.type.caption
             message: {
@@ -91,6 +94,7 @@ Item {
         x: Discos.colW + Discos.gap
         width: Discos.colW
         height: parent.height
+        visible: Services.Discos.hasRemote
 
         Text {
             height: Discos.titleH
@@ -101,8 +105,8 @@ Item {
             renderType: Theme.textRenderType
         }
         Notice {
-            anchors.right: reload.left
-            anchors.rightMargin: Theme.space.sm
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.hitTarget + Theme.space.sm
             height: Discos.titleH
             font: Theme.type.caption
             message: {
@@ -114,26 +118,6 @@ Item {
                 return Services.Discos.remoteAt > 0 ? `Leído a las ${Qt.formatTime(new Date(Services.Discos.remoteAt), "HH:mm")}` : "";
             }
         }
-        // Relee esta PC y el servidor.
-        Pressable {
-            id: reload
-
-            objectName: "discos.refrescar"
-            anchors.right: parent.right
-            y: (Discos.titleH - height) / 2
-            width: Theme.hitTarget
-            height: Theme.hitTarget
-            radius: Theme.hitTarget / 2
-            onClicked: Services.Discos.refresh()
-
-            Simbolo {
-                anchors.centerIn: parent
-                name: "refresh"
-                size: Theme.space.lg + Theme.space.xs
-                color: Theme.textMuted
-            }
-        }
-
         DiskList {
             objectName: "discos.servidor"
             y: Discos.titleH + Theme.space.sm
@@ -154,6 +138,26 @@ Item {
                     return `No se pudo leer el servidor: ${Services.Discos.remoteError}`;
                 return Services.Discos.remoteLoaded && root.remote.length === 0 ? "El servidor no tiene discos" : "";
             }
+        }
+    }
+
+    // Relee esta PC y el servidor.
+    Pressable {
+        id: reload
+
+        objectName: "discos.refrescar"
+        anchors.right: parent.right
+        y: (Discos.titleH - height) / 2
+        width: Theme.hitTarget
+        height: Theme.hitTarget
+        radius: Theme.hitTarget / 2
+        onClicked: Services.Discos.refresh()
+
+        Simbolo {
+            anchors.centerIn: parent
+            name: "refresh"
+            size: Theme.space.lg + Theme.space.xs
+            color: Theme.textMuted
         }
     }
 

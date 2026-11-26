@@ -22,7 +22,7 @@ Singleton {
     // Lo pone la vista: la ventana tiene el foco de teclado.
     property bool focused: false
 
-    // Medidas: dos columnas (esta PC, el servidor) del ancho del mezclador.
+    // Medidas: columnas (esta PC y, si hay, el servidor) del ancho del mezclador.
     readonly property int pad: Theme.space.lg
     readonly property int gap: Theme.space.lg
     readonly property int colW: Theme.space.xxl * 13
