@@ -13,4 +13,4 @@ set -euo pipefail
 
 repo="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
 
-exec qs -p "$repo" ipc call discos "${1:-open}"
+exec qs -p "$repo" ipc call disks "${1:-open}"

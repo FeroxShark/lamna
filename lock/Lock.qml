@@ -62,7 +62,7 @@ Singleton {
     readonly property string _travelEnv: Quickshell.env("SHELL_TRAVEL_OUTPUT") || Quickshell.env("SHELL_VIAJE_OUTPUT") || "" // lang-check: no
     readonly property string travelOutput: _travelEnv || "VIAJE"
     readonly property bool viaje: Quickshell.screens.some(s => s.name === travelOutput)
-    readonly property string fieldScreen: viaje ? viajeOutput : Quickshell.screens.some(s => s.name === screenName) ? screenName : Services.Settings.mainScreenName
+    readonly property string fieldScreen: viaje ? travelOutput : Quickshell.screens.some(s => s.name === screenName) ? screenName : Services.Settings.mainScreenName
 
     // La vista de prueba (BloqueoDemo): la misma UI en una ventana normal,
     // sin tomar el lock. Verifica con PAM igual; si está bien, se cierra.

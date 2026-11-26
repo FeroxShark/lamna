@@ -82,7 +82,7 @@ Item {
             return;
         const y = f.contentItem.mapFromItem(item, 0, 0).y;
         const h = item.height;
-        const from = ticker.running ? objetivo : f.contentY;
+        const from = ticker.running ? target : f.contentY;
         const lo = y - fadeTop;
         const hi = y + h + fadeBottom - f.height;
         if (lo < from)
