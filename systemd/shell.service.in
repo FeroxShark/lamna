@@ -1,5 +1,7 @@
+# Plantilla: instalar.sh la escribe en ~/.config/systemd/user/shell.service
+# con la ruta de este clon en lugar de @REPO@.
 [Unit]
-Description=Shell propio de Ferox (Quickshell, ~/Proyectos/shell) para Hyprland
+Description=Shell propio de Ferox (Quickshell) para Hyprland
 PartOf=graphical-session.target
 After=graphical-session.target
 # Solo en Hyprland.
@@ -10,7 +12,7 @@ ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
 # SHELL_FONDO=1, fondo.service (el fondo provisorio) tiene que quedar
 # deshabilitada: las dos capas se taparían (run.sh).
 Environment=SHELL_MAQUETA=a SHELL_FONDO=1
-ExecStart=%h/Proyectos/shell/run.sh
+ExecStart="@REPO@/run.sh"
 Restart=on-failure
 RestartSec=2
 

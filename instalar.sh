@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Deja el shell instalado en la sesión de Ferox según la receta de
-# proyecto.toml: los enlaces y la unit de usuario. Se puede correr las veces
+# Deja el shell instalado en la sesión según la receta de proyecto.toml: los
+# enlaces y la unit de usuario. Se puede correr las veces
 # que haga falta: lo que ya está bien no se toca.
 #
 #   ./instalar.sh            instala
 #   ./instalar.sh --mirar    dice qué haría, sin tocar nada
 #
 # Lo que hace:
-#   - ~/.config/systemd/user/shell.service -> systemd/shell.service, y la
-#     habilita. Si el shell no está corriendo lo arranca; si ya corre no lo
+#   - ~/.config/systemd/user/shell.service, generada desde
+#     systemd/shell.service.in con la ruta de este clon, y la habilita.
+#     Si el clon se mueve o la plantilla cambia, hay que volver a correrlo. Si el shell no está corriendo lo arranca; si ya corre no lo
 #     reinicia (una unit cambiada vale desde el próximo arranque, o con
 #     `systemctl --user restart shell.service`).
 #   - ~/.config/MangoHud/MangoHud.conf -> gamer/MangoHud.conf (los fps del
@@ -79,7 +80,25 @@ enlazar() {
     hacer ln -s "$destino" "$ruta"
 }
 
-enlazar "$HOME/.config/systemd/user/shell.service" "$repo/systemd/shell.service"
+# generar_unit <ruta>: la unit con la ruta real del clon.
+generar_unit() {
+    local ruta="$1" contenido clon="${repo//%/%%}"
+    contenido="$(<"$repo/systemd/shell.service.in")"
+    contenido="${contenido//@REPO@/"$clon"}"
+    if [[ -f "$ruta" && ! -L "$ruta" && "$(<"$ruta")" == "$contenido" ]]; then
+        echo "ok      $ruta"
+        return
+    fi
+    echo "genero  $ruta"
+    ((mirar)) && return
+    mkdir -p "$(dirname "$ruta")"
+    if [[ -e "$ruta" || -L "$ruta" ]]; then
+        mv -f "$ruta" "$ruta.antes-de-instalar"
+    fi
+    printf '%s\n' "$contenido" >"$ruta"
+}
+
+generar_unit "$HOME/.config/systemd/user/shell.service"
 enlazar "$HOME/.config/MangoHud/MangoHud.conf" "$repo/gamer/MangoHud.conf"
 enlazar "$HOME/.local/bin/shell-discos" "$repo/discos/shell-discos"
 enlazar "$HOME/.local/share/applications/shell-discos.desktop" "$repo/discos/shell-discos.desktop"

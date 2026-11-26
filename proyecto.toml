@@ -3,7 +3,7 @@
 # La deja instalada `./instalar.sh` (enlaces y unit), salvo lo que pide sudo.
 
 [instalar]
-host = ["mi-pc"]
+host = ["*"]
 
 # Los programas que llama el código, programa por programa, están en
 # dependencias.sh (la misma lista que revisa el shell al arrancar): un
@@ -65,7 +65,6 @@ units = [
 ]
 
 enlaces = [
-  {ruta = "~/.config/systemd/user/shell.service", destino = "systemd/shell.service"},
   {ruta = "~/.config/MangoHud/MangoHud.conf", destino = "gamer/MangoHud.conf"},
   # La ventana Discos: el comando y su entrada en el lanzador (docs/discos.md).
   {ruta = "~/.local/bin/shell-discos", destino = "discos/shell-discos"},
@@ -75,9 +74,11 @@ enlaces = [
   {ruta = "~/.local/share/applications/visor-ferox.desktop", destino = "visor/visor-ferox.desktop"},
 ]
 
-# El tema de SDDM instalado y elegido: lo arma sddm/instalar.sh, que imprime
-# los comandos con sudo (docs/sddm.md).
+# Entre ellos, el tema de SDDM instalado y elegido: lo arma sddm/instalar.sh,
+# que imprime los comandos con sudo (docs/sddm.md).
 archivos = [
+  # La unit: instalar.sh la genera con la ruta del clon.
+  "~/.config/systemd/user/shell.service",
   "/usr/share/sddm/themes/ferox/Main.qml",
   "/usr/share/sddm/themes/ferox/theme.conf",
   "/etc/sddm.conf.d/10-tema.conf",
