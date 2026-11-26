@@ -13,6 +13,7 @@
 set -euo pipefail
 
 repo="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+source "$repo/entorno.sh"
 
 # Render loop de Qt Quick. Con el driver propietario de NVIDIA Qt elige solo
 # `basic`, que renderiza en el hilo de UI; `threaded` lo saca a un hilo aparte
@@ -34,8 +35,17 @@ if [[ -n "$QS_ICON_THEME" ]]; then
     export QS_ICON_THEME
 fi
 
+# Lo propio de cada usuario: ~/.config/shell/entorno (entorno.sh,
+# ejemplos/entorno). Lo que viene en el entorno gana. SHELL_MAIN_OUTPUT va
+# aparte, más abajo: primero manda lo elegido en la Configuración.
+salida_entorno="${SHELL_MAIN_OUTPUT:-}"
+cargar_entorno
+salida_archivo="${SHELL_MAIN_OUTPUT:-}"
+SHELL_MAIN_OUTPUT="$salida_entorno"
+
 # Salida donde vive el shell (CLAUDE.md §3). Sin valor, la elegida en la
-# Configuración (`mainOutput` de ajustes.json), y si no hay, HDMI-A-1. Tiene
+# Configuración (`mainOutput` de ajustes.json); si no hay, la de
+# ~/.config/shell/entorno, y si tampoco, vacío = la primera salida. Tiene
 # que coincidir con la elegida: en una recarga en caliente la generación
 # nueva arranca con esta hasta leer ajustes.json, y mover de monitor una
 # ventana reusada hace caer a Quickshell 0.3.2 en QWindow::setScreen
@@ -44,7 +54,7 @@ fi
 if [[ -z "${SHELL_MAIN_OUTPUT:-}" ]]; then
     SHELL_MAIN_OUTPUT="$(sed -n 's/.*"mainOutput": *"\([^"]*\)".*/\1/p' "${SHELL_AJUSTES:-${XDG_CONFIG_HOME:-$HOME/.config}/shell/ajustes.json}" 2>/dev/null | head -n 1 || true)"
 fi
-export SHELL_MAIN_OUTPUT="${SHELL_MAIN_OUTPUT:-HDMI-A-1}"
+export SHELL_MAIN_OUTPUT="${SHELL_MAIN_OUTPUT:-$salida_archivo}"
 
 # 1 = arrancar con el overlay de debug a la vista.
 export SHELL_DEBUG_OVERLAY="${SHELL_DEBUG_OVERLAY:-0}"
@@ -228,7 +238,8 @@ else
 fi
 
 # El clima de la pantalla de bloqueo (services/Clima, Open-Meteo, sin cuenta):
-#   SHELL_CLIMA="lat,lon"   de dónde (vacío = tu ciudad, 51.48,0.00).
+#   SHELL_CLIMA="lat,lon"   de dónde (vacío = sin clima: no se pide ni se
+#                muestra). Se pone en ~/.config/shell/entorno.
 export SHELL_CLIMA="${SHELL_CLIMA:-}"
 
 # Archivo de los ajustes de la Configuración (configuracion/, Super+I): el

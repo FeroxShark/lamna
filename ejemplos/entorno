@@ -1,0 +1,18 @@
+# Copiar a ~/.config/shell/entorno y descomentar lo que haga falta.
+# Vale desde el próximo arranque del shell.
+
+# De dónde es el clima, "latitud,longitud". Sin esto no hay clima.
+#SHELL_CLIMA=40.42,-3.70
+
+# Un Host de ~/.ssh/config (entra sin contraseña) para la segunda columna de
+# la ventana Discos. Sin esto la columna no está.
+#SHELL_DISCOS_SERVIDOR=mi-servidor
+
+# El monitor principal si no se eligió uno en la Configuración
+# (`hyprctl monitors`). Sin esto, la primera salida.
+#SHELL_MAIN_OUTPUT=DP-1
+
+# Monitores donde la pantalla de inicio de sesión pone el formulario, separados
+# por coma (el primero que exista; el fondo sale del primero de la lista). Sin
+# esto, el primario. Lo lee sddm/instalar.sh.
+#SDDM_SALIDA=DP-1

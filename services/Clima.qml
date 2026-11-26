@@ -5,9 +5,9 @@ import Quickshell
 import Quickshell.Io
 
 // El clima de ahora, para la pantalla de bloqueo (Ferox 2026-11-15: "clima
-// sí"). Sale de Open-Meteo (gratis, sin cuenta ni clave) para tu ciudad, la
-// misma ciudad del widget de clima de widgets-reactivos; `SHELL_CLIMA` la
-// cambia ("lat,lon", en run.sh). Se pide con curl en otro proceso al
+// sí"). Sale de Open-Meteo (gratis, sin cuenta ni clave) para el lugar de
+// `SHELL_CLIMA` ("lat,lon", en ~/.config/shell/entorno); sin él no se pide
+// nada y el clima no se muestra. Se pide con curl en otro proceso al
 // arrancar y cada `cadaMin`; si falla, se reintenta a los `reintentoMin` y
 // queda lo último que se supo mientras tenga menos de `vigenciaMin`.
 //
@@ -24,7 +24,7 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property string lugar: Quickshell.env("SHELL_CLIMA") || "51.48,0.00"
+    readonly property string lugar: Quickshell.env("SHELL_CLIMA") || ""
     readonly property int cadaMin: 30
     readonly property int reintentoMin: 5
     readonly property int vigenciaMin: 180
@@ -109,7 +109,7 @@ Singleton {
     }
 
     function pedir() {
-        if (proc.running)
+        if (proc.running || lugar === "")
             return;
         const ll = lugar.split(",");
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(ll[0])}&longitude=${encodeURIComponent(ll[1] ?? "")}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=${horasN + 1}&timezone=auto`;
@@ -175,6 +175,6 @@ Singleton {
 
     function describe(): string {
         const edad = _hay ? Math.round((Date.now() - _cuando) / 60000) : -1;
-        return `clima=${_hay ? `${grados}° ${texto} (${simbolo}, hace ${edad} min)` : "sin dato"} lugar=${lugar}${error ? " error=" + error : ""} horas=${horas.length}`;
+        return `clima=${_hay ? `${grados}° ${texto} (${simbolo}, hace ${edad} min)` : "sin dato"} lugar=${lugar || "sin configurar"}${error ? " error=" + error : ""} horas=${horas.length}`;
     }
 }
