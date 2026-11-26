@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Genera launcher/emojis.tsv (emoji, nombre, palabras) para services/Buscador.
+"""Generates launcher/emojis.tsv (emoji, name, words) for services/Search.
 
-Uso: emojis-generar.py DIR_DATOS SALIDA [FUENTE]
-DIR_DATOS tiene emoji-test.txt (unicode.org/Public/emoji/latest) y es.json /
-es-derived.json (cldr-json: cldr-annotations-full y -derived-full, "es").
-Sin tonos de piel. Solo las versiones de emoji que la fuente de color tiene
-enteras (por defecto Noto Color Emoji), así no aparecen cuadraditos: se
-corre de nuevo cuando se actualiza noto-fonts-emoji. Tope: Emoji 16.0
-(2026-11-10: con Noto 20260924 y Qt 6.12 los de 17 en adelante, como el
-meteorito, salían como un cuadradito aunque la fuente los tenga en el cmap).
+Usage: emojis-generate.py DATA_DIR OUTPUT [FONT]
+DATA_DIR holds emoji-test.txt (unicode.org/Public/emoji/latest) and es.json /
+es-derived.json (cldr-json: cldr-annotations-full and -derived-full, "es").
+No skin tones. Only the emoji versions the color font has complete (by default
+Noto Color Emoji), so no empty boxes show up: run it again when
+noto-fonts-emoji is updated. Cap: Emoji 16.0 (2026-11-10: with Noto 20260924
+and Qt 6.12, the ones from 17 on, like meteor, showed as a box even though the
+font has them in the cmap).
 """
 import json
 import re
@@ -50,12 +50,12 @@ for line in open(f"{src}/emoji-test.txt", encoding="utf-8"):
         continue
     entries.append((e, v, has))
 
-# La versión más alta que la fuente tiene entera (las de un solo código),
-# con el tope de arriba.
-TOPE = 16.0
+# Highest version the font has complete (single-code ones),
+# capped below.
+CAP = 16.0
 ok = 0.0
 for v in sorted(versions):
-    if v > TOPE:
+    if v > CAP:
         break
     total, present = versions[v]
     if present < total:
