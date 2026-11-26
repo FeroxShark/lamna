@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.i18n
 
 // Modo cafeína (Ferox 2026-11-19): pausa a mano, por un rato, el apagado de la
 // pantalla sin uso (Services.Reposo) y el bloqueo automático (Bloqueo). Nunca
@@ -77,14 +78,18 @@ Singleton {
     // "30 min", "1 h", "2 h" o "hasta apagarlo".
     function duracionTexto(): string {
         if (duracion <= 0)
-            return "hasta apagarlo";
+            return I18n.tr("until turned off");
         return duracion % 60 === 0 ? `${duracion / 60} h` : `${duracion} min`;
     }
     // Lo que dice el cartel del botón de la pastilla.
     function cartel(): string {
         if (!activa)
-            return `Modo cafeína: click lo prende ${duracion <= 0 ? "hasta apagarlo" : "por " + duracionTexto()} · click derecho cambia el tiempo`;
-        return `Cafeína ${restante < 0 ? "hasta apagarla" : "· quedan " + etiqueta()} · click la apaga · click derecho cambia el tiempo`;
+            return duracion <= 0
+            ? I18n.tr("Caffeine mode: click to turn it on until you turn it off · right click changes the duration")
+            : I18n.tr("Caffeine mode: click to turn it on for {time} · right click changes the duration", { time: duracionTexto() });
+        return restante < 0
+            ? I18n.tr("Caffeine on until you turn it off · click to turn it off · right click changes the duration")
+            : I18n.tr("Caffeine · {time} left · click to turn it off · right click changes the duration", { time: etiqueta() });
     }
 
     function etiqueta(): string {

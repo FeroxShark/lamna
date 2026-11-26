@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
+import qs.i18n
 
 // La batería de los periféricos inalámbricos (Ferox 2026-11-10: el mouse
 // Logitech PRO X y los auriculares HyperX), de dos fuentes:
@@ -83,7 +84,7 @@ Singleton {
             // UPower da 0..100 en algunos dispositivos y Quickshell 0..1.
             const level = d.percentage > 1 ? d.percentage / 100 : d.percentage;
             out.push({
-                name: d.model || "Dispositivo",
+                name: d.model || I18n.tr("Device"),
                 kind: kindOf(d.type),
                 level: level,
                 charging: d.state === UPowerDeviceState.Charging || d.state === UPowerDeviceState.FullyCharged,
@@ -95,12 +96,12 @@ Singleton {
 
     function _fake(n: int): var {
         const set = [
-            { name: "Logitech PRO X", kind: "mouse", level: 0.72, charging: false },
-            { name: "HyperX Cloud Flight S", kind: "headset", level: 0.41, charging: false },
-            { name: "Teclado", kind: "keyboard", level: 0.12, charging: false },
-            { name: "Control", kind: "gamepad", level: 0.88, charging: true },
-            { name: "Teléfono", kind: "phone", level: 0.55, charging: false },
-            { name: "Lapicera", kind: "other", level: 0.30, charging: false }
+            { name: "Logitech PRO X", kind: "mouse", level: 0.72, charging: false },  // i18n: no
+            { name: "HyperX Cloud Flight S", kind: "headset", level: 0.41, charging: false },  // i18n: no
+            { name: I18n.tr("Keyboard"), kind: "keyboard", level: 0.12, charging: false },
+            { name: I18n.tr("Gamepad"), kind: "gamepad", level: 0.88, charging: true },
+            { name: I18n.tr("Phone"), kind: "phone", level: 0.55, charging: false },
+            { name: I18n.tr("Stylus"), kind: "other", level: 0.30, charging: false }
         ];
         const out = [];
         for (let i = 0; i < n; i++) {
@@ -149,7 +150,7 @@ Singleton {
     }
     // Lo que sabe el widget de pilas: { headset: { level (%), ts, hours }, ... }.
     property var widget: ({})
-    readonly property var kindNames: ({ headset: "Auriculares", mouse: "Mouse" })
+    readonly property var kindNames: ({ headset: I18n.tr("Headphones"), mouse: I18n.tr("Mouse") })
 
     readonly property var devices: {
         const out = live.map(d => Object.assign({}, d, { off: false }));
@@ -195,7 +196,7 @@ Singleton {
                 const b = d.battery;
                 if (!b || b.status === "BATTERY_UNAVAILABLE" || typeof b.level !== "number" || b.level < 0)
                     continue;
-                const name = d.product || d.device || "Auriculares";
+                const name = d.product || d.device || I18n.tr("Headphones");
                 out.push({
                     name: name,
                     kind: "headset",
@@ -281,10 +282,10 @@ Singleton {
     }
     function _notify(d: var, crit: bool) {
         const pct = Math.round(d.level * 100);
-        Quickshell.execDetached(["notify-send", "-a", "Batería", "-i", "battery-caution", "-u", crit ? "critical" : "normal", `${d.name}: ${pct} %`, crit ? "Cargalo ya: está por apagarse." : "Queda poca batería."]);
+        Quickshell.execDetached(["notify-send", "-a", "Batería", "-i", "battery-caution", "-u", crit ? "critical" : "normal", `${d.name}: ${pct} %`, crit ? I18n.tr("Charge it now: it's about to shut down.") : I18n.tr("Battery is running low.")]);
     }
 
     function describe(): string {
-        return devices.map(d => `${d.name} ${Math.round(d.level * 100)} %${d.off ? " apagado" : ""}${d.charging ? " cargando" : ""} horas=${d.hours >= 0 ? d.hours.toFixed(1) : "-"} aviso=${warned[d.key] || "-"}`).join(" | ") || "sin periféricos con batería";
+        return devices.map(d => `${d.name} ${Math.round(d.level * 100)} %${d.off ? " apagado" : ""}${d.charging ? " cargando" : ""} horas=${d.hours >= 0 ? d.hours.toFixed(1) : "-"} aviso=${warned[d.key] || "-"}`).join(" | ") || "sin periféricos con batería";  // i18n: no
     }
 }

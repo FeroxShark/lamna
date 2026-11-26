@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
+import qs.i18n
 
 // La batería propia de la máquina (la notebook, mi-notebook; tarea
 // docs/tarea-bateria-de-la-notebook.md). Los periféricos siguen en
@@ -141,7 +142,7 @@ Singleton {
     readonly property int perfilEsperaMs: 2000
 
     function nombreDe(p: int): string {
-        return p === PowerProfile.PowerSaver ? "Ahorro" : p === PowerProfile.Performance ? "Rendimiento" : "Equilibrado";
+        return p === PowerProfile.PowerSaver ? I18n.tr("Power saver") : p === PowerProfile.Performance ? I18n.tr("Performance") : I18n.tr("Balanced");
     }
     readonly property var perfiles: hayRendimiento ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced]
     function cambiarPerfil() {
@@ -175,7 +176,7 @@ Singleton {
         onTriggered: {
             if (root._pedido < 0 || root.perfilDaemon === root._pedido)
                 return;
-            root.perfilFallo = `No se pudo pasar a ${root.nombreDe(root._pedido)}`;
+            root.perfilFallo = I18n.tr("Couldn't switch to {profile}", { profile: root.nombreDe(root._pedido) });
             root._pedido = -1;
             _falloVisto.restart();
         }
@@ -195,7 +196,7 @@ Singleton {
         if (perfilFallo)
             return perfilFallo;
         const t = duracion(minutosRestantes);
-        const est = cargando ? (t ? `Llena en ${t}` : "Cargando") : enchufada ? (porcentaje >= 100 ? "Llena" : "Enchufada") : (t ? `Quedan ${t}` : "");
+        const est = cargando ? (t ? I18n.tr("Full in {t}", { t: t }) : I18n.tr("Charging")) : enchufada ? (porcentaje >= 100 ? I18n.tr("Full") : I18n.tr("Plugged in")) : (t ? I18n.tr("{t} left", { t: t }) : "");
         return est ? `${est} · ${perfilNombre}` : perfilNombre;
     }
 
@@ -232,14 +233,14 @@ Singleton {
 
     function _notificar(crit: bool) {
         const queda = duracion(minutosRestantes);
-        const titulo = `Batería al ${porcentaje} %`;
-        const cuerpo = crit ? (queda ? `Se apaga en ~${queda}: enchufala ya.` : "Está por apagarse: enchufala ya.") : (queda ? `Quedan ~${queda}. Enchufala cuando puedas.` : "Enchufala cuando puedas.");
+        const titulo = I18n.tr("Battery at {percent} %", { percent: porcentaje });
+        const cuerpo = crit ? (queda ? I18n.tr("Shutting down in ~{time}: plug it in now.", { time: queda }) : I18n.tr("About to shut down: plug it in now.")) : (queda ? I18n.tr("{time} left. Plug it in when you can.", { time: queda }) : I18n.tr("Plug it in when you can."));
         Quickshell.execDetached(["notify-send", "-a", "Batería", "-i", crit ? "battery-empty" : "battery-caution", "-u", crit ? "critical" : "normal", titulo, cuerpo]);
     }
 
     function describe(): string {
         if (!presente)
-            return "sin batería propia";
+            return "sin batería propia";  // i18n: no
         const est = cargando ? "cargando" : enchufada ? "enchufada" : "descargando";
         const queda = minutosRestantes >= 0 ? ` queda=${duracion(minutosRestantes)}` : "";
         return `${porcentaje} % ${est}${queda} aviso=${aviso || "-"} perfil=${perfilNombre}${_pedido >= 0 ? "(pedido)" : ""}${perfilFallo ? " fallo=" + perfilFallo : ""}${sim ? " (simulada)" : ""}`;

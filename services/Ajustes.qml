@@ -60,7 +60,7 @@ Singleton {
     // ven (de izquierda a derecha), con su nombre para la Configuración.
     readonly property var pillNames: ["workspaces", "notebook", "cafeina", "bandeja", "campanita", "clima", "bateria", "volumen", "subtitulos", "ajustes", "apagado"]
     readonly property var pillLabels: ({
-            workspaces: "Workspaces",
+            workspaces: I18n.tr("Workspaces"),
             notebook: I18n.tr("Laptop battery"),
             cafeina: I18n.tr("Caffeine mode"),
             bandeja: I18n.tr("Background apps"),

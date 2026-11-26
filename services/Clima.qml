@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.i18n
 
 // El clima de ahora, para la pantalla de bloqueo (Ferox 2026-11-15: "clima
 // sí"). Sale de Open-Meteo (gratis, sin cuenta ni clave) para el lugar de
@@ -46,31 +47,31 @@ Singleton {
 
     function _texto(c: int): string {
         if (c === 0)
-            return "Despejado";
+            return I18n.tr("Clear");
         if (c === 1)
-            return "Casi despejado";
+            return I18n.tr("Mostly clear");
         if (c === 2)
-            return "Algo nublado";
+            return I18n.tr("Partly cloudy");
         if (c === 3)
-            return "Nublado";
+            return I18n.tr("Cloudy");
         if (c === 45 || c === 48)
-            return "Niebla";
+            return I18n.tr("Fog");
         if (c >= 51 && c <= 57)
-            return "Llovizna";
+            return I18n.tr("Drizzle");
         if (c === 61 || c === 80)
-            return "Lluvia leve";
+            return I18n.tr("Light rain");
         if (c === 63 || c === 81)
-            return "Lluvia";
+            return I18n.tr("Rain");
         if (c === 65 || c === 82)
-            return "Lluvia fuerte";
+            return I18n.tr("Heavy rain");
         if (c === 66 || c === 67)
-            return "Lluvia helada";
+            return I18n.tr("Freezing rain");
         if (c >= 71 && c <= 77 || c === 85 || c === 86)
-            return "Nieve";
+            return I18n.tr("Snow");
         if (c === 95)
-            return "Tormenta";
+            return I18n.tr("Thunderstorm");
         if (c === 96 || c === 99)
-            return "Tormenta con granizo";
+            return I18n.tr("Thunderstorm with hail");
         return "";
     }
     function _simbolo(c: int, d: bool): string {
@@ -132,7 +133,7 @@ Singleton {
             }
             const c = d?.current;
             if (!c || typeof c.temperature_2m !== "number") {
-                root.error = code === 0 ? "respuesta rara" : `curl salió con ${code}`;
+                root.error = code === 0 ? "respuesta rara" : `curl salió con ${code}`;  // i18n: no
                 cada.interval = root.reintentoMin * 60000;
                 cada.restart();
                 return;
@@ -175,6 +176,6 @@ Singleton {
 
     function describe(): string {
         const edad = _hay ? Math.round((Date.now() - _cuando) / 60000) : -1;
-        return `clima=${_hay ? `${grados}° ${texto} (${simbolo}, hace ${edad} min)` : "sin dato"} lugar=${lugar || "sin configurar"}${error ? " error=" + error : ""} horas=${horas.length}`;
+        return `clima=${_hay ? `${grados}° ${texto} (${simbolo}, hace ${edad} min)` : "sin dato"} lugar=${lugar || "sin configurar"}${error ? " error=" + error : ""} horas=${horas.length}`;  // i18n: no
     }
 }

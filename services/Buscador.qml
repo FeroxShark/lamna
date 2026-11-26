@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.i18n
 
 // Lo que el launcher entiende además de las apps (Ferox 2026-11-10):
 // calculadora, conversión de unidades, emojis por nombre en español y
@@ -83,7 +84,7 @@ Singleton {
         return {
             kind: "calc",
             name: text,
-            generic: "Calculadora · Enter copia el resultado",
+            generic: I18n.tr("Calculator · Enter copies the result"),
             symbol: "calculate",
             copy: text
         };
@@ -105,13 +106,13 @@ Singleton {
                 i++;
                 const v = expr();
                 if (peek() !== ")")
-                    throw "paréntesis";
+                    throw "paréntesis";  // i18n: no
                 i++;
                 return v;
             }
             const m = /^\d*\.?\d+(e[+-]?\d+)?|^\d+\./.exec(s.slice(i));
             if (!m)
-                throw "número";
+                throw "número";  // i18n: no
             i += m[0].length;
             return parseFloat(m[0]);
         }
@@ -208,7 +209,7 @@ Singleton {
         return {
             kind: "unidad",
             name: `${text} ${b[2]}`,
-            generic: `${m[1]} ${a[2]} · Enter copia el número`,
+            generic: I18n.tr("{value} · Enter copies the number", { value: `${m[1]} ${a[2]}` }),
             symbol: "straighten",
             copy: text
         };
@@ -234,7 +235,7 @@ Singleton {
         return hits.slice(0, maxEmojis).map(h => ({
                     kind: "emoji",
                     name: h.e.name,
-                    generic: "Emoji · Enter lo copia",
+                    generic: I18n.tr("Emoji · Enter copies it"),
                     glyph: h.e.glyph,
                     copy: h.e.glyph
                 }));
@@ -301,7 +302,7 @@ Singleton {
                     root.files = JSON.parse(text).map(f => Object.assign(f, { hay: root._fold(f.name) }));
                     root.lastError = "";
                 } catch (e) {
-                    root.lastError = `recientes: ${e}`;
+                    root.lastError = `recientes: ${e}`;  // i18n: no
                 }
             }
         }
