@@ -82,8 +82,8 @@ QtObject {
 
     // --- Tipografía -------------------------------------------------------
 
-    readonly property string fontFamily: str("fuente", "Inter")
-    readonly property string symbolFamily: "Material Symbols Rounded"
+    readonly property string fontFamily: str("fuente", "Inter") // i18n: no
+    readonly property string symbolFamily: "Material Symbols Rounded" // i18n: no
     readonly property int textRenderType: Text.NativeRendering
     function font(px: int, weight: int): font {
         return Qt.font({
@@ -102,7 +102,7 @@ QtObject {
     // --- Movimiento -------------------------------------------------------
 
     function token(name: string, r: real, z: real): var {
-        return { response: num(name + "Response", r), dampingRatio: num(name + "Amortiguacion", z) };
+        return { response: num(name + "Response", r), dampingRatio: num(name + "Amortiguacion", z) }; // i18n: no
     }
     readonly property real exitFactor: 0.7
     readonly property var snappy: token("snappy", 0.14, 0.82)

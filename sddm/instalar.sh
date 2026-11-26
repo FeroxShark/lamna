@@ -43,7 +43,7 @@ done
 
 rm -rf "$staging"
 mkdir -p "$staging"
-cp "$repo"/sddm/ferox/{Main.qml,Tema.qml,Spring.qml,Glass.qml,metadata.desktop} "$staging"/
+cp "$repo"/sddm/ferox/{Main.qml,Tema.qml,Spring.qml,Glass.qml,Textos.js,metadata.desktop} "$staging"/
 cp "$repo/vidrio/glass.frag.qsb" "$staging"/
 
 # --- Fondo -----------------------------------------------------------------

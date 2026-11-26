@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Window
+import "Textos.js" as Textos
 
 // El login de SDDM con la cara de la pantalla de bloqueo del shell
 // (bloqueo/BloqueoVista.qml): fondo desenfocado con un velo, reloj grande
@@ -106,7 +107,7 @@ Rectangle {
 
         function onLoginFailed() {
             root.busy = false;
-            root.message = "Contraseña incorrecta";
+            root.message = Textos.tr("Incorrect password"); // i18n: no
             pw.text = "";
             root.shakeNow();
         }
@@ -278,7 +279,7 @@ Rectangle {
         repeat: true
         onTriggered: root.now = new Date()
     }
-    readonly property var locale: Qt.locale("es_AR")
+    readonly property var locale: Qt.locale(Textos.esActivo() ? "es_AR" : "en_US")
 
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -307,7 +308,7 @@ Rectangle {
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root.locale.toString(root.now, root.withField ? "dddd d 'de' MMMM" : "dddd d")
+            text: root.locale.toString(root.now, root.withField ? Textos.tr("dddd, MMMM d") : Textos.tr("dddd d"))
             font: root.withField ? tema.title : tema.body
             color: tema.textMuted
             renderType: tema.textRenderType
@@ -418,7 +419,7 @@ Rectangle {
         Text {
             x: root.dotsLeft
             anchors.verticalCenter: parent.verticalCenter
-            text: root.realName !== "" ? `Contraseña de ${root.realName}` : "Contraseña"
+            text: root.realName !== "" ? Textos.tr("Password for {name}", { name: root.realName }) : Textos.tr("Password") // i18n: no
             font: tema.body
             color: tema.textMuted
             renderType: tema.textRenderType
@@ -503,13 +504,13 @@ Rectangle {
         StatusRow {
             kind: "busy"
             symbol: "key"
-            label: "Verificando…"
+            label: Textos.tr("Verifying…") // i18n: no
             tone: tema.textMuted
         }
         StatusRow {
             kind: "caps"
             symbol: "keyboard_capslock"
-            label: "Bloq Mayús activado"
+            label: Textos.tr("Caps Lock on") // i18n: no
             tone: tema.warning
         }
     }
@@ -589,7 +590,7 @@ Rectangle {
             Text {
                 id: armedLabel
 
-                text: root._armedLast === "reiniciar" ? "Tocá de nuevo para reiniciar" : "Tocá de nuevo para apagar"
+                text: root._armedLast === "reiniciar" ? Textos.tr("Tap again to restart") : Textos.tr("Tap again to power off") // i18n: no
                 font: tema.body
                 color: tema.critical
                 renderType: tema.textRenderType
