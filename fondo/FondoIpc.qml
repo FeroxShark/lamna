@@ -4,7 +4,7 @@ import Quickshell.Io
 
 // IPC del fondo y del selector:
 //
-//     qs -p ~/Proyectos/shell ipc call fondos toggle     el selector, en el monitor enfocado
+//     qs -p /ruta/a/este/repo ipc call fondos toggle     el selector, en el monitor enfocado
 //     ./run.sh ipc call fondos open | close
 //     ./run.sh ipc call fondos en DP-2                   abre en ese monitor
 //     ./run.sh ipc call fondos next | prev | go N        mueve la selección (con preview)
@@ -18,7 +18,7 @@ import Quickshell.Io
 //     ./run.sh ipc call fondos acento                    el acento sacado del fondo
 //     ./run.sh ipc call fondos recorte                   el personaje recortado (reloj del bloqueo detrás)
 //
-//     qs -p ~/Proyectos/shell ipc call fondo poner RUTA [SALIDA]   lo mismo que fondo-poner
+//     qs -p /ruta/a/este/repo ipc call fondo poner RUTA [SALIDA]   lo mismo que fondo-poner
 //     ./run.sh ipc call fondo status
 Scope {
     // El fondo aleatorio tiene que estar vivo aunque nadie abra el selector

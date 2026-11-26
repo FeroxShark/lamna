@@ -4,7 +4,7 @@ import Quickshell.Io
 
 // IPC del portapapeles. Lo llama el bind de Super+V:
 //
-//     qs -p ~/Proyectos/shell ipc call portapapeles alternar   en el monitor enfocado
+//     qs -p /ruta/a/este/repo ipc call portapapeles alternar   en el monitor enfocado
 //     ./run.sh ipc call portapapeles abrir | cerrar
 //     ./run.sh ipc call portapapeles en DP-2                   abre en ese monitor
 //     ./run.sh ipc call portapapeles status | lista

@@ -4,7 +4,7 @@ import Quickshell.Io
 
 // IPC de la hoja de atajos. Lo llama el bind sugerido (docs/atajos.md):
 //
-//     qs -p ~/Proyectos/shell ipc call atajos toggle   en el monitor enfocado
+//     qs -p /ruta/a/este/repo ipc call atajos toggle   en el monitor enfocado
 //     ./run.sh ipc call atajos abrir | cerrar
 //     ./run.sh ipc call atajos en DP-2                 abre en ese monitor
 //     ./run.sh ipc call atajos status | lista | leer

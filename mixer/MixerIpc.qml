@@ -6,7 +6,7 @@ import qs.services as Services
 
 // IPC del mixer:
 //
-//     qs -p ~/Proyectos/shell ipc call mixer toggle   abre; abierta y enfocada, cierra; abierta sin foco, la enfoca
+//     qs -p /ruta/a/este/repo ipc call mixer toggle   abre; abierta y enfocada, cierra; abierta sin foco, la enfoca
 //     ./run.sh ipc call mixer open | close    open con la ventana abierta la enfoca
 //     ./run.sh ipc call mixer status          estado del mixer más apps y micrófonos
 //

@@ -5,7 +5,7 @@ import qs.captura
 
 // IPC de la grabación de pantalla:
 //
-//     qs -p ~/Proyectos/shell ipc call grabacion toggle   graba el monitor enfocado, o para
+//     qs -p /ruta/a/este/repo ipc call grabacion toggle   graba el monitor enfocado, o para
 //     ./run.sh ipc call grabacion region     elige un área con el selector de captura y la graba
 //                                            (grabando: para, como toggle)
 //     ./run.sh ipc call grabacion parar

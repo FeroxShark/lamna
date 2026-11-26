@@ -5,7 +5,7 @@ import qs.services as Services
 
 // IPC de la Configuración. Lo llama el bind de Super+I:
 //
-//     qs -p ~/Proyectos/shell ipc call configuracion toggle    en el monitor enfocado
+//     qs -p /ruta/a/este/repo ipc call configuracion toggle    en el monitor enfocado
 //     ./run.sh ipc call configuracion abrir | cerrar
 //     ./run.sh ipc call configuracion en DP-2                  abre en ese monitor
 //     ./run.sh ipc call configuracion seccion colores          inicio | colores | barra | comportamiento | pantalla | sistema

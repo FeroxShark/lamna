@@ -5,7 +5,7 @@ import qs.services as Services
 
 // IPC del launcher. Lo llama el bind de F19 (tap de Super, vía keyd):
 //
-//     qs -p ~/Proyectos/shell ipc call launcher toggle   en la pastilla del monitor enfocado
+//     qs -p /ruta/a/este/repo ipc call launcher toggle   en la pastilla del monitor enfocado
 //     ./run.sh ipc call launcher open | close
 //     ./run.sh ipc call launcher en DP-2                 abre en la pastilla de ese monitor
 //     ./run.sh ipc call launcher status

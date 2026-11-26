@@ -4,7 +4,7 @@ import Quickshell.Io
 
 // IPC de la pantalla de bloqueo:
 //
-//     qs -p ~/Proyectos/shell ipc call bloqueo bloquear     bloquea (campo en el monitor enfocado)
+//     qs -p /ruta/a/este/repo ipc call bloqueo bloquear     bloquea (campo en el monitor enfocado)
 //     ./run.sh ipc call bloqueo en DP-2                      bloquea con el campo en ese monitor
 //     ./run.sh ipc call bloqueo demo                         abre o cierra la UI en una ventana, sin lock
 //     ./run.sh ipc call bloqueo demolateral                  lo mismo, como se ve un monitor sin el campo

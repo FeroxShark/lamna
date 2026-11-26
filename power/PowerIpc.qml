@@ -5,7 +5,7 @@ import qs.services as Services
 
 // IPC del menú de apagado:
 //
-//     qs -p ~/Proyectos/shell ipc call power toggle
+//     qs -p /ruta/a/este/repo ipc call power toggle
 //     ./run.sh ipc call power open | close       en la pastilla del monitor enfocado
 //     ./run.sh ipc call power en DP-2            abre en la pastilla de ese monitor
 //     ./run.sh ipc call power status
