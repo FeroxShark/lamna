@@ -10,31 +10,30 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// La vista del selector de fondos en un monitor: una capa (namespace
-// shell-fondos, con el blur de ^shell-.*$) centrada, mapeada desde el
-// arranque, transparente y sin input hasta que Fondos se abre acá
-// (Fondos.screenName). Entra con fade más escala 0,96 → 1 (`gentle`), sale
-// con `gentleExit`.
+// The wallpaper picker's view on one monitor: a centered layer (namespace
+// shell-fondos, with the ^shell-.*$ blur), mapped from startup, transparent and
+// without input until WallpaperPicker opens here (WallpaperPicker.screenName).
+// It enters with a fade plus scale 0.96 → 1 (`gentle`), leaves with
+// `gentleExit`.
 //
-// La tira: un Repeater sobre Fondos.model, con todas las miniaturas
-// instanciadas (son 25, livianas: el caché ya está decodificado), y un solo
-// resorte `smooth` (`scroll`, en imágenes) del que sale toda la geometría:
-// cada miniatura mide, se corre y se atenúa según su distancia a la
-// elegida, así la grande se transforma de a poco mientras viaja, el hueco
-// entre vecinas se conserva en todo momento, y las que llegan al borde se
-// desvanecen en vez de cortarse. Navegar es mover `to`: nada se encola.
+// The strip: a Repeater over WallpaperPicker.model, with all thumbnails
+// instantiated (there are 25, light: the cache is already decoded), and a
+// single `smooth` spring (`scroll`, in images) from which all the geometry
+// comes: each thumbnail sizes, shifts and dims by its distance to the chosen
+// one, so the large one transforms gradually as it travels, the gap between
+// neighbours is kept at all times, and those reaching the edge fade out instead
+// of being cut. Navigating is moving `to`: nothing gets queued.
 //
-// Teclado (OnDemand solo abierta; el foco lo da el HyprlandFocusGrab):
-// flechas, Home/End, Enter (a todos), Shift+Enter (solo acá), Esc. Click
-// afuera cierra con el mismo grab del launcher; click en una miniatura la
-// elige, doble click la aplica a todos. La ruedita y el touchpad navegan.
+// Keyboard (OnDemand only when open; focus comes from HyprlandFocusGrab):
+// arrows, Home/End, Enter (to all), Shift+Enter (only here), Esc. Click outside
+// closes with the same grab as the launcher; click on a thumbnail selects it,
+// double click applies it to all. Wheel and touchpad navigate.
 //
-// Centrada debajo del panel, una píldora de vidrio con el ícono shuffle: el
-// fondo aleatorio (Aleatorio). El click la despliega hacia los costados en
-// una fila de chips 5m, 15m, 30m, 1h, 3h y Off; elegir uno cambia el
-// intervalo y la vuelve a plegar. Con el aleatorio prendido, el ícono va
-// relleno y del color del acento. La ventana deja lugar arriba y abajo para
-// que el panel siga centrado.
+// Centered under the panel, a glass pill with the shuffle icon: the random
+// wallpaper (Shuffle). Clicking unfolds it sideways into a row of chips 5m,
+// 15m, 30m, 1h, 3h and Off; picking one changes the interval and folds it back.
+// With shuffle on, the icon is filled and in the accent color. The window
+// leaves room above and below so that the panel stays centered.
 PanelWindow {
     id: win
 
@@ -43,8 +42,8 @@ PanelWindow {
     readonly property real pad: Theme.space.md
     readonly property real captionH: Theme.space.xl
 
-    // La píldora del aleatorio: alto fijo (el botón más su margen), ancho
-    // de círculo plegada y de fila de chips desplegada.
+    // The shuffle pill: fixed height (the button plus its margin), circle width
+    // folded and chip-row width unfolded.
     readonly property real pillPad: Theme.space.xs
     readonly property real pillH: Theme.hitTarget + pillPad * 2
     readonly property real pillOpenW: pillH + Shuffle.modes.length * (Theme.hitTarget + pillPad)
@@ -53,20 +52,20 @@ PanelWindow {
 
     Spring {
         id: reveal
-        objectName: "fondos." + win.screen.name
+        objectName: "wallpapers." + win.screen.name
         token: win.on ? Motion.gentle : Motion.gentleExit
         to: win.on ? 1 : 0
         fade: true
     }
-    // La posición de la tira, en imágenes: 0 = la primera centrada.
+    // The strip position, in images: 0 = the first one centered.
     Spring {
         id: scroll
-        objectName: "fondos.scroll"
+        objectName: "wallpapers.scroll"
         token: Motion.smooth
         to: WallpaperPicker.selected
     }
-    // Al abrir acá la tira ya está en la elegida: no viene scrolleando de
-    // la vez anterior.
+    // When opening here the strip is already on the chosen one: it does not come
+    // scrolling from last time.
     Connections {
         target: WallpaperPicker
 
@@ -76,10 +75,10 @@ PanelWindow {
         }
     }
 
-    // La píldora del aleatorio, desplegada (1) o plegada (0).
+    // The shuffle pill, unfolded (1) or folded (0).
     Spring {
         id: pillOpen
-        objectName: "fondos.aleatorio"
+        objectName: "wallpapers.shuffle"
         token: Motion.smooth
         to: pill.expanded ? 1 : 0
         fade: true
@@ -123,9 +122,9 @@ PanelWindow {
     HyprlandFocusGrab {
         windows: [win]
         active: win.on
-        onActiveChanged: console.log(`grab fondos ${win.screen.name}: ${active ? "activo" : "inactivo"}`) // i18n: no
+        onActiveChanged: console.log(`grab wallpapers ${win.screen.name}: ${active ? "active" : "inactive"}`) // i18n: no
         onCleared: {
-            console.log(`grab fondos ${win.screen.name}: cleared (click afuera o foco perdido)`);
+            console.log(`grab wallpapers ${win.screen.name}: cleared (click outside or focus lost)`);
             if (win.on) {
                 WallpaperPicker.outsideClicks += 1;
                 WallpaperPicker.hide();
@@ -198,8 +197,7 @@ PanelWindow {
             height: WallpaperPicker.bigH
             clip: true
 
-            // Hasta dónde llega una miniatura entera (en imágenes desde el
-            // centro); de ahí en más se desvanece en una imagen.
+            // How far a whole thumbnail reaches (in images from the center); beyond that it fades out within one image.
             readonly property real visibleHalf: (width / 2 - WallpaperPicker.bigW / 2) / WallpaperPicker.pitch
             readonly property real thumbRadius: Theme.innerRadius(panel.radius, win.pad)
 
@@ -214,8 +212,8 @@ PanelWindow {
                     required property string thumbPath
                     required property string name
 
-                    // Distancia a la elegida (en imágenes) y cuán elegida
-                    // es (1 en el centro, 0 a una imagen de distancia).
+                    // Distance to the chosen one (in images) and how chosen it is (1 in the center,
+                    // 0 one image away).
                     readonly property real d: index - scroll.value
                     readonly property real near: Math.max(0, 1 - Math.abs(d))
                     readonly property real w: WallpaperPicker.thumbW + (WallpaperPicker.bigW - WallpaperPicker.thumbW) * near
@@ -238,8 +236,7 @@ PanelWindow {
                             id: image
 
                             anchors.fill: parent
-                            // Con miniatura, la del caché; sin ella, el
-                            // original achicado al tamaño del caché.
+                            // With a thumbnail, the cached one; without it, the original shrunk to the cache size.
                             source: thumb.thumbPath ? "file://" + thumb.thumbPath : (thumb.path ? "file://" + thumb.path : "")
                             sourceSize: Qt.size(WallpaperPicker.cacheW, WallpaperPicker.cacheH)
                             fillMode: Image.PreserveAspectCrop
@@ -264,7 +261,7 @@ PanelWindow {
                         }
                     }
 
-                    // El anillo de la elegida acompaña la transformación.
+                    // The chosen one's ring follows the transformation.
                     Rectangle {
                         anchors.fill: parent
                         radius: strip.thumbRadius
@@ -291,8 +288,8 @@ PanelWindow {
             }
         }
 
-        // El nombre de la elegida y su lugar en la lista, en crossfade
-        // entre dos textos: nunca cambia en seco.
+        // The chosen one's name and its place in the list, crossfading between two
+        // texts: it never changes abruptly.
         Item {
             id: caption
 
@@ -344,10 +341,10 @@ PanelWindow {
         }
     }
 
-    // El fondo aleatorio: la píldora centrada debajo del panel. Plegada es un
-    // círculo con el ícono; desplegada, una fila de chips que crece hacia los
-    // dos lados. Es de tamaño explícito y recorta (nada se relayoutea por
-    // frame), y nace con el mismo fade, escala y desvío que el panel.
+    // The random wallpaper: the pill centered under the panel. Folded it is a
+    // circle with the icon; unfolded, a row of chips growing both ways. It has an
+    // explicit size and clips (nothing relayouts per frame), and appears with the
+    // same fade, scale and offset as the panel.
     Surface {
         id: pill
 
@@ -373,7 +370,7 @@ PanelWindow {
             Pressable {
                 id: shuffleButton
 
-                objectName: "fondos.aleatorio.boton"
+                objectName: "wallpapers.shuffle.button"
                 x: win.pillPad
                 y: win.pillPad
                 width: Theme.hitTarget
@@ -400,7 +397,7 @@ PanelWindow {
                     required property string modelData
                     readonly property bool selected: Shuffle.mode === modelData
 
-                    objectName: `fondos.aleatorio.${modelData}`
+                    objectName: `wallpapers.shuffle.${modelData}`
                     x: win.pillH + index * (Theme.hitTarget + win.pillPad)
                     y: win.pillPad
                     width: Theme.hitTarget

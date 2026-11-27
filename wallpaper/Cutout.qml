@@ -6,21 +6,22 @@ import Quickshell.Io
 import qs.theme
 import qs.services as Services
 
-// El personaje del fondo, recortado, para el bloqueo (Ferox 2026-11-15,
-// dirección A "Profundidad"): el reloj gigante del bloqueo va detrás del
-// personaje. fondo/recorte.py saca la máscara en otro proceso (rembg en la
-// CPU, con nice, ~1,5 s por fondo, una vez: queda en el caché) y mide cuánto
-// del reloj taparía. Mira el fondo del principal (el del campo del bloqueo),
-// solo si es una imagen: con un video el reloj va adelante. Sin rembg
-// instalado (wallpaper/cutout-install.sh) no hace nada y el reloj va adelante.
+// The wallpaper's character, cut out, for the lock screen (Ferox 2026-11-15,
+// direction A "Depth"): the giant lock clock goes behind the character.
+// wallpaper/cutout.py extracts the mask in another process (rembg on the CPU,
+// with nice, ~1.5 s per wallpaper, once: it stays in the cache) and measures how
+// much of the clock it would cover. It looks at the main monitor's wallpaper
+// (the one with the lock field), only if it is an image: with a video the clock
+// goes in front. Without rembg installed (wallpaper/cutout-install.sh) it does
+// nothing and the clock goes in front.
 //
-//     Recorte.mascara(ruta, w, h)   la máscara (PNG con alfa, al tamaño con
-//                                   que Qt carga el fondo) si el reloj va
-//                                   detrás; "" si va adelante
-//     Recorte.luz(ruta, w, h)       qué tan claro es el fondo detrás de los
-//                                   números que se ven (0..1), o -1 si no se
-//                                   sabe: decide el color del reloj
-//     Recorte.describe()            estado para el IPC (fondos recorte)
+//     Cutout.mask(path, w, h)    the mask (PNG with alpha, at the size Qt loads
+//                                the wallpaper) if the clock goes behind; "" if
+//                                it goes in front
+//     Cutout.light(path, w, h)   how bright the wallpaper is behind the visible
+//                                digits (0..1), or -1 if unknown: decides the
+//                                clock color
+//     Cutout.describe()          status for the IPC (wallpapers cutout)
 Singleton {
     id: root
 
@@ -30,17 +31,17 @@ Singleton {
     }
     readonly property ShellScreen screen: Quickshell.screens.find(s => s.name === Services.Settings.mainScreenName) ?? null
     readonly property string size: screen ? `${screen.width}x${screen.height}` : ""
-    // Dónde va el reloj, para medir cuánto lo tapa el personaje: los mismos
-    // tokens que usa BloqueoVista.
+    // Where the clock goes, to measure how much the character covers it: the same
+    // tokens LockView uses.
     readonly property string clock: `${Theme.lockHeroTop},${Theme.lockHeroSize},${Theme.lockHeroTracking}`
-    // El reloj va detrás si el personaje tapa entre esto y esto de los
-    // números: con menos es ruido del recorte (manchitas sobre el reloj); con
-    // más no se leería la hora (la caja: el personaje ocupa todo el cuadro).
-    readonly property real tapaMin: 0.03
-    readonly property real tapaMax: 0.6
+    // The clock goes behind if the character covers between this and this of the
+    // digits: with less it is cutout noise (specks over the clock); with more the
+    // time would be unreadable (the box: the character fills the whole frame).
+    readonly property real coverMin: 0.03
+    readonly property real coverMax: 0.6
     readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/shell/recorte"
 
-    // "ruta|WxH" → { mascara, tapa, sujeto } o { sin } o { error }.
+    // "path|WxH" → { mask, cover, subject, light, lightAll } or { missing } or { error }.
     property var entries: ({})
     property string lastError: ""
     property int runs: 0
@@ -48,21 +49,21 @@ Singleton {
 
     function mask(path: string, w: int, h: int): string {
         const e = entries[`${path}|${w}x${h}`];
-        if (!e || !e.mascara)
+        if (!e || !e.mask)
             return "";
-        return e.tapa >= tapaMin && e.tapa <= tapaMax ? e.mascara : "";
+        return e.cover >= coverMin && e.cover <= coverMax ? e.mask : "";
     }
     function light(path: string, w: int, h: int): real {
         const e = entries[`${path}|${w}x${h}`];
-        if (!e || e.luz === undefined)
+        if (!e || e.light === undefined)
             return -1;
-        // Con el reloj detrás, lo que tapa el personaje no cuenta.
-        return mask(path, w, h) !== "" ? e.luz : e.luzTodo;
+        // With the clock behind, what the character covers does not count.
+        return mask(path, w, h) !== "" ? e.light : e.lightAll;
     }
     function describe(): string {
         const e = entries[`${source}|${size}`];
-        const what = !source ? "sin fondo (o es un video)" : !e ? (proc.running ? "recortando" : "pendiente") : e.sin ? "sin rembg (wallpaper/cutout-install.sh)" : e.error ? `error ${e.error}` : `tapa=${e.tapa} sujeto=${e.sujeto} luz=${light(source, screen?.width ?? 0, screen?.height ?? 0)} reloj=${e.tapa >= tapaMin && e.tapa <= tapaMax ? "detrás" : "adelante"}${light(source, screen?.width ?? 0, screen?.height ?? 0) >= Theme.lockInkFrom ? " tinta=acento" : ""}`; // i18n: no
-        return `recorte fondo=${source || "-"} tam=${size || "-"} ${what} corridas=${runs}`;
+        const what = !source ? "no wallpaper (or it is a video)" : !e ? (proc.running ? "cutting" : "pending") : e.missing ? "no rembg (wallpaper/cutout-install.sh)" : e.error ? `error ${e.error}` : `cover=${e.cover} subject=${e.subject} light=${light(source, screen?.width ?? 0, screen?.height ?? 0)} clock=${e.cover >= coverMin && e.cover <= coverMax ? "behind" : "front"}${light(source, screen?.width ?? 0, screen?.height ?? 0) >= Theme.lockInkFrom ? " ink=accent" : ""}`; // i18n: no
+        return `cutout wallpaper=${source || "-"} size=${size || "-"} ${what} runs=${runs}`;
     }
 
     onSourceChanged: _run()
@@ -76,30 +77,30 @@ Singleton {
     function _run() {
         if (source === "" || size === "" || `${source}|${size}` in entries)
             return;
-        // Si hay uno andando, al terminar vuelve acá y ve lo que falta.
+        // If one is running, when it ends it comes back here and sees what is left.
         if (proc.running)
             return;
         runs++;
-        proc.exec(["nice", "-n", "19", "python3", "-I", Quickshell.shellPath("wallpaper/cutout.py"), "--tam", size, "--reloj", clock, "--cache", cacheDir, source]);
+        proc.exec(["nice", "-n", "19", "python3", "-I", Quickshell.shellPath("wallpaper/cutout.py"), "--size", size, "--clock", clock, "--cache", cacheDir, source]);
     }
 
     Process {
         id: proc
 
-        property string tam: ""
+        property string size: ""
         property string target: ""
 
         onStarted: {
-            tam = root.size;
+            size = root.size;
             target = root.source;
         }
-        // Sin respuesta (se cayó): queda anotado, así no se reintenta en
-        // bucle; vuelve a probar con el próximo cambio de fondo.
+        // No answer (it crashed): noted down, so it is not retried in a loop; it tries
+        // again on the next wallpaper change.
         onExited: {
-            const k = `${target}|${tam}`;
+            const k = `${target}|${size}`;
             if (!(k in root.entries)) {
                 const c = Object.assign({}, root.entries);
-                c[k] = { error: "salió sin respuesta" }; // i18n: no
+                c[k] = { error: "exited with no answer" }; // i18n: no
                 root.entries = c;
                 root.lastError = c[k].error;
             }
@@ -111,15 +112,15 @@ Singleton {
                 try {
                     d = JSON.parse(line);
                 } catch (e) {
-                    root.lastError = `línea rara: ${line}`; // i18n: no
+                    root.lastError = `unexpected line: ${line}`; // i18n: no
                     return;
                 }
                 if (!d.path)
                     return;
                 const c = Object.assign({}, root.entries);
-                c[`${d.path}|${proc.tam}`] = d;
+                c[`${d.path}|${proc.size}`] = d;
                 root.entries = c;
-                root.unavailable = !!d.sin;
+                root.unavailable = !!d.missing;
                 root.lastError = d.error ?? "";
             }
         }

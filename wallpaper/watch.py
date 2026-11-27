@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Avisa cuando cambian las carpetas de fondos (wallpaper/WallpaperPicker.qml).
+"""Reports when the wallpaper folders change (wallpaper/WallpaperPicker.qml).
 
-    vigilar.py <carpeta> [<carpeta>...]
+    watch.py <folder> [<folder>...]
 
-Imprime una línea "cambio" por cada tanda de cambios (archivo nuevo,
-terminado de copiar, movido o borrado). inotify por ctypes: sin sondeo, sin
-dependencias.
+Prints one "change" line per batch of changes (new file, finished copying,
+moved or deleted). inotify through ctypes: no polling, no dependencies.
 
-Una carpeta que todavía no existe se engancha cuando aparece: mientras
-tanto se vigila el antepasado más cercano que sí existe (solo por carpetas
-nuevas, sin avisar sus otros cambios). Pasó en la laptop (2026-11-15):
-~/Pictures/Wallpapers llegó copiada con el shell ya corriendo, el vigía no
-miraba nada y el selector quedó en "No hay fondos" hasta reiniciar. Si una
-carpeta vigilada se borra o se mueve, se vuelve a esperar que aparezca.
+A folder that does not exist yet is hooked when it appears: meanwhile the
+closest existing ancestor is watched (only for new folders, without reporting
+its other changes). Happened on the laptop (2026-11-15): ~/Pictures/Wallpapers
+arrived copied with the shell already running, the watcher watched nothing and
+the picker stayed on "No wallpapers" until a restart. If a watched folder is
+deleted or moved, it waits for it to appear again.
 """
 import ctypes
 import ctypes.util
@@ -24,8 +23,8 @@ IN_CLOSE_WRITE, IN_MOVED_FROM, IN_MOVED_TO = 0x8, 0x40, 0x80
 IN_CREATE, IN_DELETE, IN_DELETE_SELF, IN_MOVE_SELF = 0x100, 0x200, 0x400, 0x800
 IN_IGNORED, IN_ONLYDIR = 0x8000, 0x01000000
 MASK = IN_CLOSE_WRITE | IN_MOVED_FROM | IN_MOVED_TO | IN_CREATE | IN_DELETE | IN_DELETE_SELF | IN_MOVE_SELF
-# Un antepasado: solo interesa que aparezca (o se vaya) una carpeta.
-MASK_ARRIBA = IN_CREATE | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR
+# An ancestor: only a folder appearing (or leaving) matters.
+MASK_ANCESTOR = IN_CREATE | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR
 
 libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
 fd = libc.inotify_init1(0)
@@ -33,79 +32,79 @@ if fd < 0:
     sys.exit(1)
 
 dirs = [os.path.abspath(d.rstrip("/") or "/") for d in sys.argv[1:]]
-watches = {}  # wd -> (ruta, es_carpeta_de_fondos, (st_dev, st_ino))
+watches = {}  # wd -> (path, is_wallpaper_folder, (st_dev, st_ino))
 
 
-def nodo(ruta):
+def inode_of(path):
     try:
-        st = os.stat(ruta)
+        st = os.stat(path)
         return (st.st_dev, st.st_ino)
     except OSError:
         return None
 
 
-def vigilar(ruta, mascara, propia):
-    wd = libc.inotify_add_watch(fd, ruta.encode(), mascara)
+def add_watch(path, mask_bits, own):
+    wd = libc.inotify_add_watch(fd, path.encode(), mask_bits)
     if wd >= 0:
-        watches[wd] = (ruta, propia, nodo(ruta))
+        watches[wd] = (path, own, inode_of(path))
     return wd >= 0
 
 
-def enganchar():
-    """Engancha lo que falte. True si apareció alguna carpeta de fondos."""
-    # Un watch sigue al inodo: si en su ruta ya hay otra cosa (la carpeta,
-    # o la de arriba, se movió con ella adentro), se suelta.
-    for wd, (ruta, _propia, ino) in list(watches.items()):
-        if nodo(ruta) != ino:
+def hook():
+    """Hooks what is missing. True if any wallpaper folder appeared."""
+    # A watch follows the inode: if its path now holds something else (the
+    # folder, or the one above, moved with it inside), it is released.
+    for wd, (path, _own, ino) in list(watches.items()):
+        if inode_of(path) != ino:
             libc.inotify_rm_watch(fd, wd)
             watches.pop(wd, None)
-    vigiladas = {ruta for ruta, propia, _ in watches.values() if propia}
-    nueva = False
+    watched = {path for path, own, _ in watches.values() if own}
+    added = False
     for d in dirs:
-        if d in vigiladas:
+        if d in watched:
             continue
-        if os.path.isdir(d) and vigilar(d, MASK, True):
-            nueva = True
+        if os.path.isdir(d) and add_watch(d, MASK, True):
+            added = True
             continue
-        # El antepasado más cercano que existe. Si ya se vigila (otra
-        # carpeta de fondos, como Wallpapers para videos/) no se toca:
-        # inotify_add_watch sobre la misma ruta le pisaría la máscara.
-        arriba = os.path.dirname(d)
-        while arriba != "/" and not os.path.isdir(arriba):
-            arriba = os.path.dirname(arriba)
-        if arriba not in {ruta for ruta, _, _ in watches.values()}:
-            vigilar(arriba, MASK_ARRIBA, False)
-    return nueva
+        # The closest existing ancestor. If already watched (another wallpaper
+        # folder, like Wallpapers for videos/) it is left alone:
+        # inotify_add_watch on the same path would overwrite its mask.
+        parent = os.path.dirname(d)
+        while parent != "/" and not os.path.isdir(parent):
+            parent = os.path.dirname(parent)
+        if parent not in {path for path, _, _ in watches.values()}:
+            add_watch(parent, MASK_ANCESTOR, False)
+    return added
 
 
-def eventos(buf):
+def events(buf):
     i = 0
     while i + 16 <= len(buf):
-        wd, mask, _cookie, largo = struct.unpack_from("iIII", buf, i)
+        wd, mask, _cookie, length = struct.unpack_from("iIII", buf, i)
         yield wd, mask
-        i += 16 + largo
+        i += 16 + length
 
 
-enganchar()
+hook()
 try:
     while True:
         buf = os.read(fd, 65536)
-        cambio = False
-        for wd, mask in eventos(buf):
-            propia = watches.get(wd, ("", False, None))[1]
+        changed = False
+        for wd, mask in events(buf):
+            own = watches.get(wd, ("", False, None))[1]
             if mask & (IN_IGNORED | IN_MOVE_SELF):
-                # Movida: inotify la seguiría a su ruta nueva; se suelta y
-                # se espera que vuelva a aparecer donde se la busca.
+                # Moved: inotify would follow it to its new path; release it
+                # and wait for it to appear again where it is looked for.
                 if mask & IN_MOVE_SELF and wd in watches:
                     libc.inotify_rm_watch(fd, wd)
                 watches.pop(wd, None)
-                cambio = cambio or propia
-            elif propia:
-                cambio = True
-        # Lo que se fue o apareció, se vuelve a enganchar.
-        if enganchar():
-            cambio = True
-        if cambio:
-            print("cambio", flush=True)
+                changed = changed or own
+            elif own:
+                changed = True
+        # Whatever left or appeared gets hooked again.
+        if hook():
+            changed = True
+        if changed:
+            print("change", flush=True)
 except (BrokenPipeError, KeyboardInterrupt):
     pass

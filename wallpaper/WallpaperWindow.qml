@@ -5,35 +5,35 @@ import Quickshell.Wayland
 import qs.motion
 import qs.debug
 
-// El fondo de pantalla de un monitor: una capa background (namespace
-// fondo-shell, que a propósito no matchea ^shell-.*$: el blur de Hyprland
-// sobre una capa opaca de fondo sería trabajo de GPU en cada frame para
-// nada). Muestra Fondo.pathOf(salida) y, cuando cambia, hace la
-// transición: la imagen nueva entra por crossfade acercándose
-// (Motion.zoomAt, 1,04 → 1) con `gentle`, y la vieja queda quieta debajo
-// hasta que la nueva la tapa del todo; recién ahí se suelta (source vacío),
-// así en reposo hay una sola textura por monitor.
+// One monitor's wallpaper: a background layer (namespace fondo-shell, which on
+// purpose does not match ^shell-.*$: Hyprland's blur over an opaque wallpaper
+// layer would be GPU work on every frame for nothing). Shows
+// Wallpaper.pathOf(output) and, when it changes, runs the transition: the new
+// image crossfades in while moving closer (Motion.zoomAt, 1.04 → 1) with
+// `gentle`, and the old one stays still underneath until the new one covers it
+// completely; only then is it released (empty source), so at rest there is a
+// single texture per monitor.
 //
-// Tres ranuras de imagen: una muestra, una entra, y queda una libre para que
-// un cambio que llega en medio de la transición entre encima sin esperar
-// (§3.2). Si llegan más, el último pendiente espera a que una ranura se
-// libere (los del medio se saltean: lo que se ve es siempre el último).
-// Cada imagen se decodifica ya a la resolución del monitor (sourceSize) en
-// el hilo de carga de Qt: un jpg de 5568×3712 queda en 1920×1080×4 = 8 MB.
+// Three image slots: one shows, one comes in, and one stays free so that a
+// change arriving mid-transition enters on top without waiting (§3.2). If more
+// arrive, the last pending one waits for a slot to free up (the ones in between
+// are skipped: what you see is always the latest).
+// Each image is decoded already at the monitor's resolution (sourceSize) on
+// Qt's loading thread: a 5568×3712 jpg ends up 1920×1080×4 = 8 MB.
 PanelWindow {
     id: root
 
     readonly property string output: screen.name
     readonly property string wanted: Wallpaper.pathOf(output)
-    // La que se pidió por último (mostrándose o entrando).
+    // The one requested last (showing or coming in).
     property string current: ""
     property string pending: ""
     property int order: 0
-    // Cuántas transiciones hubo, y la última que se mostró (status).
+    // How many transitions there were, and the last one shown (status).
     property int changes: 0
     readonly property bool animating: slots.some(s => s.fade.running)
-    // Lo que de verdad se ve: la ranura más alta con algo dibujado. Si no
-    // coincide con `wanted`, la vista quedó trabada (fondo status lo marca).
+    // What is really visible: the highest slot with something drawn. If it does not
+    // match `wanted`, the view got stuck (wallpaper status flags it).
     readonly property string showing: {
         let top = null;
         for (const s of slots) {
@@ -51,15 +51,14 @@ PanelWindow {
         Wallpaper._setDrawn(output, { showing: showing, slots: slotsText, pending: pending, animating: animating });
     }
 
-    // Transparente: el negro de abajo es el `base` de más abajo, que se
-    // apaga cuando un video (mpvpaper, en la capa background, debajo de esta)
-    // asoma por una ranura revelada.
+    // Transparent: the black below is the `base` further down, which turns off when
+    // a video (mpvpaper, in the background layer, under this one) shows through a
+    // revealed slot.
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "fondo-shell"
-    // Una capa más arriba que mpvpaper (background): una imagen que llega
-    // entra por crossfade sobre el video en vez de aparecer de golpe cuando
-    // el video muere.
+    // One layer above mpvpaper (background): an incoming image crossfades over the
+    // video instead of popping up when the video dies.
     WlrLayershell.layer: WlrLayer.Bottom
     anchors {
         top: true
@@ -68,10 +67,10 @@ PanelWindow {
         right: true
     }
 
-    // Un cambio a «todos» llega a los tres monitores en el mismo instante,
-    // y subir tres texturas de 8 MB en el mismo frame lo pasa de largo
-    // (medido: 11 ms). Cada monitor espera su lugar × staggerMs (§3.5), así
-    // las subidas caen en frames distintos; en el primero no se espera.
+    // A change to "todos" reaches the three monitors at the same instant, and
+    // uploading three 8 MB textures in the same frame overruns it (measured:
+    // 11 ms). Each monitor waits its place × staggerMs (§3.5), so the uploads land
+    // on different frames; the first one does not wait.
     readonly property int place: Math.max(0, Quickshell.screens.indexOf(screen))
     onWantedChanged: {
         if (place === 0)
@@ -101,10 +100,10 @@ PanelWindow {
         slot.take(path, order);
     }
 
-    // La ranura de arriba ya tapa todo: las de abajo se sueltan, y el
-    // archivo ya dice lo que mostraba el preview, así que ese se suelta.
+    // The top slot already covers everything: the ones below are released, and the
+    // file already says what the preview was showing, so that one is dropped.
     function settled(top: var) {
-        Debug.measure("fondo.soltar", () => {
+        Debug.measure("wallpaper.release", () => {
             for (const s of slots) {
                 if (s !== top && s.path !== "")
                     s.release();
@@ -121,7 +120,7 @@ PanelWindow {
         id: base
         anchors.fill: parent
         color: "black"
-        // Si alguna ranura está revelada, se ve el video de abajo.
+        // If any slot is revealed, the video below is visible.
         opacity: 1 - Math.max(slotA.reveal.value, slotB.reveal.value, slotC.reveal.value)
     }
 
@@ -132,8 +131,8 @@ PanelWindow {
         property int order: 0
         readonly property Spring fade: fadeSpring
         readonly property Spring reveal: revealSpring
-        // Su video ya está andando en esta salida: el frame se desvanece y
-        // deja ver mpvpaper, que está debajo.
+        // Its video is already running on this output: the frame fades out and lets
+        // mpvpaper, which is underneath, show.
         readonly property bool videoUp: path !== "" && WallpaperVideo.readyPath(root.output) === path
         readonly property bool onTop: order === root.order
 
@@ -142,14 +141,13 @@ PanelWindow {
             revealSpring.jump(0);
             fadeSpring.to = 0;
             fadeSpring.jump(0);
-            // La fuente va al final: si la imagen ya está en el caché de Qt
-            // (otro monitor la mostró, o es a la que se vuelve con Esc), el
-            // status pasa a Ready en el acto, dentro de esta asignación, y
-            // onStatusChanged ya pone el resorte a 1. Con la fuente primero
-            // el jump(0) de abajo lo pisaba y la ranura quedaba en 0 para
-            // siempre: tapada, sin asentarse, sin soltar las de abajo ni
-            // procesar `pending` (el bug de 2026-10-07: después de unos
-            // previews, DP-1 y DP-2 no cambiaban más).
+            // The source goes last: if the image is already in Qt's cache (another monitor
+            // showed it, or it is the one returned to with Esc), status goes to Ready at
+            // once, inside this assignment, and onStatusChanged already sets the spring to
+            // 1. With the source first, the jump(0) below overwrote it and the slot stayed
+            // at 0 forever: covered, never settling, never releasing the ones below nor
+            // processing `pending` (the 2026-10-07 bug: after a few previews, DP-1 and
+            // DP-2 stopped changing).
             path = p;
         }
         function release() {
@@ -167,7 +165,7 @@ PanelWindow {
 
         Spring {
             id: revealSpring
-            objectName: "fondo.video." + root.output
+            objectName: "wallpaper.video." + root.output
             token: Motion.gentle
             fade: true
             to: slot.videoUp ? 1 : 0
@@ -175,7 +173,7 @@ PanelWindow {
 
         Spring {
             id: fadeSpring
-            objectName: "fondo." + root.output
+            objectName: "wallpaper." + root.output
             token: Motion.gentle
             fade: true
             onSettled: {
@@ -190,22 +188,22 @@ PanelWindow {
             sourceSize: Qt.size(root.screen.width, root.screen.height)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            // Compartido entre los tres monitores: una sola decodificación
-            // por archivo (misma url y sourceSize); la textura es de cada uno.
+            // Shared between the three monitors: a single decode per file (same url and
+            // sourceSize); each one has its own texture.
             cache: true
             smooth: true
             mipmap: false
             onStatusChanged: {
                 if (status === Image.Ready) {
-                    // La primera imagen (arranque) no hace transición: no hay
-                    // nada de dónde venir, salvo el negro.
+                    // The first image (startup) has no transition: there is nothing to come from,
+                    // except black.
                     fadeSpring.to = 1;
                     if (root.changes === 0 && slot.order === 1) {
                         fadeSpring.jump(1);
                         root.settled(slot);
                     }
                 } else if (status === Image.Error) {
-                    console.warn(`Fondo ${root.output}: no se pudo cargar ${slot.path}`);
+                    console.warn(`Wallpaper ${root.output}: could not load ${slot.path}`);
                     if (slot.onTop) {
                         root.current = "";
                         slot.release();
@@ -223,7 +221,7 @@ PanelWindow {
     Slot { id: slotB }
     Slot { id: slotC }
 
-    // El archivo ya dice lo mismo que el preview: el preview sobra.
+    // The file already says the same as the preview: the preview is redundant.
     readonly property string fileWanted: Wallpaper.fileOf(output)
     onFileWantedChanged: {
         if (Wallpaper.previews[output] === fileWanted)

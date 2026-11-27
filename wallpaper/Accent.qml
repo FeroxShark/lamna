@@ -5,15 +5,16 @@ import Quickshell
 import Quickshell.Io
 import qs.services as Services
 
-// El acento sacado del fondo (Ferox 2026-11-10): el color dominante de la
-// imagen del monitor principal (de un video, su cuadro de miniaturas.sh),
-// leído en otro proceso por fondo/acento.py y dejado en
-// Services.Ajustes.wallAccent. Ajustes decide si se usa (modo "fondo") y lo
-// cruza con un fundido. Mira el archivo, no las vistas previas del selector:
-// recorrer fondos no cambia el color hasta aplicar. Recuerda lo ya leído.
+// The accent taken from the wallpaper (Ferox 2026-11-10): the dominant color of
+// the main monitor's image (for a video, its frame from thumbnails.sh), read in
+// another process by wallpaper/accent.py and left in
+// Services.Settings.wallAccent. Settings decides whether it is used ("wallpaper"
+// mode) and crossfades it. It looks at the file, not the picker previews:
+// browsing wallpapers does not change the color until applied. Remembers what
+// it already read.
 //
-//     Acento.source        la imagen de la que sale el acento ahora
-//     Acento.describe()    estado para el IPC
+//     Accent.source        the image the accent comes from now
+//     Accent.describe()    status for the IPC
 Singleton {
     id: root
 
@@ -24,7 +25,7 @@ Singleton {
     property var cache: ({})
     property string lastError: ""
     property int reads: 0
-    // Un video recién puesto puede no tener su cuadro todavía: se reintenta.
+    // A freshly set video may not have its frame yet: retried.
     property int retries: 0
 
     onSourceChanged: _read()
@@ -37,14 +38,14 @@ Singleton {
             Services.Settings.wallAccent = cache[source];
             return;
         }
-        // Si hay una lectura en curso, al terminar ve que cambió y vuelve acá.
+        // If a read is in progress, when it ends it sees the change and comes back here.
         if (reader.running)
             return;
         retries = 0;
         reader.exec(["python3", "-I", Quickshell.shellPath("wallpaper/accent.py"), source]);
     }
     function describe(): string {
-        return `fondo=${source || "-"} acento=${Services.Settings.wallAccent || "-"} modo=${Services.Settings.accentMode} lecturas=${reads} error=${lastError || "-"}`;
+        return `wallpaper=${source || "-"} accent=${Services.Settings.wallAccent || "-"} mode=${Services.Settings.accentMode} reads=${reads} error=${lastError || "-"}`;
     }
 
     Process {
@@ -67,7 +68,7 @@ Singleton {
                     else
                         root._read();
                 } else {
-                    root.lastError = `no se pudo leer ${reader.target}`; // i18n: no
+                    root.lastError = `could not read ${reader.target}`; // i18n: no
                     if (root.retries++ < 3)
                         retry.restart();
                 }

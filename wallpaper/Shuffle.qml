@@ -4,24 +4,24 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Fondo aleatorio: cada tanto elige al azar uno de los de Fondos.items
-// (imágenes y videos, distinto de los que están puestos) y lo aplica igual
-// en todos los monitores, por el mismo camino que Enter en el selector
-// (Fondo.poner(ruta, "todos")). El intervalo dura entre reinicios: vive en
-// ~/.config/fondo/aleatorio (Fondo.dir), una línea con "5m", "15m", "30m",
-// "1h", "3h" u "off", al lado de los archivos que ya usa el fondo.
+// Random wallpaper: every so often picks at random one of WallpaperPicker.items
+// (images and videos, different from the ones set) and applies it to all
+// monitors, the same way as Enter in the picker (Wallpaper.set(path, "todos")).
+// The interval survives restarts: it lives in ~/.config/fondo/aleatorio
+// (Wallpaper.dir), one line with "5m", "15m", "30m", "1h", "3h" or "off", next
+// to the files the wallpaper already uses.
 //
-//     Aleatorio.poner("15m")    prende con ese intervalo (y lo guarda)
-//     Aleatorio.poner("off")    lo apaga
-//     Aleatorio.sortear()       cambia el fondo ya, sin esperar
+//     Shuffle.apply("15m")    turns it on with that interval (and saves it)
+//     Shuffle.apply("off")    turns it off
+//     Shuffle.roll()          changes the wallpaper now, without waiting
 //
-// Si el selector está abierto, el turno se saltea (no se le cambia el fondo
-// bajo los dedos); el próximo llega a su hora.
+// If the picker is open the turn is skipped (the wallpaper is not changed under
+// your fingers); the next one comes on time.
 Singleton {
     id: root
 
     readonly property var modes: ["5m", "15m", "30m", "1h", "3h", "off"]
-    readonly property var duraciones: ({
+    readonly property var durations: ({
             "5m": 5 * 60000,
             "15m": 15 * 60000,
             "30m": 30 * 60000,
@@ -30,59 +30,59 @@ Singleton {
         })
 
     property string mode: "off"
-    readonly property bool active: mode in duraciones
-    // Cuándo toca el próximo (ms de Date.now()), 0 si está apagado.
-    property real proximoEn: 0
+    readonly property bool active: mode in durations
+    // When the next one is due (Date.now() ms), 0 if off.
+    property real nextAt: 0
 
-    // Para `status`.
-    property int sorteos: 0
-    property string ultimo: ""
+    // For `status`.
+    property int rolls: 0
+    property string lastName: ""
     property string lastError: ""
 
-    function esModo(m: string): bool {
+    function isMode(m: string): bool {
         return modes.indexOf(m) >= 0;
     }
 
-    // Prende o apaga. Devuelve false si el modo no existe.
+    // Turns on or off. Returns false if the mode does not exist.
     function apply(m: string): bool {
-        if (!esModo(m))
+        if (!isMode(m))
             return false;
-        _aplicar(m);
-        _guardar(m);
+        _start(m);
+        _save(m);
         return true;
     }
 
-    function _aplicar(m: string) {
+    function _start(m: string) {
         mode = m;
         timer.stop();
         if (active) {
-            timer.interval = duraciones[m];
-            proximoEn = Date.now() + timer.interval;
+            timer.interval = durations[m];
+            nextAt = Date.now() + timer.interval;
             timer.start();
         } else {
-            proximoEn = 0;
+            nextAt = 0;
         }
     }
 
-    // Elige y aplica uno. Devuelve la ruta puesta, o "" si no había con qué
-    // (lista vacía, un solo fondo, selector abierto).
+    // Picks and applies one. Returns the path set, or "" if there was nothing to
+    // pick from (empty list, a single wallpaper, picker open).
     function roll(): string {
         if (WallpaperPicker.open || WallpaperPicker.count < 2)
             return "";
-        const puestos = new Set([Wallpaper.all].concat(Quickshell.screens.map(s => Wallpaper.fileOf(s.name))).map(f => Wallpaper.imageOf(f)));
-        const candidatos = WallpaperPicker.items.filter(it => !puestos.has(it.path));
-        if (candidatos.length === 0)
+        const inUse = new Set([Wallpaper.all].concat(Quickshell.screens.map(s => Wallpaper.fileOf(s.name))).map(f => Wallpaper.imageOf(f)));
+        const candidates = WallpaperPicker.items.filter(it => !inUse.has(it.path));
+        if (candidates.length === 0)
             return "";
-        const elegido = candidatos[Math.floor(Math.random() * candidatos.length)];
-        Wallpaper.set(elegido.path, "todos");
-        sorteos += 1;
-        ultimo = elegido.name;
-        return elegido.path;
+        const picked = candidates[Math.floor(Math.random() * candidates.length)];
+        Wallpaper.set(picked.path, "todos");
+        rolls += 1;
+        lastName = picked.name;
+        return picked.path;
     }
 
     function describe(): string {
-        const falta = active ? Math.max(0, Math.round((proximoEn - Date.now()) / 1000)) : 0;
-        return `aleatorio=${mode}${active ? ` proximo=${falta}s` : ""} sorteos=${sorteos} ultimo=${ultimo || "-"}${lastError ? " error=" + lastError : ""}`;
+        const remaining = active ? Math.max(0, Math.round((nextAt - Date.now()) / 1000)) : 0;
+        return `shuffle=${mode}${active ? ` next=${remaining}s` : ""} rolls=${rolls} last=${lastName || "-"}${lastError ? " error=" + lastError : ""}`;
     }
 
     Timer {
@@ -90,13 +90,13 @@ Singleton {
 
         repeat: true
         onTriggered: {
-            root.proximoEn = Date.now() + interval;
+            root.nextAt = Date.now() + interval;
             root.roll();
         }
     }
 
-    // ~/.config/fondo/aleatorio: se lee al arrancar y cuando cambia por
-    // fuera; se escribe con un proceso aparte, sin bloquear.
+    // ~/.config/fondo/aleatorio: read at startup and when changed from outside;
+    // written with a separate process, without blocking.
     FileView {
         path: Wallpaper.dir + "aleatorio"
         watchChanges: true
@@ -104,16 +104,16 @@ Singleton {
         onFileChanged: reload()
         onLoaded: {
             const m = text().trim();
-            if (root.esModo(m) && m !== root.mode)
-                root._aplicar(m);
+            if (root.isMode(m) && m !== root.mode)
+                root._start(m);
         }
         onLoadFailed: error => {
             if (error !== FileViewError.FileNotFound)
-                console.warn("Aleatorio: no se pudo leer:", FileViewError.toString(error));
+                console.warn("Shuffle: could not read:", FileViewError.toString(error));
         }
     }
 
-    function _guardar(m: string) {
+    function _save(m: string) {
         writer.command = ["bash", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$1/aleatorio"', "aleatorio", Wallpaper.dir, m]; // i18n: no
         writer.running = true;
     }
@@ -125,7 +125,7 @@ Singleton {
         }
         onExited: code => {
             if (code !== 0)
-                console.warn(`Aleatorio: no se pudo guardar (${code}): ${root.lastError}`);
+                console.warn(`Shuffle: could not save (${code}): ${root.lastError}`);
         }
     }
 }

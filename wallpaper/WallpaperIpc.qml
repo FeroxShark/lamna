@@ -2,29 +2,29 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// IPC del fondo y del selector:
+// IPC of the wallpaper and the picker:
 //
-//     qs -p /ruta/a/este/repo ipc call wallpapers toggle     el selector, en el monitor enfocado
+//     qs -p /path/to/this/repo ipc call wallpapers toggle     the picker, on the focused monitor
 //     ./run.sh ipc call wallpapers open | close
-//     ./run.sh ipc call wallpapers at DP-2                   abre en ese monitor
-//     ./run.sh ipc call wallpapers next | prev | go N        mueve la selección (con preview)
-//     ./run.sh ipc call wallpapers enter                     aplica a todos (Enter)
-//     ./run.sh ipc call wallpapers here                      aplica solo a este monitor (Shift+Enter)
-//     ./run.sh ipc call wallpapers esc                       cierra y vuelve al que estaba
-//     ./run.sh ipc call wallpapers rescan                    relee el directorio
-//     ./run.sh ipc call wallpapers shuffle 5m|15m|30m|1h|3h|off|status|now   fondo aleatorio (now = cambia ahora)
-//     ./run.sh ipc call wallpapers spam 10 3                 10 toggles por segundo, 3 s
+//     ./run.sh ipc call wallpapers at DP-2                    opens on that monitor
+//     ./run.sh ipc call wallpapers next | prev | go N         moves the selection (with preview)
+//     ./run.sh ipc call wallpapers enter                      applies to all (Enter)
+//     ./run.sh ipc call wallpapers here                       applies only to this monitor (Shift+Enter)
+//     ./run.sh ipc call wallpapers esc                        closes and goes back to the previous one
+//     ./run.sh ipc call wallpapers rescan                     rereads the directory
+//     ./run.sh ipc call wallpapers shuffle 5m|15m|30m|1h|3h|off|status|now   random wallpaper (now = change now)
+//     ./run.sh ipc call wallpapers spam 10 3                  10 toggles per second, 3 s
 //     ./run.sh ipc call wallpapers status | list
-//     ./run.sh ipc call wallpapers accent                    el acento sacado del fondo
-//     ./run.sh ipc call wallpapers cutout                    el personaje recortado (reloj del bloqueo detrás)
+//     ./run.sh ipc call wallpapers accent                     the accent taken from the wallpaper
+//     ./run.sh ipc call wallpapers cutout                     the cut-out character (lock clock behind)
 //
-//     qs -p /ruta/a/este/repo ipc call wallpaper set RUTA [SALIDA]   lo mismo que fondo-poner
+//     qs -p /path/to/this/repo ipc call wallpaper set PATH [OUTPUT]   same as fondo-poner
 //     ./run.sh ipc call wallpaper status
 Scope {
-    // El fondo aleatorio tiene que estar vivo aunque nadie abra el selector
-    // (lee su intervalo guardado y arma el reloj al arrancar), y el acento
-    // del fondo también (fondo/Acento), y el recorte del personaje para el
-    // bloqueo (fondo/Recorte), así está hecho antes de bloquear.
+    // The random wallpaper has to be alive even if nobody opens the picker (it
+    // reads its saved interval and arms the clock at startup), and so does the
+    // wallpaper accent (wallpaper/Accent), and the character cutout for the lock
+    // screen (wallpaper/Cutout), so it is done before locking.
     Component.onCompleted: {
         Shuffle.describe();
         Accent.describe();
@@ -35,13 +35,13 @@ Scope {
         id: mainIpc
         target: "wallpapers"
 
-        // El acento sacado del fondo (fondo/Acento): de qué imagen, qué color
-        // y si se usa (Configuración → Colores, "Seguir al fondo").
+        // The accent taken from the wallpaper (wallpaper/Accent): from which image,
+        // which color and whether it is used (Settings → Colors, "Follow wallpaper").
         function accent(): string {
             return Accent.describe();
         }
-        // El personaje recortado del fondo del principal (fondo/Recorte): si
-        // el reloj del bloqueo va detrás o adelante, y por qué.
+        // The character cut out of the main monitor's wallpaper (wallpaper/Cutout):
+        // whether the lock clock goes behind or in front, and why.
         function cutout(): string {
             return Cutout.describe();
         }
