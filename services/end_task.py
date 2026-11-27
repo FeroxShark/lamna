@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Finaliza el proceso de UNA ventana de Hyprland (services/Windows.qml).
+"""Ends the process of ONE Hyprland window (services/Windows.qml).
 
-    finalizar.py <address> <pid del shell> [gracia en segundos]
+    end_task.py <address> <shell pid> [grace in seconds]
 
-Busca la ventana por su dirección exacta en `hyprctl -j clients`, toma el pid
-que Hyprland informa para ella y le manda SIGTERM; si pasada la gracia (2 s)
-sigue vivo, SIGKILL.
+Looks up the window by its exact address in `hyprctl -j clients`, takes the
+pid Hyprland reports for it and sends it SIGTERM; if still alive after the
+grace (2 s), SIGKILL.
 
-Nunca mata por nombre ni por patrón: solo ese pid. Las señales van por un
-pidfd, así que si el proceso muere y el kernel reusa el número, la señal no
-le llega a otro. Con el pidfd ya abierto se vuelve a leer la ventana: si su
-pid cambió entre las dos lecturas, no se manda nada.
+It never kills by name or pattern: only that pid. Signals go through a
+pidfd, so if the process dies and the kernel reuses the number, the signal
+does not reach another one. With the pidfd already open the window is read
+again: if its pid changed between the two reads, nothing is sent.
 
-No mata pid <= 1, ni al shell, ni a este script ni a su padre.
+It does not kill pid <= 1, nor the shell, nor this script or its parent.
 
-Una línea por stdout: `ok term pid=N`, `ok kill pid=N` o `error: motivo`.
-Sale con 0 si el proceso terminó, 1 si no.
+One line on stdout: `ok term pid=N`, `ok kill pid=N` or `error: reason`.
+Exits 0 if the process ended, 1 if not.
+
 """
 
 import json
@@ -29,7 +30,7 @@ GRACE = 2.0
 
 
 def pid_of(address: str) -> int | None:
-    """El pid de la ventana `address` según Hyprland, o None si no está."""
+    """The pid of window `address` per Hyprland, or None if it is not there."""
     output = subprocess.run(
         ["hyprctl", "-j", "clients"], capture_output=True, text=True, timeout=5, check=True
     ).stdout
@@ -51,7 +52,7 @@ def forbidden(pid: int, shell: int) -> str | None:
 
 
 def terminated(pidfd: int, wait: float) -> bool:
-    """El proceso del pidfd terminó dentro de `espera` segundos."""
+    """The pidfd's process ended within `wait` seconds."""
     poll = select.poll()
     poll.register(pidfd, select.POLLIN)
     return bool(poll.poll(int(wait * 1000)))
@@ -75,8 +76,8 @@ def end_task(address: str, shell: int, grace: float) -> tuple[bool, str]:
     except OSError as error:
         return False, f"error: pid {pid}: {error.strerror}"
     try:
-        # El pidfd ya fija al proceso: si la ventana sigue siendo de ese pid,
-        # es el mismo que informó Hyprland.
+        # The pidfd already pins the process: if the window is still that pid's, it
+        # is the same one Hyprland reported.
         try:
             pid_again = pid_of(address)
         except (OSError, ValueError, subprocess.SubprocessError) as error:

@@ -5,22 +5,22 @@ import Quickshell
 import Quickshell.Io
 import qs.i18n
 
-// Lo que el launcher entiende además de las apps (Ferox 2026-11-10):
-// calculadora, conversión de unidades, emojis por nombre en español y
-// archivos abiertos hace poco. Cada resultado es un objeto con `kind`
-// ("calc", "unidad", "emoji", "archivo"), `name`, `generic`, `symbol` (o
-// `glyph` en un emoji) y lo que hace al elegirlo (`copy` o `path`).
+// What the launcher understands besides apps (Ferox 2026-11-10): calculator,
+// unit conversion, emojis by name in Spanish and recently opened files. Each
+// result is an object with `kind` ("calc", "unidad", "emoji", "archivo"),
+// `name`, `generic`, `symbol` (or `glyph` for an emoji) and what it does when
+// chosen (`copy` or `path`).
 //
-//     Buscador.results("12*3,5")       [{ kind: "calc", name: "42", … }]
-//     Buscador.results("10 km en mi")  [{ kind: "unidad", name: "6,2137 mi", … }]
-//     Buscador.results("fuego")        emojis y archivos que matchean
-//     Buscador.run(item)               copia o abre (en otro proceso)
+//     Search.results("12*3,5")       [{ kind: "calc", name: "42", … }]
+//     Search.results("10 km en mi")  [{ kind: "unidad", name: "6,2137 mi", … }]
+//     Search.results("fuego")        matching emojis and files
+//     Search.run(item)               copies or opens (in another process)
 //
-// Los emojis salen de launcher/emojis.tsv (Unicode emoji-test + nombres de
-// CLDR es, generado una vez) y los archivos de recently-used.xbel, leído por
-// services/recientes.py en otro proceso al arrancar y cada vez que cambia.
-// Las cuentas se resuelven con un parser propio (sin eval) y son
-// microsegundos: van en el mismo hilo.
+// The emojis come from launcher/emojis.tsv (Unicode emoji-test + CLDR es
+// names, generated once) and the files from recently-used.xbel, read by
+// services/recent.py in another process at startup and every time it changes.
+// The math is solved by our own parser (no eval) and takes microseconds: it
+// runs on the same thread.
 Singleton {
     id: root
 
@@ -45,7 +45,7 @@ Singleton {
         }
         return out;
     }
-    // Los que van después de las apps.
+    // The ones that go after the apps.
     function tail(query: string): var {
         const words = _words(query);
         if (words.length === 0)
@@ -69,10 +69,10 @@ Singleton {
         return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     }
 
-    // --- Calculadora ------------------------------------------------------
+    // --- Calculator -------------------------------------------------------
 
-    // Números con coma o punto decimal; + - * x × / ÷ ^ % y paréntesis.
-    // Solo si hay al menos un operador entre dos cosas: "42" no es cuenta.
+    // Numbers with decimal comma or point; + - * x × / ÷ ^ % and parentheses.
+    // Only if there is at least one operator between two things: "42" is not math.
     function calc(q: string): var {
         if (!/^[\d\s.,+\-*/x×÷^%()]+$/.test(q) || !/\d/.test(q) || !/[\d)]\s*[+\-*/x×÷^%]\s*[\d(.,]|^\s*-|\)\s*\(/.test(q))
             return null;
@@ -93,8 +93,8 @@ Singleton {
         let s = Math.abs(v) >= 1e15 || (Math.abs(v) < 1e-6 && v !== 0) ? v.toExponential(6) : String(Number(v.toPrecision(12)));
         return comma ? s.replace(".", ",") : s;
     }
-    // Descenso recursivo: expr = term (+|- term)*; term = pow ((*|/|%) pow)*;
-    // pow = unary (^ pow)?; unary = -unary | atom; atom = número | (expr).
+    // Recursive descent: expr = term (+|- term)*; term = pow ((*|/|%) pow)*;
+    // pow = unary (^ pow)?; unary = -unary | atom; atom = number | (expr).
     function _evaluate(src: string): var {
         let i = 0;
         const s = src.replace(/\s+/g, "");
@@ -161,10 +161,10 @@ Singleton {
         }
     }
 
-    // --- Unidades -----------------------------------------------------------
+    // --- Units --------------------------------------------------------------
 
-    // Cada unidad: su magnitud y el factor a la base (m, g, l, B, s, m/s).
-    // La temperatura va aparte (no es un factor).
+    // Each unit: its magnitude and the factor to the base (m, g, l, B, s, m/s).
+    // Temperature goes apart (it is not a factor).
     readonly property var units: ({
             mm: ["length", 0.001, "mm"], cm: ["length", 0.01, "cm"], m: ["length", 1, "m"], km: ["length", 1000, "km"],
             in: ["length", 0.0254, "in"], pulgada: ["length", 0.0254, "in"], pulgadas: ["length", 0.0254, "in"], // lang-check: no
@@ -186,7 +186,7 @@ Singleton {
     function _unit(name: string): var {
         return units[_fold(name)] ?? null;
     }
-    // "10 km en mi", "10km a millas", "30 c en f", "5 gb to mb".
+    // "10 km en mi", "10km a millas", "30 c en f", "5 gb to mb". lang-check: no
     function unit(q: string): var {
         const m = /^(-?[\d.,]+)\s*([^\s\d][^\s]*)\s+(?:en|a|to|in|->)\s+([^\s]+)$/i.exec(q);
         if (!m)
@@ -215,11 +215,11 @@ Singleton {
         };
     }
 
-    // --- Emojis y archivos ------------------------------------------------
+    // --- Emojis and files ---------------------------------------------------
 
-    // Primero el que se llama así, después los que empiezan así, los que lo
-    // tienen en el nombre y por último los que solo lo tienen de palabra
-    // clave; a igual puntaje, el orden de Unicode.
+    // First the one named like that, then those starting like that, those that
+    // have it in the name and last those that only have it as a keyword; on equal
+    // score, the Unicode order.
     function emojiResults(words: var): var {
         const q = words.join(" ");
         const hits = [];
@@ -281,7 +281,7 @@ Singleton {
     FileView {
         path: root.xbel
         watchChanges: true
-        // No lee el archivo: solo avisa que cambió.
+        // It does not read the file: it only reports that it changed.
         preload: false
         onFileChanged: reread.restart()
     }

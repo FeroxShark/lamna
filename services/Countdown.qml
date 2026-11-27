@@ -4,38 +4,38 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Temporizador rápido (Ferox 2026-11-19). Se crea desde el popup del reloj
-// (maquetas/Calendar) o por IPC; mientras corre, la pastilla muestra la
-// cuenta regresiva junto a la fecha (maquetas/Clock). Al vencer avisa con
-// una notificación y con el sonido `alarm-clock-elapsed` del tema de sonidos
-// freedesktop del sistema (sin sintetizar nada).
+// Quick timer (Ferox 2026-11-19). Created from the clock popup
+// (maquetas/Calendar) or by IPC; while it runs, the pill shows the countdown
+// next to the date (maquetas/Clock). On expiry it sends a notification and
+// plays the `alarm-clock-elapsed` sound of the system's freedesktop sound
+// theme (nothing synthesized).
 //
-// Uno solo a la vez: crear otro reemplaza al que corre. Vive en el shell:
-// si el shell se recarga, se pierde.
+// Only one at a time: creating another replaces the running one. It lives in
+// the shell: if the shell reloads, it is lost.
 //
-//     Temporizador.activo      está corriendo
-//     Temporizador.texto       lo que falta: "14:32", "1:02:10"
-//     Temporizador.progreso    0..1 de lo ya transcurrido
-//     Temporizador.start("15m")  "90s", "1h30m", "1:30" (min:seg), "15" (minutos)
-//     Temporizador.stop()
+//     Countdown.active        it is running
+//     Countdown.text          what is left: "14:32", "1:02:10"
+//     Countdown.progress      0..1 of the elapsed part
+//     Countdown.start("15m")  "90s", "1h30m", "1:30" (min:sec), "15" (minutes)
+//     Countdown.stop()
 //
 //     ./run.sh ipc call timer start 15m | stop | status
 Singleton {
     id: root
 
     readonly property string sound: "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"
-    // El tope (un día): más que eso no es un temporizador rápido.
+    // The ceiling (one day): more than that is not a quick timer.
     readonly property int maxSec: 24 * 3600
 
     property bool active: false
     property real fin: 0
     property int totalSec: 0
-    // Se reevalúa cada segundo mientras corre.
+    // Re-evaluated every second while it runs.
     property real _now: Date.now()
     readonly property int remainingSec: active ? Math.max(0, Math.ceil((fin - _now) / 1000)) : 0
     readonly property real progress: active && totalSec > 0 ? Math.max(0, Math.min(1, 1 - (fin - _now) / (totalSec * 1000))) : 0
     readonly property string text: active ? format(remainingSec) : ""
-    // Cuánto duró el último que venció, para la notificación y el status.
+    // How long the last one that expired was, for the notification and status.
     property string last: ""
 
     function format(sec: int): string {
@@ -46,8 +46,8 @@ Singleton {
         return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${String(m).padStart(2, "0")}:${ss}`;
     }
 
-    // "15m", "90s", "1h30m", "1h", "1:30" (minutos:segundos), "15" (minutos).
-    // Devuelve los segundos, o 0 si no se entiende.
+    // "15m", "90s", "1h30m", "1h", "1:30" (minutes:seconds), "15" (minutes).
+    // Returns the seconds, or 0 if not understood.
     function parse(txt: string): int {
         const t = String(txt).trim().toLowerCase().replace(",", ".");
         if (t === "")
@@ -64,7 +64,7 @@ Singleton {
         return Math.round((parseFloat(m[1] ?? 0) * 3600) + (parseFloat(m[2] ?? 0) * 60) + parseFloat(m[3] ?? 0));
     }
 
-    // Arranca (o reemplaza) con `seg` segundos. Devuelve si se pudo.
+    // Starts (or replaces) with `sec` seconds. Returns whether it could.
     function startSeconds(sec: int): bool {
         if (sec < 1 || sec > maxSec)
             return false;
@@ -86,7 +86,7 @@ Singleton {
         last = format(totalSec);
         const elapsed = totalSec >= 3600 ? `${Math.round(totalSec / 360) / 10} h` : totalSec >= 60 ? `${Math.round(totalSec / 6) / 10} min` : `${totalSec} s`;
         notifier.exec(["notify-send", "-a", I18n.tr("Timer"), "-u", "normal", I18n.tr("Timer"), I18n.tr("{time} elapsed.", { time: elapsed })]);
-        // paplay (libpulse, ya es dependencia del shell); pw-play si no anda.
+        // paplay (libpulse, already a shell dependency); pw-play if it does not work.
         player.exec(["sh", "-c", `paplay "$1" || pw-play "$1"`, "sh", root.sound]);
     }
 

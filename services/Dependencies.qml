@@ -5,16 +5,17 @@ import Quickshell
 import qs.i18n
 import Quickshell.Io
 
-// Los programas de afuera que faltan en esta máquina (Ferox 2026-11-15: en la
-// laptop la captura fallaba callada porque no estaba magick). La lista es
-// dependencias.sh, en la raíz, la misma que mira instalar.sh. Se revisa una
-// vez, un rato después de arrancar (que el demonio de notificaciones, que es
-// el propio shell, ya esté), y si falta algo avisa con una notificación con
-// el comando para instalarlo, además de un WARN por programa en el log.
-// Mientras falte algo se vuelve a mirar cada minuto (sin avisar de nuevo).
+// The outside programs missing on this machine (Ferox 2026-11-15: on the
+// laptop capture failed silently because magick was not there). The list is
+// dependencies.sh, at the root, the same one install.sh looks at. It is
+// checked once, a while after startup (so the notification daemon, which is
+// the shell itself, is already there), and if something is missing it sends a
+// notification with the command to install it, plus one WARN per program in
+// the log. While something is missing it looks again every minute (without
+// notifying again).
 //
-//     Dependencias.faltan          [{ programa, paquete, para }]
-//     Dependencias.paqueteDe(p)    el paquete de un programa que falta, o ""
+//     Dependencies.missing        [{ program, pkg, purpose }]
+//     Dependencies.packageOf(p)   the package of a missing program, or ""
 //
 //     ./run.sh ipc call dependencies status | check
 Singleton {
@@ -48,8 +49,8 @@ Singleton {
             }
             const before = root.missing.map(f => f.program);
             const current = found.map(f => f.program);
-            // Asignar solo si cambió: cada minuto se revisa de nuevo y
-            // faltanChanged es lo que hace reintentar a FondoVideo.
+            // Assign only if changed: it is checked again every minute and missingChanged
+            // is what makes WallpaperVideo retry.
             if (before.join(" ") !== current.join(" "))
                 root.missing = found;
             root.checked = true;
@@ -73,16 +74,16 @@ Singleton {
         Quickshell.execDetached(["notify-send", "-a", "Shell", "-u", "critical", "-i", "dialog-warning", I18n.trn("A program the shell needs is missing", "{n} programs the shell needs are missing", found.length), body]);
     }
 
-    // Un rato después de arrancar, como Clima: que no compita con el inicio.
+    // A while after startup, like Weather: so it does not compete with it.
     Timer {
         interval: 8000
         running: true
         onTriggered: root.check()
     }
 
-    // Mientras falte algo se revisa de nuevo cada tanto, callado: lo que se
-    // instala con el shell andando (mpvpaper, Ferox 2026-11-15) deja de
-    // figurar como faltante y FondoVideo reintenta sin reiniciar el shell.
+    // While something is missing it checks again now and then, quietly: what is
+    // installed with the shell running (mpvpaper, Ferox 2026-11-15) stops showing
+    // as missing and WallpaperVideo retries without restarting the shell.
     Timer {
         interval: 60000
         repeat: true
@@ -97,7 +98,7 @@ Singleton {
         function status(): string {
             return root.describe();
         }
-        // Revisa de nuevo ahora (sin notificación; el resultado, en status).
+        // Checks again now (no notification; the result, in status).
         function check(): string {
             root._notify = false;
             root.check();

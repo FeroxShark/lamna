@@ -4,20 +4,21 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// ¿El micrófono está muteado? Lo que mira el overlay de mute (mute/: el
-// marco de las pantallas y la gota de la pastilla).
+// Is the microphone muted? What the mute overlay watches (mute/: the screen
+// frame and the pill's drop).
 //
-//     MicMute.muted          el del sistema o el de Discord
-//     MicMute.systemMuted    el micrófono por defecto (Audio.micMuted: wpctl, el teclado, el mixer)
-//     MicMute.discordMuted   los streams de Discord (vesktop) cortados: el mute propio
-//                            de Discord vía `micmute`, y el que pone Handy al dictar
-//                            (handy-micmute.py silencia los micrófonos de las demás apps)
+//     MicMute.muted          the system's or Discord's
+//     MicMute.systemMuted    the default microphone (Audio.micMuted: wpctl, the keyboard, the mixer)
+//     MicMute.discordMuted   the Discord (vesktop) streams cut: Discord's own
+//                            mute via `micmute`, and the one Handy sets while
+//                            dictating (handy-micmute.py silences the other
+//                            apps' microphones)
 //
-// El de Discord sale de la misma señal que usa micmute-status: el watch.sh de
-// ese indicador, que escucha PipeWire y emite `mic=0|1 sordo=0|1` en cada
-// cambio y un latido cada 10 s. Se reusa tal cual (no se duplica la lógica de
-// micmute). Con el `mic` de esa línea alcanza: ensordecerse también corta el
-// micrófono. Si el script no está, queda el del sistema solo.
+// Discord's comes from the same signal micmute-status uses: that indicator's
+// watch.sh, which listens to PipeWire and emits `mic=0|1 sordo=0|1` on every
+// change and a heartbeat every 10 s. It is reused as is (micmute's logic is
+// not duplicated). The `mic` of that line is enough: deafening also cuts the
+// microphone. If the script is missing, only the system one remains.
 Singleton {
     id: root
 
@@ -25,8 +26,9 @@ Singleton {
     property bool discordMuted: false
     readonly property bool muted: systemMuted || discordMuted
 
-    // Sin latido en `silenceMs` el watcher está vivo pero mudo (le pasó a
-    // micmute-status el 2026-09-11): se baja y el tick siguiente lo levanta.
+    // Without a heartbeat for `silenceMs` the watcher is alive but mute (it
+    // happened to micmute-status on 2026-09-11): it is taken down and the next
+    // tick brings it up.
     readonly property int silenceMs: 30000
     readonly property int tickMs: 4000
     property double lastBeat: Date.now()

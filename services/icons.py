@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Busca en disco los íconos que Qt no encontró (services/Applications.qml).
+"""Searches the disk for the icons Qt did not find (services/Applications.qml).
 
-    iconos.py <nombre> [<nombre> ...]
+    icons.py <name> [<name> ...]
 
-Para cada nombre de ícono (el `Icon=` de un .desktop, sin ruta) busca su
-archivo en el tema de íconos, en los temas de los que hereda, en hicolor y
-en pixmaps. Una línea de JSON por stdout: `{"nombre": "/ruta/al/archivo"}`,
-solo con los que encontró.
+For each icon name (the `Icon=` of a .desktop, without path) it looks for
+its file in the icon theme, in the themes it inherits from, in hicolor and
+in pixmaps. One line of JSON on stdout: `{"name": "/path/to/file"}`, only
+with those found.
 
-Por qué existe: el shell vive días y Qt no vuelve a mirar el disco. Con un
-`icon-theme.cache` en la carpeta del tema (Steam lo genera en
-~/.local/share/icons/hicolor) Qt confía en el caché que leyó al arrancar, y
-además se guarda cada "no existe": un ícono instalado después de que arrancó
-el shell no aparece hasta reiniciarlo. Este script mira el disco de verdad,
-en otro proceso (recorrer un tema son decenas de milisegundos).
+Why it exists: the shell lives for days and Qt does not look at the disk
+again. With an `icon-theme.cache` in the theme folder (Steam generates it
+in ~/.local/share/icons/hicolor) Qt trusts the cache it read at startup, and
+also remembers every "does not exist": an icon installed after the shell
+started does not appear until it restarts. This script looks at the real
+disk, in another process (walking a theme takes tens of milliseconds).
 
-El tema es el de QS_ICON_THEME (run.sh) o, si no viene, el de GTK.
+The theme is QS_ICON_THEME's (run.sh) or, if absent, GTK's.
+
 """
 import json
 import os
@@ -45,7 +46,7 @@ def gtk_theme() -> str:
 
 
 def inherits(theme: str) -> list[str]:
-    """Los temas de `Inherits=` del index.theme de `tema`."""
+    """The themes in `Inherits=` of `theme`'s index.theme."""
     for base in BASES:
         try:
             with open(os.path.join(base, theme, "index.theme"), encoding="utf-8", errors="replace") as f:
@@ -60,7 +61,7 @@ def inherits(theme: str) -> list[str]:
 
 
 def themes() -> list[str]:
-    """El tema, lo que hereda (en orden) y hicolor al final."""
+    """The theme, what it inherits (in order) and hicolor at the end."""
     order: list[str] = []
     queue = [os.environ.get("QS_ICON_THEME") or gtk_theme() or "hicolor"]
     while queue:
@@ -74,8 +75,9 @@ def themes() -> list[str]:
 
 
 def find_icons(names: set[str]) -> dict[str, str]:
-    """Nombre -> archivo: gana el tema que está antes; adentro de un tema,
-    el svg o el png más grande."""
+    """Name -> file: the theme that comes first wins; within a theme, the svg or
+    the largest png.
+    """
     hits: dict[str, tuple[int, str]] = {}
     order = themes()
     for rank, theme in enumerate(order):

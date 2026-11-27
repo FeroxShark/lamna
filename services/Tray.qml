@@ -6,27 +6,27 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.SystemTray
 
-// Lo que la bandeja (maquetas/Tray) necesita saber de cada ítem y que
-// Quickshell no da: si es un AppIndicator de Ayatana y si tiene una ventana
-// abierta en Hyprland.
+// What the tray (maquetas/Tray) needs to know about each item and Quickshell
+// does not give: whether it is an Ayatana AppIndicator and whether it has a
+// window open in Hyprland.
 //
-// Los AppIndicator (libayatana-appindicator: Spotify, Handy, Fatal Lyrics)
-// no implementan Activate: libayatana responde "unknown method" y el click
-// izquierdo no hace nada. Se los reconoce por la ruta con que se registran
-// en el watcher, /org/ayatana/NotificationItem/<id saneado>, que se lee con
-// busctl (asíncrono) cada vez que cambia la lista de ítems.
+// AppIndicators (libayatana-appindicator: Spotify, Handy, Fatal Lyrics) do
+// not implement Activate: libayatana answers "unknown method" and left click
+// does nothing. They are recognized by the path they register with on the
+// watcher, /org/ayatana/NotificationItem/<sanitized id>, read with busctl
+// (async) every time the item list changes.
 //
-//     Bandeja.isAyatana(item)     es un AppIndicator: Activate no anda
-//     Bandeja.windowFor(item)     dirección de su ventana en Hyprland, o ""
+//     Tray.isAyatana(item)     it is an AppIndicator: Activate does not work
+//     Tray.windowFor(item)     address of its window in Hyprland, or ""
 Singleton {
     id: root
 
-    // { id saneado: true } de los ítems registrados como AppIndicator.
+    // { sanitized id: true } of the items registered as AppIndicator.
     property var ayatana: ({})
     property bool _pending: false
 
-    // libayatana arma la ruta con el id cambiando todo lo que no es letra
-    // ni número por "_".
+    // libayatana builds the path with the id, changing everything that is not a
+    // letter or number to "_".
     function sanitize(id: string): string {
         return id.replace(/[^A-Za-z0-9]/g, "_");
     }
@@ -35,8 +35,8 @@ Singleton {
         return !!item && ayatana[sanitize(item.id)] === true;
     }
 
-    // Nombres con los que el ítem se puede llamar como ventana: el título,
-    // el id y la primera palabra del id ("spotify-client" da "spotify").
+    // Names the item may be called as a window: the title, the id and the first
+    // word of the id ("spotify-client" gives "spotify").
     function _names(item: SystemTrayItem): var {
         const out = [];
         for (const raw of [item.title, item.id, item.id.split(/[-_ .]/)[0]]) {
@@ -47,9 +47,9 @@ Singleton {
         return out;
     }
 
-    // La ventana cuya clase coincide con algún nombre del ítem (sin
-    // mayúsculas; de una clase con puntos, como com.discordapp.Discord, vale
-    // también el último tramo). Spotify: ítem "spotify", clase "Spotify".
+    // The window whose class matches some name of the item (case insensitive; for
+    // a dotted class, like com.discordapp.Discord, the last segment counts too).
+    // Spotify: item "spotify", class "Spotify".
     function windowFor(item: SystemTrayItem): string {
         if (!item)
             return "";
@@ -99,8 +99,8 @@ Singleton {
                             out[entry.slice(at).split("/").pop()] = true;
                     }
                 } catch (e) {
-                    // Sin watcher o sin busctl: ninguno es Ayatana y el click
-                    // izquierdo vuelve a ser activate().
+                    // Without a watcher or busctl: none is Ayatana and left click goes back to
+                    // being activate().
                 }
                 root.ayatana = out;
             }
