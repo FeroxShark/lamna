@@ -233,7 +233,7 @@ Row {
                 TextInput {
                     id: field
 
-                    objectName: "colores.codigo"
+                    objectName: "colors.code"
                     anchors.fill: parent
                     anchors.leftMargin: Theme.space.lg
                     anchors.rightMargin: Theme.space.lg

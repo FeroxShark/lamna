@@ -12,22 +12,22 @@ ListRow {
     id: row
 
     // The typed number, in minutes according to the chosen unit; null if invalid.
-    readonly property var minutos: {
+    readonly property var minutes: {
         const n = Services.Caffeine.parse(field.text + (hours ? "h" : "m"));
         return n !== null && n >= 1 && n <= 24 * 60 ? n : null;
     }
     property bool hours: false
 
-    function prender() {
-        if (minutos !== null)
-            Services.Caffeine.start(minutos);
+    function turnOn() {
+        if (minutes !== null)
+            Services.Caffeine.start(minutes);
         SettingsPanel.keysBack();
     }
 
     symbol: "hourglass_empty"
     name: I18n.tr("Other duration")
-    detail: field.text !== "" && minutos === null ? I18n.tr("From 1 minute to 24 hours") : I18n.tr("A number of minutes or hours, up to 24 h")
-    detailColor: field.text !== "" && minutos === null ? Theme.warning : Theme.textMuted
+    detail: field.text !== "" && minutes === null ? I18n.tr("From 1 minute to 24 hours") : I18n.tr("A number of minutes or hours, up to 24 h")
+    detailColor: field.text !== "" && minutes === null ? Theme.warning : Theme.textMuted
 
     Row {
         spacing: Theme.space.sm
@@ -44,7 +44,7 @@ ListRow {
             TextInput {
                 id: field
 
-                objectName: "pantalla.cafeinaLibre"
+                objectName: "display.caffeineCustom"
                 anchors.fill: parent
                 anchors.leftMargin: Theme.space.lg
                 anchors.rightMargin: Theme.space.lg
@@ -60,7 +60,7 @@ ListRow {
                 validator: RegularExpressionValidator {
                     regularExpression: /[0-9.,]{0,5}/
                 }
-                onAccepted: row.prender()
+                onAccepted: row.turnOn()
                 Keys.onEscapePressed: {
                     text = "";
                     SettingsPanel.keysBack();
@@ -68,7 +68,7 @@ ListRow {
             }
         }
         Options {
-            objectName: "pantalla.cafeinaUnidad"
+            objectName: "display.caffeineUnit"
             anchors.verticalCenter: parent.verticalCenter
             options: ["m", "h"]
             labels: ({
@@ -79,12 +79,12 @@ ListRow {
             onPicked: name => row.hours = name === "h"
         }
         TextButton {
-            objectName: "pantalla.cafeinaPrender"
+            objectName: "display.caffeineStart"
             anchors.verticalCenter: parent.verticalCenter
             label: I18n.tr("Turn on")
             primary: true
-            enabled: row.minutos !== null
-            onClicked: row.prender()
+            enabled: row.minutes !== null
+            onClicked: row.turnOn()
         }
     }
 }

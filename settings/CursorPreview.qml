@@ -82,7 +82,7 @@ Rectangle {
         fade: true
     }
 
-    Monitor {
+    MonitorPanel {
         x: Theme.space.md
         y: Theme.space.md
         hostX: root.monW - root.screenW * root.zoom
@@ -94,7 +94,7 @@ Rectangle {
             areaHeight: root.screenH
         }
     }
-    Monitor {
+    MonitorPanel {
         x: Theme.space.md + root.monW + root.gap
         y: Theme.space.md
         hostX: 0
@@ -120,7 +120,7 @@ Rectangle {
 
     // A monitor: a frame with the screen inside, scaled. What is declared inside
     // (the EdgeEffect) lives in real screen coordinates.
-    component Monitor: Rectangle {
+    component MonitorPanel: Rectangle {
         default property alias screen: host.data
         // Where the real screen's corner falls inside the panel; the crossing (`along`)
         // lands at mid height.

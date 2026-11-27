@@ -32,7 +32,7 @@ Row {
     }
     onValueChanged: pulse.jump(Theme.mutedOpacity)
 
-    Boton {
+    StepButton {
         symbol: "remove"
         enabled: !root.atMin
         onClicked: root.stepped(-1)
@@ -47,13 +47,13 @@ Row {
         renderType: Theme.textRenderType
         opacity: Math.max(0, Math.min(1, pulse.value))
     }
-    Boton {
+    StepButton {
         symbol: "add"
         enabled: !root.atMax
         onClicked: root.stepped(1)
     }
 
-    component Boton: Pressable {
+    component StepButton: Pressable {
         id: b
 
         property string symbol

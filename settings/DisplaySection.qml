@@ -42,7 +42,7 @@ Flickable {
                 onActivated: Services.Caffeine.toggle()
 
                 Toggle {
-                    objectName: "pantalla.cafeina"
+                    objectName: "display.caffeine"
                     checked: Services.Caffeine.active
                     onToggled: on => Services.Caffeine.toggle()
                 }
@@ -55,7 +55,7 @@ Flickable {
                 detail: I18n.tr("When time runs out it turns off and normal idle returns")
 
                 Options {
-                    objectName: "pantalla.cafeinaDuracion"
+                    objectName: "display.caffeineDuration"
                     options: ["30", "60", "120", "0"]
                     labels: ({
                             "30": "30 min",
@@ -82,7 +82,7 @@ Flickable {
             SettingRow {
                 visible: Services.Idle.own
                 width: column.width
-                prefix: "pantalla"
+                prefix: "display"
                 setting: "screenOffMinutes"
                 symbol: "desktop_access_disabled"
             }
@@ -90,7 +90,7 @@ Flickable {
                 visible: Services.Idle.own
                 width: column.width
                 divider: true
-                prefix: "pantalla"
+                prefix: "display"
                 setting: "screenDim"
                 symbol: "brightness_low"
             }
@@ -109,7 +109,7 @@ Flickable {
                 detailColor: early ? Theme.warning : Theme.textMuted
 
                 Stepper {
-                    objectName: "pantalla.ausenteMin"
+                    objectName: "display.awayMin"
                     value: Services.Presence.awayMin
                     unit: "min"
                     atMin: Services.Presence.awayMin <= Services.Presence.steps[0]
@@ -132,7 +132,7 @@ Flickable {
                 detailColor: Services.LaptopBattery.profileFailed ? Theme.warning : Theme.textMuted
 
                 Options {
-                    objectName: "pantalla.perfil"
+                    objectName: "display.profile"
                     options: Services.LaptopBattery.profiles.map(p => String(p))
                     labels: {
                         const l = {};
@@ -176,7 +176,7 @@ Flickable {
 
                     width: column.width
                     divider: index > 0
-                    prefix: "pantalla"
+                    prefix: "display"
                     setting: modelData.name
                     symbol: modelData.symbol
                 }

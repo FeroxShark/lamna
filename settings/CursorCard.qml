@@ -102,11 +102,11 @@ Card {
 
             y: preview.height + Theme.space.md
             width: parent.width
-            height: probar.height
+            height: tryButton.height
 
             Text {
                 anchors.left: parent.left
-                anchors.right: probar.left
+                anchors.right: tryButton.left
                 anchors.rightMargin: Theme.space.md
                 anchors.verticalCenter: parent.verticalCenter
                 text: Services.CursorFx.enabled ? card.modeDetails[Services.Settings.cursorMode] ?? "" : Services.Settings.cursorMode === "off" ? I18n.tr("Pick an effect to try it") : I18n.tr("Off while gamer mode is on")
@@ -118,9 +118,9 @@ Card {
                 elide: Text.ElideRight
             }
             TextButton {
-                id: probar
+                id: tryButton
 
-                objectName: "cursor.probar"
+                objectName: "cursor.try"
                 anchors.right: parent.right
                 symbol: "play_arrow"
                 label: I18n.tr("Try")
@@ -160,7 +160,7 @@ Card {
 
     // --- Color, intensity and size ----------------------------------------
 
-    Campo {
+    FieldRow {
         name: I18n.tr("Color")
         detail: card.colorChoices.find(c => c.value === Services.Settings.cursorColor)?.label ?? Services.Settings.cursorColor
         controlHeight: swatches.height
@@ -175,11 +175,11 @@ Card {
             Repeater {
                 model: card.colorChoices
 
-                Muestra {
+                ColorDot {
                     required property var modelData
                     required property int index
 
-                    objectName: index < 2 ? `cursor.color.${modelData.value}` : `cursor.muestra.${index - 2}`
+                    objectName: index < 2 ? `cursor.color.${modelData.value}` : `cursor.swatch.${index - 2}`
                     tone: modelData.tone
                     follows: modelData.follows
                     selected: Services.Settings.cursorColor === modelData.value
@@ -188,36 +188,36 @@ Card {
             }
         }
     }
-    Campo {
+    FieldRow {
         name: I18n.tr("Intensity")
         detail: I18n.tr("Brightness and glow")
         opacity: card.dimmed
 
-        Medida {
-            objectName: "cursor.intensidad"
+        SliderRow {
+            objectName: "cursor.intensity"
             current: Services.Settings.cursorIntensity
             onCommit: v => Services.Settings.setCursorIntensity(v)
         }
     }
-    Campo {
+    FieldRow {
         name: I18n.tr("Size")
         detail: I18n.tr("Line length and ripple radius")
         opacity: card.dimmed
 
-        Medida {
-            objectName: "cursor.tamano"
+        SliderRow {
+            objectName: "cursor.size"
             current: Services.Settings.cursorSize
             onCommit: v => Services.Settings.setCursorSize(v)
         }
     }
 
-    Campo {
+    FieldRow {
         name: I18n.tr("Duration")
         detail: I18n.tr("How long the effect takes to fade")
         opacity: card.dimmed
 
-        Medida {
-            objectName: "cursor.duracion"
+        SliderRow {
+            objectName: "cursor.duration"
             current: Services.Settings.cursorDuration
             from: Motion.cursorDurationMin
             to: Motion.cursorDurationMax
@@ -236,8 +236,8 @@ Card {
 
     // A field: its top line, the name with its detail on the left and the control
     // in the right column (aligned across the whole card).
-    component Campo: Item {
-        id: campo
+    component FieldRow: Item {
+        id: fieldRow
 
         property string name
         property string detail
@@ -256,20 +256,20 @@ Card {
         Column {
             id: labels
 
-            width: campo.labelW - Theme.space.md
+            width: fieldRow.labelW - Theme.space.md
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space.xs / 2
 
             Text {
                 width: parent.width
-                text: campo.name
+                text: fieldRow.name
                 font: Theme.type.body
                 color: Theme.text
                 renderType: Theme.textRenderType
             }
             Text {
                 width: parent.width
-                text: campo.detail
+                text: fieldRow.detail
                 font: Theme.type.caption
                 color: Theme.textMuted
                 renderType: Theme.textRenderType
@@ -279,9 +279,9 @@ Card {
         Item {
             id: box
 
-            x: campo.labelW
+            x: fieldRow.labelW
             width: parent.width - x
-            height: campo.controlHeight
+            height: fieldRow.controlHeight
             anchors.verticalCenter: parent.verticalCenter
         }
     }
@@ -289,8 +289,8 @@ Card {
     // A slider (0 to 100 in %, or whatever `from`/`to` ask) with its number on the
     // right. While dragging it shows the draft; saves on release (or right away,
     // with the keyboard).
-    component Medida: Item {
-        id: med
+    component SliderRow: Item {
+        id: sliderRow
 
         property int current
         property int draft
@@ -318,20 +318,20 @@ Card {
             anchors.right: number.left
             anchors.rightMargin: Theme.space.md
             anchors.verticalCenter: parent.verticalCenter
-            objectName: med.objectName
-            from: med.from
-            to: med.to
-            step: med.step
+            objectName: sliderRow.objectName
+            from: sliderRow.from
+            to: sliderRow.to
+            step: sliderRow.step
             decimals: 0
-            value: slider.pressed || med.dirty ? med.draft : med.current
+            value: slider.pressed || sliderRow.dirty ? sliderRow.draft : sliderRow.current
             // The first `moved` of a click arrives before `pressed` turns on: save only
             // once the event is done.
             onMoved: v => {
-                med.draft = v;
-                med.dirty = true;
-                Qt.callLater(med.flush);
+                sliderRow.draft = v;
+                sliderRow.dirty = true;
+                Qt.callLater(sliderRow.flush);
             }
-            onPressedChanged: med.flush()
+            onPressedChanged: sliderRow.flush()
         }
         Text {
             id: number
@@ -340,7 +340,7 @@ Card {
             anchors.verticalCenter: parent.verticalCenter
             width: Theme.space.xxl * 2
             horizontalAlignment: Text.AlignRight
-            text: med.format(slider.shownValue)
+            text: sliderRow.format(slider.shownValue)
             font: Theme.type.label
             color: Theme.textMuted
             renderType: Theme.textRenderType
@@ -349,7 +349,7 @@ Card {
 
     // A round color swatch, with a ring if chosen. The one that follows the shell
     // accent carries a spark.
-    component Muestra: Pressable {
+    component ColorDot: Pressable {
         id: sw
 
         property color tone

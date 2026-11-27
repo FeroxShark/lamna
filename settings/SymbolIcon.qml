@@ -27,16 +27,16 @@ Item {
         fade: true
     }
 
-    Glifo {
+    Glyph {
         fill: 0
         opacity: 1 - Math.max(0, Math.min(1, fill.value))
     }
-    Glifo {
+    Glyph {
         fill: 1
         opacity: Math.max(0, Math.min(1, fill.value))
     }
 
-    component Glifo: Text {
+    component Glyph: Text {
         property int fill
 
         anchors.centerIn: parent

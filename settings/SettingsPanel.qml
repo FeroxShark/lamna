@@ -33,19 +33,19 @@ Singleton {
 
     readonly property var sections: [
         {
-            id: "inicio",
+            id: "startup",
             label: I18n.tr("Startup apps"),
             icon: "rocket_launch",
             detail: I18n.tr("What starts with the session. Changes apply from the next login.")
         },
         {
-            id: "colores",
+            id: "colors",
             label: I18n.tr("Colors"),
             icon: "palette",
             detail: I18n.tr("The shell's accent color, unless it comes from the wallpaper.")
         },
         {
-            id: "barra",
+            id: "bar",
             label: I18n.tr("Bar"),
             icon: "toolbar",
             detail: I18n.tr("What each pill shows, in what order and how it unfolds.")
@@ -57,13 +57,13 @@ Singleton {
             detail: I18n.tr("What the shell does on its own: language, glances, alerts, notifications and locking.")
         },
         {
-            id: "pantalla",
+            id: "display",
             label: I18n.tr("Display and power"),
             icon: "brightness_medium",
             detail: I18n.tr("When the screen turns off, the power profile and color.")
         },
         {
-            id: "sistema",
+            id: "system",
             label: I18n.tr("System"),
             icon: "info",
             detail: I18n.tr("This computer, as the shell sees it. Read only.")
@@ -73,7 +73,7 @@ Singleton {
     readonly property var current: sections[sectionIndex]
 
     // For `status` and the checklist (Debug.spamTargets).
-    readonly property string spamName: "configuracion"
+    readonly property string spamName: "settings"
     property int opens: 0
     property int outsideClicks: 0
     property int spamLeft: 0
@@ -117,10 +117,6 @@ Singleton {
             show(screen);
     }
     function go(id: string): bool {
-        // lang-check: legacy-start
-        if (id === "comportamiento")
-            id = "behavior";
-        // lang-check: legacy-end
         if (!sections.some(s => s.id === id))
             return false;
         section = id;
@@ -136,7 +132,7 @@ Singleton {
     signal keysBack()
     // A test wheel (ipc `wheel`): delta px (positive = down) to the active section's list, through the same path as the wheel.
     signal wheelRequested(real delta)
-    property real scrollObjetivo: -1
+    property real scrollTarget: -1
 
     function pickAccent() {
         if (ColorPicker.picking)
@@ -157,7 +153,7 @@ Singleton {
             if (ColorPicker.picking || !root.pickingAccent)
                 return;
             root.pickingAccent = false;
-            root.section = "colores";
+            root.section = "colors";
             root.show(root.screenName);
         }
     }
@@ -170,7 +166,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `configuracion=${open ? "on" : "off"} monitor=${screenName || "-"} enfocado=${focusedOutput()} seccion=${section} perfil=${barProfile} animando=${animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} clicksAfuera=${outsideClicks} eligiendoAcento=${pickingAccent}`;
+        return `settings=${open ? "on" : "off"} monitor=${screenName || "-"} focused=${focusedOutput()} section=${section} profile=${barProfile} animating=${animating} maxStep=${maxStep.toFixed(4)} spam=${spamLeft} opens=${opens} outsideClicks=${outsideClicks} pickingAccent=${pickingAccent}`;
     }
 
     property Timer spammer: Timer {

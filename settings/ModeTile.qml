@@ -19,7 +19,7 @@ Pressable {
     readonly property color ink: Theme.mix(Theme.text, Theme.accentText, sel.value)
     readonly property real art: Theme.space.xxl
 
-    objectName: `cursor.modo.${mode}`
+    objectName: `cursor.mode.${mode}`
     height: Theme.hitTarget * 2 + Theme.space.md
     radius: Theme.radius.sm
     padding: 0

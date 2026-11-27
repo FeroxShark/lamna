@@ -38,17 +38,17 @@ Flickable {
             wrapMode: Text.Wrap
         }
 
-        Grupo {
+        EntryGroup {
             title: I18n.tr("Applications")
             entries: Services.Autostart.apps
         }
-        Grupo {
+        EntryGroup {
             title: I18n.tr("System")
             entries: Services.Autostart.system
         }
     }
 
-    component Grupo: Card {
+    component EntryGroup: Card {
         id: group
 
         property var entries: []
@@ -61,7 +61,7 @@ Flickable {
         Repeater {
             model: group.entries.length
 
-            Entrada {
+            EntryRow {
                 required property int index
 
                 entry: group.entries[index] ?? null
@@ -70,7 +70,7 @@ Flickable {
         }
     }
 
-    component Entrada: ListRow {
+    component EntryRow: ListRow {
         id: row
 
         property var entry: null
@@ -81,7 +81,7 @@ Flickable {
         width: column.width
         name: entry?.name ?? ""
         icon: entry?.icon ?? ""
-        symbol: entry?.simbolo ?? ""
+        symbol: entry?.simbolo ?? "" // lang-check: no
         running: entry?.active ?? false
         detail: {
             // An app with a unit that also starts from hyprland.lua or XDG (autostart.py,
@@ -103,7 +103,7 @@ Flickable {
         onActivated: Services.Autostart.setEnabled(row.unit, !Services.Autostart.enabled(row.unit))
 
         Toggle {
-            objectName: `inicio.${row.unit}`
+            objectName: `startup.${row.unit}`
             visible: row.switchable
             checked: Services.Autostart.pending[row.unit] ?? (row.entry?.enabled ?? false)
             onToggled: on => Services.Autostart.setEnabled(row.unit, on)

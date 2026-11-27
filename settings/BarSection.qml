@@ -130,7 +130,7 @@ Flickable {
             note: I18n.tr("Each with its own pieces, order and shape")
             inset: Theme.space.xs
 
-            Pestanas {
+            ProfileTabs {
                 width: parent.width
             }
             ListRow {
@@ -141,7 +141,7 @@ Flickable {
                 detail: root.laterals.length === 0 ? I18n.tr("No other displays connected") : root.lateral ? I18n.tr("The main one's pieces and order; the shape stays") : I18n.tr("Give the side ones these pieces and this order")
 
                 TextButton {
-                    objectName: "barra.copiar"
+                    objectName: "bar.copy"
                     symbol: "content_copy"
                     label: I18n.tr("Copy")
                     enabled: root.laterals.length > 0
@@ -198,7 +198,7 @@ Flickable {
                 Repeater {
                     model: Services.Settings.barOrderDefault
 
-                    Pieza {
+                    SketchPiece {
                         required property string modelData
 
                         piece: modelData
@@ -268,23 +268,23 @@ Flickable {
                             spacing: Theme.space.sm
                             visible: !row.fixed
 
-                            Flecha {
+                            MoveArrow {
                                 anchors.verticalCenter: parent.verticalCenter
-                                objectName: `barra.${row.modelData}.antes`
+                                objectName: `bar.${row.modelData}.before`
                                 symbol: "arrow_upward"
                                 enabled: row.at > 0
                                 onClicked: Services.Settings.moveBarPiece(root.profile, row.modelData, -1)
                             }
-                            Flecha {
+                            MoveArrow {
                                 anchors.verticalCenter: parent.verticalCenter
-                                objectName: `barra.${row.modelData}.despues`
+                                objectName: `bar.${row.modelData}.after`
                                 symbol: "arrow_downward"
                                 enabled: row.at < root.order.length - 1
                                 onClicked: Services.Settings.moveBarPiece(root.profile, row.modelData, 1)
                             }
                             Toggle {
                                 anchors.verticalCenter: parent.verticalCenter
-                                objectName: `barra.${row.modelData}`
+                                objectName: `bar.${row.modelData}`
                                 checked: root.shownIn(row.modelData)
                                 onToggled: on => Services.Settings.setBarPiece(root.profile, row.modelData, on)
                             }
@@ -307,7 +307,7 @@ Flickable {
                 detail: root.modeDetails[Services.Settings.barMode(root.profile)] ?? ""
 
                 Options {
-                    objectName: "barra.modo"
+                    objectName: "bar.mode"
                     options: Services.Settings.barModes
                     labels: root.modeLabels
                     current: Services.Settings.barMode(root.profile)
@@ -326,7 +326,7 @@ Flickable {
                 detail: floats ? root.collapseDetails[Services.Settings.barCollapse(root.profile)] ?? "" : I18n.tr("Floating only")
 
                 Options {
-                    objectName: "barra.repliegue"
+                    objectName: "bar.collapse"
                     enabled: collapseRow.floats
                     options: Services.Settings.barCollapses
                     labels: root.collapseLabels
@@ -342,7 +342,7 @@ Flickable {
                 detail: (root.profile === "main" ? I18n.tr("The main one's pieces, order and shape back to default") : I18n.tr("The side ones' pieces, order and shape back to default"))
 
                 TextButton {
-                    objectName: "barra.restablecer"
+                    objectName: "bar.reset"
                     label: I18n.tr("Reset")
                     onClicked: Services.Settings.resetBar(root.profile)
                 }
@@ -365,7 +365,7 @@ Flickable {
                 detail: Services.Settings.mainOutput === "" ? I18n.tr("Automatic: {name}", { name: fallback }) : Services.Settings.mainOutput
 
                 Options {
-                    objectName: "barra.principal"
+                    objectName: "bar.main"
                     options: [""].concat(Quickshell.screens.map(s => s.name))
                     labels: ({ "": I18n.tr("Automatic") })
                     current: Services.Settings.mainOutput
@@ -398,7 +398,7 @@ Flickable {
                     onActivated: Services.Settings.setBehavior(modelData, !Services.Settings.behavior(modelData))
 
                     Toggle {
-                        objectName: `barra.${brow.modelData}`
+                        objectName: `bar.${brow.modelData}`
                         checked: Services.Settings.behavior(brow.modelData)
                         onToggled: on => Services.Settings.setBehavior(brow.modelData, on)
                     }
@@ -419,7 +419,7 @@ Flickable {
     // A sketch piece, in its place (from the clock's center): turning it off
     // closes its width and moving it makes it travel, with `snappy`. Those that only
     // show on hover are dimmed.
-    component Pieza: Item {
+    component SketchPiece: Item {
         id: pz
 
         property string piece
@@ -503,7 +503,7 @@ Flickable {
 
     // The profile tabs: the name and its monitors; the chosen one, filled with the
     // accent, which travels from one to the other with `snappy`.
-    component Pestanas: Item {
+    component ProfileTabs: Item {
         id: tabs
 
         readonly property var names: Services.Settings.barProfiles
@@ -541,7 +541,7 @@ Flickable {
                     fade: true
                 }
 
-                objectName: `barra.perfil.${modelData}`
+                objectName: `bar.profile.${modelData}`
                 x: index * tabs.tabW
                 width: tabs.tabW
                 height: tabs.height
@@ -584,7 +584,7 @@ Flickable {
     }
 
     // A small arrow to move a piece.
-    component Flecha: Pressable {
+    component MoveArrow: Pressable {
         id: fl
 
         property string symbol

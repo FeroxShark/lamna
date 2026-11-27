@@ -41,11 +41,11 @@ PanelWindow {
     readonly property int navH: Theme.hitTarget + Theme.space.md
     readonly property int navGap: Theme.space.xs
     readonly property real navRadius: Theme.innerRadius(Theme.radius.xl, win.pad)
-    readonly property string user: Services.System.info.equipo?.usuario || Quickshell.env("USER") || ""
+    readonly property string user: Services.System.info.host?.user || Quickshell.env("USER") || ""
 
     Spring {
         id: reveal
-        objectName: "configuracion.reveal"
+        objectName: "settings.reveal"
         token: win.on ? Motion.smooth : Motion.smoothExit
         to: win.on ? 1 : 0
         // Once open, what starts with the session and the computer's info sheet are
@@ -204,7 +204,7 @@ PanelWindow {
                         renderType: Theme.textRenderType
                     }
                     Text {
-                        text: Services.System.info.equipo?.nombre ?? I18n.tr("Settings")
+                        text: Services.System.info.host?.name ?? I18n.tr("Settings")
                         font: Theme.type.caption
                         color: Theme.textMuted
                         renderType: Theme.textRenderType
@@ -251,7 +251,7 @@ PanelWindow {
                         required property int index
                         readonly property bool active: SettingsPanel.section === modelData.id
 
-                        objectName: `configuracion.${modelData.id}`
+                        objectName: `settings.${modelData.id}`
                         y: index * (win.navH + win.navGap)
                         width: nav.width
                         height: win.navH
@@ -331,43 +331,43 @@ PanelWindow {
 
                 anchors.fill: parent
 
-                Pagina {
-                    section: "inicio"
+                SectionPage {
+                    section: "startup"
 
                     StartupSection {
                         anchors.fill: parent
                     }
                 }
-                Pagina {
-                    section: "colores"
+                SectionPage {
+                    section: "colors"
 
                     ColorsSection {
                         anchors.fill: parent
                     }
                 }
-                Pagina {
-                    section: "barra"
+                SectionPage {
+                    section: "bar"
 
                     BarSection {
                         anchors.fill: parent
                     }
                 }
-                Pagina {
+                SectionPage {
                     section: "behavior"
 
                     BehaviorSection {
                         anchors.fill: parent
                     }
                 }
-                Pagina {
-                    section: "pantalla"
+                SectionPage {
+                    section: "display"
 
                     DisplaySection {
                         anchors.fill: parent
                     }
                 }
-                Pagina {
-                    section: "sistema"
+                SectionPage {
+                    section: "system"
 
                     SystemSection {
                         anchors.fill: parent
@@ -379,7 +379,7 @@ PanelWindow {
 
     // A section with its title: always instantiated, crossfades with `snappy` (the
     // title too: nothing changes abruptly).
-    component Pagina: Item {
+    component SectionPage: Item {
         id: page
 
         property string section
@@ -463,7 +463,7 @@ PanelWindow {
             when: page.flick !== null
         }
         SmoothScroll {
-            id: suave
+            id: smoothScroll
 
             anchors.fill: parent
             flickable: page.flick
@@ -473,7 +473,7 @@ PanelWindow {
 
             function onWheelRequested(delta) {
                 if (page.active)
-                    suave.scrollTo((suave.animating ? suave.target : (page.flick?.contentY ?? 0)) + delta);
+                    smoothScroll.scrollTo((smoothScroll.animating ? smoothScroll.target : (page.flick?.contentY ?? 0)) + delta);
             }
         }
     }

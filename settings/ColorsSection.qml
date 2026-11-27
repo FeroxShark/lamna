@@ -177,7 +177,7 @@ Flickable {
                     onActivated: Services.Settings.setFollowWall(!Services.Settings.followsWall)
 
                     Toggle {
-                        objectName: "colores.seguirFondo"
+                        objectName: "colors.followWallpaper"
                         checked: Services.Settings.followsWall
                         onToggled: on => Services.Settings.setFollowWall(on)
                     }
@@ -213,18 +213,18 @@ Flickable {
                     Repeater {
                         model: Theme.accentSwatches
 
-                        Muestra {
+                        ColorDot {
                             required property color modelData
                             required property int index
 
-                            objectName: `colores.${index}`
+                            objectName: `colors.${index}`
                             x: index * (root.swatch + root.swatchGap)
                             tone: modelData
                             onClicked: Services.Settings.setAccent(index === 0 ? "" : String(modelData))
                         }
                     }
                     // The screen's one, if it isn't a swatch.
-                    Muestra {
+                    ColorDot {
                         x: root.customIndex * (root.swatch + root.swatchGap)
                         tone: root.custom ? root.current : "transparent"
                         opacity: customFade.value
@@ -244,14 +244,14 @@ Flickable {
                     spacing: Theme.space.sm
 
                     TextButton {
-                        objectName: "colores.gotero"
+                        objectName: "colors.eyedropper"
                         symbol: "colorize"
                         label: I18n.tr("Pick from the screen")
                         primary: true
                         onClicked: SettingsPanel.pickAccent()
                     }
                     TextButton {
-                        objectName: "colores.restablecer"
+                        objectName: "colors.reset"
                         symbol: "restart_alt"
                         label: I18n.tr("Reset")
                         enabled: Services.Settings.accent !== "" || Services.Settings.followsWall
@@ -285,7 +285,7 @@ Flickable {
         }
     }
 
-    component Muestra: Pressable {
+    component ColorDot: Pressable {
         id: sw
 
         property color tone

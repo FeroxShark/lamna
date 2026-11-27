@@ -16,7 +16,7 @@ Flickable {
 
     readonly property var groups: [
         {
-            key: "barra",
+            key: "bar",
             title: I18n.tr("Bar"),
             names: ["glance", "volumeOsd", "wheelVolume", "hoverReveal"]
         },
@@ -26,7 +26,7 @@ Flickable {
             names: ["notifSeconds", "notifSound", "dndAtStart"]
         },
         {
-            key: "bloqueo",
+            key: "lock",
             title: I18n.tr("Lock"),
             names: ["autolockMinutes"]
         }
@@ -66,7 +66,7 @@ Flickable {
                 detail: I18n.tr("Menus, settings and messages of the shell")
 
                 Options {
-                    objectName: "comportamiento.idioma"
+                    objectName: "behavior.language"
                     options: I18n.languages
                     labels: I18n.languageNames
                     current: Services.Settings.language
@@ -121,7 +121,7 @@ Flickable {
                     detail: chosen === "" ? I18n.tr("Follow the main display: {name}", { name: mainName }) : connected ? chosen : I18n.tr("{name} isn't connected: they go to the main display", { name: chosen })
 
                     Options {
-                        objectName: "comportamiento.notifOutput"
+                        objectName: "behavior.notifOutput"
                         options: [""].concat(Quickshell.screens.map(s => s.name))
                         labels: ({ "": I18n.tr("The main one") })
                         current: Services.Settings.notifOutput

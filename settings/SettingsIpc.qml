@@ -55,12 +55,9 @@ Scope {
         function section(name: string): string {
             // lang-check: legacy-start
             const oldNames = { inicio: "startup", colores: "colors", barra: "bar", comportamiento: "behavior", pantalla: "display", sistema: "system" };
-            // El panel todavía nombra así sus secciones.
-            const panelIds = { startup: "inicio", colors: "colores", bar: "barra", display: "pantalla", system: "sistema" };
             // lang-check: legacy-end
-            const wanted = oldNames[name] ?? name;
-            if (!SettingsPanel.go(panelIds[wanted] ?? wanted) && !SettingsPanel.go(wanted))
-                return `no section ${name} (${SettingsPanel.sections.map(s => oldNames[s.id] ?? s.id).join(", ")})`;
+            if (!SettingsPanel.go(oldNames[name] ?? name))
+                return `no section ${name} (${SettingsPanel.sections.map(s => s.id).join(", ")})`;
             return SettingsPanel.describe();
         }
         // The pill edited in Bar: main or side.

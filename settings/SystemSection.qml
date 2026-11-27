@@ -93,25 +93,25 @@ Flickable {
             width: column.width
             spacing: Theme.space.sm
 
-            Encabezado {
+            Heading {
                 text: I18n.tr("Hardware")
             }
             Row {
                 spacing: root.tileGap
 
-                Baldosa {
+                HardwareTile {
                     symbol: "memory"
                     title: I18n.tr("Processor")
                     value: root.info.cpu?.model ?? "…"
                     detail: root.loaded ? I18n.tr("{cores} cores · {threads} threads", { cores: root.info.cpu.cores, threads: root.info.cpu.threads }) + (root.info.cpu.ghz ? " · " + I18n.tr("up to {ghz} GHz", { ghz: I18n.number(root.info.cpu.ghz, 1) }) : "") : ""
                 }
-                Baldosa {
+                HardwareTile {
                     symbol: "developer_board"
                     title: I18n.tr("Graphics")
                     value: root.gpu0?.model ?? (root.loaded ? I18n.tr("No data") : "…")
                     detail: root.gpu0 ? `${Services.System.bytes(root.gpu0.vram)} · driver ${root.gpu0.driver}` : "" // i18n: no
                 }
-                Baldosa {
+                HardwareTile {
                     symbol: "memory_alt"
                     title: I18n.tr("Memory")
                     value: root.loaded ? `${Services.System.bytes(root.info.memory.total)}` : "…"
@@ -212,7 +212,7 @@ Flickable {
         }
     }
 
-    component Encabezado: Text {
+    component Heading: Text {
         x: Theme.space.xs
         font: Theme.type.label
         color: Theme.textMuted
@@ -221,7 +221,7 @@ Flickable {
 
     // A hardware tile: symbol, what it is, the model and a detail; with `level`
     // (0..1), a usage bar below.
-    component Baldosa: Rectangle {
+    component HardwareTile: Rectangle {
         id: tile
 
         property string symbol
