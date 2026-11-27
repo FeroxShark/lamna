@@ -8,37 +8,37 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// Overlay de instrumentación (SMOOTHNESS §8) y control por IPC:
+// Instrumentation overlay (SMOOTHNESS §8) and IPC control:
 //
-//     ./run.sh ipc call debug overlay    muestra u oculta el overlay
-//     ./run.sh ipc call debug slowmo     alterna la cámara lenta
-//     ./run.sh ipc call debug speed 0.5  fija Motion.speedScale
-//     ./run.sh ipc call debug reduced    alterna reducedMotion
+//     ./run.sh ipc call debug overlay    shows or hides the overlay
+//     ./run.sh ipc call debug slowmo     toggles slow motion
+//     ./run.sh ipc call debug speed 0.5  sets Motion.speedScale
+//     ./run.sh ipc call debug reduced    toggles reducedMotion
 //     ./run.sh ipc call debug status
-//     ./run.sh ipc call debug stats      los números del overlay, como texto
-//     ./run.sh ipc call debug measure    log de operaciones lentas sin overlay
-//     ./run.sh ipc call debug slow 5     fuerza una operación de 5 ms (prueba)
+//     ./run.sh ipc call debug stats      the overlay numbers, as text
+//     ./run.sh ipc call debug measure    slow operation log without the overlay
+//     ./run.sh ipc call debug slow 5     forces a 5 ms operation (test)
 //     ./run.sh ipc call debug backdrop light|dark|saturated|off
-//     ./run.sh ipc call debug checklist  arranca el checklist de §11
-//     ./run.sh ipc call debug report     su resultado
+//     ./run.sh ipc call debug checklist  starts the §11 checklist
+//     ./run.sh ipc call debug report     its result
 //
-// Mientras el overlay se ve (o con `medir`, o durante el checklist) queda
-// prendido el log de operaciones lentas del hilo de UI (ver Debug.qml).
+// While the overlay is visible (or with `measure`, or during the checklist)
+// the log of slow UI thread operations stays on (see Debug.qml).
 //
-// Entra y sale desde el borde de arriba con Motion.smooth; si se lo togglea
-// a mitad de camino el resorte se redirige. Solo mide mientras se ve.
+// It enters and leaves from the top edge with Motion.smooth; toggling it
+// halfway redirects the spring. It only measures while visible.
 Scope {
     id: root
 
     required property ShellScreen screen
     property bool shown: Quickshell.env("SHELL_DEBUG_OVERLAY") === "1"
-    // Se ve algo: está abierto o todavía está saliendo. `reveal.value` cubre
-    // el instante en que `shown` ya cambió y el resorte todavía no arrancó.
+    // Something is visible: it is open or still leaving. `reveal.value` covers
+    // the instant where `shown` already changed and the spring has not started.
     readonly property bool showing: shown || reveal.running || reveal.value !== 0
-    // Log de operaciones lentas sin el overlay a la vista.
+    // Slow operation log without the overlay on screen.
     property bool measuring: false
 
-    // Solo si Hyprland no informa el refresco del monitor.
+    // Only if Hyprland does not report the monitor's refresh rate.
     readonly property real fallbackHz: 200
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
     readonly property string outputName: screen?.name ?? ""
@@ -47,7 +47,7 @@ Scope {
     Component.onCompleted: Hyprland.refreshMonitors()
 
     function describe(): string {
-        return `overlay=${shown ? "on" : "off"} speedScale=${Motion.speedScale} reducedMotion=${Motion.reducedMotion} medir=${Debug.active} lentas=${Debug.slowCount}`;
+        return `overlay=${shown ? "on" : "off"} speedScale=${Motion.speedScale} reducedMotion=${Motion.reducedMotion} measure=${Debug.active} slow=${Debug.slowCount}`;
     }
 
     IpcHandler {
@@ -77,14 +77,14 @@ Scope {
             root.measuring = !root.measuring;
             return root.describe();
         }
-        // Ocupa el hilo de UI `ms` milisegundos adentro de Debug.mide: para
-        // ver que el log de operaciones lentas anda.
+        // Keeps the UI thread busy for `ms` milliseconds inside Debug.measure: to
+        // see that the slow operation log works.
         function slow(ms: real): string {
-            Debug.measure("debug.lento", () => {
+            Debug.measure("debug.slow", () => {
                 const end = Date.now() + ms;
                 while (Date.now() < end) {}
             });
-            return `lentas=${Debug.slowCount} última=${Debug.lastSlow || "-"}${Debug.active ? "" : " (measuring is off: turn on the overlay or `debug measure`)"}`;
+            return `slow=${Debug.slowCount} last=${Debug.lastSlow || "-"}${Debug.active ? "" : " (measuring is off: turn on the overlay or `debug measure`)"}`;
         }
         function backdrop(name: string): string {
             return backdropLayer.set(name);
@@ -100,7 +100,7 @@ Scope {
         function stats(): string {
             if (!stats.active)
                 return "overlay hidden: not measuring";
-            return `fps=${stats.fps.toFixed(1)} hz=${root.targetHz.toFixed(0)} frameMs=${stats.avgMs.toFixed(2)} peorMs=${stats.worstMs.toFixed(2)} perdidos=${stats.dropped} ventanaS=${stats.windowSeconds} animPerdidos=${stats.animDropped} animFrames=${stats.animFrames}`;
+            return `fps=${stats.fps.toFixed(1)} hz=${root.targetHz.toFixed(0)} frameMs=${stats.avgMs.toFixed(2)} worstMs=${stats.worstMs.toFixed(2)} dropped=${stats.dropped} windowS=${stats.windowSeconds} animDropped=${stats.animDropped} animFrames=${stats.animFrames}`;
         }
         // lang-check: legacy-start
         function medir(): string { return measure(); }
@@ -144,14 +144,14 @@ Scope {
         id: win
 
         screen: root.screen
-        // Con un fullscreen en el monitor, desmapeada mientras no se muestre
-        // (Clients.fullscreenOn: bloquearía el direct scanout del juego).
+        // With a fullscreen window on the monitor, unmapped while not shown
+        // (Clients.fullscreenOn: it would block the game's direct scanout).
         visible: root.showing || !Services.Clients.fullscreenOn(root.outputName)
-        // Fuera de eso, siempre mapeada (oculto es transparente): mapear y desmapear
-        // cuesta decenas de ms, y eso le hacía perder frames a lo que se
-        // estuviera animando en ese momento.
+        // Otherwise always mapped (hidden is transparent): mapping and unmapping
+        // costs tens of ms, and that made whatever was animating at that moment
+        // drop frames.
         color: "transparent"
-        // No recibe clicks ni teclado: es solo lectura.
+        // Takes no clicks or keyboard: it is read-only.
         mask: Region {}
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "shell-debug"
@@ -166,7 +166,7 @@ Scope {
             top: Theme.space.sm
             right: Theme.space.lg
         }
-        // El alto incluye el recorrido de la entrada.
+        // The height includes the travel of the entrance.
         implicitWidth: panel.width
         implicitHeight: panel.height + Motion.enterOffset
 
@@ -195,35 +195,35 @@ Scope {
 
                 StatRow {
                     label: "fps"
-                    value: `${stats.fps.toFixed(0)} de ${root.targetHz.toFixed(0)}`
+                    value: `${stats.fps.toFixed(0)} of ${root.targetHz.toFixed(0)}`
                 }
                 StatRow {
                     label: "frame"
                     value: `${stats.avgMs.toFixed(2)} ms`
                 }
                 StatRow {
-                    label: `peor en ${stats.windowSeconds} s`
+                    label: `worst in ${stats.windowSeconds} s`
                     value: `${stats.worstMs.toFixed(2)} ms`
                 }
                 StatRow {
-                    label: `perdidos en ${stats.windowSeconds} s`
+                    label: `dropped in ${stats.windowSeconds} s`
                     value: stats.dropped
                     alert: stats.dropped > 0
                 }
                 StatRow {
-                    label: "última animación"
-                    value: `${stats.animDropped} de ${stats.animFrames}`
+                    label: "last animation"
+                    value: `${stats.animDropped} of ${stats.animFrames}`
                     alert: stats.animDropped > 0
                 }
                 StatRow {
-                    label: "velocidad"
-                    value: `${Motion.speedScale}×${Motion.reducedMotion ? " · reducido" : ""}`
+                    label: "speed"
+                    value: `${Motion.speedScale}×${Motion.reducedMotion ? " · reduced" : ""}`
                     alert: Motion.speedScale !== 1 || Motion.reducedMotion
                     alertColor: Theme.warning
                 }
 
-                // Pulso: avanza un píxel por frame. Un tirón se ve como un
-                // salto y se pinta de rojo.
+                // Pulse: advances one pixel per frame. A hitch shows as a jump and is
+                // painted red.
                 Item {
                     width: parent.width
                     height: Theme.space.xs

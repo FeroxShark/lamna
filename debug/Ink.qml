@@ -2,12 +2,12 @@
 import QtQuick
 import qs.theme
 
-// Texto que pasa del color normal al que va sobre el acento, sin swap.
+// Text that goes from the normal color to the on-accent one, without a swap.
 Item {
     property string text
     property font font: Theme.type.label
     property color color: Theme.text
-    // 0 = color normal, 1 = sobre el acento.
+    // 0 = normal color, 1 = on the accent.
     property real mix: 0
 
     implicitWidth: base.implicitWidth

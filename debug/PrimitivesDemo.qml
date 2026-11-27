@@ -7,16 +7,16 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Escena chica para probar Surface, Pressable y Popup. Solo existe si el
-// shell arranca con SHELL_DEMO=1 (ver run.sh).
+// Small scene to test Surface, Pressable and Popup. It only exists if the
+// shell starts with SHELL_DEMO=1 (see run.sh).
 //
-//     ./run.sh ipc call demo toggle       abre o cierra el popup
-//     ./run.sh ipc call demo spam 20 3    20 cambios por segundo durante 3 s
+//     ./run.sh ipc call demo toggle       opens or closes the popup
+//     ./run.sh ipc call demo spam 20 3    20 changes per second for 3 s
 //     ./run.sh ipc call demo status
 //
-// `status` trae el salto más grande de progreso entre dos frames desde el
-// último toggle o spam: si una interrupción hiciera saltar la animación, se
-// vería ahí. Los frames perdidos se leen con `debug stats`.
+// `status` carries the largest progress jump between two frames since the
+// last toggle or spam: if an interruption made the animation jump, it would
+// show there. Dropped frames are read with `debug stats`.
 Scope {
     id: root
 
@@ -26,7 +26,7 @@ Scope {
     property real maxStep: 0
     property real lastProgress: 0
 
-    // Para el checklist de §11 (ver Debug.spamTargets).
+    // For the §11 checklist (see Debug.spamTargets).
     readonly property string spamName: "demo"
     readonly property bool spamQuiet: !popup.open && !popup.animating
 
@@ -41,7 +41,7 @@ Scope {
     }
 
     function describe(): string {
-        return `open=${popup.open} progress=${popup.progress.toFixed(3)} animando=${popup.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft}`;
+        return `open=${popup.open} progress=${popup.progress.toFixed(3)} animating=${popup.animating} maxStep=${maxStep.toFixed(4)} spam=${spamLeft}`;
     }
 
     IpcHandler {
@@ -54,7 +54,7 @@ Scope {
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: spam <cambios por segundo> <segundos>";
+                return "usage: spam <changes per second> <seconds>";
             root.spamTest(perSecond, seconds);
             return root.describe();
         }
@@ -88,8 +88,8 @@ Scope {
     PanelWindow {
         screen: root.screen
         color: "transparent"
-        // Solo la barra y el popup abierto reciben input: el resto de la
-        // ventana deja pasar los clicks.
+        // Only the bar and the open popup take input: the rest of the window lets
+        // clicks through.
         mask: Region {
             item: bar
             regions: [popup.region]
@@ -139,7 +139,7 @@ Scope {
 
                     Label {
                         anchors.centerIn: parent
-                        text: "Cámara lenta"
+                        text: "Slow motion"
                     }
                 }
             }
@@ -154,11 +154,11 @@ Scope {
                 spacing: Theme.space.sm
 
                 Label {
-                    text: "Nace del botón y vuelve a él"
+                    text: "Grows from the button and returns to it"
                     font: Theme.type.title
                 }
                 Label {
-                    text: "Se puede cerrar a mitad de camino."
+                    text: "It can be closed halfway."
                     color: Theme.textMuted
                 }
                 Pressable {
@@ -167,7 +167,7 @@ Scope {
 
                     Label {
                         anchors.centerIn: parent
-                        text: "Cerrar"
+                        text: "Close"
                     }
                 }
             }

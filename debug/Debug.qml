@@ -4,46 +4,46 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Log de operaciones lentas en el hilo de UI (SMOOTHNESS §8): todo bloque
-// medido que tarde más de `slowMs` sale por consola con su nombre.
+// Log of slow operations on the UI thread (SMOOTHNESS §8): every measured
+// block that takes longer than `slowMs` is printed with its name.
 //
-//     Debug.mide("lab.guardar", () => Motion.saveTokens())
+//     Debug.measure("lab.save", () => Motion.saveTokens())
 //
-//     // Donde no conviene armar una función (algo que corre cada frame):
-//     if (!Debug.active) { trabajo(); return; }
-//     const t = Debug.desde();
-//     trabajo();
-//     Debug.hasta("Spring", t, objectName);
+//     // Where building a function is not convenient (something per frame):
+//     if (!Debug.active) { work(); return; }
+//     const t = Debug.mark();
+//     work();
+//     Debug.elapsed("Spring", t, objectName);
 //
-// Solo mide mientras `active`: lo prenden el overlay (mientras se ve), el
-// checklist y `./run.sh ipc call debug medir`. Apagado, `mide` es una llamada
-// directa a la función.
+// It only measures while `active`: the overlay (while visible), the checklist
+// and `./run.sh ipc call debug measure` turn it on. Off, `measure` is a plain
+// call to the function.
 //
-// El reloj de QML (Date.now) tiene resolución de 1 ms: "tardó 3 ms" quiere
-// decir entre 2 y 4. Alcanza para separar lo que pasa el límite de lo que no.
+// The QML clock (Date.now) has 1 ms resolution: "took 3 ms" means between 2
+// and 4. Enough to tell what goes over the limit from what does not.
 //
-// Lo que no corre en JavaScript (layout, polish, render) no se ve acá: un
-// frame perdido sin ninguna operación lenta en el log viene de ahí.
+// What does not run in JavaScript (layout, polish, render) is not seen here: a
+// dropped frame with no slow operation in the log comes from there.
 Singleton {
     id: root
 
     property bool active: false
     readonly property real slowMs: 2
 
-    // Desde que se prendió la medición.
+    // Since measuring was turned on.
     property int slowCount: 0
     property string lastSlow: ""
 
     signal slow(string name, real ms)
 
-    // Lo que el checklist de §11 sabe spamear. Cada uno se anota al nacer
-    // con `registrar(this)` y se va con `quitar(this)`, y tiene:
-    //   spamName              cómo aparece en el informe
-    //   spamTest(porSeg, s)   arranca el spam test
-    //   spamLeft              cambios que faltan
-    //   spamQuiet             cerrado y sin nada animando
-    //   maxStep               salto más grande de progreso entre dos frames
-    //   shown (opcional)      si existe, el checklist lo abre para probarlo
+    // What the §11 checklist knows how to spam. Each one signs up on creation
+    // with `register(this)` and leaves with `unregister(this)`, and has:
+    //   spamName              how it appears in the report
+    //   spamTest(perSec, s)   starts the spam test
+    //   spamLeft              changes left
+    //   spamQuiet             closed and nothing animating
+    //   maxStep               largest progress jump between two frames
+    //   shown (optional)      if present, the checklist opens it to test it
     property list<QtObject> spamTargets: []
 
     function register(target: QtObject) {
@@ -67,26 +67,26 @@ Singleton {
         }
     }
 
-    // Marca de inicio para `hasta`. -1 si no se está midiendo.
+    // Start mark for `elapsed`. -1 if not measuring.
     function mark(): real {
         return active ? Date.now() : -1;
     }
 
-    // `detalle` se agrega al nombre solo si la operación fue lenta. Puede ser
-    // una función: así armar el texto no cuesta nada en el caso normal.
-    function elapsed(name: string, t0: real, detalle: var) {
+    // `detail` is appended to the name only if the operation was slow. It can be
+    // a function: then building the text costs nothing in the normal case.
+    function elapsed(name: string, t0: real, detail: var) {
         if (t0 >= 0)
-            _check(name, detalle, Date.now() - t0);
+            _check(name, detail, Date.now() - t0);
     }
 
-    function _check(name: string, detalle: var, ms: real) {
+    function _check(name: string, detail: var, ms: real) {
         if (ms <= slowMs)
             return;
-        const extra = typeof detalle === "function" ? detalle() : detalle;
+        const extra = typeof detail === "function" ? detail() : detail;
         const full = extra ? `${name} ${extra}` : name;
         slowCount += 1;
         lastSlow = `${full} ${ms} ms`;
-        console.warn(`lento: ${full} tardó ${ms} ms en el hilo de UI (límite ${slowMs} ms)`);
+        console.warn(`slow: ${full} took ${ms} ms on the UI thread (limit ${slowMs} ms)`);
         slow(full, ms);
     }
 

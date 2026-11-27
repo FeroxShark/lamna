@@ -6,33 +6,33 @@ import Quickshell.Wayland
 import qs.motion
 import qs.theme
 
-// Fondo de prueba de legibilidad (SMOOTHNESS §6.1 y §11): pone uno de los
-// fondos de fondos/ detrás del shell sin tocar el fondo de pantalla real.
+// Legibility test backdrop (SMOOTHNESS §6.1 and §11): puts one of the
+// images from backdrops/ behind the shell without touching the real wallpaper.
 //
 //     ./run.sh ipc call debug backdrop light | dark | saturated | off
 //
-// Es una capa propia en el layer `background` (namespace `shell-fondo`), así
-// que queda debajo de todas las capas del shell y el blur de Hyprland la toma
-// como lo que hay detrás del vidrio. No recibe input.
+// It is its own layer on the `background` layer (namespace `shell-fondo`), so
+// it sits below every shell layer and Hyprland's blur takes it as what is
+// behind the glass. It receives no input.
 //
-// La primera vez corre fondos/generar.py --si-faltan en un proceso aparte:
-// los PNG no se versionan y se generan solo si no están.
+// The first time it runs backdrops/generate.py --if-missing in a separate
+// process: the PNGs are not versioned and are generated only when missing.
 //
-// Es una herramienta de debug: la ventana se mapea al prenderla y se desmapea
-// al terminar de apagarse.
+// It is a debug tool: the window is mapped when turned on and unmapped once it
+// has finished fading out.
 Scope {
     id: root
 
     required property ShellScreen screen
     readonly property list<string> names: ["light", "dark", "saturated"]
-    // "" = apagado.
+    // "" = off.
     property string current: ""
-    // El que se ve: sigue mostrándose el anterior mientras se apaga.
+    // The one on screen: the previous one stays visible while it fades out.
     property string _shown: ""
-    // Ya se comprobó que los PNG existen.
+    // The PNGs have already been checked to exist.
     property bool _ready: false
-    // La imagen terminó de cargar: recién ahí entra, para que no aparezca de
-    // golpe a mitad del fade.
+    // The image finished loading: only then does it come in, so it does not pop
+    // up halfway through the fade.
     property bool _loaded: false
 
     function set(name: string): string {
@@ -64,7 +64,7 @@ Scope {
 
     Spring {
         id: reveal
-        objectName: "fondo"
+        objectName: "backdrop"
         token: root.current !== "" ? Motion.gentle : Motion.gentleExit
         to: root.current !== "" && root._loaded ? 1 : 0
         fade: true
@@ -73,7 +73,7 @@ Scope {
     Process {
         id: generator
 
-        command: ["python3", Quickshell.shellPath("backdrops/generate.py"), "--si-faltan"]
+        command: ["python3", Quickshell.shellPath("backdrops/generate.py"), "--if-missing"]
         stderr: StdioCollector {
             onStreamFinished: {
                 if (text.trim() !== "")
@@ -82,7 +82,7 @@ Scope {
         }
         onExited: code => {
             if (code !== 0) {
-                console.warn(`backdrops/generate.py terminó con código ${code}`);
+                console.warn(`backdrops/generate.py exited with code ${code}`);
                 return;
             }
             root._ready = true;

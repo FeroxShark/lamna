@@ -2,25 +2,25 @@
 import QtQuick
 import qs.motion
 
-// Lo automatizable de la Definition of Done (SMOOTHNESS §11).
+// The automatable part of the Definition of Done (SMOOTHNESS §11).
 //
-//     ./run.sh checklist                    corre todo y espera el informe
-//     ./run.sh ipc call debug checklist     lo arranca
-//     ./run.sh ipc call debug report        "running" o el informe
+//     ./run.sh checklist                    runs everything and waits for the report
+//     ./run.sh ipc call debug checklist     starts it
+//     ./run.sh ipc call debug report        "running" or the report
 //
-// Por cada cosa anotada en Debug.spamTargets (el laboratorio siempre; la demo
-// con SHELL_DEMO=1) hace el spam test a 10 cambios por segundo, primero
-// normal y después con reducedMotion, y mide:
-//   - el salto más grande de progreso entre dos frames (una interrupción que
-//     saltara se ve ahí);
-//   - que al final quede cerrado y quieto (sin estados trabados);
-//   - los frames perdidos durante la prueba;
-//   - las operaciones lentas del hilo de UI (Debug.mide).
-// Si el objetivo tiene `shown` (el laboratorio), lo abre para la prueba y
-// después lo deja como estaba. Durante la prueba la velocidad vuelve a 1×.
+// For each entry in Debug.spamTargets (the lab always; the demo with
+// SHELL_DEMO=1) it runs the spam test at 10 changes per second, first normal
+// and then with reducedMotion, and measures:
+//   - the largest progress jump between two frames (an interruption that
+//     jumped shows up there);
+//   - that it ends closed and still (no stuck states);
+//   - the frames dropped during the test;
+//   - the slow UI thread operations (Debug.measure).
+// If the target has `shown` (the lab), it opens it for the test and then
+// leaves it as it was. During the test the speed goes back to 1×.
 //
-// Lo que necesita ojos (cámara lenta, origen, mouse real, fondos) va al final
-// del informe como lista de lo que falta mirar.
+// What needs eyes (slow motion, origin, real mouse, backdrops) goes at the end
+// of the report as a list of what is left to look at.
 QtObject {
     id: root
 
@@ -29,16 +29,16 @@ QtObject {
     readonly property bool running: _steps.length > 0
     property string report: ""
 
-    // Ritmo y duración del spam test (§11: ~10 por segundo).
+    // Rate and duration of the spam test (§11: ~10 per second).
     readonly property real spamPerSecond: 10
     readonly property real spamSeconds: 3
     readonly property real reducedSeconds: 2
-    // Lo que se espera a que algo abra antes de spamearlo, y a que quede
-    // quieto después del último cambio.
+    // How long to wait for something to open before spamming it, and for it to
+    // settle after the last change.
     readonly property int openWaitMs: 800
     readonly property int settleTimeoutMs: 3000
-    // A 200 Hz un resorte de popup avanza ~0,06 por frame en su punto más
-    // rápido; más de esto entre dos frames es un salto.
+    // At 200 Hz a popup spring advances ~0.06 per frame at its fastest point;
+    // more than this between two frames is a jump.
     readonly property real maxStepAllowed: 0.15
 
     property var _steps: []
@@ -78,9 +78,9 @@ QtObject {
         return targets.length * (spamSeconds + reducedSeconds + 2) + 1;
     }
 
-    // Abre o cierra el objetivo y mide los frames mientras tanto.
+    // Opens or closes the target and measures the frames meanwhile.
     function _showStep(t: var, open: bool): var {
-        const result = { kind: open ? "abrir" : "cerrar", name: t.spamName };
+        const result = { kind: open ? "open" : "close", name: t.spamName };
         let slowBefore = 0;
         return {
             begin: () => {
@@ -155,40 +155,40 @@ QtObject {
     }
 
     function _format(): string {
-        const lines = ["Checklist §11: lo automático"];
+        const lines = ["Checklist §11: automated checks"];
         let failed = 0;
         for (const r of _results) {
-            const frames = `${r.dropped} frames perdidos de ${r.frames} (peor ${r.worstMs.toFixed(2)} ms), ${r.slow} operaciones lentas`;
+            const frames = `${r.dropped} frames dropped of ${r.frames} (worst ${r.worstMs.toFixed(2)} ms), ${r.slow} slow operations`;
             if (r.kind !== "spam") {
                 const shownOk = r.dropped === 0 && r.slow === 0;
                 if (!shownOk)
                     failed += 1;
-                lines.push(`[${shownOk ? "ok" : "FALLA"}] ${r.kind} ${r.name}: ${frames}`);
+                lines.push(`[${shownOk ? "ok" : "FAIL"}] ${r.kind} ${r.name}: ${frames}`);
                 continue;
             }
             const ok = r.quiet && r.maxStep <= maxStepAllowed && r.dropped === 0 && r.slow === 0;
             if (!ok)
                 failed += 1;
-            const mode = r.reduced ? " con reducedMotion" : "";
-            lines.push(`[${ok ? "ok" : "FALLA"}] spam ${r.name}${mode} (${spamPerSecond}/s, ${r.seconds} s): `
-                + `saltoMax ${r.maxStep.toFixed(3)} (límite ${maxStepAllowed}), `
-                + `${r.quiet ? "termina cerrado y quieto" : "NO quedó quieto"}, ${frames}`);
+            const mode = r.reduced ? " with reducedMotion" : "";
+            lines.push(`[${ok ? "ok" : "FAIL"}] spam ${r.name}${mode} (${spamPerSecond}/s, ${r.seconds} s): `
+                + `maxStep ${r.maxStep.toFixed(3)} (limit ${maxStepAllowed}), `
+                + `${r.quiet ? "ends closed and still" : "did NOT settle"}, ${frames}`);
         }
         const exits = [["snappy", Motion.snappyExit], ["smooth", Motion.smoothExit], ["gentle", Motion.gentleExit]];
         const exitsOk = exits.every(([name, exit]) => exit.response < Motion.token(name).response);
         if (!exitsOk)
             failed += 1;
-        lines.push(`[${exitsOk ? "ok" : "FALLA"}] salidas más rápidas que las entradas: `
+        lines.push(`[${exitsOk ? "ok" : "FAIL"}] exits faster than entrances: `
             + exits.map(([name, exit]) => `${name} ${exit.response.toFixed(3)} < ${Motion.token(name).response}`).join(", "));
-        lines.push(failed === 0 ? "Todo lo automático pasó." : `${failed} con falla.`);
+        lines.push(failed === 0 ? "All automated checks passed." : `${failed} failed.`);
         lines.push("");
-        lines.push("Falta mirar (manual):");
-        lines.push("- Cámara lenta: `debug slowmo` y abrir/cerrar cada pieza. Sin quiebres de velocidad, pop-in ni saltos de layout.");
-        lines.push("- Origen: cada popup nace del botón que lo abrió y vuelve a él.");
-        lines.push("- Hover y press con el mouse real: el feedback aparece en el frame siguiente (`lab status` cuenta hoverDemo y pressDemo).");
-        lines.push("- Legibilidad: `debug backdrop light`, `dark`, `saturated` y `off` (con la layerrule de blur puesta).");
-        lines.push("- reducedMotion a la vista: `debug reduced`, se ve un fade corto y nada se mueve.");
-        lines.push("- Tokens: solo de Motion y Theme (`./run.sh checklist` busca números sueltos en los .qml).");
+        lines.push("Left to check (manual):");
+        lines.push("- Slow motion: `debug slowmo` and open/close each piece. No velocity breaks, pop-in or layout jumps.");
+        lines.push("- Origin: each popup grows from the button that opened it and returns to it.");
+        lines.push("- Hover and press with the real mouse: feedback shows on the next frame (`lab status` counts hoverDemo and pressDemo).");
+        lines.push("- Legibility: `debug backdrop light`, `dark`, `saturated` and `off` (with the blur layerrule set).");
+        lines.push("- reducedMotion on screen: `debug reduced`, a short fade shows and nothing moves.");
+        lines.push("- Tokens: only from Motion and Theme (`./run.sh checklist` looks for loose numbers in the .qml files).");
         return lines.join("\n");
     }
 

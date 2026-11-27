@@ -4,8 +4,8 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Botón de las herramientas de debug: un Pressable con fondo. `selected` lo
-// pinta del acento, para los que son una opción elegida o un toggle prendido.
+// Button for the debug tools: a Pressable with a background. `selected` paints
+// it with the accent, for a chosen option or a toggle that is on.
 Pressable {
     id: chip
 

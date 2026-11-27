@@ -2,7 +2,7 @@
 import QtQuick
 import qs.theme
 
-// Texto de las herramientas de debug, con los valores por defecto del Theme.
+// Debug tools text, with the Theme defaults.
 Text {
     font: Theme.type.body
     color: Theme.text
