@@ -1,15 +1,15 @@
-// ctm: aplica una matriz de color (CTM) a todas las pantallas por el
-// protocolo hyprland-ctm-control-v1. La usa services/Pantalla (luz nocturna
-// y escala de grises): la matriz la hace el hardware de la placa, sin
-// shader, sin costo de GPU y sin cortar el direct scanout de un juego.
+// ctm: applies a color matrix (CTM) to every screen through the
+// hyprland-ctm-control-v1 protocol. services/Display uses it (night light and
+// grayscale): the matrix is done by the GPU's display hardware, with no shader,
+// no GPU cost and without breaking a game's direct scanout.
 //
-// Lee de stdin una línea por cambio con 9 números (la matriz por filas) y la
-// aplica a cada monitor, también a los que se conecten después. Mientras el
-// proceso vive la matriz queda; al cerrarse stdin (EOF) sale y Hyprland
-// vuelve a la identidad. Si otro cliente ya maneja el CTM (hyprsunset),
-// Hyprland avisa `blocked`: se informa por stderr y sale con 2.
+// Reads from stdin one line per change with 9 numbers (the matrix by rows) and
+// applies it to every monitor, also to those connected later. While the process
+// lives the matrix stays; when stdin closes (EOF) it exits and Hyprland goes
+// back to the identity. If another client already drives the CTM (hyprsunset),
+// Hyprland sends `blocked`: it is reported on stderr and it exits with 2.
 //
-// Construir: pantalla/construir.sh
+// Build: display/build.sh
 #include <errno.h>
 #include <poll.h>
 #include <stdio.h>
@@ -75,19 +75,19 @@ static const struct wl_registry_listener reg_listener = {.global = global_add, .
 int main(void) {
     struct wl_display *dpy = wl_display_connect(NULL);
     if (!dpy) {
-        fprintf(stderr, "ctm: sin conexión a Wayland\n");
+        fprintf(stderr, "ctm: no Wayland connection\n");
         return 1;
     }
     struct wl_registry *reg = wl_display_get_registry(dpy);
     wl_registry_add_listener(reg, &reg_listener, NULL);
     wl_display_roundtrip(dpy);
     if (!mgr) {
-        fprintf(stderr, "ctm: el compositor no ofrece hyprland_ctm_control_manager_v1\n");
+        fprintf(stderr, "ctm: the compositor does not offer hyprland_ctm_control_manager_v1\n");
         return 1;
     }
     wl_display_roundtrip(dpy);
     if (blocked) {
-        fprintf(stderr, "ctm: bloqueado (otro cliente, ¿hyprsunset?, maneja el CTM)\n");
+        fprintf(stderr, "ctm: blocked (another client, hyprsunset?, drives the CTM)\n");
         return 2;
     }
 
@@ -118,7 +118,7 @@ int main(void) {
             }
         }
         if (blocked) {
-            fprintf(stderr, "ctm: bloqueado (otro cliente maneja el CTM)\n");
+            fprintf(stderr, "ctm: blocked (another client drives the CTM)\n");
             return 2;
         }
     }

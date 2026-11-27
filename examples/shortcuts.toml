@@ -1,45 +1,45 @@
-# Lo propio de cada uno para la hoja de atajos (overview/atajos.py).
-# Copiar a ~/.config/shell/atajos.toml. Todo es opcional; los textos en
-# comillas simples ('...') no necesitan escapar las barras de una regex.
+# Your own bits for the shortcuts sheet (overview/shortcuts.py).
+# Copy to ~/.config/shell/shortcuts.toml. Everything is optional; text in single
+# quotes ('...') does not need the backslashes of a regex escaped.
 
-# Si hyprland.lua tiene bloques `if es_pc then ... end`: en qué hosts valen, y
-# la variable de entorno que pisa el hostname (si el archivo usa una).
-#hosts_pc = ["mi-pc"]
-#variable_host = "MI_HOST"
+# If hyprland.lua has `if es_pc then ... end` blocks: on which hosts they apply,
+# and the environment variable that overrides the hostname (if the file uses one).
+#pc_hosts = ["my-pc"]
+#host_var = "MY_HOST"
 
-# Prefijos de los comentarios que no hace falta mostrar.
-#quitar_prefijos = ["Música: "]
+# Comment prefixes that need not be shown.
+#strip_prefixes = ["Music: "]
 
-# Otro nombre para una categoría: shell, ventanas, voz o utilidades.
-#[categorias_nombres]
-#voz = "Voz y asistente"
+# Another name for a category: shell, windows, voice or utilities.
+#[category_names]
+#voice = "Voice and assistant"
 
-# Comandos sin acción conocida que caen en una categoría (regex).
-#[categorias_comandos]
-#voz = 'mi-dictado|leer-en-voz-alta'
+# Commands with no known action that fall into a category (regex).
+#[category_commands]
+#voice = 'my-dictation|read-aloud'
 
-# Ponerle nombre a un comando propio: la primera regex que coincide gana.
-#[[accion]]
-#regex = 'mi-dictado'
-#nombre = "Dictado"
-#desc = "Dictar un texto"
-#cat = "voz"
+# Name a command of your own: the first regex that matches wins.
+#[[action]]
+#regex = 'my-dictation'
+#name = "Dictation"
+#desc = "Dictate a text"
+#cat = "voice"
 
-# Descripción de una app (nombre: Terminal, Navegador, Archivos...).
+# Description of an app (name: Terminal, Browser, Files...).
 #[[app]]
 #regex = 'dolphin'
-#nombre = "Archivos"
-#desc = "Dolphin con tema oscuro"
+#name = "Files"
+#desc = "Dolphin with a dark theme"
 
-# Nombre y descripción de un atajo, por sus teclas tal como se ven.
+# Name and description of a shortcut, by its keys as they are shown.
 #[override]
-#"Alt + D" = ["Descargar un enlace", "Baja la URL del portapapeles"]
+#"Alt + D" = ["Download a link", "Downloads the URL in the clipboard"]
 
-# Nombre corto de la tarjeta, por nombre del atajo.
-#[cortos]
-#"Descargar un enlace" = "Descargar"
+# Short name for the card, by shortcut name.
+#[short_names]
+#"Download a link" = "Download"
 
-# Símbolo (Material Symbols Rounded), por nombre del atajo.
-#[iconos]
-#"Dictado" = "keyboard_voice"
-#"Descargar un enlace" = "download"
+# Symbol (Material Symbols Rounded), by shortcut name.
+#[icons]
+#"Dictation" = "keyboard_voice"
+#"Download a link" = "download"

@@ -1,18 +1,18 @@
-# Copiar a ~/.config/shell/entorno y descomentar lo que haga falta.
-# Vale desde el próximo arranque del shell.
+# Copy to ~/.config/shell/env and uncomment what you need.
+# Takes effect on the next shell start.
 
-# De dónde es el clima, "latitud,longitud". Sin esto no hay clima.
-#SHELL_CLIMA=40.42,-3.70
+# Where the weather comes from, "latitude,longitude". Without it there is no weather.
+#SHELL_WEATHER=40.42,-3.70
 
-# Un Host de ~/.ssh/config (entra sin contraseña) para la segunda columna de
-# la ventana Discos. Sin esto la columna no está.
-#SHELL_DISCOS_SERVIDOR=mi-servidor
+# A Host from ~/.ssh/config (logs in without a password) for the second column
+# of the Disks window. Without it the column is not there.
+#SHELL_DISKS_SERVER=my-server
 
-# El monitor principal si no se eligió uno en la Configuración
-# (`hyprctl monitors`). Sin esto, la primera salida.
+# The main monitor if none was chosen in Settings (`hyprctl monitors`). Without
+# it, the first output.
 #SHELL_MAIN_OUTPUT=DP-1
 
-# Monitores donde la pantalla de inicio de sesión pone el formulario, separados
-# por coma (el primero que exista; el fondo sale del primero de la lista). Sin
-# esto, el primario. Lo lee sddm/instalar.sh.
-#SDDM_SALIDA=DP-1
+# Monitors where the login screen puts the form, comma separated (the first one
+# that exists; the background comes from the first in the list). Without it, the
+# primary one. sddm/install.sh reads it.
+#SDDM_OUTPUT=DP-1
