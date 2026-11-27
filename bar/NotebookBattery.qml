@@ -4,26 +4,26 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// La batería de la notebook (Services.BateriaPropia) junto a la fecha, en
-// reposo y revelada (Ferox 2026-11-15, la C de cuatro): una pila chica con
-// su relleno y el porcentaje en el tono de la fecha, con el ancho reservado
-// para "100 %" (cambiar de número no mueve a los vecinos).
+// The notebook battery (Services.LaptopBattery) next to the date, at rest
+// and revealed (Ferox 2026-11-15, option C of four): a small battery with
+// its fill and the percentage in the date tone, with the width reserved for
+// "100 %".
 //
-// Tono: el de la fecha (`baseColor`); descargando con 20 % o menos,
-// Theme.warning, y con 5 % o menos, Theme.critical; cargando, el acento.
-// Ícono: la pila con su nivel; cargando, el rayo; enchufada sin cargar, el
-// enchufe. Todo se cruza por resorte, nada cambia seco.
+// Tone: that of the date (`baseColor`); discharging at 20 % or less,
+// Theme.warning, and at 5 % or less, Theme.critical; charging, the accent.
+// Icon: the battery with its level; charging, the bolt; plugged without
+// charging, the plug. Everything crossfades by spring.
 //
-// Click: el perfil de energía siguiente (BateriaPropia.cambiarPerfil). El
-// tiempo y el perfil no van acá: van en el cartelito que sale con el mouse
-// encima (MaquetaA, `nbTip`).
+// Click: the next power profile (LaptopBattery.cycleProfile). The time and
+// the profile do not go here: they go in the tooltip that shows on mouse
+// over (BarA, `nbTip`).
 //
 //     NotebookBattery { baseColor: clock.dateColor; onClicked: ... }
 Pressable {
     id: root
 
     property color baseColor: Theme.textMuted
-    // Modo gamer: el mismo peso que la fecha.
+    // Gamer mode: same weight as the date.
     property bool strong: false
 
     readonly property var bp: Services.LaptopBattery
@@ -69,7 +69,7 @@ Pressable {
     }
     readonly property color tone: Theme.mix(Theme.mix(Theme.mix(baseColor, Theme.warning, lowK.value), Theme.critical, critK.value), Theme.accent, chargeK.value)
 
-    // La pila, el rayo y el enchufe, uno encima del otro: se cruzan.
+    // Battery, bolt and plug, one on top of another: they crossfade.
     Item {
         id: glyph
 
@@ -107,7 +107,7 @@ Pressable {
             opacity: plugK.value * (1 - chargeK.value)
         }
     }
-    // Reserva el ancho del más largo.
+    // Reserves the width of the longest one.
     Text {
         id: widest
 

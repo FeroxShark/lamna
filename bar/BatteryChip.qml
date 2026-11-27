@@ -4,68 +4,67 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// La pieza "bateria" de la pastilla revelada (MaquetaA): todos los
-// periféricos con batería (Services.Bateria.devices), cada uno un
-// BatteryDevice (ícono de su tipo, anillo con el nivel y el porcentaje).
-// Hasta `maxInline` (2) van en línea; con más, un botón "…" (zona de click
-// Theme.hitTarget, Pressable) los extiende todos en línea y otro click los
-// pliega. Al dejar de estar revelada la pastilla (`open`), se pliega sola.
+// The "battery" piece of the revealed pill (BarA): every battery powered
+// peripheral (Services.Batteries.devices), each one a BatteryDevice (icon of
+// its kind, ring with the level and the percentage). Up to `maxInline` (2)
+// go inline; with more, a "…" button (click area Theme.hitTarget, Pressable)
+// extends them all inline and another click folds them. When the pill stops
+// being revealed (`open`), it folds by itself.
 //
-// Movimiento (SMOOTHNESS §3, §5): el ancho propio (`implicitWidth`) es el de
-// destino y MaquetaA lo sigue con su resorte `batW`: el vidrio descubre lo
-// que hay. Adentro, el "…" se corre con un resorte y los que entran nacen
-// desde él (se mueven de su lugar a su ranura y suben de opacidad con otro
-// resorte); al plegar vuelven a él. Sin relayout por frame: todo es `x` y
-// `opacity`. Las ranuras miden lo mismo (un dispositivo con "100 %"
-// reservado), así un número que cambia no mueve a nadie.
+// Motion (SMOOTHNESS §3, §5): the own width (`implicitWidth`) is the target
+// one and BarA follows it with its spring `batW`: the glass uncovers what is
+// there. Inside, the "…" moves with a spring and the incoming ones are born
+// from it; when folding they return to it. No per frame relayout: everything
+// is `x` and `opacity`. The slots have the same size (a device with "100 %"
+// reserved), so a changing number moves nobody.
 //
-// `growLeft`: la pieza está a la izquierda de la hora; el borde quieto es el
-// derecho y la lista se arma desde ahí (el primero junto a la hora).
+// `growLeft`: the piece is left of the time; the still edge is the right one
+// and the list is built from there (the first next to the time).
 Item {
     id: root
 
-    // La pastilla está revelada: al dejar de estarlo, se pliega.
+    // The pill is revealed: when it stops being so, it folds.
     property bool open: true
     property bool growLeft: false
-    // Cuántos van en línea sin extender.
+    // How many go inline without extending.
     readonly property int maxInline: 2
 
     readonly property var devices: Services.Batteries.devices
     readonly property int count: devices.length
     readonly property bool overflow: count > maxInline
     property bool expanded: false
-    // Extendida de verdad: hace falta que haya algo que extender.
+    // Really extended: there has to be something to extend.
     readonly property bool wide: expanded && overflow
 
-    // Una ranura de dispositivo, y lo que se separa de la siguiente.
+    // One device slot, and its distance to the next.
     readonly property real devW: probe.devWidth
     readonly property real gap: Theme.space.md
     readonly property real lead: (Theme.hitTarget - probe.ring) / 2
     readonly property int slots: wide ? count : Math.min(count, maxInline)
 
-    // Desde el borde quieto hasta el final de la ranura k (contando k ranuras).
+    // From the still edge to the end of slot k (counting k slots).
     function endOf(k: int): real {
         return lead + k * (devW + gap) - gap;
     }
     function slotAt(i: int): real {
         return lead + i * (devW + gap);
     }
-    // Dónde queda el "…" (su borde cercano) con k ranuras.
+    // Where the "…" ends up (its near edge) with k slots.
     function dotsFor(k: int): real {
         return endOf(k) + Theme.space.xs;
     }
-    // El borde cercano de algo de ancho `w` que está a `off` del borde quieto.
+    // The near edge of something of width `w` that is `off` away from the
+    // still edge.
     function place(off: real, w: real): real {
         return growLeft ? implicitWidth - off - w : off;
     }
 
-    // Alguno de los resortes de acá adentro se está moviendo (MaquetaA lo suma
-    // a `extraAnimating`).
+    // Some spring in here is moving (BarA adds it to `extraAnimating`).
     readonly property bool animating: expand.running || dotsSlide.running || dotsFade.running || dotsOn.running
 
-    // La punta lejana lleva el mismo aire que la quieta (`lead`): en la punta
-    // de la pastilla, el anillo queda a la misma distancia del borde que de
-    // arriba y abajo (Ferox 2026-11-15).
+    // The far end has the same air as the still one (`lead`): at the tip of
+    // the pill, the ring ends up as far from the edge as from top and bottom
+    // (Ferox 2026-11-15).
     implicitWidth: overflow ? dotsFor(slots) + Theme.hitTarget : count > 0 ? endOf(slots) + lead : lead
     implicitHeight: Theme.hitTarget
 
@@ -78,7 +77,7 @@ Item {
             expanded = false;
     }
 
-    // Para medir una ranura sin depender de que haya dispositivos.
+    // To measure a slot without depending on there being devices.
     BatteryDevice {
         id: probe
 
@@ -87,7 +86,7 @@ Item {
         height: 0
     }
 
-    // 0 = plegada, 1 = extendida: lo que corre a los que nacen del "…".
+    // 0 = folded, 1 = extended: what moves the ones born from the "…".
     Spring {
         id: expand
         token: root.wide ? Motion.smooth : Motion.smoothExit
@@ -120,10 +119,10 @@ Item {
 
             required property int index
             readonly property bool inline: index < root.maxInline
-            // Nace en 0 y sube: ningún dispositivo aparece de golpe.
+            // Born at 0 and rises: no device appears abruptly.
             property bool born: false
-            // Los de adentro, quietos en su ranura; los extendidos nacen del
-            // "…" y viajan a la suya.
+            // The inner ones, still in their slot; the extended ones are
+            // born from the "…" and travel to theirs.
             readonly property real from: root.dotsFor(root.maxInline)
             readonly property real off: inline ? root.slotAt(index) : from + (root.slotAt(index) - from) * expand.value
 
@@ -150,7 +149,7 @@ Item {
         radius: Theme.hitTarget / 2
         onClicked: root.expanded = !root.expanded
 
-        // Tres puntos: el color pasa de apagado a texto cuando está extendida.
+        // Three dots: the color goes from dim to text when it is extended.
         Row {
             anchors.centerIn: parent
             spacing: Theme.space.xs - 1

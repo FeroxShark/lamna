@@ -3,47 +3,45 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// Los datos del modo gamer en la pastilla (MaquetaA, las piezas "datos" y
-// "datosDer"): los fps del juego, temperatura y uso de la GPU, temperatura
-// del procesador, memoria en uso y ping. Solo se ve: los números salen de
-// Services.Gamer.
+// The gamer mode data in the pill (BarA, the "stats" and "statsRight" pieces):
+// the game fps, GPU temperature and usage, CPU temperature, memory in use and
+// ping. View only: the numbers come from Services.Gamer.
 //
 //     [fps] 142 fps   [gpu] 65° 49 %   [cpu] 68° 35 %   [ram] 18,2 GB   [ping] 23 ms
 //
-// Cada dato lleva su ícono (Ferox 2026-11-22: para reconocerlo de un
-// vistazo) y el número va con el color de su estado (`Gamer.level`): bien,
-// exigido o al límite; el uso de la GPU y del procesador no tiene estado y
-// va en blanco. Las temperaturas van en oscuro sobre un fondo pleno del
-// color de cuán calientes están, de frío a muy caliente (`Gamer.heat`).
+// Each datum has its icon (Ferox 2026-11-22) and the number takes the color of
+// its state (`Gamer.level`): fine, strained or at the limit; GPU and CPU usage
+// have no state and go in white. Temperatures go dark over a solid background
+// of the color of how hot they are (`Gamer.heat`).
 //
-// Con la pastilla dividida los datos se reparten entre los dos costados
-// (`part`, Ferox 2026-11-22): a la izquierda los fps y la GPU, a la derecha
-// el procesador, la memoria y el ping. Con la única van todos juntos.
+// With the split pill the data is shared between both sides (`part`, Ferox
+// 2026-11-22): fps and GPU on the left, CPU, memory and ping on the right.
+// With the single one they all go together.
 //
-// Cada número tiene reservado el lugar del más ancho que puede salir
-// (SMOOTHNESS §5): cambia con un crossfade (y el color con él) y no mueve a
-// los vecinos. Sin lectura todavía, una raya.
+// Each number has the place of the widest possible one reserved (SMOOTHNESS
+// §5): it changes with a crossfade and does not move the neighbors. Without a
+// reading yet, a dash.
 //
-// Los fps están solo si hay un juego corriendo bajo MangoHud: sin él no hay
-// ni número ni hueco. Al llegar o irse, el ancho (`implicitWidth`) cambia de
-// una vez y la pastilla lo sigue con su resorte; acá adentro los fps hacen un
-// fade y los demás datos no se mueven en la pantalla si la pieza crece hacia
-// la izquierda (`growLeft`: su borde derecho es el quieto), o se corren con
-// `smooth` si crece hacia la derecha.
+// The fps are there only if a game is running under MangoHud: without it there
+// is neither number nor gap. When they come or go, the width (`implicitWidth`)
+// changes at once and the pill follows it with its spring; in here the fps
+// fade and the other data does not move on screen if the piece grows to the
+// left (`growLeft`: its right edge is the still one), or moves with `smooth`
+// if it grows to the right.
 Item {
     id: root
 
-    // De qué lado de la hora está la pieza: a la izquierda crece hacia la
-    // izquierda (los fps, que van primeros, quedan en la punta).
+    // Which side of the time the piece is on: on the left it grows to the
+    // left (the fps, which go first, end up at the tip).
     property bool growLeft: true
-    // La forma compacta (los monitores secundarios, donde la pieza está
-    // siempre a la vista): mismos datos, con menos aire entre ellos.
+    // The compact form (the secondary monitors, where the piece is
+    // always visible): same data, with less air between them.
     property bool compact: false
-    // Qué datos: "all", "left" (fps y GPU) o "right" (procesador, memoria y
+    // Which data: "all", "left" (fps and GPU) or "right" (CPU, memory and
     // ping).
     property string part: "all"
-    // Aire de cada lado (adentro de la pieza): el que la separa de las
-    // demás piezas de su pastilla, que van más juntas entre sí.
+    // Air on each side (inside the piece): what separates it from the
+    // other pieces of its pill, which sit closer to each other.
     property real padStart: 0
     property real padEnd: 0
 
@@ -52,9 +50,9 @@ Item {
 
     readonly property string none: "–"
     readonly property bool fpsOn: leftData && Services.Gamer.fps >= 0
-    // Los últimos que hubo: mientras se van, siguen diciendo eso.
+    // The last ones there were: while they leave, they keep saying that.
     property int fps: 0
-    // Lo que ocupan los fps con su separación.
+    // What the fps take with their spacing.
     readonly property real fpsSlot: fpsStat.implicitWidth + row.spacing
 
     function keepFps() {
@@ -72,15 +70,15 @@ Item {
     function degrees(v: int): string {
         return v < 0 ? none : `${v}°`;
     }
-    // El color del número según su estado (`Gamer.level`).
+    // The color of the number by its state (`Gamer.level`).
     function tone(level: int): color {
         return level === 2 ? Theme.critical : level === 1 ? Theme.warning : level === 0 ? Theme.success : Theme.gamerText;
     }
 
-    // El fondo de una temperatura (`Gamer.heat`, 0..3): entre las paradas
-    // de `Theme.gamerHeat` (frío, normal, caliente, muy caliente). Se mezcla
-    // en HSL, no en RGB: de azul a verde a ámbar a rojo los tonos del medio
-    // quedan vivos (en RGB salían grises y oliva).
+    // The background of a temperature (`Gamer.heat`, 0..3): between the
+    // stops of `Theme.gamerHeat` (cold, normal, hot, very hot). Mixed in
+    // HSL, not RGB: the middle tones stay vivid (in RGB they came out gray
+    // and olive).
     function heatColor(h: real): color {
         const stops = Theme.gamerHeat;
         const k = Math.max(0, Math.min(stops.length - 1, h));
@@ -113,12 +111,12 @@ Item {
 
         property string icon: ""
         property string value: ""
-        // El valor más ancho que puede salir: reserva su lugar.
+        // The widest value that can show: reserves its place.
         property string widest: ""
-        // El estado del dato (`Gamer.level`; -1 sin estado: blanco).
+        // The state of the datum (`Gamer.level`; -1 no state: white).
         property int level: -1
-        // Las temperaturas: el número va en oscuro sobre un fondo del color
-        // de cuán caliente está (`heat`, `Gamer.heat`; -1 sin dato).
+        // Temperatures: the number goes dark over a background of the color
+        // of how hot it is (`heat`, `Gamer.heat`; -1 no data).
         property bool chip: false
         property real heat: -1
 
@@ -128,8 +126,8 @@ Item {
         implicitWidth: iconW + box.width + chipPad * 2
         implicitHeight: number.implicitHeight
 
-        // El color sigue a la temperatura por resorte y el fondo entra y
-        // sale con un fade cuando hay o deja de haber dato.
+        // The color follows the temperature by spring and the background
+        // fades in and out when there is or stops being data.
         Spring {
             id: heatSpring
             token: Motion.smooth
@@ -180,8 +178,9 @@ Item {
                 height: implicitHeight
                 text: dato.value
                 font: Theme.type.bodyStrong
-                // Con el fondo, oscuro: pasa de un color al otro junto con
-                // el fade del fondo (nunca oscuro sobre el sólido negro).
+                // With the background, dark: it goes from one color to the
+                // other together with the background fade (never dark over
+                // the black solid).
                 color: dato.chip ? Theme.mix(root.tone(dato.level), Theme.gamerHeatText, Math.max(0, Math.min(1, chipFade.value))) : root.tone(dato.level)
             }
         }
@@ -190,8 +189,8 @@ Item {
     Stat {
         id: fpsStat
 
-        // Pegados a los demás datos: creciendo hacia la izquierda, donde
-        // estaban en la pantalla aunque la pieza ya se haya achicado.
+        // Stuck to the other data: growing to the left, where they were
+        // on screen even if the piece has already shrunk.
         x: root.growLeft ? row.x - root.fpsSlot : root.padStart
         opacity: Math.max(0, Math.min(1, fpsFade.value))
         visible: opacity > 0

@@ -4,40 +4,39 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 
-// Los huecos que Hyprland deja entre las ventanas y el borde de la pantalla
-// (general:gaps_out), leídos del compositor al arrancar y cada vez que
-// Hyprland recarga su config (evento `configreloaded` de socket2), sin
-// reiniciar el shell.
+// The gaps Hyprland leaves between the windows and the screen edge
+// (general:gaps_out), read from the compositor at startup and every time
+// Hyprland reloads its config (socket2 `configreloaded` event), without
+// restarting the shell.
 //
-// Hyprland suma gaps_out a la zona exclusiva que reserva el shell, así que
-// para que el hueco que se ve debajo del elemento sea el que queremos hay
-// que descontarlo:
+// Hyprland adds gaps_out to the exclusive zone the shell reserves, so for the
+// gap seen below the element to be the one we want it has to be discounted:
 //
-//     exclusiveZone: lo que ocupa el elemento + hueco deseado - HyprlandGaps.top
+//     exclusiveZone: what the element takes + desired gap - HyprlandGaps.top
 //
-// También general:border_size (`border`): sin reserva, la primera ventana
-// empieza a gaps_out + border del borde (`windowsAt`), y la rayita se centra
-// en esa franja.
+// Also general:border_size (`border`): without reservation, the first window
+// starts at gaps_out + border from the edge (`windowsAt`), and the line is
+// centered in that strip.
 Singleton {
     id: root
 
-    // Hasta que hyprctl responde no se sabe cuánto reservar.
+    // Until hyprctl answers, how much to reserve is unknown.
     readonly property bool ready: outer.ready
     readonly property int top: outer.top
     readonly property int right: outer.right
     readonly property int bottom: outer.bottom
     readonly property int left: outer.left
-    // El borde de las ventanas (general:border_size).
+    // The window border (general:border_size).
     readonly property int border: borderSize.value
-    // Hasta dónde llega, desde un borde, la franja libre de ventanas sin
-    // zona exclusiva: el gaps_out de ese borde más el borde de la ventana.
+    // How far the strip free of windows reaches, from an edge, without an
+    // exclusive zone: the gaps_out of that edge plus the window border.
     function windowsAt(edge: int): int {
         return at(edge) + border;
     }
-    // Veces que Hyprland recargó la config desde que arrancó el shell.
+    // Times Hyprland reloaded the config since the shell started.
     property int reloads: 0
 
-    // Hueco del borde donde vive un elemento: Qt.TopEdge o Qt.BottomEdge.
+    // Gap of the edge where an element lives: Qt.TopEdge or Qt.BottomEdge.
     function at(edge: int): int {
         return edge === Qt.BottomEdge ? bottom : top;
     }
@@ -51,7 +50,7 @@ Singleton {
         property int right: 0
         property int bottom: 0
         property int left: 0
-        // Hyprland recargó mientras se leía: volver a leer al terminar.
+        // Hyprland reloaded while reading: read again when done.
         property bool stale: false
 
         function reload() {
@@ -65,7 +64,7 @@ Singleton {
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
-                // El "css" viene como en CSS: "arriba derecha abajo izquierda".
+                // The "css" value comes as in CSS: "top right bottom left".
                 const sides = JSON.parse(text).css.trim().split(/\s+/).map(Number);
                 reader.top = sides[0];
                 reader.right = sides[1 % sides.length];
