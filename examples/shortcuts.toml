@@ -25,6 +25,10 @@
 #desc = "Dictate a text"
 #cat = "voice"
 
+# Built-in shortcuts are referred to by their English name ("Close the window",
+# "Browser"), whatever the interface language, and keys are written in English
+# ("Super + Space"). Your own texts are shown as you write them.
+
 # Description of an app (name: Terminal, Browser, Files...).
 #[[app]]
 #regex = 'dolphin'
