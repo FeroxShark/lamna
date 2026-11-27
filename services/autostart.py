@@ -475,7 +475,8 @@ def hyprland_name(cmd: str) -> str:
         return pretty_unit(words[3])
     if words[:1] == ["wl-paste"] and "cliphist" in words:
         kind = words[words.index("--type") + 1] if "--type" in words[:-1] else ""
-        return "Historial del portapapeles" + (f" ({'imágenes' if kind == 'image' else 'texto'})" if kind else "")
+        # Fixed English texts: settings/StartupSection.qml translates them.
+        return "Clipboard history" + (f" ({'images' if kind == 'image' else 'text'})" if kind else "")
     name = program(cmd) or cmd
     return name[:1].upper() + name[1:]
 

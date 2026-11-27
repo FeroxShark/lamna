@@ -17,6 +17,9 @@ import qs.services as Services
 Flickable {
     id: root
 
+    // Names autostart.py makes up (the cliphist watchers): fixed English texts.
+    readonly property var scriptNames: [I18n.mark("Clipboard history"), I18n.mark("Clipboard history (images)"), I18n.mark("Clipboard history (text)")]
+
     contentWidth: width
     contentHeight: column.implicitHeight
     clip: true
@@ -79,7 +82,7 @@ Flickable {
         readonly property bool switchable: kind === "unit" && !(entry?.protected ?? true)
 
         width: column.width
-        name: entry?.name ?? ""
+        name: root.scriptNames.includes(entry?.name) ? I18n.tr(entry.name) : (entry?.name ?? "")
         icon: entry?.icon ?? ""
         symbol: entry?.symbol ?? ""
         running: entry?.active ?? false
