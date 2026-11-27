@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
-"""Chequeo de traducciones de Lamna (determinista, sin dependencias).
+"""Lamna translation check (deterministic, no dependencies).
 
-Uso:
-    python3 i18n/check.py                 # todo el repo: detalle + resumen
-    python3 i18n/check.py configuracion   # sólo esas carpetas
-    python3 i18n/check.py --resumen       # sólo el conteo por carpeta
+Usage:
+    python3 i18n/check.py                 # whole repo: detail + summary
+    python3 i18n/check.py settings        # only those folders
+    python3 i18n/check.py --summary       # only the count per folder
 
-Lista, por carpeta:
-  - texto: literales en QML/JS que parecen texto visible y no pasan por
-    I18n.tr / trn / trc / mark (heurística: tienen un espacio, una letra con
-    tilde o empiezan con mayúscula; ver `looks_visible`).
-  - falta: claves usadas en I18n.* sin entrada en algún idioma de
-    i18n/<idioma>/*.js (el inglés es la clave misma: nunca falta).
-  - mal: traducciones con otros {marcadores} que el original, un trn sin
-    las dos formas, o un archivo de idioma que I18n.qml no importa.
-  - sobra: entradas de un idioma que ningún QML usa (en su carpeta).
+Lists, per folder:
+  - text: literals in QML/JS that look like visible text and do not go through
+    I18n.tr / trn / trc / mark (heuristic: they have a space, an accented
+    letter or start with a capital; see `looks_visible`).
+  - missing: keys used in I18n.* with no entry in some language of
+    i18n/<language>/*.js (English is the key itself: never missing).
+  - bad: translations with other {placeholders} than the original, a trn
+    without both forms, or a language file that I18n.qml does not import.
+  - extra: entries of a language that no QML uses (in its folder).
 
-Lo que no es interfaz (nombres propios, comandos, respuestas de IPC, logs)
-se silencia con `// i18n: no` al final de la línea, un bloque entre
-`// i18n: off` y `// i18n: on`, o el archivo entero con `// i18n: no` en sus
-primeras 5 líneas. Los *Ipc.qml no se miran (responden a la terminal). Sale con 1 si algo da distinto de 0.
+What is not interface (proper names, commands, IPC replies, logs) is silenced
+with `// i18n: no` at the end of the line, a block between `// i18n: off` and
+`// i18n: on`, or the whole file with `// i18n: no` in its first 5 lines. The
+*Ipc.qml files are not looked at (they answer the terminal). Exits with 1 if
+anything is not 0.
 """
 
 import json
@@ -29,25 +30,25 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 I18N = os.path.join(ROOT, "i18n")
-# Carpetas que no son del shell de Quickshell o no se publican como UI.
+# Folders that are not part of the Quickshell shell or are not published as UI.
 SKIP_DIRS = {"docs", "i18n", ".git", "fonts", "backdrops", "examples", "systemd", "node_modules"}
 FUNCS = ("tr", "trn", "trc", "mark")
 MARK_OFF = "i18n: no"
 
 
-# --- lexer mínimo de QML/JS: strings y comentarios ---------------------------
+# --- minimal QML/JS lexer: strings and comments ------------------------------
 
 def lex(src):
-    """Devuelve (strings, comments): strings = [(inicio, fin, texto, quote)].
+    """Returns (strings, comments): strings = [(start, end, text, quote)].
 
-    Un template literal entra entero (con sus `${...}` en el texto) y,
-    además, los strings de adentro de cada `${...}` entran por separado.
+    A template literal goes in whole (with its `${...}` in the text) and the
+    strings inside each `${...}` also go in separately.
     """
     out, comments = [], []
     n = len(src)
 
     def code(i, stop_brace):
-        """Lee código desde i; con stop_brace, hasta la `}` que lo cierra."""
+        """Reads code from i; with stop_brace, up to the closing `}`."""
         depth = 0
         while i < n:
             c = src[i]
@@ -114,13 +115,13 @@ CALL_RE = re.compile(r"I18n\s*\.\s*(tr|trn|trc|mark)\s*\(\s*$")
 
 
 def i18n_role(src, strings, k):
-    """Si el string k es argumento de I18n.*, devuelve (func, índice de arg)."""
+    """If string k is an I18n.* argument, returns (func, arg index)."""
     start = strings[k][0]
     before = src[max(0, start - 200):start]
     m = CALL_RE.search(before)
     if m:
         return m.group(1), 0
-    # segundo argumento (trn: plural; trc: texto): `I18n.trn("a", ` antes.
+    # second argument (trn: plural; trc: text): `I18n.trn("a", ` before it.
     if k > 0:
         ps, pe = strings[k - 1][0], strings[k - 1][1]
         between = src[pe:start]
@@ -146,7 +147,7 @@ UNITS = {"s", "ms", "min", "h", "d", "%", "hz", "ghz", "k", "b", "kb", "mb", "gb
 
 def looks_visible(text, spaced=None):
     t = text.strip()
-    # Sólo números y unidades (`${ms} ms`, `${a} × ${b} · ${hz} Hz`): no es texto.
+    # Numbers and units only (`${ms} ms`, `${a} × ${b} · ${hz} Hz`): not text.
     if all(w.lower() in UNITS or not re.search(r"[A-Za-zÁÉÍÓÚÑáéíóúñü]", w) for w in (spaced or t).split()):
         return False
     if not t or not re.search(r"[A-Za-zÁÉÍÓÚÑáéíóúñü]", t):
@@ -165,7 +166,7 @@ def line_of(src, pos):
 
 
 def in_command(src, pos):
-    """El string está dentro de `command: [ ... ]` o un exec/startDetached."""
+    """The string is inside `command: [ ... ]` or an exec/startDetached."""
     head = src[max(0, pos - 600):pos]
     m = None
     for m in re.finditer(r"(command|exec|startDetached|execDetached|environment)\s*[:(]\s*\[", head):
@@ -176,10 +177,10 @@ def in_command(src, pos):
     return rest.count("[") >= rest.count("]")
 
 
-# --- diccionarios -------------------------------------------------------------
+# --- dictionaries -------------------------------------------------------------
 
 def load_tables():
-    """{idioma: {archivo: {clave: valor}}} + errores de formato."""
+    """{language: {file: {key: value}}} + format errors."""
     tables, errors = {}, []
     if not os.path.isdir(I18N):
         return tables, errors
@@ -199,14 +200,14 @@ def load_tables():
                 data = json.loads(m.group(1)) if m else None
             except json.JSONDecodeError as e:
                 data = None
-                errors.append((rel, 0, f"no es JSON válido ({e})"))
+                errors.append((rel, 0, f"not valid JSON ({e})"))
             if data is None:
                 if m is None:
-                    errors.append((rel, 0, "falta `var strings = { ... };`"))
+                    errors.append((rel, 0, "missing `var strings = { ... };`"))
                 continue
             tables[lang][f[:-3]] = data
             if f'"{lang}/{f}"' not in i18n_qml:
-                errors.append((rel, 0, "I18n.qml no lo importa"))
+                errors.append((rel, 0, "I18n.qml does not import it"))
     return tables, errors
 
 
@@ -217,15 +218,15 @@ def placeholders(s):
     return sorted(set(PH_RE.findall(s)))
 
 
-# --- recorrido ---------------------------------------------------------------
+# --- walk --------------------------------------------------------------------
 
 def folder_of(rel):
-    return rel.split("/", 1)[0] if "/" in rel else "(raíz)"
+    return rel.split("/", 1)[0] if "/" in rel else "(root)"
 
 
 def scan():
-    found = []  # (carpeta, archivo, línea, texto)
-    used = {}   # clave -> {"func": ..., "plural": ..., "where": [(carpeta, archivo, línea)]}
+    found = []  # (folder, file, line, text)
+    used = {}   # key -> {"func": ..., "plural": ..., "where": [(folder, file, line)]}
     for dirpath, dirnames, filenames in os.walk(ROOT):
         rel_dir = os.path.relpath(dirpath, ROOT)
         top = rel_dir.split(os.sep)[0]
@@ -243,8 +244,8 @@ def scan():
                 continue
             strings, _ = lex(src)
             lines = src.splitlines()
-            # Bloques apagados: de `// i18n: off` a `// i18n: on` (un IpcHandler
-            # dentro de un archivo de interfaz, por ejemplo).
+            # Blocks turned off: from `// i18n: off` to `// i18n: on` (an IpcHandler
+            # inside an interface file, for example).
             off, skip = set(), False
             for idx, l in enumerate(lines, 1):
                 if "i18n: off" in l:
@@ -261,16 +262,16 @@ def scan():
                 if role:
                     func, idx = role
                     if q == "`" and "${" in raw:
-                        found.append((folder_of(rel), rel, ln, f"clave con ${{}}: usar {{marcadores}}: {raw[:60]}"))
+                        found.append((folder_of(rel), rel, ln, f"key with ${{}}: use {{placeholders}}: {raw[:60]}"))
                         continue
                     key = text
                     if func == "trc":
                         if idx == 0:
-                            continue  # el contexto
+                            continue  # the context
                         prev = unescape(strings[k - 1][2])
                         key = prev + "\u0004" + text
                     if func == "trn" and idx == 1:
-                        continue  # la forma plural: va con la singular
+                        continue  # the plural form: goes with the singular
                     u = used.setdefault(key, {"func": func, "where": []})
                     if func == "trn":
                         u["func"] = "trn"
@@ -293,17 +294,17 @@ def scan():
 
 
 def main(argv):
-    summary_only = "--resumen" in argv
+    summary_only = "--summary" in argv or "--resumen" in argv  # lang-check: no
     only = [a.rstrip("/") for a in argv if not a.startswith("--")]
     tables, fmt_errors = load_tables()
     found, used = scan()
 
-    problems = []  # (tipo, carpeta, archivo, línea, texto)
+    problems = []  # (kind, folder, file, line, text)
     for folder, rel, ln, text in found:
-        problems.append(("texto", folder, rel, ln, text))
+        problems.append(("text", folder, rel, ln, text))
     for rel, ln, msg in fmt_errors:
         folder = rel.split("/")[-1][:-3]
-        problems.append(("mal", folder, rel, ln, msg))
+        problems.append(("bad", folder, rel, ln, msg))
     for lang, files in sorted(tables.items()):
         merged = {}
         for fname, data in files.items():
@@ -314,26 +315,26 @@ def main(argv):
             folder, rel, ln = u["where"][0]
             shown = key.replace("\u0004", " | ")
             if v is None:
-                problems.append(("falta", folder, rel, ln, f"[{lang}] {shown}"))
+                problems.append(("missing", folder, rel, ln, f"[{lang}] {shown}"))
                 continue
             src_ph = placeholders(key.split("\u0004")[-1] + " " + u.get("plural", ""))
             if u["func"] == "trn":
                 if not (isinstance(v, list) and len(v) == 2 and all(isinstance(x, str) for x in v)):
-                    problems.append(("mal", folder, rel, ln, f"[{lang}] {shown}: trn necesita [singular, plural]"))
+                    problems.append(("bad", folder, rel, ln, f"[{lang}] {shown}: trn needs [singular, plural]"))
                     continue
                 got = placeholders(" ".join(v))
             else:
                 if not isinstance(v, str):
-                    problems.append(("mal", folder, rel, ln, f"[{lang}] {shown}: tiene que ser un texto"))
+                    problems.append(("bad", folder, rel, ln, f"[{lang}] {shown}: must be a string"))
                     continue
                 got = placeholders(v)
             if got != src_ph:
-                problems.append(("mal", folder, rel, ln, f"[{lang}] {shown}: marcadores {got} ≠ {src_ph}"))
-        # Lo que sobra: claves del archivo <carpeta>.js que nadie usa.
+                problems.append(("bad", folder, rel, ln, f"[{lang}] {shown}: placeholders {got} ≠ {src_ph}"))
+        # Extra entries: keys of the <folder>.js file that nobody uses.
         for fname, data in files.items():
             for k in data:
                 if k not in used:
-                    problems.append(("sobra", fname, f"i18n/{lang}/{fname}.js", 0, k.replace("\u0004", " | ")))
+                    problems.append(("extra", fname, f"i18n/{lang}/{fname}.js", 0, k.replace("\u0004", " | ")))
 
     if only:
         problems = [p for p in problems if p[1] in only]
@@ -346,17 +347,17 @@ def main(argv):
             print()
     counts = {}
     for kind, folder, *_ in problems:
-        c = counts.setdefault(folder, {"texto": 0, "falta": 0, "mal": 0, "sobra": 0})
+        c = counts.setdefault(folder, {"text": 0, "missing": 0, "bad": 0, "extra": 0})
         c[kind] += 1
     for folder in only:
-        counts.setdefault(folder, {"texto": 0, "falta": 0, "mal": 0, "sobra": 0})
-    print(f"{'carpeta':<16}{'texto':>7}{'falta':>7}{'mal':>6}{'sobra':>7}")
+        counts.setdefault(folder, {"text": 0, "missing": 0, "bad": 0, "extra": 0})
+    print(f"{'folder':<16}{'text':>7}{'missing':>9}{'bad':>6}{'extra':>7}")
     total = 0
     for folder in sorted(counts):
         c = counts[folder]
         n = sum(c.values())
         total += n
-        print(f"{folder:<16}{c['texto']:>7}{c['falta']:>7}{c['mal']:>6}{c['sobra']:>7}")
+        print(f"{folder:<16}{c['text']:>7}{c['missing']:>9}{c['bad']:>6}{c['extra']:>7}")
     print(f"{'total':<16}{total:>7}")
     return 1 if total else 0
 
