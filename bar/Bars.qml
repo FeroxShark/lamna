@@ -6,11 +6,11 @@ import qs.services as Services
 import qs.launcher
 
 // The three mockups of the always visible element (CLAUDE.md §6, Phase 3), for
-// Ferox to choose. They only exist if the shell starts with SHELL_MAQUETA or
+// Ferox to choose. They only exist if the shell starts with SHELL_BAR_VARIANT or
 // one is chosen by IPC; from then on all three stay loaded and switching is
 // instant.
 //
-//     SHELL_MAQUETA=a ./run.sh               starts with A
+//     SHELL_BAR_VARIANT=a ./run.sh               starts with A
 //     ./run.sh ipc call mockup set b         switches live (a, b, c or off)
 //     ./run.sh ipc call mockup hover         leaves it revealed without mouse (or releases it)
 //     ./run.sh ipc call mockup spam 10 3     10 reveal changes per second, 3 s
