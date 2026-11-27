@@ -5,33 +5,33 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// Scroll de una lista (Flickable) como el de liquidglassdesign.com:
+// Scroll of a list (Flickable) like liquidglassdesign.com's:
 //
-//  - La rueda no mueve el contenido: mueve un OBJETIVO (±Motion.wheelStep por
-//    muesca, acotado al rango) y la posición se le acerca cada cuadro,
-//    `pos += (objetivo - pos) * (1 - exp(-scrollLerp * 60 * dt))`: inercia
-//    igual a 60 que a 200 Hz. A menos de scrollSnap px se clava y el bucle se
-//    apaga: con la lista quieta no corre nada.
-//  - El touchpad (pixelDelta) sigue al dedo 1:1, sin suavizado.
-//  - El teclado y todo lo programático pasa por el mismo objetivo: `scrollTo`
-//    y `reveal` (que también se llama solo con el control enfocado que
-//    queda fuera de vista).
-//  - Los bordes se desvanecen a transparente (máscara de gradiente, no a un
-//    color: debajo hay vidrio) solo del lado que tiene contenido oculto, y el
-//    desvanecido crece con lo que se aleja del tope, sin saltos. Sin barra.
-//  - Con reducedMotion o el modo gamer, el scroll es directo y sin máscara.
+//  - The wheel does not move the content: it moves a TARGET (±Motion.wheelStep
+//    per notch, clamped to the range) and the position approaches it each
+//    frame, `pos += (target - pos) * (1 - exp(-scrollLerp * 60 * dt))`: same
+//    inertia at 60 as at 200 Hz. Within scrollSnap px it snaps and the loop
+//    stops: with the list still nothing runs.
+//  - The touchpad (pixelDelta) follows the finger 1:1, no smoothing.
+//  - Keyboard and everything programmatic goes through the same target:
+//    `scrollTo` and `reveal` (also called automatically when the focused
+//    control is out of view).
+//  - The edges fade to transparent (gradient mask, not to a color: there is
+//    glass underneath) only on the side with hidden content, and the fade
+//    grows with the distance from the limit, without jumps. No scrollbar.
+//  - With reducedMotion or gamer mode, scrolling is direct and unmasked.
 //
 //     Flickable { id: list; ... }
-//     ScrollSuave { flickable: list; anchors.fill: parent }
+//     SmoothScroll { flickable: list; anchors.fill: parent }
 //
-// Va en el Flickable o en un ancestro con el área donde se quiere la rueda;
-// en un ancestro el Flickable tiene que ir con `interactive: false`. Sin
-// para dónde ir (todo entra) deja pasar la rueda.
+// Goes in the Flickable or in an ancestor with the area where the wheel is
+// wanted; in an ancestor the Flickable needs `interactive: false`. With
+// nowhere to go (everything fits) it lets the wheel through.
 Item {
     id: root
 
     property Flickable flickable: null
-    // Alto del desvanecido de arriba y de abajo.
+    // Height of the top and bottom fade.
     property real fadeTop: Theme.space.xl
     property real fadeBottom: Theme.space.xl * 2
     property bool fade: true
@@ -43,14 +43,14 @@ Item {
     readonly property bool fading: fade && !Services.Gamer.active && scrollable && flickable !== null
     readonly property bool animating: ticker.running
 
-    // Adónde va la lista. En reposo es donde está.
+    // Where the list is going. At rest it is where it is.
     property real target: 0
 
     function clamp(y: real): real {
         return Math.max(minY, Math.min(maxY, y));
     }
 
-    // Lleva la lista a `y` (acotado), suave o directo.
+    // Takes the list to `y` (clamped), smoothly or directly.
     function scrollTo(y: real) {
         if (!flickable)
             return;
@@ -65,8 +65,8 @@ Item {
         }
     }
 
-    // Lo mínimo para que `item` (de adentro de la lista) se vea entero,
-    // fuera de los desvanecidos.
+    // The minimum for `item` (inside the list) to be fully visible, outside
+    // the fades.
     function reveal(item: Item) {
         const f = root.flickable;
         if (!f || !item)
@@ -117,12 +117,12 @@ Item {
             root.target = root.clamp(root.target);
             const dt = Math.min(frameTime, Motion.maxFrameTime) * Motion.timeScale;
             const k = 1 - Math.exp(-Motion.scrollLerp * 60 * dt);
-            const falta = root.target - f.contentY;
-            if (Math.abs(falta) <= Motion.scrollSnap) {
+            const remaining = root.target - f.contentY;
+            if (Math.abs(remaining) <= Motion.scrollSnap) {
                 f.contentY = root.target;
                 root._stop();
             } else {
-                f.contentY += falta * k;
+                f.contentY += remaining * k;
             }
         }
     }
@@ -135,7 +135,7 @@ Item {
         onWheel: event => {
             const f = root.flickable;
             if (event.pixelDelta.y !== 0) {
-                // Al dedo, sin suavizado.
+                // With the finger, no smoothing.
                 root._stop();
                 root.target = root.clamp(f.contentY - event.pixelDelta.y);
                 f.contentY = root.target;
@@ -150,19 +150,19 @@ Item {
         }
     }
 
-    // Tab (o lo que sea) a un control que queda fuera de vista.
+    // Tab (or whatever) to a control that is out of view.
     readonly property Item focused: root.Window.window?.activeFocusItem ?? null
     onFocusedChanged: reveal(focused)
 
-    // --- Desvanecido de bordes ---------------------------------------------
+    // --- Edge fade ----------------------------------------------------------
 
     readonly property real y0: flickable ? flickable.contentY : 0
     readonly property real topAmt: fading ? Math.max(0, Math.min(1, (y0 - minY) / Math.max(1, fadeTop))) : 0
     readonly property real bottomAmt: fading ? Math.max(0, Math.min(1, (maxY - y0) / Math.max(1, fadeBottom))) : 0
     readonly property real h: flickable ? Math.max(1, flickable.height) : 1
 
-    // La máscara: opaca en el medio, a transparente en las puntas, y solo
-    // del lado con contenido oculto.
+    // The mask: opaque in the middle, transparent toward the ends, and only on
+    // the side with hidden content.
     Item {
         id: mask
 
@@ -195,7 +195,7 @@ Item {
     }
 
     Component {
-        id: efecto
+        id: effect
 
         MultiEffect {
             maskEnabled: true
@@ -214,7 +214,7 @@ Item {
     Binding {
         target: root.flickable ? root.flickable.layer : null
         property: "effect"
-        value: efecto
+        value: effect
         when: root.flickable !== null && root.fading
     }
 }

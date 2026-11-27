@@ -1,17 +1,17 @@
 import QtQuick
 import qs.motion
 
-// La ruedita en pasos enteros (volumen, mes del calendario): cada muesca es
-// exactamente un paso, venga cruda (±120 en un evento) o en pedacitos con
-// inercia de smooth-scroll (muchos eventos chicos que suman unos 120). La
-// barra es una layer-shell, no la `activewindow` de Hyprland, así que
-// rueda-cruda.conf no la alcanza y le llegan los pedacitos.
+// The wheel in whole steps (volume, calendar month): each notch is exactly one
+// step, whether it arrives raw (±120 in one event) or in small inertial pieces
+// from smooth-scroll (many small events adding up to about 120). The bar is a
+// layer-shell, not Hyprland's `activewindow`, so rueda-cruda.conf does not
+// reach it and it gets the pieces.
 //
-// Regla: se acumula angleDelta y se cuentan muescas, nunca eventos. El paso
-// sale al cruzar media muesca (feedback en el primer pedazo que alcanza) y
-// los siguientes cada 120 más. El acumulador vuelve a cero al cambiar de
-// sentido o tras Motion.wheelPauseMs sin rueda: así la cola corta de una
-// muesca (119) no queda colgada sumando a la próxima.
+// Rule: angleDelta is accumulated and notches are counted, never events. The
+// step fires on crossing half a notch (feedback on the first piece that gets
+// there) and the next ones every further 120. The accumulator resets on a
+// direction change or after Motion.wheelPauseMs without wheel: that way the
+// short tail of a notch (119) does not linger and add to the next one.
 //
 //     WheelNotches { id: notches }
 //     WheelHandler { onWheel: event => step(notches.feed(event.angleDelta.y)) }
@@ -22,7 +22,7 @@ QtObject {
     property int fired: 0
     property real last: 0
 
-    // Devuelve los pasos nuevos (con signo; 0 si todavía no hay).
+    // Returns the new steps (signed; 0 if none yet).
     function feed(delta: real): int {
         if (delta === 0)
             return 0;

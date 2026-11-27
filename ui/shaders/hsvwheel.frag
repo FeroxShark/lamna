@@ -1,12 +1,12 @@
 #version 440
 
-// La rueda de colores de Configuración → Colores: el tono es el ángulo (rojo
-// arriba, en el sentido del reloj), la saturación el radio (blanco al
-// centro) y `value` el brillo de toda la rueda. Un píxel de anti-aliasing
-// en el borde (`edge`, en fracción del radio). Sale premultiplicada, como
-// espera el scene graph.
+// The color wheel of Settings → Colors: hue is the angle (red at the top,
+// clockwise), saturation the radius (white at the center) and `value` the
+// brightness of the whole wheel. One pixel of anti-aliasing at the edge
+// (`edge`, as a fraction of the radius). Comes out premultiplied, as the scene
+// graph expects.
 //
-// Recompilar después de tocarlo:
+// Recompile after touching it:
 //     /usr/lib/qt6/bin/qsb --qt6 -o ui/shaders/hsvwheel.frag.qsb ui/shaders/hsvwheel.frag
 
 layout(location = 0) in vec2 qt_TexCoord0;

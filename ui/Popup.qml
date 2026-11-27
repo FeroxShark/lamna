@@ -4,44 +4,45 @@ import qs.debug
 import qs.motion
 import qs.theme
 
-// Vidrio que nace de un item y vuelve a él (SMOOTHNESS §3.2 y §3.4).
+// Glass that is born from an item and goes back into it (SMOOTHNESS §3.2 and
+// §3.4).
 //
 //     Popup {
 //         id: menu
-//         origin: boton
+//         origin: button
 //         Column { ... }
 //     }
-//     Pressable { id: boton; onClicked: menu.toggle() }
+//     Pressable { id: button; onClicked: menu.toggle() }
 //
-// Vive en la misma ventana que su origen, como hijo de un item que cubra la
-// zona donde puede aparecer; la ventana le deja ese lugar y suma `region` a
-// su máscara de input. Está siempre instanciado y en la escena (cerrado es
-// opacidad 0), así que abrir es solo mover un resorte: se puede cambiar `open`
-// en cualquier frame y la animación se redirige sin saltos. Mientras cierra
-// ya no recibe input.
+// It lives in the same window as its origin, as a child of an item covering
+// the area where it may appear; the window leaves that room and adds `region`
+// to its input mask. It is always instantiated and in the scene (closed means
+// opacity 0), so opening is just moving a spring: `open` can change on any
+// frame and the animation redirects without jumps. While closing it no longer
+// receives input.
 Item {
     id: root
 
-    // Item del que nace. Tiene que estar en la misma ventana.
+    // Item it is born from. Must be in the same window.
     required property Item origin
     property bool open: false
-    // Lado del origen por el que sale: Qt.BottomEdge, TopEdge, LeftEdge o RightEdge.
+    // Side of the origin it comes out of: Qt.BottomEdge, TopEdge, LeftEdge or RightEdge.
     property int edge: Qt.BottomEdge
-    // Separación con el origen y con los bordes del padre.
+    // Gap to the origin and to the parent's edges.
     property real gap: Theme.space.sm
     property real padding: Theme.space.md
     property color material: Theme.material.thick
     property real radius: Theme.radius.lg
-    // Cuánto del sólido del modo gamer (0..1): el `solid` de su Surface.
+    // How much of the gamer mode solid (0..1): its Surface's `solid`.
     property real solid: 0
-    // Resortes de entrada y de salida.
+    // Enter and exit springs.
     property SpringToken token: Motion.smooth
     property SpringToken exitToken: Motion.smoothExit
 
-    // 0 = cerrado, 1 = abierto.
+    // 0 = closed, 1 = open.
     readonly property real progress: reveal.value
     readonly property bool animating: reveal.running
-    // Para la máscara de la ventana: vacía mientras está cerrado.
+    // For the window mask: empty while closed.
     readonly property Region region: Region {
         item: root.open ? root : null
     }
@@ -52,8 +53,8 @@ Item {
         open = !open;
     }
 
-    // Recalcula dónde está el origen. Se llama solo al abrir y cuando el
-    // origen cambia de tamaño o de lugar dentro de su padre.
+    // Recomputes where the origin is. Called on its own on open and when the
+    // origin changes size or position inside its parent.
     function place() {
         if (!origin || !parent)
             return;
@@ -69,13 +70,13 @@ Item {
             place();
     }
 
-    // Esquina del origen, en coordenadas del padre.
+    // The origin's corner, in parent coordinates.
     property real _left: 0
     property real _top: 0
     readonly property real _centerX: _left + (origin?.width ?? 0) / 2
     readonly property real _centerY: _top + (origin?.height ?? 0) / 2
     readonly property bool _vertical: edge === Qt.TopEdge || edge === Qt.BottomEdge
-    // +1 si se aleja del origen hacia abajo o a la derecha.
+    // +1 if it moves away from the origin downward or to the right.
     readonly property int _direction: edge === Qt.BottomEdge || edge === Qt.RightEdge ? 1 : -1
 
     function _fit(pos: real, size: real, available: real): real {
@@ -87,8 +88,8 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    // Posición final, alineada al píxel. El recorrido de la entrada va aparte,
-    // en `transform`.
+    // Final position, pixel aligned. The entrance travel is separate, in
+    // `transform`.
     x: {
         if (_vertical)
             return _fit(_centerX - width / 2, width, parent?.width ?? 0);
@@ -104,14 +105,14 @@ Item {
     enabled: open
 
     transform: [
-        // Crece desde el centro del origen.
+        // Grows from the center of the origin.
         Scale {
             origin.x: root._centerX - root.x
             origin.y: root._centerY - root.y
             xScale: Motion.scaleAt(root.progress)
             yScale: xScale
         },
-        // Y arranca corrido hacia él.
+        // And starts shifted toward it.
         Translate {
             x: root._vertical ? 0 : -root._direction * Motion.offsetAt(root.progress)
             y: root._vertical ? -root._direction * Motion.offsetAt(root.progress) : 0
@@ -128,8 +129,8 @@ Item {
     Connections {
         target: root.origin
 
-        // Cerrado y quieto no se ve: no se recalcula por cada frame que se
-        // mueve el origen (al abrir, `onOpenChanged` ya lo ubica).
+        // Closed and still it is not visible: no recompute on every frame the
+        // origin moves (on open, `onOpenChanged` already places it).
         function onXChanged() { root._follow(); }
         function onYChanged() { root._follow(); }
         function onWidthChanged() { root._follow(); }

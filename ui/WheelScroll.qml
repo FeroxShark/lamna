@@ -1,17 +1,17 @@
 import QtQuick
 import qs.motion
 
-// La ruedita sobre un Flickable: cada muesca baja Motion.wheelStep px (unas
-// tres filas) con un resorte `snappy` propio, en vez del flick de Qt, que con
-// la rueda cruda (±120 por muesca, ~/.config/smooth-scroll/rueda-cruda.conf)
-// avanza muy poco. Las muescas seguidas suman destino sin perder la
-// velocidad; el touchpad (pixelDelta) va 1:1, sin resorte (§3.6).
+// The wheel over a Flickable: each notch moves Motion.wheelStep px (about three
+// rows) with its own `snappy` spring, instead of Qt's flick, which with the raw
+// wheel (±120 per notch, ~/.config/smooth-scroll/rueda-cruda.conf) advances
+// very little. Consecutive notches add to the destination without losing
+// speed; the touchpad (pixelDelta) goes 1:1, no spring (§3.6).
 //
 //     Flickable { id: list; ...; WheelScroll { flickable: list } }
 //
-// Puede ir adentro del Flickable o en un ancestro; en un ancestro, el
-// Flickable tiene que ignorar la rueda (`interactive: false`), si no la toma
-// él primero. Sin para dónde ir (todo entra) la deja pasar.
+// Can go inside the Flickable or in an ancestor; in an ancestor, the Flickable
+// has to ignore the wheel (`interactive: false`), otherwise it takes it first.
+// With nowhere to go (everything fits) it lets it through.
 WheelHandler {
     id: root
 
@@ -29,8 +29,8 @@ WheelHandler {
         return Math.max(top, Math.min(bottom, y));
     }
 
-    // Un handler no tiene propiedad por defecto: el resorte va en una propia.
-    // Sigue a contentY también al llegar (y con reducedMotion, que salta).
+    // A handler has no default property: the spring goes in its own.
+    // It follows contentY also on arrival (and with reducedMotion, which jumps).
     readonly property Spring spring: Spring {
         token: Motion.snappy
         precision: 0.5
@@ -53,7 +53,7 @@ WheelHandler {
             event.accepted = false;
             return;
         }
-        // Desde donde iba (seguido), o desde donde está.
+        // From where it was heading (in a row), or from where it is.
         const from = spring.running ? spring.to : f.contentY;
         if (!spring.running)
             spring.jump(f.contentY);

@@ -3,18 +3,18 @@ import qs.debug
 import qs.motion
 import qs.theme
 
-// Un valor entre `from` y `to` que se arrastra (SMOOTHNESS §3.6 y §4).
+// A draggable value between `from` and `to` (SMOOTHNESS §3.6 and §4).
 //
 //     Slider {
 //         from: 0; to: 1; step: 0.01
-//         value: algo.valor
-//         onMoved: v => algo.valor = v
+//         value: thing.level
+//         onMoved: v => thing.level = v
 //     }
 //
-// No guarda el valor: avisa con `moved` y el dueño lo escribe. Al arrastrar,
-// el thumb sigue al puntero 1:1 y el valor va saltando de a `step`; si el
-// valor cambia desde afuera, el thumb viaja hasta el lugar nuevo. Con el foco,
-// las flechas mueven de a un paso.
+// It does not store the value: it signals `moved` and the owner writes it.
+// While dragging, the thumb follows the pointer 1:1 and the value jumps by
+// `step`; if the value changes from outside, the thumb travels to the new
+// spot. With focus, the arrows move one step at a time.
 Item {
     id: root
 
@@ -22,32 +22,32 @@ Item {
     property real to: 1
     property real step: 0.01
     property real value: 0
-    // Decimales con los que se redondea el valor.
+    // Decimals the value is rounded to.
     property int decimals: 2
-    // Por debajo de este valor se pinta como advertencia, y el límite queda
-    // marcado en el riel. NaN = sin marca.
+    // Below this value it paints as a warning, and the limit is marked on the
+    // rail. NaN = no mark.
     property real warnBelow: NaN
-    // Por encima de este valor el tramo llenado que lo pasa se pinta de
-    // advertencia (el mixer: de 100 a 150 %). NaN = sin tramo.
+    // Above this value the filled stretch past it paints as a warning (the
+    // mixer: 100 to 150 %). NaN = no stretch.
     property real warnAbove: NaN
-    // Color de lo llenado y del thumb (el control de volumen lo tiñe con el
-    // nivel durante el aviso de volumen).
+    // Color of the fill and the thumb (the volume control tints it with the
+    // level during the volume popup).
     property color fill: Theme.accent
 
     readonly property bool hovered: area.containsMouse
     readonly property bool pressed: _dragging
     readonly property bool warned: value < warnBelow
-    // El valor donde está el thumb en este frame: para que el número que lo
-    // acompaña viaje con él en vez de cambiar de golpe.
+    // The value where the thumb is on this frame: so the number next to it
+    // travels with it instead of changing abruptly.
     readonly property real shownValue: _snap(from + pos.value * (to - from))
 
     signal moved(real value)
-    // Doble click sobre el riel (el mixer vuelve a 100 % con eso).
+    // Double click on the rail (the mixer goes back to 100 % with it).
     signal doubleClicked()
 
     property bool _dragging: false
     property real _dragFraction: 0
-    // Dónde se agarró el thumb, medido desde su centro.
+    // Where the thumb was grabbed, measured from its center.
     property real _grab: 0
 
     readonly property real _thumbSize: Theme.space.lg
@@ -73,7 +73,7 @@ Item {
         if (v !== value)
             _emitMoved(v);
     }
-    // Mide lo que hace el dueño en onMoved (Debug.active).
+    // Measures what the owner does in onMoved (Debug.active).
     function _emitMoved(v: real) {
         const t0 = Debug.mark();
         moved(v);
@@ -94,8 +94,8 @@ Item {
         event.accepted = true;
     }
 
-    // Posición del thumb, de 0 a 1. Mientras se arrastra el destino es el
-    // puntero; al soltar, el valor redondeado.
+    // Thumb position, 0 to 1. While dragging the destination is the pointer;
+    // on release, the rounded value.
     Spring {
         id: pos
         objectName: "Slider.thumb"
@@ -134,8 +134,8 @@ Item {
         hoverEnabled: true
         preventStealing: true
         onPressed: mouse => {
-            // Agarrado del thumb, se lo lleva desde donde se lo tocó. En el
-            // riel, el thumb viaja hasta el puntero y después lo sigue.
+            // Grabbed by the thumb, it is carried from where it was touched.
+            // On the rail, the thumb travels to the pointer and then follows.
             const onThumb = Math.abs(mouse.x - root._thumbCenter) <= root._thumbSize;
             root._grab = onThumb ? mouse.x - root._thumbCenter : 0;
             root._drag(mouse.x);
@@ -144,8 +144,8 @@ Item {
         onPositionChanged: mouse => {
             if (!root._dragging)
                 return;
-            // El destino y el valor se corren lo mismo: sigue al puntero
-            // 1:1 aunque todavía esté llegando desde donde estaba.
+            // Destination and value shift by the same amount: it follows the
+            // pointer 1:1 even if still arriving from where it was.
             const before = root._dragFraction;
             root._drag(mouse.x);
             pos.shift(root._dragFraction - before);
@@ -155,7 +155,7 @@ Item {
         onDoubleClicked: root.doubleClicked()
     }
 
-    // Riel. Va de punta a punta; el centro del thumb recorre `_travel`.
+    // Rail. Goes end to end; the thumb's center travels `_travel`.
     Item {
         id: rail
 
@@ -168,7 +168,7 @@ Item {
             radius: height / 2
             color: Theme.track
         }
-        // Lo llenado, hasta el thumb.
+        // The fill, up to the thumb.
         Rectangle {
             width: root._thumbCenter
             height: parent.height
@@ -182,7 +182,7 @@ Item {
                 opacity: warn.value
             }
         }
-        // El tramo por encima de warnAbove, hasta el thumb.
+        // The stretch above warnAbove, up to the thumb.
         Rectangle {
             readonly property real start: root._thumbSize / 2 + root._toFraction(root.warnAbove) * root._travel
 
@@ -193,7 +193,7 @@ Item {
             radius: height / 2
             color: Theme.warning
         }
-        // Marca desde dónde empieza la advertencia.
+        // Mark where the warning starts.
         Rectangle {
             visible: root.warnBelow > root.from
             x: Math.round(root._thumbSize / 2 + root._toFraction(root.warnBelow) * root._travel - width / 2)
@@ -205,7 +205,7 @@ Item {
         }
     }
 
-    // Thumb. El halo es el mismo feedback de Pressable: hover + press.
+    // Thumb. The halo is Pressable's feedback: hover + press.
     Item {
         id: thumb
 
@@ -245,7 +245,7 @@ Item {
                 opacity: warn.value
             }
         }
-        // Foco de teclado: el mismo anillo en todo el shell.
+        // Keyboard focus: the same ring across the shell.
         Rectangle {
             anchors.centerIn: parent
             width: Theme.hitTarget

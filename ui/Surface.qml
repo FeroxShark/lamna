@@ -4,9 +4,9 @@ import qs.services as Services
 import qs.theme
 import qs.glass as V
 
-// El vidrio del shell: es qs.vidrio/Surface (vidrio/, el módulo que comparten
-// otras configs de Quickshell; ver CLAUDE.md) con los colores del tema y los
-// resortes de Motion. Misma API:
+// The shell's glass: qs.glass/Surface (glass/, the module other Quickshell
+// configs share; see CLAUDE.md) with the theme colors and Motion's springs.
+// Same API:
 //
 //     Surface {
 //         material: Theme.material.thick
@@ -15,16 +15,17 @@ import qs.glass as V
 //     }
 //
 // material, radius, elevated, shadowStrength, outline, sheen, solid,
-// solidOutline, refraction, compositorGlass y testCursor: ver
-// vidrio/Surface.qml. `solidFloor` lo fija el shell con Gamer.solid: en modo
-// gamer toda Surface pasa al sólido, sin shader ni textura. La sombra sobresale Theme.shadowMargin del item, así
-// que la ventana tiene que dejarle ese lugar.
+// solidOutline, refraction, compositorGlass and testCursor: see
+// glass/Surface.qml. `solidFloor` is set by the shell with Gamer.solid: in
+// gamer mode every Surface goes solid, with no shader or texture. The shadow
+// sticks out Theme.shadowMargin from the item, so the window has to leave room
+// for it.
 V.Surface {
     material: Theme.material.regular
     radius: Theme.radius.lg
     solidColor: Theme.gamerSurface
     solidOutline: Theme.gamerOutline
-    // Modo gamer: todo el vidrio del shell pasa al sólido (sin shader).
+    // Gamer mode: all the shell's glass goes solid (no shader).
     solidFloor: Services.Gamer.solid
     fadeResponse: Motion.reducedMotion ? Motion.reduced.response : Motion.smooth.response
     fadeDamping: Motion.reducedMotion ? Motion.reduced.dampingRatio : Motion.smooth.dampingRatio

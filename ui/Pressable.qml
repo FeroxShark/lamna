@@ -3,46 +3,46 @@ import qs.debug
 import qs.motion
 import qs.theme
 
-// Todo lo que se toca (SMOOTHNESS §4): hover, press, foco de teclado y la
-// acción en el release.
+// Everything you can touch (SMOOTHNESS §4): hover, press, keyboard focus and
+// the action on release.
 //
 //     Pressable {
 //         onClicked: popup.toggle()
-//         Text { anchors.centerIn: parent; text: "Abrir" }
+//         Text { anchors.centerIn: parent; text: "Open" } // i18n: no
 //     }
 //
-// El hover y el press arrancan en el frame siguiente al input. El press
-// achica solo lo que se ve: la zona de click queda quieta y nunca mide menos
-// de Theme.hitTarget, aunque el item sea más chico.
+// Hover and press start on the frame after the input. Press shrinks only what
+// is visible: the click area stays put and is never smaller than
+// Theme.hitTarget, even if the item is smaller.
 Item {
     id: root
 
     property real radius: Theme.radius.sm
     property real padding: Theme.space.sm
-    // Resorte del hover y del press, y el de soltar.
+    // Spring for hover and press, and the one for release.
     property SpringToken token: Motion.snappy
     property SpringToken exitToken: Motion.snappyExit
 
     readonly property bool hovered: area.containsMouse
-    // Con el mouse adentro y el botón apretado, o con Espacio/Enter apretado.
+    // Mouse inside with the button down, or Space/Enter held.
     readonly property bool pressed: area.containsPress || _keyDown
 
     default property alias content: holder.data
 
-    // Se dispara al soltar adentro, o al soltar Espacio/Enter con el foco.
+    // Fires on release inside, or on releasing Space/Enter while focused.
     signal clicked()
-    // Click derecho (solo si `acceptedButtons` lo incluye): el menú de algo.
+    // Right click (only if `acceptedButtons` includes it): something's menu.
     signal secondaryClicked()
     property int acceptedButtons: Qt.LeftButton
-    // Zona de click: por defecto nunca menos de Theme.hitTarget. Una fila de
-    // botones pegados que no llegan a eso (los íconos de las ventanas en
-    // Workspaces) la achica al paso entre ellos, para no pisarse.
+    // Click area: by default never under Theme.hitTarget. A row of packed
+    // buttons that do not reach it (the window icons in Workspaces) shrinks it
+    // to the pitch between them, so they do not overlap.
     property real hitWidth: Math.max(width, Theme.hitTarget)
     property real hitHeight: Math.max(height, Theme.hitTarget)
 
     property bool _keyDown: false
 
-    // Mide lo que hace el dueño en onClicked (Debug.active).
+    // Measures what the owner does in onClicked (Debug.active).
     function _emitClicked() {
         if (!Debug.active) {
             clicked();
@@ -53,7 +53,7 @@ Item {
         Debug.elapsed("Pressable.clicked", t0, _label); // i18n: no
     }
 
-    // Para el log: el objectName, o el texto del primer hijo que tenga.
+    // For the log: the objectName, or the text of the first child that has one.
     function _label(): string {
         if (objectName)
             return objectName;
@@ -142,9 +142,9 @@ Item {
             anchors.fill: parent
         }
 
-        // Las capas de feedback van encima del contenido: si el contenido
-        // tiene fondo propio (un chip, uno elegido con el acento), debajo
-        // quedarían tapadas.
+        // The feedback layers go on top of the content: if the content has
+        // its own background (a chip, one selected with the accent), they
+        // would be hidden underneath.
         Rectangle {
             anchors.fill: parent
             radius: root.radius
@@ -158,7 +158,7 @@ Item {
             opacity: press.value
         }
 
-        // Foco de teclado: el mismo anillo en todo el shell.
+        // Keyboard focus: the same ring across the shell.
         Rectangle {
             anchors.fill: parent
             radius: root.radius
