@@ -7,19 +7,20 @@ import qs.motion
 import qs.theme
 import qs.i18n
 
-// Lo que se elige en la Configuración (configuracion/) y tiene que durar:
-// el acento y qué se ve en la pastilla de la barra. Vive en
-// ~/.config/shell/ajustes.json (SHELL_AJUSTES lo apunta a otro archivo: una
-// instancia de prueba no pisa lo de Ferox). Sin archivo, todo como siempre.
+// What is chosen in Settings (settings/) and has to last: the accent and
+// what is shown in the bar's pill. It lives in ~/.config/shell/settings.json
+// (SHELL_SETTINGS points it to another file: a test instance does not
+// overwrite Ferox's). Without a file, everything as usual.
 //
-// El acento se aplica a Theme.accent; vacío es el de Theme (el neutro
-// provisorio, hasta que salga del wallpaper). Las pastillas: cada pieza de
-// la pastilla A que se puede sacar; la hora y la fecha no (CLAUDE.md §4:
-// siempre visibles). Los comportamientos: lo que hace el shell y se puede
-// apagar (por ahora, Super asoma la pastilla). El monitor principal, el de
-// las notificaciones y la barra de cada perfil (principal y laterales): orden, piezas, modo y
-// repliegue. Y los de la sección Comportamiento (`generalSpec`): vistazo,
-// aviso de volumen, ruedita, hover, notificaciones, no molestar y autolock.
+// The accent is applied to Theme.accent; empty is Theme's (the provisional
+// neutral, until it comes from the wallpaper). The pills: each piece of
+// pill A that can be removed; the clock and the date cannot (CLAUDE.md §4:
+// always visible). The behaviors: things the shell does that can be turned
+// off (for now, Super peeking the pill). The main monitor, the
+// notifications one and the bar of each profile (main and side): order,
+// pieces, mode and collapse. And those of the Behavior section
+// (`generalSpec`): peek, volume notice, wheel, hover, notifications, do not
+// disturb and autolock.
 Singleton {
     id: root
 
@@ -39,18 +40,18 @@ Singleton {
     readonly property string _legacyPath: configDir + "/ajustes.json" // lang-check: no
     property bool _legacyTried: false
 
-    // "#rrggbb", o "" = el de Theme.
+    // "#rrggbb", or "" = Theme's.
     property string accent: ""
-    // "wallpaper": el acento sigue al color dominante del fondo del principal
-    // (fondo/Acento lo escribe en `wallAccent`); "manual": el de `accent`.
-    // Elegir un color (muestra, gotero, rueda) pasa a manual (Ferox
-    // 2026-11-10). Sin la clave en el archivo, "fondo".
+    // "wallpaper": the accent follows the dominant color of the main monitor's
+    // wallpaper (wallpaper/Accent writes it to `wallAccent`); "manual": the one
+    // in `accent`. Picking a color (swatch, eyedropper, wheel) switches to
+    // manual (Ferox 2026-11-10). Without the key in the file, "wallpaper".
     property string accentMode: "wallpaper"
     property string wallAccent: ""
     readonly property bool followsWall: accentMode === "wallpaper"
 
-    // El idioma de la interfaz (qs.i18n): "en" (por defecto) o "es". Se
-    // guarda en "idioma" de ajustes.json y se aplica a I18n.lang en vivo.
+    // The interface language (qs.i18n): "en" (default) or "es". It is saved in
+    // "language" of settings.json and applied to I18n.lang live.
     property string language: "en"
     function setLanguage(code: string): bool {
         if (I18n.languages.indexOf(code) < 0) {
@@ -69,8 +70,8 @@ Singleton {
         when: !root._env("SHELL_LANGUAGE", "SHELL_IDIOMA") // lang-check: no
     }
 
-    // Las piezas de la pastilla que se pueden sacar, en el orden en que se
-    // ven (de izquierda a derecha), con su nombre para la Configuración.
+    // The pieces of the pill that can be removed, in the order they are shown
+    // (left to right), with their name for Settings.
     readonly property var pillNames: ["workspaces", "notebook", "caffeine", "tray", "bell", "weather", "battery", "volume", "captions", "settings", "power"]
     readonly property var pillLabels: ({
             workspaces: I18n.tr("Workspaces"),
@@ -98,7 +99,7 @@ Singleton {
             settings: I18n.tr("The gear that opens Settings, on hover"),
             power: I18n.tr("The power button, on hover")
         })
-    // nombre → visible; lo que falta es visible.
+    // name → visible; whatever is missing is visible.
     property var pills: ({})
     function pill(name: string): bool {
         return pills[name] !== false;
@@ -110,9 +111,9 @@ Singleton {
     readonly property bool settings: pill("settings")
     readonly property bool power: pill("power")
 
-    // Comportamientos que se pueden apagar (Ferox 2026-10-09: cada uno se le
-    // pregunta antes de agregarlo). nombre → prendido; lo que falta va con
-    // su valor de siempre (behaviorDefaults).
+    // Behaviors that can be turned off (Ferox 2026-10-09: ask before adding
+    // each one). name → on; whatever is missing takes its usual value
+    // (behaviorDefaults).
     readonly property var behaviorNames: ["superPeek"]
     readonly property var behaviorDefaults: ({
             superPeek: true
@@ -130,18 +131,19 @@ Singleton {
     }
     readonly property bool superPeek: behavior("superPeek")
 
-    // El monitor principal (decidido 2026-10-09: se elige en la
-    // Configuración): el de la rayita y lo que vive en uno solo. "" = el de
-    // SHELL_MAIN_OUTPUT (run.sh) o, sin él, la primera salida.
+    // The main monitor (decided 2026-10-09: chosen in Settings): the one with
+    // the line and with whatever lives on only one. "" = SHELL_MAIN_OUTPUT
+    // (run.sh) or, without it, the first output.
     property string mainOutput: ""
-    // Dónde salen las notificaciones (Ferox 2026-10-09: aparte del
-    // principal). "" = en el principal, lo siga a donde vaya.
+    // Where notifications appear (Ferox 2026-10-09: separate from the main
+    // one). "" = on the main monitor, following wherever it goes.
     property string notifOutput: ""
 
-    // El efecto del cursor al pasar de un monitor a otro (cursorfx/, tarjeta
-    // "Cursor entre monitores" de Comportamiento; Ferox 2026-10-21). Modo,
-    // color ("white", "accent" o un "#rrggbb"), intensidad y tamaño de 0 a
-    // 100, y la duración en % (50 a 300, 100 = la de hoy). Se guarda en "cursor" de ajustes.json.
+    // The cursor effect when moving from one monitor to another (cursorfx/,
+    // "Cursor between monitors" card in Behavior; Ferox 2026-10-21). Mode,
+    // color ("white", "accent" or a "#rrggbb"), intensity and size from 0 to
+    // 100, and duration in % (50 to 300, 100 = today's). Saved in "cursor" of
+    // settings.json.
     readonly property var cursorModes: ["seam", "membrane", "mixed", "ripple", "off"]
     readonly property var cursorModeLabels: ({
             seam: I18n.tr("Seam"),
@@ -154,11 +156,11 @@ Singleton {
     property string cursorColor: "white"
     property int cursorIntensity: 50
     property int cursorSize: 50
-    // Cuánto dura el efecto, en % de lo de hoy (Motion.cursorDurationMin a Max).
+    // How long the effect lasts, in % of today's (Motion.cursorDurationMin to Max).
     property int cursorDuration: Motion.cursorDurationDefault
-    // El principal en uso: el elegido si está conectado; si no, el de
-    // SHELL_MAIN_OUTPUT; si tampoco está, el primero. Los demás, los
-    // laterales (los del perfil "side").
+    // The main monitor in use: the chosen one if connected; if not, the one in
+    // SHELL_MAIN_OUTPUT; if that is missing too, the first. The others are the
+    // side ones (those of the "side" profile).
     readonly property string mainScreenName: {
         const names = Quickshell.screens.map(s => s.name);
         const env = Quickshell.env("SHELL_MAIN_OUTPUT") || "";
@@ -166,17 +168,17 @@ Singleton {
     }
     readonly property var lateralScreenNames: Quickshell.screens.map(s => s.name).filter(n => n !== mainScreenName)
 
-    // La barra por perfil (Ferox 2026-10-09): la pastilla del principal y la
-    // de los laterales se configuran por separado. Cada perfil tiene el
-    // orden de las piezas de izquierda a derecha (la hora va siempre en el
-    // centro del monitor: lo que está antes queda a su izquierda), cuáles se
-    // ven, el modo (flotante: no reserva y se repliega si una ventana la
-    // cruza; reservada: siempre a la vista, reserva su franja con la mitad
-    // de gaps_out; muesca: pegada arriba, reserva su alto) y a qué se
-    // repliega en flotante (la rayita, la compacta o nada). Lo que falta va
-    // como siempre: el principal flotante con la rayita (o SHELL_BARRA y
-    // SHELL_BARRA_REPLIEGUE), los laterales reservando. Una pieza sin valor
-    // en el perfil sigue a `pills` (lo de antes, para los dos).
+    // The bar per profile (Ferox 2026-10-09): the main monitor's pill and the
+    // side ones are configured separately. Each profile has the order of the
+    // pieces from left to right (the clock always goes in the center of the
+    // monitor: what is before it stays to its left), which ones are shown, the
+    // mode (floating: reserves nothing and collapses if a window crosses it;
+    // reserved: always visible, reserves its strip with half of gaps_out;
+    // notch: stuck to the top, reserves its height) and what it collapses to
+    // when floating (the line, the compact one or nothing). Whatever is missing
+    // is as usual: the main one floating with the line (or SHELL_BAR_MODE and
+    // SHELL_BAR_COLLAPSE), the side ones reserving. A piece without a value in
+    // the profile follows `pills` (the old behavior, for both).
     readonly property var barProfiles: ["main", "side"]
     readonly property var barProfileLabels: ({
             main: I18n.tr("Main"),
@@ -184,8 +186,8 @@ Singleton {
         })
     readonly property var barModes: ["floating", "reserved", "notch"]
     readonly property var barCollapses: ["line", "compact", "none"]
-    // Las baterías de los periféricos, del lado de los workspaces (Ferox
-    // 2026-11-15: los dos lados parejos, la pastilla centrada).
+    // The peripheral batteries, on the workspaces side (Ferox 2026-11-15: both
+    // sides even, the pill centered).
     readonly property var barOrderDefault: ["battery", "workspaces", "clock", "notebook", "tray", "bell", "weather", "volume", "caffeine", "captions", "settings", "power"]
     // lang-check: legacy-start
     // Names and values from before the rename: old files, IPC arguments and
@@ -241,7 +243,7 @@ Singleton {
                 collapse: "line"
             }
         })
-    // perfil → { order, pieces, mode, collapse }, todo opcional.
+    // profile → { order, pieces, mode, collapse }, all optional.
     property var bars: ({})
     function barPiece(profile: string, name: string): bool {
         if (name === "clock")
@@ -249,14 +251,14 @@ Singleton {
         const v = bars[profile]?.pieces?.[name];
         if (typeof v === "boolean")
             return v;
-        // Los subtítulos son de la pastilla del principal (Ferox 2026-11-15):
-        // en las laterales arrancan apagados, hasta que se prendan en la Configuración.
+        // Captions belong to the main monitor's pill (Ferox 2026-11-15): on the
+        // side ones they start off, until turned on in Settings.
         if (profile === "side" && name === "captions" && pills[name] !== true)
             return false;
         return pill(name);
     }
-    // El orden guardado, sin repetidos ni nombres raros; lo que falta entra
-    // en su lugar de siempre.
+    // The saved order, without repeats or odd names; whatever is missing goes
+    // in its usual place.
     function barOrder(profile: string): var {
         const saved = bars[profile]?.order;
         const out = Array.isArray(saved) ? saved.filter((n, i) => barOrderDefault.indexOf(n) >= 0 && saved.indexOf(n) === i) : [];
@@ -300,8 +302,8 @@ Singleton {
         pieces[name] = on;
         return _setBar(profile, "pieces", pieces);
     }
-    // Mueve una pieza `delta` lugares (-1 a la izquierda, 1 a la derecha);
-    // la hora no se mueve, se salta: pasar por ella es cambiar de lado.
+    // Moves a piece `delta` places (-1 left, 1 right); the clock does not move,
+    // it is skipped: passing it means changing sides.
     function moveBarPiece(profile: string, name: string, delta: int): bool {
         profile = normProfile(profile);
         name = normPiece(name);
@@ -338,9 +340,9 @@ Singleton {
         }
         return _setBar(profile, "collapse", collapse);
     }
-    // Copia las piezas y el orden de un perfil a otro (Ferox 2026-10-09:
-    // "Copiar del principal"), tal como se ven ahora; la forma (modo y
-    // repliegue) queda la de cada uno.
+    // Copies the pieces and the order from one profile to another (Ferox
+    // 2026-10-09: "Copy from main"), as they look now; the shape (mode and
+    // collapse) stays each one's own.
     function copyBar(from: string, to: string): bool {
         from = normProfile(from);
         to = normProfile(to);
@@ -361,7 +363,7 @@ Singleton {
         save();
         return true;
     }
-    // Vuelve el perfil a lo de siempre.
+    // Puts the profile back to the usual.
     function resetBar(profile: string): bool {
         profile = normProfile(profile);
         if (barProfiles.indexOf(profile) < 0)
@@ -440,12 +442,11 @@ Singleton {
         return barProfiles.map(p => `${p}=[${barOrder(p).map(n => barPiece(p, n) ? n : `-${n}`).join(" ")}] mode=${barMode(p)} collapse=${barCollapse(p)}`).join(" ") + ` main=${mainOutput || "-"} inUse=${mainScreenName} side=${lateralScreenNames.join(",") || "-"}`;
     }
 
-    // La sección "Comportamiento" (Ferox 2026-10-09): cómo se porta el
-    // shell, cada uno con su valor de siempre. Aparte de `behaviors` (los de
-    // la sección Barra). Se guardan en "comportamiento" de ajustes.json; lo
-    // que falta va con su `def`. `kind` "bool" es un interruptor; "int", un
-    // paso a paso por `steps` entre `min` y `max` (el IPC acepta cualquier
-    // entero del rango).
+    // The "Behavior" section (Ferox 2026-10-09): how the shell behaves, each
+    // with its usual value. Separate from `behaviors` (those of the Bar
+    // section). Saved in "general" of settings.json; whatever is missing takes
+    // its `def`. `kind` "bool" is a switch; "int", a stepper over `steps`
+    // between `min` and `max` (the IPC accepts any integer in the range).
     readonly property var generalSpec: [
         {
             name: "glance",
@@ -511,9 +512,9 @@ Singleton {
             label: I18n.tr("Auto-lock"),
             detail: I18n.tr("When idle; never suspends or turns off screens")
         },
-        // Apagado de la pantalla sin uso (Ferox 2026-11-15, sección Pantalla
-        // y energía): lo cumple services/Reposo en la máquina sin presencia
-        // (la notebook); en la PC manda el modo ausente (Services.Presencia).
+        // Turning the screen off when idle (Ferox 2026-11-15, Screen and power
+        // section): services/Idle does it on the machine without presence (the
+        // laptop); on the PC the away mode rules (Services.Presence).
         {
             name: "screenOffMinutes",
             kind: "int",
@@ -532,8 +533,8 @@ Singleton {
             label: I18n.tr("Dim before turning off"),
             detail: I18n.tr("It darkens a minute before; touch anything to bring it back")
         },
-        // Pantalla (Ferox 2026-11-10): vienen apagados y solo se prenden a
-        // mano; services/Pantalla los aplica con la matriz de color.
+        // Screen (Ferox 2026-11-10): they come off and are only turned on by hand;
+        // services/Display applies them with the color matrix.
         {
             name: "nightLight",
             kind: "bool",
@@ -575,7 +576,7 @@ Singleton {
     function spec(name: string): var {
         return generalSpec.find(g => g.name === name) ?? null;
     }
-    // nombre → valor; lo que falta va con su `def`.
+    // name → value; whatever is missing takes its `def`.
     property var general: ({})
     function setting(name: string): var {
         const g = spec(name);
@@ -596,8 +597,8 @@ Singleton {
     readonly property bool dndAtStart: setting("dndAtStart")
     readonly property int autolockMinutes: setting("autolockMinutes")
 
-    // Ya se leyó ajustes.json (o no existe): lo que se aplica una sola vez
-    // al arrancar (No molestar) lo espera.
+    // settings.json has been read (or does not exist): whatever is applied only
+    // once at startup (Do not disturb) waits for it.
     property bool ready: false
 
     property int saves: 0
@@ -631,7 +632,7 @@ Singleton {
         const next = Object.assign({}, pills);
         next[name] = on;
         pills = next;
-        // Lo de antes vale para los dos perfiles: se borra lo propio.
+        // The old setting applies to both profiles: their own is deleted.
         const bs = Object.assign({}, bars);
         for (const p of barProfiles) {
             if (bs[p]?.pieces?.[name] === undefined)
@@ -676,8 +677,8 @@ Singleton {
         save();
         return true;
     }
-    // El siguiente valor de un "int" en sus `steps` (dir 1 o -1), desde el
-    // actual aunque no sea uno de ellos.
+    // The next value of an "int" in its `steps` (dir 1 or -1), from the current
+    // one even if it is not one of them.
     function stepSetting(name: string, dir: int): bool {
         name = normSetting(name);
         const g = spec(name);
@@ -692,8 +693,8 @@ Singleton {
         return `language=${language} accent=${accent || "default"} accentMode=${accentMode} wallpaper=${wallAccent || "-"} theme=${String(Theme.accent)} pills=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} behavior=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize}/${cursorDuration} bars=${describeBars()} file=${path} saves=${saves} error=${lastError || "-"}`; // i18n: no
     }
 
-    // El acento cambia con un fundido de color (Motion.standard), no de
-    // golpe: todo lo que lo usa se cruza junto.
+    // The accent changes with a color fade (Motion.standard), not abruptly:
+    // everything using it crosses over together.
     property color accentShown: followsWall && validAccent(wallAccent) ? wallAccent : validAccent(accent) ? accent : Theme.accentDefault
     Behavior on accentShown {
         enabled: !root._snap
@@ -710,10 +711,10 @@ Singleton {
         value: root.validAccent(root.preview) ? root.preview : root.accentShown
     }
 
-    // `preview`: el color que se está arrastrando en la rueda de Colores.
-    // Se ve en todo el shell en vivo, sin fundido (sigue al mouse 1:1) y sin
-    // guardarse. commitPreview lo guarda sin fundido (ya se está viendo) y
-    // lo vacía.
+    // `preview`: the color being dragged on the Colors wheel. It shows across
+    // the whole shell live, without fade (follows the mouse 1:1) and without
+    // being saved. commitPreview saves it without fade (it is already visible)
+    // and empties it.
     property string preview: ""
     property bool _snap: false
     function commitPreview(): bool {
@@ -843,7 +844,7 @@ Singleton {
 
         path: root.path
         watchChanges: true
-        // Sin archivo todavía no es un error.
+        // No file yet is not an error.
         printErrors: false
         onFileChanged: reload()
         onLoaded: {

@@ -6,50 +6,51 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.debug
 
-// El audio real: las salidas (sinks) de PipeWire, cuál es la de defecto, y el
-// volumen y el mute de esa. La vista (VolumeControl, la ruedita de
-// MaquetaWindow, OutputPicker) solo lee de acá y pide cambios por función;
-// nunca corre comandos.
+// The real audio: PipeWire's outputs (sinks), which one is the default, and
+// its volume and mute. The view (VolumeControl, the wheel on MaquetaWindow,
+// OutputPicker) only reads from here and asks for changes by function; it
+// never runs commands.
 //
-// Qué viene de dónde (trampas del mixer viejo, ~/.local/state/pa/ref/audio-diseno.md §1):
-//   - Las salidas y su volumen: Quickshell.Services.Pipewire. El volumen y
-//     el mute de un nodo solo se actualizan si el nodo está en un
-//     PwObjectTracker, así que todas las salidas están en uno.
-//   - La salida por defecto: `pactl get-default-sink`, releída con cada
-//     evento "on server" de `pactl subscribe`. Pipewire.defaultAudioSink se
-//     queda clavado después de la primera lectura; solo sirve de respaldo
-//     hasta que pactl contesta.
-//   - Elegir salida: `pactl set-default-sink` y mover con
-//     `pactl move-sink-input` solo los streams que estaban en la salida por
-//     defecto vieja (sin eso lo que ya suena sigue en la vieja); los que
-//     estaban a propósito en otra salida se quedan donde están. Mientras pactl no confirme, `forced` hace de valor
-//     optimista: vence al segundo.
-//   - Fijadas y ocultas: ~/.config/shell/audio.json, por node.name, con la
-//     etiqueta guardada para que una fijada desenchufada se siga mostrando
-//     (en gris, ver OutputPicker).
+// Where each thing comes from (old mixer traps, ~/.local/state/pa/ref/audio-diseno.md §1):
+//   - Outputs and their volume: Quickshell.Services.Pipewire. A node's
+//     volume and mute only update if the node is in a PwObjectTracker, so
+//     every output is in one.
+//   - The default output: `pactl get-default-sink`, re-read on every
+//     "on server" event of `pactl subscribe`. Pipewire.defaultAudioSink
+//     stays stuck after the first read; it is only a fallback until pactl
+//     answers.
+//   - Picking an output: `pactl set-default-sink`, then
+//     `pactl move-sink-input` only the streams that were on the old default
+//     (without that, whatever is already playing stays on the old one); the
+//     ones deliberately sent to another output stay where they are. Until
+//     pactl confirms, `forced` acts as the optimistic value: it expires
+//     after one second.
+//   - Pinned and hidden: ~/.config/shell/audio.json, by node.name, with the
+//     label saved so an unplugged pinned output is still shown (grayed out,
+//     see OutputPicker).
 Singleton {
     id: root
 
-    // --- Salidas -----------------------------------------------------------
+    // --- Outputs -----------------------------------------------------------
 
-    // Las salidas reales, ordenadas por etiqueta. Sin fantasmas (ver `ghost`).
+    // The real outputs, sorted by label. No ghosts (see `ghost`).
     property list<PwNode> sinks: []
-    // Alguna salida ya llegó de PipeWire.
+    // At least one output has already arrived from PipeWire.
     readonly property bool ready: sinks.length > 0
 
-    // Nodos que no son salidas de verdad: AudioRelay, Sunshine, combos y el
-    // silencio de Auris.
+    // Nodes that are not real outputs: AudioRelay, Sunshine, combos and the
+    // "Auris" silence sink.
     function ghost(name: string): bool {
         return name.startsWith("audiorelay") || name.startsWith("sink-sunshine") || name.startsWith("combo_") || name === "auris_silencio";
     }
 
-    // Lo que sobra del nombre que pone ALSA: "HyperX Cloud Flight S Analog
-    // Stereo" queda "HyperX Cloud Flight S".
+    // The excess in the name ALSA gives: "HyperX Cloud Flight S Analog
+    // Stereo" becomes "HyperX Cloud Flight S".
     function podar(text: string): string {
         return text.replace(/\b(Analog Stereo|Digital Stereo|High Definition Audio|Audio Controller|Controller|Stereo|Analog)\b/g, "").replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
     }
 
-    // El nombre para mostrar: la descripción podada si entra, si no el apodo.
+    // The display name: the trimmed description if it fits, else the nickname.
     function labelOf(node: PwNode): string {
         const desc = podar(node.description ?? "");
         if (desc.length > 0 && desc.length <= 24)
@@ -58,7 +59,7 @@ Singleton {
         return nick || desc || node.name;
     }
 
-    // El ícono de una salida por su nombre: "monitor", "headphones" o "speaker".
+    // The icon of an output by its name: "monitor", "headphones" or "speaker".
     function iconFor(name: string): string {
         const n = name.toLowerCase();
         if (n.includes("hdmi") || n.includes("displayport") || n.includes("dp-"))
@@ -101,7 +102,7 @@ Singleton {
         target: Pipewire.nodes
         function onValuesChanged() {
             root.rebuild();
-            // Nombre y descripción pueden llegar un poco después que el nodo.
+            // Name and description may arrive a bit after the node.
             settle.restart();
         }
     }
@@ -116,24 +117,24 @@ Singleton {
         readDefaultSource();
     }
 
-    // Sin esto el volumen y el mute de los nodos no se actualizan.
+    // Without this, the nodes' volume and mute don't update.
     PwObjectTracker {
         objects: root.sinks
     }
 
-    // --- Salida por defecto ---------------------------------------------------
+    // --- Default output -------------------------------------------------------
 
-    // Lo que dijo pactl la última vez.
+    // What pactl said last.
     property string pactlDefault: ""
-    // Valor optimista después de setDefault, hasta que pactl confirme o pase
-    // un segundo.
+    // Optimistic value after setDefault, until pactl confirms or one second
+    // passes.
     property string forced: ""
     property real forcedAt: 0
     readonly property int forcedTtlMs: 1000
 
-    // Solo para probar en una instancia aparte: la salida que esta instancia
-    // toma como la de defecto, sin tocar la del sistema (run.sh,
-    // SHELL_AUDIO_SINK). Vacía = la real.
+    // Only for testing in a separate instance: the output this instance takes
+    // as the default, without touching the system one (run.sh,
+    // SHELL_AUDIO_SINK). Empty = the real one.
     readonly property string testSink: Quickshell.env("SHELL_AUDIO_SINK") ?? ""
     readonly property string defaultName: testSink || forced || pactlDefault || (Pipewire.defaultAudioSink?.name ?? "")
     readonly property PwNode defaultSink: findSink(defaultName)
@@ -162,18 +163,18 @@ Singleton {
                 const name = text.trim();
                 if (name)
                     root.pactlDefault = name;
-                // El optimista se suelta cuando pactl confirma, o cuando la
-                // lectura ya arrancó después de que venció.
+                // The optimistic value is released when pactl confirms, or when the read
+                // started after it had already expired.
                 if (root.forced && (name === root.forced || defaultReader.startedAt > root.forcedAt + root.forcedTtlMs))
                     root.forced = "";
             }
         }
     }
 
-    // Cada cambio del servidor (default, nuevo sink...) relee el default.
+    // Every server change (default, new sink...) re-reads the default.
     Process {
         id: subscriber
-        // Envuelto: el hijo muere con el shell (ver services/pactl_subscribe.py).
+        // Wrapped: the child dies with the shell (see services/pactl_subscribe.py).
         command: ["python3", "-I", Quickshell.shellPath("services/pactl_subscribe.py")]
         running: true
         stdout: SplitParser {
@@ -202,14 +203,14 @@ Singleton {
     }
     Component.onDestruction: subscriber.running = false
 
-    // Veces que se pidió cambiar la salida y el último comando, para `status`.
+    // Times an output change was requested and the last command, for `status`.
     property int sets: 0
     property string lastCommand: ""
 
-    // Cambia la salida por defecto y lleva a la nueva lo que sonaba en la
-    // vieja. Si todavía hay una mudanza en curso (elegir dos veces seguidas),
-    // se muda desde todas las de la racha: parte de los streams pudo no haber
-    // llegado a la del medio.
+    // Changes the default output and moves to the new one what was playing on
+    // the old one. If a move is still in progress (picking twice in a row), it
+    // moves from all the outputs of the streak: some streams may not have
+    // reached the middle one.
     function setDefault(name: string): bool {
         if (!name || name === defaultName && !forced)
             return false;
@@ -241,14 +242,15 @@ Singleton {
             root.readDefault();
         }
     }
-    // Al vencer el optimista, otra lectura lo suelta si pactl no lo confirmó.
+    // When the optimistic value expires, another read releases it if pactl
+    // did not confirm it.
     Timer {
         id: expire
         interval: root.forcedTtlMs + 50
         onTriggered: root.readDefault()
     }
 
-    // Streams que no se mueven: las sondas de Wine y las patas de un combo.
+    // Streams that are not moved: Wine probes and the legs of a combo.
     function isProbe(props: var): bool {
         const app = (props["application.name"] ?? "").toLowerCase();
         const media = (props["media.name"] ?? "").toLowerCase();
@@ -259,9 +261,9 @@ Singleton {
         return node.startsWith("pata__") || node.startsWith("output.combo_") || node.startsWith("output.loopback-");
     }
 
-    // Las salidas de las que se mudan los streams (node.name) y sus índices
-    // de pulse, que es lo que trae cada sink-input en `sink` (no es el id de
-    // PipeWire, así que se buscan en `pactl list sinks`).
+    // The outputs the streams are moving from (node.name) and their pulse
+    // indexes, which is what each sink-input carries in `sink` (it is not the
+    // PipeWire id, so they are looked up in `pactl list sinks`).
     property var moveFrom: []
     property var moveFromIndex: []
     function moving(): bool {
@@ -314,7 +316,7 @@ Singleton {
         }
     }
 
-    // Los move-sink-input van de a uno, cada uno en su proceso.
+    // The move-sink-input calls go one at a time, each in its own process.
     property var moveQueue: []
     function moveNext() {
         if (moveProc.running || moveQueue.length === 0)
@@ -332,31 +334,31 @@ Singleton {
         }
     }
 
-    // --- Volumen y mute de la salida por defecto ----------------------------
+    // --- Volume and mute of the default output ------------------------------
 
-    // De 0 a volumeMax. Copia local: cambia en el acto al pedirlo (UI
-    // optimista) y sigue al nodo cuando este avisa.
+    // From 0 to volumeMax. Local copy: it changes at once when requested
+    // (optimistic UI) and follows the node when the node reports.
     property real volume: 0
     property bool muted: false
-    // El volumen del nodo sin recortar: otra app puede pasar de volumeMax.
+    // The node's volume without clipping: another app may exceed volumeMax.
     property real level: 0
-    // Tope de la salida por defecto desde el shell (Ferox 2026-10-07: hasta
-    // 150 %). La ruedita, el slider de la pastilla y el del mixer llegan
-    // hasta acá; pasando 1 se pinta de advertencia (Slider.warnAbove,
-    // VolumeOsd). Las teclas de Hyprland van con `wpctl -l 1.5`.
+    // Ceiling of the default output from the shell (Ferox 2026-10-07: up to
+    // 150 %). The wheel, the pill's slider and the mixer's reach this far;
+    // above 1 it is painted as a warning (Slider.warnAbove, VolumeOsd). The
+    // Hyprland keys use `wpctl -l 1.5`.
     readonly property real volumeMax: 1.5
-    // Lo que mueve un paso de ruedita.
+    // How much one wheel step moves.
     readonly property real volumeStep: 0.05
     readonly property PwNodeAudio audio: defaultSink?.audio ?? null
 
-    // Cambió el volumen o el mute de la salida por defecto, venga de donde
-    // venga (el teclado con wpctl, la ruedita, el slider, el mixer, otra
-    // app): la barra muestra el aviso de volumen (maquetas/VolumeOsd). No
-    // sale al cambiar de salida ni al arrancar: lo que el nodo nuevo trae no
-    // es un cambio, y durante `settleMs` después de cambiar de nodo lo que
-    // llegue tarde tampoco.
+    // The default output's volume or mute changed, wherever it came from (the
+    // keyboard with wpctl, the wheel, the slider, the mixer, another app): the
+    // bar shows the volume notice (maquetas/VolumeOsd). It does not fire when
+    // switching outputs or at startup: what the new node brings is not a
+    // change, and during `settleMs` after switching nodes neither is whatever
+    // arrives late.
     signal adjusted()
-    // Veces que salió `adjusted` (para `status`).
+    // Times `adjusted` fired (for `status`).
     property int adjustments: 0
     readonly property int settleMs: 1000
     property PwNodeAudio _seenAudio: null
@@ -386,8 +388,8 @@ Singleton {
         volume = Math.min(volumeMax, level);
         muted = audio.muted;
     }
-    // Compara con lo último que dijo el mismo nodo: el valor optimista de
-    // setVolume no cuenta, la confirmación del nodo sí.
+    // Compares with the last thing the same node said: the optimistic value of
+    // setVolume does not count, the node's confirmation does.
     function notice() {
         if (!audio || audio !== _seenAudio)
             return;
@@ -412,18 +414,18 @@ Singleton {
         if (audio)
             audio.muted = on;
     }
-    // El click en el parlante de la pastilla: silencia o devuelve TODO lo que
-    // suena (la salida por defecto). Optimista: `muted` cambia en el acto y
-    // el nodo confirma por `pull()` cuando PipeWire avisa.
+    // The click on the pill's speaker: mutes or restores EVERYTHING that is
+    // playing (the default output). Optimistic: `muted` changes at once and
+    // the node confirms through `pull()` when PipeWire reports.
     function toggleMuted() {
         setMuted(!muted);
     }
-    // Veces que se pidió un mute o unmute (para `status`).
+    // Times a mute or unmute was requested (for `status`).
     property int mutes: 0
 
-    // La ruedita: cada paso lleva a la siguiente marca de la grilla de
-    // volumeStep (como el mixer viejo), así 0,47 sube a 0,50 y no a 0,52.
-    // Pasos enteros: las muescas las cuenta la vista (ui/WheelNotches).
+    // The wheel: each step goes to the next mark of the volumeStep grid (like
+    // the old mixer), so 0.47 goes up to 0.50 and not to 0.52. Whole steps:
+    // the view counts the notches (ui/WheelNotches).
     function nudgeVolume(whole: int) {
         if (whole === 0)
             return;
@@ -432,16 +434,16 @@ Singleton {
         setVolume(Math.round(target * 100) / 100);
     }
 
-    // --- Fijadas y ocultas (persistidas) -------------------------------------
+    // --- Pinned and hidden (persisted) --------------------------------------
 
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/shell"
     readonly property string configPath: configDir + "/audio.json"
-    // Hay archivo. Sin archivo, todas las salidas enchufadas cuentan como
-    // fijadas; el primer cambio escribe eso más el cambio.
+    // There is a file. Without a file, every plugged output counts as pinned;
+    // the first change writes that plus the change.
     property bool configured: false
     property list<string> pinned: []
     property list<string> hidden: []
-    // Etiqueta guardada por nombre, para las fijadas que no están.
+    // Label saved by name, for pinned outputs that are not present.
     property var labels: ({})
     property int saves: 0
     signal saved()
@@ -455,7 +457,7 @@ Singleton {
         id: file
         path: root.configPath
         watchChanges: true
-        // Sin archivo todavía no es un error: se avisa acá abajo.
+        // No file yet is not an error: it is reported below.
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.parseConfig(text())
@@ -499,7 +501,7 @@ Singleton {
             labels = next;
     }
 
-    // Antes del primer cambio: lo de hoy (todas fijadas) pasa a ser explícito.
+    // Before the first change: today's state (all pinned) becomes explicit.
     function ensureConfigured() {
         if (configured)
             return;
@@ -542,8 +544,8 @@ Singleton {
         setHidden(name, !isHidden(name));
     }
 
-    // Todas las salidas que el selector puede mostrar: las enchufadas más
-    // las fijadas que no están (live: false), ordenadas por etiqueta.
+    // Every output the picker can show: the plugged ones plus the pinned ones
+    // that are absent (live: false), sorted by label.
     //   { name, label, icon, live, pinned, hidden, active }
     readonly property var entries: {
         const out = [];
@@ -561,16 +563,16 @@ Singleton {
         return out;
     }
 
-    // --- Mixer: apps y micrófonos (audio-diseno.md §2 B) -----------------------
+    // --- Mixer: apps and microphones (audio-diseno.md §2 B) -------------------
 
-    // Los streams de las apps que suenan (isStream && isSink), sin las sondas
-    // de Wine ni las patas de un combo, ORDENADOS POR NOMBRE: ordenados por
-    // volumen las filas saltaban de lugar al mover una barra (mixer viejo).
+    // The streams of the apps that are playing (isStream && isSink), without
+    // Wine probes or the legs of a combo, SORTED BY NAME: sorted by volume,
+    // rows jumped around when moving a bar (old mixer).
     property list<PwNode> apps: []
-    // Los micrófonos de verdad: entradas ALSA o Bluetooth, sin monitores
-    // (los monitores de los sinks son streams de captura, no entradas).
+    // The real microphones: ALSA or Bluetooth inputs, without monitors (sink
+    // monitors are capture streams, not inputs).
     property list<PwNode> mics: []
-    // Tope del volumen de una app (150 %) y de una placa (100 %).
+    // Volume ceiling of an app (150 %) and of a card (100 %).
     readonly property real appMax: 1.5
     readonly property real deviceMax: 1.0
 
@@ -585,7 +587,7 @@ Singleton {
         return !isProbe(props) && !isComboLeg(props) && !name.startsWith("winepulse") && !name.includes("device refresh") && !name.startsWith("pata__") && !name.startsWith("output.combo_") && !name.startsWith("output.loopback-"); // i18n: no
     }
 
-    // El nombre de una app: lo que declara el stream, o la descripción.
+    // The name of an app: what the stream declares, or the description.
     function appLabel(node: PwNode): string {
         const props = node.properties ?? {};
         return props["application.name"] || node.description || node.name || "?";
@@ -594,12 +596,12 @@ Singleton {
         return (appLabel(node) + " " + node.name).toLowerCase();
     }
 
-    // Ruta del ícono de una app: el que declara el stream, después el
-    // binario (Spotify no declara icon-name pero el tema tiene "spotify"),
-    // después el nombre en minúscula; si el tema no tiene ninguno, el
-    // .desktop que Applications le adivina al binario. Caché por candidatos:
-    // un ícono frío recorre el tema en disco (2 a 15 ms), se resuelve desde
-    // un handler, nunca desde un binding.
+    // Icon path of an app: the one the stream declares, then the binary
+    // (Spotify declares no icon-name but the theme has "spotify"), then the
+    // lowercased name; if the theme has none, the .desktop that Applications
+    // guesses for the binary. Cached by candidates: a cold icon walks the
+    // theme on disk (2 to 15 ms), so it is resolved from a handler, never from
+    // a binding.
     property var _appIcons: ({})
     function appIcon(node: PwNode): string {
         const props = node.properties ?? {};
@@ -635,17 +637,17 @@ Singleton {
         mics = m;
     }
 
-    // Sin esto el volumen y el mute de las apps y los micrófonos no se
-    // actualizan. Se podría prender solo con el mixer abierto (mixerTracking)
-    // pero entonces al abrir los valores llegan un instante después y cada
-    // barra viaja desde 0: se rastrean siempre, son pocos nodos.
+    // Without this, the apps' and microphones' volume and mute don't update.
+    // It could be turned on only with the mixer open (mixerTracking) but then
+    // on opening the values arrive an instant later and every bar travels from
+    // 0: they are always tracked, they are few nodes.
     property bool mixerTracking: true
     PwObjectTracker {
         objects: root.mixerTracking ? [...root.apps, ...root.mics] : []
     }
 
-    // Volumen de un nodo cualquiera (app o placa), 0..max. UI optimista: el
-    // nodo avisa después y la vista ya está ahí.
+    // Volume of any node (app or card), 0..max. Optimistic UI: the node
+    // reports later and the view is already there.
     function volumeOf(node: PwNode): real {
         return node?.audio ? Math.max(0, node.audio.volume) : 0;
     }
@@ -662,8 +664,8 @@ Singleton {
         if (node?.audio)
             node.audio.muted = !node.audio.muted;
     }
-    // La ruedita sobre una barra: a la siguiente marca de la grilla de
-    // volumeStep (72 → 75 → 80), como nudgeVolume pero sobre cualquier nodo.
+    // The wheel over a bar: to the next mark of the volumeStep grid
+    // (72 → 75 → 80), like nudgeVolume but on any node.
     function nudgeNode(node: PwNode, steps: int, max: real) {
         if (!node?.audio || steps === 0)
             return;
@@ -672,9 +674,9 @@ Singleton {
         setNodeVolume(node, Math.round(target * 100) / 100, max);
     }
 
-    // --- Micrófono por defecto ------------------------------------------------
+    // --- Default microphone -----------------------------------------------------
 
-    // Misma mecánica que la salida: pactl manda, optimista que vence.
+    // Same mechanics as the output: pactl rules, optimistic value that expires.
     property string pactlSource: ""
     property string forcedSource: ""
     property real forcedSourceAt: 0
@@ -682,10 +684,10 @@ Singleton {
     readonly property PwNode defaultSource: findMic(defaultSourceName)
     property int sourceSets: 0
 
-    // Todas las fuentes de audio (no solo las placas de `mics`): el micrófono por
-    // defecto puede ser virtual (deepfilter_mic, un filter-chain de PipeWire) y
-    // sin ese respaldo el mute del micrófono por defecto nunca se enteraba
-    // (el marco rojo no salía, 2026-11-16).
+    // All audio sources (not only the cards in `mics`): the default microphone
+    // may be virtual (deepfilter_mic, a PipeWire filter-chain) and without
+    // this fallback the default microphone's mute was never noticed (the red
+    // frame did not show, 2026-11-16).
     property list<PwNode> sourceNodes: []
 
     function findMic(name: string): PwNode {
@@ -758,24 +760,24 @@ Singleton {
         onTriggered: root.readDefaultSource()
     }
 
-    // --- Mute del micrófono por defecto ----------------------------------------
+    // --- Mute of the default microphone -------------------------------------
 
-    // Solo para probar en una instancia aparte, como SHELL_AUDIO_SINK: la
-    // fuente que esta instancia toma como el micrófono (run.sh,
-    // SHELL_AUDIO_SOURCE). Vacía = el de verdad.
+    // Only for testing in a separate instance, like SHELL_AUDIO_SINK: the
+    // source this instance takes as the microphone (run.sh,
+    // SHELL_AUDIO_SOURCE). Empty = the real one.
     readonly property string testSource: Quickshell.env("SHELL_AUDIO_SOURCE") ?? ""
     property PwNode testSourceNode: null
     readonly property PwNode micNode: testSource ? testSourceNode : defaultSource
     readonly property PwNodeAudio micAudio: micNode?.audio ?? null
-    // Copias del nodo (sin optimismo: acá nadie lo cambia).
+    // Copies of the node (no optimism: nobody changes it here).
     property bool micMuted: false
     property real micLevel: 0
 
-    // Cambió el mute del micrófono por defecto, venga de donde venga: la
-    // barra muestra el aviso de micrófono (maquetas/VolumeOsd, pedido de
-    // Ferox 2026-10-07). Misma regla que `adjusted`: no sale al cambiar de
-    // micrófono ni al arrancar, ni durante `settleMs` después. El volumen
-    // del micrófono no avisa.
+    // The default microphone's mute changed, wherever it came from: the bar
+    // shows the microphone notice (maquetas/VolumeOsd, requested by Ferox
+    // 2026-10-07). Same rule as `adjusted`: it does not fire when switching
+    // microphones or at startup, nor during `settleMs` after. The microphone
+    // volume does not notify.
     signal micAdjusted()
     property int micAdjustments: 0
     property PwNodeAudio _seenMicAudio: null
@@ -816,8 +818,8 @@ Singleton {
         micAdjusted();
     }
 
-    // El siguiente de la lista (para los cicladores del mixer): entre las
-    // salidas fijadas y enchufadas, o entre los micrófonos.
+    // The next one in the list (for the mixer's cyclers): among the pinned and
+    // plugged outputs, or among the microphones.
     function nextSink(): string {
         const list = entries.filter(e => e.live && e.pinned && !e.hidden).map(e => e.name);
         if (list.length === 0)

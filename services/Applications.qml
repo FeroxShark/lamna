@@ -6,35 +6,35 @@ import Quickshell.Io
 import qs.debug
 import qs.motion
 
-// Las apps instaladas (archivos .desktop) y la búsqueda difusa del launcher.
+// The installed apps (.desktop files) and the launcher's fuzzy search.
 //
 //     Applications.search("fire", 8)   → [{ id, name, generic, icon, ... }, ...]
 //     Applications.launch(app)         → uwsm app -- <id>.desktop
-//     Applications.launchId(id)        lo mismo por id de .desktop (sin ".desktop")
+//     Applications.launchId(id)        the same by .desktop id (without ".desktop")
 //
-// La lista sale de DesktopEntries de Quickshell (XDG_DATA_DIRS y
-// ~/.local/share/applications, sin NoDisplay ni Hidden) y se indexa al
-// arrancar y cada vez que cambia: en el momento de abrir o de escribir no se
-// lee ningún archivo. La búsqueda es síncrona y corre en el hilo de UI: con
-// unas cientos de apps tarda menos de 1 ms (se mide con Debug.mide).
+// The list comes from Quickshell's DesktopEntries (XDG_DATA_DIRS and
+// ~/.local/share/applications, without NoDisplay or Hidden) and is indexed
+// at startup and every time it changes: no file is read at the moment of
+// opening or typing. The search is synchronous and runs on the UI thread:
+// with a few hundred apps it takes under 1 ms (measured with Debug.mide).
 Singleton {
     id: root
 
     readonly property var entries: DesktopEntries.applications.values
-    // Índice: una fila por app, con los textos ya normalizados.
+    // Index: one row per app, with the texts already normalized.
     property var index: []
     readonly property int count: index.length
     readonly property bool ready: index.length > 0
 
-    // Peso de cada campo en el puntaje: el nombre manda.
+    // Weight of each field in the score: the name rules.
     readonly property real weightName: 1.0
     readonly property real weightGeneric: 0.7
     readonly property real weightKeyword: 0.6
     readonly property real weightExec: 0.5
 
-    // DesktopEntries avisa una vez por directorio que termina de leer (unas
-    // veinte veces al arrancar): se espera a que se calme y se indexa una
-    // sola vez. Cada reindexado cuesta unos milisegundos en el hilo de UI.
+    // DesktopEntries notifies once per directory it finishes reading (about
+    // twenty times at startup): wait for it to calm down and index just once.
+    // Each reindex costs a few milliseconds on the UI thread.
     readonly property int settleMs: 100
     onEntriesChanged: settle.restart()
     Component.onCompleted: rebuild()
@@ -45,7 +45,8 @@ Singleton {
         onTriggered: root.rebuild()
     }
 
-    // Minúsculas y sin acentos: "Calculadora" y "calculadora" son lo mismo.
+    // Lowercase and without accents: "Calculadora" and "calculadora" are the
+    // same.
     function normalize(s: string): string {
         return (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     }
@@ -60,15 +61,15 @@ Singleton {
                 const exec = cmd.split("/").pop();
                 rows.push({
                     entry: e,
-                    // Tal cual lo da DesktopEntries: el nombre del archivo sin
-                    // el ".desktop" (org.telegram.desktop.desktop da
-                    // "org.telegram.desktop"). No se le saca nada más.
+                    // Exactly as DesktopEntries gives it: the file name without ".desktop"
+                    // (org.telegram.desktop.desktop gives "org.telegram.desktop"). Nothing else
+                    // is stripped.
                     id: e.id,
                     name: e.name,
                     generic: e.genericName,
                     comment: e.comment,
                     icon: e.icon,
-                    // Ruta del ícono en el tema, resuelta por iconOf(): ver ahí.
+                    // Path of the icon in the theme, resolved by iconOf(): see there.
                     iconPath: undefined,
                     iconName: "",
                     iconPending: false,
@@ -86,17 +87,17 @@ Singleton {
         warm.restart();
     }
 
-    // Ruta del ícono de `app` en el tema, o "" si no tiene (la vista dibuja
-    // el genérico). Quickshell.iconPath recorre el tema en disco la primera
-    // vez que ve cada nombre (2 a 3 ms por ícono, 56 apps = unos 160 ms):
-    // hacerlo al indexar trababa la entrada del shell. Se resuelve a pedido,
-    // una vez por app, y `warm` va adelantando el resto de a poquitos
-    // mientras nada se mueve, así para cuando se abre el launcher ya está
-    // todo resuelto.
+    // Path of `app`'s icon in the theme, or "" if it has none (the view draws
+    // the generic one). Quickshell.iconPath walks the theme on disk the first
+    // time it sees each name (2 to 3 ms per icon, 56 apps = about 160 ms): doing
+    // it while indexing stalled the shell's entry. It is resolved on demand,
+    // once per app, and `warm` gets ahead with the rest little by little while
+    // nothing is moving, so by the time the launcher opens everything is
+    // already resolved.
     //
-    // Lo que Qt no encuentra se busca además en disco, en otro proceso
-    // (`finder`): mientras tanto la app lleva `iconPending`, y al volver
-    // sale `iconsResolved` para que la vista vuelva a preguntar.
+    // What Qt doesn't find is also searched on disk, in another process
+    // (`finder`): meanwhile the app carries `iconPending`, and on return
+    // `iconsResolved` fires so the view asks again.
     signal iconsResolved()
     function iconOf(app: var): string {
         if (app.iconPath === undefined)
@@ -104,9 +105,9 @@ Singleton {
         return app.iconPath;
     }
 
-    // El `Icon=` de un .desktop es un nombre del tema, pero también vale una
-    // ruta absoluta, y hay quien le deja la extensión ("app.png"): Qt no
-    // resuelve ninguna de las dos por nombre.
+    // The `Icon=` of a .desktop is a theme name, but an absolute path is also
+    // valid, and some leave the extension ("app.png"): Qt resolves neither by
+    // name.
     readonly property var iconExtension: /\.(png|svg|xpm)$/i
     function _fileUrl(path: string): string {
         return "file://" + path.split("/").map(encodeURIComponent).join("/");
@@ -127,13 +128,12 @@ Singleton {
         return path;
     }
 
-    // Qt lee el tema de íconos una sola vez: con un icon-theme.cache en la
-    // carpeta (Steam lo genera en ~/.local/share/icons/hicolor) confía en el
-    // caché que leyó al arrancar y además recuerda cada "no existe", así que
-    // el ícono de una app instalada con el shell ya corriendo no aparece
-    // hasta reiniciarlo. services/iconos.py mira el disco de verdad, fuera
-    // del hilo de UI; los nombres se juntan `settleMs` y van en una sola
-    // corrida.
+    // Qt reads the icon theme only once: with an icon-theme.cache in the folder
+    // (Steam generates it in ~/.local/share/icons/hicolor) it trusts the cache
+    // it read at startup and also remembers every "does not exist", so the icon
+    // of an app installed with the shell already running does not appear until
+    // it restarts. services/icons.py looks at the real disk, off the UI thread;
+    // names are gathered for `settleMs` and go in a single run.
     readonly property string iconScript: Quickshell.shellPath("services/icons.py")
     property var _wanted: ({})
     Timer {
@@ -178,9 +178,9 @@ Singleton {
             ask.restart();
     }
 
-    // Para `ipc call launcher iconos`: las apps que quedaron con el genérico
-    // y las que salieron de disco. Resuelve las que falten (lento: solo para
-    // diagnóstico).
+    // For `ipc call launcher icons`: the apps left with the generic one and the
+    // ones that came from disk. Resolves the missing ones (slow: diagnostics
+    // only).
     function describeIcons(): string {
         const none = [], disk = [], pending = [];
         for (const row of index) {
@@ -197,12 +197,12 @@ Singleton {
         return [`apps: ${index.length}`, block("no icon", none), block("from disk", disk), block("searching", pending)].join("\n"); // i18n: no
     }
 
-    // Ícono de una ventana por su clase (class / initialClass de Hyprland, o
-    // el app id de Wayland): el .desktop que DesktopEntries le adivina
-    // (heuristicLookup: id, nombre, StartupWMClass) y, si no hay, un ícono
-    // genérico del tema. "" si el tema tampoco lo tiene (la vista dibuja un
-    // punto). Mismo costo que iconOf, misma caché: se resuelve una vez por
-    // clase y desde un handler, nunca desde un binding.
+    // Icon of a window by its class (Hyprland's class / initialClass, or the
+    // Wayland app id): the .desktop DesktopEntries guesses for it
+    // (heuristicLookup: id, name, StartupWMClass) and, if none, a generic theme
+    // icon. "" if the theme lacks that too (the view draws a dot). Same cost as
+    // iconOf, same cache: resolved once per class and from a handler, never
+    // from a binding.
     readonly property string genericIcon: "application-x-executable"
     property var _classIcons: ({})
     function iconForClass(klass: string): string {
@@ -216,9 +216,9 @@ Singleton {
         return _classIcons[klass];
     }
 
-    // Nombre de la app de una ventana por su clase: el del mismo .desktop
-    // que iconForClass y, si no hay, la clase tal cual. Misma regla: una vez
-    // por clase y desde un handler, nunca desde un binding.
+    // App name of a window by its class: that of the same .desktop as
+    // iconForClass and, if none, the class as is. Same rule: once per class and
+    // from a handler, never from a binding.
     property var _classNames: ({})
     function nameForClass(klass: string): string {
         if (_classNames[klass] === undefined) {
@@ -230,9 +230,9 @@ Singleton {
         return _classNames[klass];
     }
 
-    // Íconos por tick del precalentado y cadencia. Un ícono frío puede
-    // tardar 15 ms (la primera vez que se recorre un directorio del tema):
-    // de a uno, y solo con todos los resortes quietos.
+    // Icons per warm-up tick and the cadence. A cold icon can take 15 ms (the
+    // first time a theme directory is walked): one at a time, and only with all
+    // springs still.
     readonly property int warmBatch: 1
     readonly property int warmTickMs: 16
     property int _warmAt: 0
@@ -253,9 +253,9 @@ Singleton {
         }
     }
 
-    // Puntaje de `q` (ya normalizado, sin espacios) contra `text`; 0 = no
-    // matchea. Igual > empieza con > una palabra empieza con > contiene >
-    // subsecuencia (las letras aparecen en orden, con huecos).
+    // Score of `q` (already normalized, without spaces) against `text`; 0 = no
+    // match. Equal > starts with > a word starts with > contains > subsequence
+    // (the letters appear in order, with gaps).
     function matchScore(q: string, text: string): real {
         if (text === "" || q === "")
             return 0;
@@ -266,7 +266,7 @@ Singleton {
             return 90;
         if (at > 0)
             return /[\s\-_.\/]/.test(text[at - 1]) ? 80 : 60;
-        // Subsecuencia: premia letras seguidas y las que arrancan palabra.
+        // Subsequence: rewards consecutive letters and those starting a word.
         let ti = 0;
         let score = 0;
         let prev = -2;
@@ -283,13 +283,13 @@ Singleton {
             prev = found;
             ti = found + 1;
         }
-        // Entre 10 y 50 según qué tan compacto quedó el match.
+        // Between 10 and 50 depending on how compact the match was.
         const spread = prev - (text.indexOf(q[0]));
         return Math.max(10, Math.min(50, 10 + score * 40 / (q.length * 3) - spread * 0.5));
     }
 
-    // Puntaje de una app para la consulta (varias palabras: todas tienen que
-    // matchear en algún campo, y se suman).
+    // Score of an app for the query (several words: all have to match in some
+    // field, and they add up).
     function score(row: var, words: var): real {
         let total = 0;
         for (const w of words) {
@@ -302,11 +302,11 @@ Singleton {
                 return 0;
             total += best;
         }
-        // A igual match, gana el nombre más corto.
+        // Same match: the shortest name wins.
         return total - row.nName.length * 0.05;
     }
 
-    // Las `limit` mejores para `query`. Vacía: las primeras por nombre.
+    // The `limit` best for `query`. Empty: the first ones by name.
     function search(query: string, limit: int): var {
         const words = normalize(query).split(/\s+/).filter(w => w !== "");
         if (words.length === 0)
@@ -321,12 +321,12 @@ Singleton {
         return scored.slice(0, limit).map(x => x.row);
     }
 
-    // El comando exacto con el que se lanza una app por su id de .desktop
-    // (el de DesktopEntries, sin ".desktop"). Único lugar del shell que arma
-    // un `uwsm app`: uwsm toma un argumento que termina en ".desktop" como
-    // nombre de archivo, así que el sufijo se agrega siempre, aunque el id
-    // ya termine en ".desktop" (Telegram: org.telegram.desktop.desktop;
-    // pasarle "org.telegram.desktop" daba "Desktop entry not found").
+    // The exact command that launches an app by its .desktop id (the
+    // DesktopEntries one, without ".desktop"). The only place in the shell that
+    // builds a `uwsm app`: uwsm takes an argument ending in ".desktop" as a file
+    // name, so the suffix is always appended, even if the id already ends in
+    // ".desktop" (Telegram: org.telegram.desktop.desktop; passing it
+    // "org.telegram.desktop" gave "Desktop entry not found").
     function commandFor(id: string): var {
         return ["uwsm", "app", "--", id + ".desktop"];
     }
@@ -334,12 +334,12 @@ Singleton {
         return commandFor(app.id);
     }
 
-    // Lanza la app como unidad de uwsm (Exec y Terminal= los resuelve uwsm).
+    // Launches the app as a uwsm unit (uwsm resolves Exec and Terminal=).
     function launch(app: var) {
         launchId(app.id);
     }
-    // Lo mismo, por id de .desktop (el hint desktop-entry de una
-    // notificación, una unit de inicio): "" no hace nada.
+    // The same, by .desktop id (the desktop-entry hint of a notification, an
+    // autostart unit): "" does nothing.
     function launchId(id: string) {
         if (id !== "")
             Quickshell.execDetached(commandFor(id));

@@ -1,51 +1,52 @@
 #!/usr/bin/env python3
-"""Lo que arranca con la sesión, en JSON, para la Configuración (services/Autostart.qml).
+"""What starts with the session, as JSON, for Settings (services/Autostart.qml).
 
-    python3 services/autostart.py [unidades.d] [hyprland.lua]
+    python3 services/autostart.py [units.d] [hyprland.lua]
 
-Tres listas:
+Three lists:
 
-- units: las units de usuario de ~/.config/systemd/user (o la carpeta que se
-  pase) que se instalan en graphical-session.target (lo que arranca uwsm con
-  la sesión) o en default.target (lo que arranca con el usuario), estén
-  habilitadas o no. Solo de usuario: nada de units de sistema. El estado lo
-  da un solo `systemctl --user show`.
-- hyprland: lo que corre hl.on("hyprland.start") en hyprland.lua (solo
-  lectura: la config de Hyprland no se toca desde el shell).
-- xdg: las entradas de autostart de XDG (~/.config/autostart y
-  /etc/xdg/autostart), que systemd convierte en app-*@autostart.service. Solo
-  lectura.
+- units: the user units in ~/.config/systemd/user (or the folder passed)
+  that install into graphical-session.target (what uwsm starts with the
+  session) or into default.target (what starts with the user), whether
+  enabled or not. User only: no system units. A single
+  `systemctl --user show` gives the state.
+- hyprland: what hl.on("hyprland.start") runs in hyprland.lua (read
+  only: the Hyprland config is not touched from the shell).
+- xdg: the XDG autostart entries (~/.config/autostart and
+  /etc/xdg/autostart), which systemd turns into app-*@autostart.service.
+  Read only.
 
-Cada entrada sale además con su grupo, su ícono ya resuelto en disco
-("icon", ruta o "") y un Material Symbol de respaldo ("symbol"). El ícono se busca acá, en otro
-proceso: en el hilo de UI cada búsqueda en el tema cuesta milisegundos.
+Each entry also comes with its group, its icon already resolved on disk
+("icon", path or "") and a fallback Material Symbol ("symbol"). The icon is
+looked up here, in another process: on the UI thread each theme lookup
+costs milliseconds.
 
-El grupo ("apps" o "system"), con esta regla y en este orden:
+The group ("apps" or "system"), by this rule and in this order:
 
-1. Una unit de APP_UNITS es "apps" siempre, con el nombre y el ícono del
-   .desktop que dice la tabla (aunque el .desktop no esté: sale con el
-   símbolo de respaldo). Son las apps que se pasaron de hyprland.lua y XDG
-   a units de usuario (2026-10-09).
-2. Una unit `app-<id>.service` (la convención de uwsm) cuyo <id> es un
-   .desktop instalado (sin distinguir mayúsculas) es "apps", con su nombre.
-3. Cualquier entrada cuyo nombre (unit o archivo de XDG) o programa
-   (ExecStart, el comando de hyprland.lua) coincide con un .desktop visible
-   es "apps" (Handy). Los de XDG, solo por el nombre del archivo.
-4. El resto es "system": el shell, widgets, audio, daemons.
+1. A unit in APP_UNITS is always "apps", with the name and icon of the
+   .desktop the table says (even if the .desktop is missing: it comes with
+   the fallback symbol). These are the apps moved from hyprland.lua and XDG
+   to user units (2026-10-09).
+2. An `app-<id>.service` unit (the uwsm convention) whose <id> is an
+   installed .desktop (case insensitive) is "apps", with its name.
+3. Any entry whose name (unit or XDG file) or program (ExecStart, the
+   hyprland.lua command) matches a visible .desktop is "apps" (Handy). XDG
+   ones, by file name only.
+4. The rest is "system": the shell, widgets, audio, daemons.
 
-Si una app tiene unit y además arranca desde hyprland.lua o XDG (la mudanza
-a medias), sale una sola vez, la unit, con "also" diciendo de dónde más
-arranca: apagar la unit no la saca de ahí.
+If an app has a unit and also starts from hyprland.lua or XDG (a half-done
+move), it appears only once, as the unit, with "also" saying where else it
+starts: turning the unit off does not remove it from there.
 
-Una unit sin archivo (un symlink de .wants roto) no sale: no hay qué
-prender. Una con archivo que systemd todavía no cargó (falta un
-daemon-reload) sí sale, deshabilitada: `systemctl --user enable` la encuentra
-igual por la ruta.
+A unit without a file (a broken .wants symlink) does not appear: there is
+nothing to turn on. One with a file that systemd has not loaded yet (a
+daemon-reload is missing) does appear, disabled: `systemctl --user enable`
+finds it by path anyway.
 
-Lo de hyprland.lua incluye los archivos que carga con dofile (Fatal Lyrics
-pone su autostart en ~/cartelitos/packaging/hyprland.lua).
+The hyprland.lua part includes the files it loads with dofile (Fatal Lyrics
+puts its autostart in ~/cartelitos/packaging/hyprland.lua).
 
-Solo lee: habilitar y deshabilitar lo hace Inicio.qml con
+Read only: enabling and disabling is done by Autostart.qml with
 `systemctl --user enable|disable`.
 """
 import configparser
@@ -58,12 +59,12 @@ import subprocess
 import sys
 
 TARGETS = ("graphical-session.target", "default.target")
-# El shell no se puede apagar desde el shell: sin él no hay cómo volver a
-# prenderlo desde acá.
+# The shell cannot be turned off from the shell: without it there is no way
+# to turn it back on from here.
 PROTECTED = {"shell.service"}
-# Units de apps → el id de su .desktop (regla 1 del grupo). Las que arrancaban
-# desde hyprland.lua o XDG y pasaron a units de usuario (2026-10-09): las de
-# los dotfiles (app-*.service) y la de cartelitos (Fatal Lyrics).
+# App units → the id of their .desktop (rule 1 of the group). The ones that
+# started from hyprland.lua or XDG and became user units (2026-10-09): the
+# dotfiles ones (app-*.service) and the cartelitos one (Fatal Lyrics).
 APP_UNITS = {
     "app-spotify.service": "spotify",
     "app-telegram.service": "org.telegram.desktop",
@@ -80,9 +81,10 @@ def user_dir() -> str:
 
 
 def unit_dirs() -> list[str]:
-    """Donde se buscan units: la de config (la de los .wants) y, sin carpeta
-    pasada, ~/.local/share/systemd/user (donde un `make install` deja las
-    suyas). Siempre de usuario."""
+    """Where units are searched: the config folder (the one with the .wants)
+    and, without a folder passed, ~/.local/share/systemd/user (where a
+    `make install` leaves its own). Always user ones.
+    """
     if len(sys.argv) > 1 and sys.argv[1]:
         return [sys.argv[1]]
     return [user_dir(), os.path.join(DATA_HOME, "systemd", "user")]
@@ -96,7 +98,7 @@ def lua_path() -> str:
 
 
 def wanted_by(path: str) -> list[str]:
-    """Los targets de WantedBy= de la sección [Install]."""
+    """The WantedBy= targets of the [Install] section."""
     out: list[str] = []
     section = ""
     try:
@@ -113,7 +115,7 @@ def wanted_by(path: str) -> list[str]:
 
 
 def split_description(desc: str) -> tuple[str, str]:
-    """Nombre corto y detalle: lo de antes de " — " o del paréntesis final."""
+    """Short name and detail: what comes before " — " or the final parenthesis."""
     if " — " in desc:
         head, tail = desc.split(" — ", 1)
         return head.strip(), tail.strip()
@@ -130,13 +132,13 @@ def pretty_unit(unit: str) -> str:
 
 DATA_HOME = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
 DATA_DIRS = [DATA_HOME] + [d for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
-# Lo que va adelante del programa de verdad en un Exec o un ExecStart.
+# What goes before the real program in an Exec or ExecStart.
 WRAPPERS = {"env", "uwsm", "app", "--", "sh", "bash", "exec", "nice", "sleep", "flatpak", "run"}
 INTERPRETERS = {"python", "python3", "node", "qs", "quickshell", "bun", "deno", "perl", "ruby"}
 
 
 def desktop_apps() -> dict:
-    """Las apps instaladas: id (en minúsculas) y programa → entrada."""
+    """The installed apps: id (lowercase) and program → entry."""
     by_id: dict[str, dict] = {}
     by_exec: dict[str, dict] = {}
     for d in DATA_DIRS:
@@ -163,14 +165,15 @@ def desktop_apps() -> dict:
 
 
 def program(cmd: str) -> str:
-    """El programa que corre un comando, sin ruta ni envoltorios:
-    "sh -c 'sleep 6 && /x/fatal restart'" → "fatal"."""
+    """The program a command runs, without path or wrappers:
+    "sh -c 'sleep 6 && /x/fatal restart'" → "fatal".
+    """
     try:
         words = shlex.split(cmd)
     except ValueError:
         words = cmd.split()
     if len(words) >= 3 and os.path.basename(words[0]) in ("sh", "bash") and words[1] == "-c":
-        # El último comando de la cadena.
+        # The last command of the chain.
         inner = re.split(r"&&|;|\|\|", words[2])[-1]
         return program(inner)
     for w in words:
@@ -210,8 +213,9 @@ def icon_themes() -> list[str]:
 
 
 def icon_index(wanted: set[str]) -> dict[str, str]:
-    """Nombre de ícono → archivo: el del tema primero, después hicolor y
-    pixmaps; svg o el png más grande."""
+    """Icon name → file: the theme's first, then hicolor and pixmaps; svg or the
+    largest png.
+    """
     found: dict[str, tuple[int, str]] = {}
     bases = [os.path.expanduser("~/.icons")] + [os.path.join(d, "icons") for d in DATA_DIRS]
     for rank, theme in enumerate(icon_themes()):
@@ -244,9 +248,8 @@ def icon_index(wanted: set[str]) -> dict[str, str]:
     return out
 
 
-# Material Symbols de respaldo para lo que no tiene ícono, por palabra
-# (en el nombre de la unit, la descripción o el comando). La primera que
-# aparece gana.
+# Fallback Material Symbols for what has no icon, by word (in the unit name,
+# the description or the command). The first one that appears wins.
 SYMBOLS = [
     (("shark", "asistente", "assistant"), "smart_toy"),
     (("tts", "stt", "voz", "audio", "mic", "duck", "whisper", "wake"), "graphic_eq"),
@@ -274,8 +277,10 @@ def symbol_for(text: str, app: bool) -> str:
 
 
 def decorate(entry: dict, app: dict | None, text: str, forced: bool = False):
-    """Grupo, ícono (nombre, se resuelve a ruta al final) y símbolo.
-    `forced`: es app aunque el .desktop no esté o no se vea (reglas 1 y 2)."""
+    """Group, icon (name, resolved to a path at the end) and symbol.
+    `forced`: it is an app even if the .desktop is missing or hidden (rules 1
+    and 2).
+    """
     is_app = forced or bool(app and app["visible"])
     entry["group"] = "apps" if is_app else "system"
     entry["icon"] = (app or {}).get("icon", "") or entry.get("icon", "")
@@ -302,12 +307,12 @@ def units() -> list[dict]:
             for t in wanted_by(path):
                 if t in TARGETS:
                     found.setdefault(name, t)
-    # Las que están colgadas de los targets sin declararlo en su archivo.
+    # The ones hanging from the targets without declaring it in their file.
     for t in TARGETS:
         try:
             wants = os.path.join(d, t + ".wants")
             for name in os.listdir(wants):
-                # exists sigue el symlink: uno roto no cuenta.
+                # exists follows the symlink: a broken one does not count.
                 if name.endswith(".service") and "@" not in name and os.path.exists(os.path.join(wants, name)):
                     found.setdefault(name, t)
         except OSError:
@@ -348,21 +353,23 @@ def units() -> list[dict]:
             "protected": unit in PROTECTED,
             "_exec": exec_program(p.get("ExecStart", "")),
         })
-    # La sesión gráfica primero, después el usuario; adentro, por nombre.
+    # The graphical session first, then the user; within each, by name.
     out.sort(key=lambda u: (TARGETS.index(u["target"]), u["name"].lower()))
     return out
 
 
 def exec_program(prop: str) -> str:
-    """El programa de un ExecStart de `systemctl show`
-    ("{ path=/usr/bin/handy ; argv[]=/usr/bin/handy ; ... }")."""
+    """The program of a `systemctl show` ExecStart
+    ("{ path=/usr/bin/handy ; argv[]=/usr/bin/handy ; ... }").
+    """
     m = re.search(r"argv\[\]=([^;]*)", prop)
     return program(m.group(1)) if m else ""
 
 
 def lua_strings(text: str) -> dict[str, str]:
-    """Las variables locales de texto de un lua (`local X = "..." .. Y`),
-    la primera asignación de cada una."""
+    """The local string variables of a lua file (`local X = "..." .. Y`), the
+    first assignment of each.
+    """
     env: dict[str, str] = {}
     for m in re.finditer(r"^\s*local\s+(\w+)\s*=\s*(.+?)\s*$", text, re.M):
         if m.group(1) in env:
@@ -374,7 +381,7 @@ def lua_strings(text: str) -> dict[str, str]:
 
 
 def lua_eval(expr: str, env: dict[str, str]) -> str | None:
-    """Una concatenación de textos de lua: "a" .. X .. os.getenv("HOME")."""
+    """A lua string concatenation: "a" .. X .. os.getenv("HOME")."""
     out = ""
     for part in re.split(r"\s*\.\.\s*", expr.strip()):
         s = re.fullmatch(r'"((?:[^"\\]|\\.)*)"|\'((?:[^\'\\]|\\.)*)\'', part)
@@ -393,8 +400,9 @@ def lua_eval(expr: str, env: dict[str, str]) -> str | None:
 
 
 def lua_args(text: str, start: int) -> str:
-    """Lo que hay entre los paréntesis que abren en `start`, respetando
-    comillas y paréntesis anidados."""
+    """What is between the parentheses opening at `start`, respecting quotes and
+    nested parentheses.
+    """
     depth, i, quote = 0, start, ""
     while i < len(text):
         c = text[i]
@@ -435,7 +443,7 @@ def hyprland_file(path: str, seen: set[str]) -> list[dict]:
             if not c:
                 continue
             args = lua_args(line, c.end() - 1)
-            # El primer argumento: hasta la primera coma fuera de comillas.
+            # The first argument: up to the first comma outside quotes.
             first, quote = "", ""
             for ch in args:
                 if quote:
@@ -448,7 +456,7 @@ def hyprland_file(path: str, seen: set[str]) -> list[dict]:
             cmd = lua_eval(first, env)
             if cmd:
                 out.append(cmd)
-    # Lo que carga con dofile(X), si X se puede resolver.
+    # What it loads with dofile(X), if X can be resolved.
     for m in re.finditer(r"dofile\(\s*([^)]*?)\s*\)", text):
         sub = lua_eval(m.group(1), env)
         if sub:
@@ -488,7 +496,7 @@ def xdg() -> list[dict]:
         except OSError:
             continue
         for name in names:
-            # La del usuario pisa a la del sistema con el mismo nombre.
+            # The user's one overrides the system one with the same name.
             if not name.endswith(".desktop") or name in seen:
                 continue
             cp = configparser.ConfigParser(interpolation=None, strict=False)
@@ -521,13 +529,13 @@ def main() -> dict:
         stem = u["unit"].rsplit(".", 1)[0]
         text = " ".join((u["unit"], u["description"]))
         exe = u.pop("_exec")
-        # Reglas 1 y 2: la tabla, o app-<id>.service con <id> instalado.
+        # Rules 1 and 2: the table, or app-<id>.service with <id> installed.
         named = APP_UNITS.get(u["unit"]) or (stem[len("app-"):] if stem.startswith("app-") else "")
         app = apps["id"].get(named.lower()) if named else None
         if u["unit"] in APP_UNITS or app:
             decorate(u, app, text, forced=True)
             if app and app["name"]:
-                # El nombre de la app; lo de Description queda de detalle.
+                # The app's name; the Description one stays as detail.
                 if u["detail"] == "" and u["name"] != app["name"]:
                     u["detail"] = u["name"]
                 u["name"] = app["name"]
@@ -540,12 +548,12 @@ def main() -> dict:
             h["name"] = h["app"]
     for x in xs:
         stem = x["file"].rsplit(".", 1)[0]
-        # Solo por nombre de archivo: por programa, un aviso de fondo
-        # (limine-restore-notify) se confundiría con la app que avisa.
+        # By file name only: by program, a background notifier
+        # (limine-restore-notify) would be mistaken for the app that notifies.
         x.pop("_exec")
         decorate(x, match_app(apps, [stem], []), " ".join((x["file"], x["name"])))
-    # Una app con unit que además arranca desde hyprland.lua o XDG sale una
-    # vez, la unit, diciendo de dónde más arranca.
+    # An app with a unit that also starts from hyprland.lua or XDG appears
+    # once, the unit, saying where else it starts.
     by_app = {id(u["_app"]): u for u in us if u["_app"]}
     def dedupe(entries: list[dict], where) -> list[dict]:
         kept = []
@@ -560,7 +568,7 @@ def main() -> dict:
     xs = dedupe(xs, lambda e: f"autostart · {e['file']}")
     for e in us + hs + xs:
         e.pop("_app", None)
-    # Los íconos, de nombre a archivo (una sola recorrida por el tema).
+    # The icons, from name to file (a single walk through the theme).
     every = us + hs + xs
     names = {e["icon"] for e in every if e["icon"] and not e["icon"].startswith("/")}
     paths = icon_index(names)
