@@ -14,101 +14,98 @@ import qs.notifs
 import qs.settings
 import qs.services as Services
 
-// Lo que se ve en un monitor bloqueado: el bloqueo Fantasma (Ferox
-// 2026-11-15, dirección A "Profundidad"). Bloqueada y quieta
-// (Bloqueo.despierto en falso), el fondo de escritorio de ese monitor
-// (Fondo.pathOf) nítido, y si es un video, andando (BloqueoVideo). En el
-// monitor del campo (Bloqueo.fieldScreen), arriba, el reloj gigante
-// (Theme.lockHeroFont) detrás del personaje del fondo: encima del reloj va
-// el mismo fondo enmascarado con el recorte del personaje (fondo/Recorte),
-// así el personaje queda adelante. Si no hay recorte (un video, rembg sin
-// instalar, sin personaje, o uno que taparía la hora) el reloj va adelante,
-// con una sombra redonda y suave detrás (Theme.lockShade). La fecha larga va
-// arriba del reloj y abajo, una fila de pastillas de info: la batería de la
-// notebook, las notificaciones sin leer agrupadas por app (ícono y cuántas,
-// nunca el contenido) y el clima (Services.Clima). En los otros monitores,
-// el reloj chico y la fecha, en el centro.
+// What is seen on a locked monitor: the Ghost lock screen (Ferox 2026-11-15,
+// direction A "Depth"). Locked and idle (Lock.awake false), that monitor's
+// desktop wallpaper (Wallpaper.pathOf) sharp, and if it is a video, playing
+// (LockVideo). On the field monitor (Lock.fieldScreen), at the top, the giant
+// clock (Theme.lockHeroFont) behind the wallpaper's character: on top of the
+// clock goes the same wallpaper masked with the character cutout
+// (wallpaper/Cutout), so the character stays in front. If there is no cutout (a
+// video, rembg not installed, no character, or one that would cover the time)
+// the clock goes in front, with a round soft shadow behind (Theme.lockShade).
+// The long date goes above the clock and at the bottom a row of info pills: the
+// notebook battery, the unread notifications grouped by app (icon and how many,
+// never the content) and the weather (Services.Weather). On the other monitors,
+// the small clock and the date, in the center.
 //
-// Despierta (una tecla, un click, mover el mouse) entra el desenfoque con el
-// velo (Theme.lockBlur, Theme.lockDim), el personaje se funde (el reloj
-// queda adelante), el reloj se achica (Theme.lockHeroAwake) y sube, la fecha
-// y la info se van, y aparecen: el campo de contraseña, una pastilla de vidrio con la inicial (o
-// ~/.face) de quien bloqueó y los puntos; debajo, el estado (contraseña
-// incorrecta, verificando, Bloq Mayús); abajo, la música que suena con sus
-// tres botones; abajo a la derecha, apagar y reiniciar (con confirmación:
-// ver "Apagado"). Sin input Motion.lockGhostMs vuelve a fantasma (Bloqueo).
-// La usan BloqueoLock (una por superficie del lock) y BloqueoDemo.
+// Awake (a key, a click, moving the mouse) the blur comes in with the veil
+// (Theme.lockBlur, Theme.lockDim), the character fades (the clock stays in
+// front), the clock shrinks (Theme.lockHeroAwake) and rises, the date and the
+// info leave, and these appear: the password field, a glass pill with the
+// initial (or ~/.face) of whoever locked and the dots; below, the status (wrong
+// password, verifying, Caps Lock); at the bottom, the playing music with its
+// three buttons; bottom right, power off and restart (with confirmation: see
+// "Power"). Without input for Motion.lockGhostMs it goes back to ghost (Lock).
+// Used by LockSession (one per lock surface) and LockDemo.
 //
-// Entra cuando el fondo terminó de decodificarse: el fondo llega
-// acercándose desde el tinte (Motion.zoomAt, `gentle`), el reloj vuela desde
-// el de la pastilla (traslado y escala, `gentle`) y la fecha y la info
-// llegan con él (fade + offsetAt). Despertar y dormir van con `smooth` /
-// `smoothExit`. Al desbloquear sale todo (`smoothExit`), el fondo queda
-// nítido y el reloj vuelve volando a la pastilla; recién cuando los dos
-// llegaron se suelta el lock (Bloqueo._finish) y aparece la pastilla de
-// verdad en el mismo lugar. Un rechazo sacude el campo (Motion.shakeSteps
-// sobre un `snappy`) y le enciende el contorno en `critical`; con
-// reducedMotion no hay sacudida, vuelo ni desplazamientos, quedan los fades
-// y el mensaje.
+// It enters when the wallpaper has finished decoding: the wallpaper arrives
+// zooming in from the tint (Motion.zoomAt, `gentle`), the clock flies from the
+// pill one (translate and scale, `gentle`) and the date and info arrive with it
+// (fade + offsetAt). Waking and sleeping use `smooth` / `smoothExit`. On unlock
+// everything leaves (`smoothExit`), the wallpaper stays sharp and the clock
+// flies back to the pill; only when both have arrived is the lock released
+// (Lock._finish) and the real pill appears in the same place. A rejection shakes
+// the field (Motion.shakeSteps over a `snappy`) and lights its outline in
+// `critical`; with reducedMotion there is no shake, flight or displacement, only
+// the fades and the message remain.
 //
-// Teclado: cualquier monitor que tenga el foco escribe en Bloqueo.buffer;
-// toda tecla despierta (y la letra se escribe igual). Enter verifica, Esc
-// vacía el campo, Backspace borra (Ctrl+Backspace, todo). Bloq Mayús le pide
-// a Bloqueo que mire el estado del teclado. Tab lleva a los botones de
-// apagado; escribir con el foco ahí lo devuelve al campo.
-// El blur se hace en QML (MultiEffect, una vez por imagen; entrar y salir
-// solo cambia cuánto; el video se pausa despierto, así el desenfoque no se
-// rehace por cuadro): Hyprland no le pone blur a las superficies del lock.
+// Keyboard: any monitor that has focus writes into Lock.buffer; every key wakes
+// (and the letter is typed all the same). Enter verifies, Esc empties the
+// field, Backspace deletes (Ctrl+Backspace, everything). Caps Lock asks Lock to
+// look at the keyboard state. Tab moves to the power buttons; typing with focus
+// there sends it back to the field.
+// The blur is done in QML (MultiEffect, once per image; entering and leaving
+// only changes how much; the video pauses while awake, so the blur is not
+// redone every frame): Hyprland does not blur the lock surfaces.
 Item {
     id: root
 
     required property ShellScreen screen
-    // Mostrar lo de un monitor sin campo aunque este sea el del campo (la
-    // demo de un lateral).
+    // Show what a monitor without a field shows, even if this is the field one (the
+    // side demo).
     property bool lateral: false
-    // `screen` vuelve null cuando el compositor suelta la superficie del
-    // lock: los ?. evitan los TypeError del desarmado.
+    // `screen` becomes null again when the compositor releases the lock surface:
+    // the ?. avoid the TypeErrors of the teardown.
     readonly property bool withField: !lateral && screen?.name === Lock.fieldScreen
     readonly property string wallpaper: screen ? Wallpaper.pathOf(screen.name) : ""
     readonly property bool isVideo: Wallpaper.isVideo(wallpaper)
-    // Fondo listo para entrar (o no hay: entra el tinte solo). De un video,
-    // su póster (el cuadro que sacó miniaturas.sh) hasta que arranca.
-    // Recién después del primer frame: con la imagen ya en el caché, el
-    // Image está listo al crearse y los resortes nacerían en su destino (sin
-    // entrada ni vuelo del reloj).
-    // La primera entrada también espera la máscara del personaje (si hay),
-    // así el reloj nace detrás; una que llega después (cambió el fondo con
-    // el lock puesto) entra con su fundido, sin rehacer la entrada.
+    // Wallpaper ready to enter (or there is none: only the tint enters). For a
+    // video, its poster (the frame thumbnails.sh took) until it starts.
+    // Only after the first frame: with the image already cached, Image is ready on
+    // creation and the springs would be born at their destination (no entrance and
+    // no clock flight).
+    // The first entrance also waits for the character mask (if any), so the clock
+    // is born behind it; one that arrives later (the wallpaper changed with the
+    // lock on) enters with its fade, without redoing the entrance.
     readonly property bool loaded: _born && (wallpaper === "" || wall.status === Image.Ready || wall.status === Image.Error) && (_entered || mask.status !== Image.Loading)
     property bool _born: false
     property bool _entered: false
-    // Fuera del cambio de `loaded` (si no, es un binding loop).
+    // Outside the `loaded` change (otherwise it is a binding loop).
     onLoadedChanged: if (loaded) Qt.callLater(() => root._entered = true)
     Component.onCompleted: Qt.callLater(() => _born = true)
 
-    // Profundidad: la máscara del personaje de este fondo (fondo/Recorte), o
-    // "" si el reloj va adelante.
+    // Depth: the character mask of this wallpaper (wallpaper/Cutout), or "" if the
+    // clock goes in front.
     readonly property string depthMask: withField && !isVideo && wallpaper !== "" ? Cutout.mask(Wallpaper.imageOf(wallpaper), screen?.width ?? 0, screen?.height ?? 0) : ""
     Spring {
         id: depthIn
-        objectName: "bloqueo.profundidad"
+        objectName: "lock.depth"
         token: Motion.smooth
         fade: true
         to: root.depthMask !== "" && mask.status === Image.Ready ? 1 : 0
     }
     readonly property real depthShown: Math.max(0, Math.min(1, depthIn.value))
 
-    // Tinta: sobre un fondo claro (lo que se ve detrás de los números llega
-    // a Theme.lockInkFrom) el reloj y la fecha toman el acento del fondo
-    // oscurecido hasta contrastar (Theme.lockInk), sin sombra; si no, el
-    // blanco con sombra. Cruza con `smooth` si cambia el fondo con el lock
-    // puesto.
+    // Ink: over a light wallpaper (what shows behind the digits reaches
+    // Theme.lockInkFrom) the clock and the date take the wallpaper accent darkened
+    // until it contrasts (Theme.lockInk), without shadow; otherwise, white with
+    // shadow. Crosses with `smooth` if the wallpaper changes with the lock on.
     readonly property real behindLuma: withField && !isVideo && wallpaper !== "" ? Cutout.light(Wallpaper.imageOf(wallpaper), screen?.width ?? 0, screen?.height ?? 0) : -1
     readonly property bool inkOn: behindLuma >= Theme.lockInkFrom
     onInkOnChanged: if (!_entered) inkIn.jump(inkOn ? 1 : 0)
     Spring {
         id: inkIn
-        objectName: "bloqueo.tinta"
+        objectName: "lock.ink"
         token: Motion.smooth
         fade: true
         to: root.inkOn ? 1 : 0
@@ -117,35 +114,34 @@ Item {
     readonly property color inkBase: Services.Settings.validAccent(Services.Settings.wallAccent) ? Services.Settings.wallAccent : Theme.surface
     readonly property color clockColor: Theme.mix(Theme.text, Theme.lockInk(inkBase, Math.max(0, behindLuma)), inkShown)
 
-    // Despierta: el desenfoque, el velo y lo que se toca. Al desbloquear se
-    // va con el resto.
+    // Awake: the blur, the veil and what can be touched. On unlock it leaves with
+    // the rest.
     readonly property bool awake: Lock.awake && !Lock.unlocking
     Spring {
         id: wake
-        objectName: "bloqueo.despierto"
+        objectName: "lock.awake"
         token: root.awake ? Motion.smooth : Motion.smoothExit
         fade: true
         to: root.loaded && root.awake ? 1 : 0
     }
     readonly property real awakeShown: Math.max(0, Math.min(1, wake.value))
-    // Lo que solo está despierta: el campo, el estado, la música, apagar.
+    // What exists only while awake: the field, the status, the music, power.
     readonly property real controlsShown: uiShown * awakeShown
 
     readonly property int fieldW: Theme.lockFieldWidth
     readonly property int fieldH: Theme.hitTarget + Theme.space.lg
     readonly property int fieldPad: Theme.space.xl
-    // La inicial va adentro de la pastilla, concéntrica.
+    // The initial goes inside the pill, concentric.
     readonly property int avatarInset: Theme.space.sm
     readonly property int avatarSize: fieldH - avatarInset * 2
-    // Los puntos se centran en lo que queda a la derecha de la inicial.
+    // The dots are centered in what is left to the right of the initial.
     readonly property int dotsLeft: avatarInset + avatarSize + Theme.space.md
     readonly property real dotsCenter: (dotsLeft + fieldW - fieldPad) / 2
     readonly property int maxDots: Math.floor((fieldW - fieldPad - dotsLeft + Theme.lockDotGap) / (Theme.lockDot + Theme.lockDotGap))
-    // Puntos prendidos. Uno nuevo entra con un pop (Theme.lockDotFrom → 1,
-    // `bouncy`) y el borrado sale al revés (`snappyExit`); el grupo se
-    // recentra con `smooth`. Si se van varios juntos (rechazo, Esc) salen en
-    // barrido de izquierda a derecha (Motion.stagger), mientras el campo se
-    // sacude.
+    // Lit dots. A new one enters with a pop (Theme.lockDotFrom → 1, `bouncy`) and
+    // deletion leaves in reverse (`snappyExit`); the group recenters with `smooth`.
+    // If several leave at once (rejection, Esc) they leave in a left-to-right sweep
+    // (Motion.stagger), while the field shakes.
     readonly property int dotCount: Math.min(Lock.buffer.length, maxDots)
     property int _dotsOn: 0
     onDotCountChanged: {
@@ -156,10 +152,10 @@ Item {
         _dotsOn = n;
     }
 
-    // Lo que dice debajo del campo, de más a menos importante: el error, que
-    // PAM está tardando, Bloq Mayús. Vacío = nada.
+    // What is said below the field, from most to least important: the error, that
+    // PAM is taking long, Caps Lock. Empty = nothing.
     readonly property string status: Lock.message !== "" ? "error" : busyShown ? "busy" : Lock.capsLock ? "caps" : ""
-    // "Verificando…" solo si PAM tarda (Motion.lockBusyDelayMs).
+    // "Verifying…" only if PAM takes long (Motion.lockBusyDelayMs).
     property bool busyShown: false
     Timer {
         interval: Motion.lockBusyDelayMs
@@ -179,50 +175,50 @@ Item {
         function onUnlockingChanged() {
             root.armed = "";
         }
-        // Dormida, los botones de apagado se deshabilitan: si uno tenía el
-        // foco de Tab, el foco vuelve a la vista (si no, las teclas no
-        // llegarían a ningún lado y no la despertarían).
+        // Asleep, the power buttons are disabled: if one had the Tab focus, the focus
+        // goes back to the view (otherwise the keys would not reach anywhere and would
+        // not wake it).
         function onAwakeChanged() {
             if (!Lock.awake)
                 root._toField();
         }
     }
 
-    // Entrada del fondo y del resto; el resto (y el blur) también sale al
-    // desbloquear.
+    // Entrance of the wallpaper and the rest; the rest (and the blur) also leaves
+    // on unlock.
     Spring {
         id: bgIn
-        objectName: "bloqueo.fondo"
+        objectName: "lock.wallpaper"
         token: Motion.gentle
         fade: true
         to: root.loaded ? 1 : 0
     }
     Spring {
         id: ui
-        objectName: "bloqueo.ui"
+        objectName: "lock.ui"
         token: Lock.unlocking ? Motion.smoothExit : Motion.gentle
         fade: true
         to: root.loaded && !Lock.unlocking ? 1 : 0
         onSettled: root._maybeFinish()
     }
     readonly property real uiShown: Math.max(0, Math.min(1, ui.value))
-    // El vuelo del reloj: 0 = en la pastilla, 1 = en su lugar.
+    // The clock flight: 0 = in the pill, 1 = in its place.
     Spring {
         id: fly
-        objectName: "bloqueo.reloj"
+        objectName: "lock.clock"
         token: Lock.unlocking ? Motion.smoothExit : Motion.gentle
         to: root.loaded && !Lock.unlocking ? 1 : 0
         onSettled: root._maybeFinish()
     }
-    // El lock se suelta cuando salió todo y el reloj llegó a la pastilla.
+    // The lock is released when everything has left and the clock reached the pill.
     function _maybeFinish() {
         if (Lock.unlocking && !ui.running && ui.value === 0 && !fly.running && fly.value === 0)
             Lock._finish();
     }
-    // Sacudida del campo, en píxeles.
+    // Field shake, in pixels.
     Spring {
         id: shake
-        objectName: "bloqueo.sacudida"
+        objectName: "lock.shake"
         token: Motion.snappy
     }
     Timer {
@@ -237,7 +233,7 @@ Item {
                 stop();
         }
     }
-    // El contorno del campo en `critical` mientras está el error.
+    // The field outline in `critical` while there is an error.
     Spring {
         id: errorTint
         token: Lock.messageIsError && Lock.message !== "" ? Motion.snappy : Motion.smoothExit
@@ -256,20 +252,20 @@ Item {
         }
     }
 
-    // --- Teclado ---------------------------------------------------------
+    // --- Keyboard --------------------------------------------------------
 
     focus: true
-    // Tab da la vuelta: el campo, apagar, reiniciar y otra vez el campo.
+    // Tab goes around: the field, power off, restart and the field again.
     activeFocusOnTab: true
-    // Las teclas que no toma un botón de apagado (todas menos Espacio y
-    // Enter) suben hasta acá: el foco vuelve al campo y el botón se desarma.
+    // Keys a power button does not take (all but Space and Enter) bubble up to
+    // here: focus goes back to the field and the button is disarmed.
     function _toField() {
         armed = "";
         if (!activeFocus)
             forceActiveFocus();
     }
     Keys.onPressed: event => {
-        // Toda tecla despierta; la primera, dormida, se escribe igual.
+        // Every key wakes; the first one, asleep, is typed all the same.
         const wasAwake = Lock.awake;
         Lock.wake();
         event.accepted = true;
@@ -294,7 +290,7 @@ Item {
         case Qt.Key_CapsLock:
             return;
         }
-        // Lo imprimible, sin atajos de Ctrl ni Alt.
+        // Printable text, without Ctrl or Alt shortcuts.
         if (event.text !== "" && event.text.charCodeAt(0) >= 32 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
             _toField();
             Lock.type(event.text);
@@ -302,7 +298,7 @@ Item {
             event.accepted = false;
         }
     }
-    // Al soltarla el teclado ya cambió de estado.
+    // On release the keyboard has already changed state.
     Keys.onReleased: event => {
         if (event.key === Qt.Key_CapsLock) {
             event.accepted = true;
@@ -310,14 +306,13 @@ Item {
         }
     }
 
-    // --- Fondo -----------------------------------------------------------
+    // --- Wallpaper -------------------------------------------------------
 
     Rectangle {
         anchors.fill: parent
         color: Theme.surface
     }
-    // Tocar cualquier otra cosa desarma el botón de apagado; tocar
-    // despierta.
+    // Touching anything else disarms the power button; touching wakes.
     MouseArea {
         anchors.fill: parent
         onPressed: {
@@ -325,9 +320,9 @@ Item {
             Lock.wake();
         }
     }
-    // Mover el mouse despierta (y la mantiene despierta). El primer evento
-    // es la superficie apareciendo debajo del cursor, no un movimiento; los
-    // que siguen cuentan desde Theme.space.sm, por el temblor de un sensor.
+    // Moving the mouse wakes (and keeps it awake). The first event is the surface
+    // appearing under the cursor, not a movement; the following ones count from
+    // Theme.space.sm, because of sensor jitter.
     HoverHandler {
         property point last: Qt.point(-1, -1)
 
@@ -354,9 +349,9 @@ Item {
         opacity: bgIn.value
         scale: Motion.zoomAt(bgIn.value)
 
-        // El fondo nítido: la imagen (o el póster del video) y el video
-        // encima. Sin desenfoque se dibuja tal cual; con desenfoque lo
-        // dibuja el MultiEffect de abajo y este se esconde.
+        // The sharp wallpaper: the image (or the video poster) and the video on top.
+        // Without blur it is drawn as is; with blur the MultiEffect below draws it and
+        // this one hides.
         Item {
             id: media
 
@@ -369,8 +364,8 @@ Item {
                 anchors.fill: parent
                 source: root.wallpaper === "" ? "" : "file://" + Wallpaper.imageOf(root.wallpaper)
                 fillMode: Image.PreserveAspectCrop
-                // El mismo tamaño que FondoWindow: con el fondo del shell la
-                // imagen ya está decodificada en el caché.
+                // Same size as WallpaperWindow: with the shell wallpaper the image is already
+                // decoded in the cache.
                 sourceSize: Qt.size(root.screen?.width ?? 0, root.screen?.height ?? 0)
                 asynchronous: true
                 cache: true
@@ -381,14 +376,13 @@ Item {
                 asynchronous: true
                 sourceComponent: LockVideo {
                     path: root.wallpaper
-                    // Despierta se pausa: el desenfoque va sobre un cuadro
-                    // quieto.
+                    // Paused while awake: the blur goes over a still frame.
                     playing: !root.awake && !Lock.unlocking
                 }
             }
         }
-        // El desenfoque sigue a despierta: entra con ella y se va al dormir o
-        // al desbloquear, así lo último que se ve es el fondo del escritorio.
+        // The blur follows awake: it enters with it and leaves on sleep or unlock, so
+        // the last thing seen is the desktop wallpaper.
         MultiEffect {
             id: blurOn
 
@@ -402,13 +396,12 @@ Item {
         }
     }
 
-    // Fantasma: una sombra redonda y suave detrás del reloj y la info, para
-    // que se lean sobre un fondo claro sin tapar el fondo. Despierta la
-    // reemplaza el velo.
+    // Ghost: a round soft shadow behind the clock and the info, so they read over a
+    // light wallpaper without covering it. Awake, the veil replaces it.
     Shape {
         anchors.fill: parent
-        // Con el personaje adelante no va (le marcaría el borde), ni con la
-        // tinta (oscurecería lo que tiene que contrastar).
+        // With the character in front it is not shown (it would mark its edge), nor
+        // with the ink (it would darken what has to contrast).
         opacity: root.uiShown * (1 - root.awakeShown) * (1 - root.depthShown) * (1 - root.inkShown)
         visible: opacity > 0
 
@@ -457,28 +450,27 @@ Item {
         opacity: root.awakeShown
     }
 
-    // --- Reloj, fecha e info ---------------------------------------------
+    // --- Clock, date and info --------------------------------------------
 
-    // En el monitor del campo, el reloj gigante arriba (el borde de arriba
-    // de los números en Theme.lockHeroTop), la fecha encima y la info abajo
-    // de todo. En los otros, el reloj chico y la fecha en un bloque
-    // centrado.
+    // On the field monitor, the giant clock at the top (the top edge of the digits
+    // at Theme.lockHeroTop), the date above and the info at the very bottom. On
+    // the others, the small clock and the date in a centered block.
     readonly property font heroFont: withField ? Theme.lockHeroFont(height) : Theme.type.heroSmall
     TextMetrics {
         id: digit
         font: root.heroFont
         text: "0"
     }
-    // Del borde de arriba de la caja del reloj al de los números.
+    // From the top edge of the clock box to that of the digits.
     readonly property real heroInk: hero.baselineOffset + digit.tightBoundingRect.y
     readonly property real digitH: -digit.tightBoundingRect.y
     readonly property real blockH: digitH + Theme.space.lg + date.height
     readonly property real digitTop: withField ? Math.round(height * Theme.lockHeroTop) : Math.round((height - blockH) / 2)
-    // Despierta (en el del campo) el reloj se achica y sube.
+    // Awake (on the field one) the clock shrinks and rises.
     readonly property real heroAwake: withField && !Motion.reducedMotion ? awakeShown : 0
 
-    // De dónde nace el reloj: la hora de la pastilla (Theme.type.title, en
-    // reposo centrada con la fecha al lado), arriba en el centro del monitor.
+    // Where the clock is born from: the pill time (Theme.type.title, at rest
+    // centered with the date beside it), at the top center of the monitor.
     TextMetrics {
         id: pillTime
         font: Theme.type.title
@@ -504,7 +496,7 @@ Item {
         text: Services.Time.time
         font: root.heroFont
         color: root.clockColor
-        // Con reducedMotion no vuela: entra y sale con un fade.
+        // With reducedMotion it does not fly: it enters and leaves with a fade.
         opacity: Motion.reducedMotion ? root.uiShown : 1
         transform: [
             Scale {
@@ -518,9 +510,8 @@ Item {
                 y: (1 - root.flyShown) * (root.pillCy - (hero.y + hero.height / 2)) - Theme.lockHeroLift * root.heroAwake
             }
         ]
-        // Una sombra suave detrás de los números: sin desenfoque el fondo
-        // puede ser claro. Se rehace al cambiar la hora, no por frame. Con
-        // la tinta no va.
+        // A soft shadow behind the digits: without blur the wallpaper may be light. It
+        // is redone when the time changes, not per frame. Not with the ink.
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
@@ -532,13 +523,12 @@ Item {
         }
     }
 
-    // El personaje adelante del reloj: el mismo fondo (wall) enmascarado con
-    // su recorte, con el movimiento del fondo para que calce. La máscara se
-    // carga igual que el fondo (sourceSize y PreserveAspectCrop), así
-    // coinciden píxel por píxel. Despierta se funde y el reloj queda
-    // adelante, sobre el desenfoque. Entra con la vista (uiShown y el fondo
-    // usan el mismo resorte) y al desbloquear no vuelve: el reloj regresa a
-    // la pastilla por delante.
+    // The character in front of the clock: the same wallpaper (wall) masked with
+    // its cutout, with the wallpaper motion so it lines up. The mask is loaded the
+    // same way as the wallpaper (sourceSize and PreserveAspectCrop), so they match
+    // pixel for pixel. Awake it fades and the clock stays in front, over the blur.
+    // It enters with the view (uiShown and the wallpaper use the same spring) and on
+    // unlock it does not come back: the clock returns to the pill in front.
     Item {
         anchors.fill: parent
         opacity: root.uiShown * root.depthShown * (1 - root.awakeShown)
@@ -554,7 +544,7 @@ Item {
             fillMode: Image.PreserveAspectCrop
             sourceSize: wall.sourceSize
             asynchronous: true
-            // Lista antes de entrar: nace en su lugar, sin fundido.
+            // Ready before entering: born in place, without a fade.
             onStatusChanged: if (status === Image.Ready && !root._entered) depthIn.jump(1)
         }
         MultiEffect {
@@ -562,8 +552,8 @@ Item {
             source: wall
             maskEnabled: true
             maskSource: mask
-            // El borde suave del recorte: con el umbral en 0,5 y el
-            // derrame en 1 el alfa pasa por un smoothstep(0, 1), sin cortar.
+            // The soft edge of the cutout: with the threshold at 0.5 and the spread at 1
+            // the alpha goes through a smoothstep(0, 1), without cutting.
             maskThresholdMin: 0.5
             maskSpreadAtMin: 1
             autoPaddingEnabled: false
@@ -574,16 +564,16 @@ Item {
         id: date
 
         x: Math.round((root.width - width) / 2)
-        // En el del campo, arriba del reloj; en los otros, debajo.
+        // On the field one, above the clock; on the others, below.
         y: (root.withField ? Math.round(root.digitTop - Theme.space.xxl * 2 - height) : Math.round(root.digitTop + root.digitH + Theme.space.lg)) + Motion.offsetAt(root.uiShown)
         width: implicitWidth
         height: implicitHeight
         text: root.withField ? Services.Time.longDate : Services.Time.date
         font: root.withField ? Theme.type.lockDate : Theme.type.body
-        // Sin desenfoque el fondo puede ser claro: el tono pleno, con sombra
-        // (o la tinta del reloj, sin sombra).
+        // Without blur the wallpaper may be light: the full tone, with shadow (or the
+        // clock ink, without shadow).
         color: root.withField ? root.clockColor : Theme.text
-        // Despierta se va (en el del campo): queda el reloj solo.
+        // Awake it leaves (on the field one): only the clock remains.
         opacity: root.uiShown * (root.withField ? 1 - root.awakeShown : 1)
         layer.enabled: true
         layer.effect: MultiEffect {
@@ -596,9 +586,9 @@ Item {
         }
     }
 
-    // La info: pastillas de vidrio en fila, centradas abajo. Cada una entra y
-    // sale con su ancho (resorte, recortada), así las otras se corren de a
-    // poco. Despierta se va: abajo aparece la música.
+    // The info: glass pills in a row, centered at the bottom. Each one enters and
+    // leaves with its width (spring, clipped), so the others slide over gradually.
+    // Awake it leaves: the music appears at the bottom.
     Row {
         id: info
 
@@ -607,8 +597,8 @@ Item {
         y: root.height - Theme.space.xxl * 2 - Theme.lockChipHeight + Motion.offsetAt(root.uiShown)
         opacity: root.uiShown * (1 - root.awakeShown)
 
-        // La batería de la notebook: la pila con su nivel y el porcentaje
-        // (la misma de la barra, sin el click) y cuánto queda.
+        // The notebook battery: the cell with its level and the percentage (the same as
+        // the bar one, without the click) and how long is left.
         LockChip {
             active: Services.LaptopBattery.present && Services.LaptopBattery.ready
 
@@ -632,8 +622,8 @@ Item {
             }
         }
 
-        // Las notificaciones sin leer, por app: el ícono y cuántas, nunca
-        // de quién ni qué dicen. Hasta tres apps; el resto, "+N".
+        // Unread notifications, by app: the icon and how many, never from whom or what
+        // they say. Up to three apps; the rest, "+N".
         LockChip {
             active: Notifs.unread > 0
 
@@ -686,7 +676,7 @@ Item {
             }
         }
 
-        // El clima de ahora (Open-Meteo, Services.Clima).
+        // The current weather (Open-Meteo, Services.Weather).
         LockChip {
             active: Services.Weather.ready
 
@@ -713,7 +703,7 @@ Item {
         }
     }
 
-    // --- Campo -----------------------------------------------------------
+    // --- Field -----------------------------------------------------------
 
     Surface {
         id: field
@@ -743,7 +733,7 @@ Item {
             to: Lock.busy ? 1 : 0
         }
 
-        // Quién bloqueó: ~/.face si hay, si no la inicial sobre el acento.
+        // Who locked: ~/.face if there is one, otherwise the initial over the accent.
         ClippingRectangle {
             x: root.avatarInset
             anchors.verticalCenter: parent.verticalCenter
@@ -781,12 +771,12 @@ Item {
             opacity: placeholder.value
         }
 
-        // Los puntos: uno por letra, centrados a la derecha de la inicial.
-        // Están creados desde el arranque (uno por lugar) y se prenden y
-        // apagan: así el que se borra puede salir animado. Ver dotCount.
+        // The dots: one per letter, centered to the right of the initial. They are
+        // created from the start (one per slot) and are turned on and off: that way the
+        // one being deleted can leave animated. See dotCount.
         Spring {
             id: dotGroup
-            objectName: "bloqueo.puntos"
+            objectName: "lock.dots"
             token: Motion.smooth
             to: root.dotCount
         }
@@ -799,7 +789,7 @@ Item {
                 required property int index
                 property bool on: false
 
-                // Prende o apaga; un apagado con demora es parte del barrido.
+                // Turns on or off; a delayed turn-off is part of the sweep.
                 function show(v: bool, delay: int) {
                     sweep.stop();
                     if (!v && delay > 0) {
@@ -829,16 +819,16 @@ Item {
                     id: sweep
                     onTriggered: dot.on = false
                 }
-                // Si el campo aparece con algo escrito (cambió el monitor
-                // del campo), los puntos que ya estaban entran juntos.
+                // If the field appears with something typed (the field monitor changed), the
+                // dots that were already there enter together.
                 Component.onCompleted: on = index < root._dotsOn
             }
         }
     }
 
-    // --- Estado ----------------------------------------------------------
+    // --- Status ----------------------------------------------------------
 
-    // Una línea por estado, en el mismo lugar: al cambiar se cruzan.
+    // One line per status, in the same place: on change they cross.
     Item {
         id: statusLine
 
@@ -857,7 +847,7 @@ Item {
             label: _message
             tone: Lock.messageIsError ? Theme.critical : Theme.textMuted
 
-            // El último mensaje: la salida lo deja quieto.
+            // The last message: the exit leaves it still.
             property string _message: ""
             Connections {
                 target: Lock
@@ -882,10 +872,10 @@ Item {
         }
     }
 
-    // --- Música ----------------------------------------------------------
+    // --- Music -----------------------------------------------------------
 
-    // Lo que suena, abajo: tapa, título, artista y los tres botones. Solo en
-    // el monitor del campo y solo si hay un tema.
+    // What is playing, at the bottom: cover, title, artist and the three buttons.
+    // Only on the field monitor and only if there is a track.
     Spring {
         id: musicIn
         token: Services.Music.hasTrack ? Motion.smooth : Motion.smoothExit
@@ -898,7 +888,7 @@ Item {
         readonly property real shown: root.controlsShown * Math.max(0, Math.min(1, musicIn.value))
         readonly property int artSize: Theme.hitTarget + Theme.space.lg
         readonly property int pad: Theme.space.sm
-        // El reproductor mientras está; al irse, la salida usa el último.
+        // The player while it is there; when it goes, the exit uses the last one.
         property var player: null
 
         visible: root.withField && opacity > 0
@@ -1023,22 +1013,21 @@ Item {
         }
     }
 
-    // --- Apagado ----------------------------------------------------------
+    // --- Power ------------------------------------------------------------
 
-    // Abajo a la derecha, chico: apagar y reiniciar, nunca suspender. El
-    // primer click (o Espacio / Enter con el foco de Tab) arma el botón: se
-    // tiñe de `critical` y la pastilla crece hacia la izquierda con "Tocá de
-    // nuevo para apagar"; el segundo lo pide (Bloqueo.energia). Se desarma
-    // solo a los Motion.powerArmMs, al escribir, al tocar otra cosa o al
-    // desbloquear. Solo en el monitor del campo.
+    // Bottom right, small: power off and restart, never suspend. The first click
+    // (or Space / Enter with the Tab focus) arms the button: it tints `critical` and
+    // the pill grows to the left with "Tap again to power off"; the second one
+    // requests it (Lock.power). It disarms by itself after Motion.powerArmMs, on
+    // typing, on touching something else or on unlock. Only on the field monitor.
     property string armed: ""
-    // El último armado: la salida deja quieto el texto.
+    // The last armed one: the exit leaves the text still.
     property string _armedLast: "apagar"
     onArmedChanged: {
         if (armed !== "")
             _armedLast = armed;
     }
-    function tocarEnergia(action: string) {
+    function tapPower(action: string) {
         if (Lock.unlocking)
             return;
         if (armed === action) {
@@ -1057,7 +1046,7 @@ Item {
     }
     Spring {
         id: armedIn
-        objectName: "bloqueo.apagado"
+        objectName: "lock.power"
         token: root.armed !== "" ? Motion.smooth : Motion.smoothExit
         fade: true
         to: root.armed !== "" ? 1 : 0
@@ -1073,8 +1062,8 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: Theme.space.xxl
         y: root.height - Theme.space.xxl - height + Motion.offsetAt(root.controlsShown)
-        // Crece hacia la izquierda con el aviso: un ancho explícito, fuera
-        // de cualquier Layout, y el aviso recortado adentro.
+        // Grows to the left with the notice: an explicit width, outside any Layout, and
+        // the notice clipped inside.
         width: powerButtons.width + pad * 2 + (armedLabel.implicitWidth + Theme.space.md) * armedShown
         height: Theme.hitTarget + pad * 2
         radius: height / 2
@@ -1121,21 +1110,21 @@ Item {
         }
     }
 
-    // Un botón de apagado: con foco de Tab (el anillo del acento), y
-    // Espacio / Enter lo tocan como un click.
+    // A power button: with Tab focus (the accent ring), and Space / Enter tap it
+    // like a click.
     component PowerButton: Pressable {
         id: powerButton
 
         property string action
         property string symbol
 
-        objectName: "bloqueo." + action
+        objectName: "lock." + action
         width: Theme.hitTarget
         height: Theme.hitTarget
         radius: width / 2
-        // Dormida no se ve: tampoco se toca ni toma el foco.
+        // Asleep it is not visible: it is not touched nor takes focus either.
         enabled: !Lock.unlocking && root.awake
-        onClicked: root.tocarEnergia(action)
+        onClicked: root.tapPower(action)
 
         Spring {
             id: buttonArmed
@@ -1152,8 +1141,8 @@ Item {
         }
     }
 
-    // Un botón de la música: el tamaño de click de la barra, sin tomar el
-    // foco (Tab y Espacio escriben la contraseña, no tocan la música).
+    // A music button: the bar click size, without taking focus (Tab and Space type
+    // the password, they do not touch the music).
     component MusicButton: Pressable {
         id: button
 
@@ -1173,8 +1162,8 @@ Item {
         }
     }
 
-    // Una línea del estado debajo del campo: símbolo y texto de un color,
-    // que se ve mientras root.status es la suya.
+    // A status line below the field: symbol and text of one color, shown while
+    // root.status is its own.
     component StatusRow: Row {
         id: row
 
