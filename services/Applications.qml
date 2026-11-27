@@ -159,7 +159,7 @@ Singleton {
                 try {
                     found = JSON.parse(text);
                 } catch (e) {
-                    console.warn("apps: iconos.py:", e);
+                    console.warn("apps: icons.py:", e);
                 }
                 root._iconsFound(finder.names, found);
             }

@@ -6,75 +6,76 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.motion
 
-// El modo gamer (el `hypr-perf-mode` de ~/Proyectos/modos: sin blur, sin
-// animaciones, sin sombras) y los datos que la pastilla muestra mientras
-// dura. El shell no lo prende ni lo apaga: lo detecta.
+// Gamer mode (the `hypr-perf-mode` of ~/Proyectos/modos: no blur, no
+// animations, no shadows) and the data the pill shows while it lasts. The
+// shell neither turns it on nor off: it detects it.
 //
-//     Gamer.active                 la pastilla va con su sólido (MaquetaA)
-//     Gamer.gpuTemp / gpuUse       °C y %, de nvidia-smi
-//     Gamer.cpuTemp                °C, de /sys (k10temp, zenpower o coretemp)
-//     Gamer.cpuUse                 %, de /proc/stat (entre dos lecturas)
-//     Gamer.ping                   ms a `pingHost`
-//     Gamer.ramUsed / ramPct       GiB y % de memoria en uso, de /proc/meminfo
-//     Gamer.level(dato, valor)     0 bien, 1 exigido, 2 al límite, -1 sin
-//                                  dato o sin estado (el color del número)
-//     Gamer.heat(dato, valor)      0..3 de frío a muy caliente, -1 sin dato
-//                                  (el fondo de las temperaturas)
-//     Gamer.fps                    los del juego, si corre bajo MangoHud
-//     Gamer.viewers                cuántas pastillas muestran los datos
+//     Gamer.active                 the pill goes solid (MaquetaA)
+//     Gamer.gpuTemp / gpuUse       °C and %, from nvidia-smi
+//     Gamer.cpuTemp                °C, from /sys (k10temp, zenpower or coretemp)
+//     Gamer.cpuUse                 %, from /proc/stat (between two reads)
+//     Gamer.ping                   ms to `pingHost`
+//     Gamer.ramUsed / ramPct       GiB and % of memory in use, from /proc/meminfo
+//     Gamer.level(key, value)      0 fine, 1 strained, 2 at the limit, -1 no
+//                                  data or no state (the color of the number)
+//     Gamer.heat(key, value)       0..3 from cold to very hot, -1 no data
+//                                  (the background of the temperatures)
+//     Gamer.fps                    the game's, if it runs under MangoHud
+//     Gamer.viewers                how many pills are showing the data
 //
-// Detección: hypr-perf-mode deja su estado previo en
-// $XDG_RUNTIME_DIR/hypr-perf-mode/previo.lua mientras está prendido. Se mira
-// ese archivo (inotify, y cada `pollMs` por si la carpeta todavía no
-// existía: es un stat, no un proceso) y se confirma una vez con
-// `hyprctl getoption decoration:blur:enabled`: un `hyprctl reload` a mano con
-// el modo prendido deja el archivo pero devuelve el blur, y ahí el vidrio se
-// ve bien. SHELL_GAMER=1|0 o `ipc call gamer on|off` lo fuerzan (una
-// instancia de prueba no toca Hyprland); `auto` vuelve a detectar.
+// Detection: hypr-perf-mode leaves its previous state in
+// $XDG_RUNTIME_DIR/hypr-perf-mode/previo.lua while it is on. That file is
+// watched (inotify, and every `pollMs` in case the folder did not exist yet:
+// it is a stat, not a process) and confirmed once with
+// `hyprctl getoption decoration:blur:enabled`: a manual `hyprctl reload` with
+// the mode on leaves the file but brings the blur back, and there the glass
+// looks fine. SHELL_GAMER=1|0 or `ipc call gamer on|off` force it (a test
+// instance does not touch Hyprland); `auto` detects again.
 //
-// Los datos se leen solo con el modo prendido y alguna pastilla mostrándolos
-// (`viewers`), y `holdMs` más para que pasar el mouse dos veces no relance
-// nada. Nunca más de una lectura cada `sampleSec` segundos:
-//   - GPU: un `nvidia-smi -l` que queda corriendo (un proceso, no uno por
-//     lectura).
-//   - CPU: el `temp1_input` del sensor, un archivo de /sys.
-//   - Ping: un `ping -i` que queda corriendo.
-//   - RAM: /proc/meminfo (en uso = MemTotal - MemAvailable).
-//   - Fps: solo se miden desde adentro del juego, así que los mide MangoHud
-//     (con el HUD vacío: gamer/MangoHud.conf) y los deja en su log, un CSV
-//     en `fpsDir` (tmpfs). `gamer_fps.py` queda corriendo y avisa cuando
-//     cambian; sin un juego bajo MangoHud no hay fps (-1) y la pastilla no
-//     los muestra. Cómo se activa para los juegos: docs/modo-gamer.md.
-// Un valor que todavía no llegó, o que se perdió, es -1.
+// The data is only read with the mode on and some pill showing it
+// (`viewers`), and `holdMs` more so hovering twice does not relaunch
+// anything. Never more than one read every `sampleSec` seconds:
+//   - GPU: an `nvidia-smi -l` that stays running (one process, not one per
+//     read).
+//   - CPU: the sensor's `temp1_input`, a /sys file.
+//   - Ping: a `ping -i` that stays running.
+//   - RAM: /proc/meminfo (in use = MemTotal - MemAvailable).
+//   - Fps: they can only be measured from inside the game, so MangoHud
+//     measures them (with an empty HUD: gamer/MangoHud.conf) and leaves them
+//     in its log, a CSV in `fpsDir` (tmpfs). `gamer_fps.py` stays running and
+//     reports when they change; without a game under MangoHud there is no
+//     fps (-1) and the pill does not show them. How to enable it for games:
+//     docs/modo-gamer.md.
+// A value that has not arrived yet, or was lost, is -1.
 Singleton {
     id: root
 
     readonly property string stateFile: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/hypr-perf-mode/previo.lua"
     readonly property int pollMs: 2000
-    // Segundos entre lecturas (nvidia-smi -l, ping -i, el sensor de /sys).
+    // Seconds between reads (nvidia-smi -l, ping -i, the /sys sensor).
     readonly property int sampleSec: 2
     readonly property int holdMs: 10000
-    // Provisorio (lo ve Ferox): SHELL_GAMER_PING lo cambia.
+    // Provisional (Ferox will see): SHELL_GAMER_PING changes it.
     readonly property string pingHost: Quickshell.env("SHELL_GAMER_PING") || "1.1.1.1"
-    // Donde MangoHud deja su log (el `output_folder` de gamer/MangoHud.conf).
+    // Where MangoHud leaves its log (the `output_folder` of gamer/MangoHud.conf).
     readonly property string fpsDir: Quickshell.env("SHELL_GAMER_FPS_DIR") || "/tmp/shell-fps"
     readonly property string fpsScript: Quickshell.shellPath("services/gamer_fps.py")
 
-    // "auto" (lo que diga Hyprland), "on" u "off".
+    // "auto" (whatever Hyprland says), "on" or "off".
     property string mode: {
         const e = Quickshell.env("SHELL_GAMER");
         return e === "1" ? "on" : e === "0" ? "off" : "auto";
     }
-    // El archivo de estado existe y no está vacío.
+    // The state file exists and is not empty.
     property bool stateOn: false
-    // Hyprland confirmó que el blur está apagado.
+    // Hyprland confirmed the blur is off.
     property bool blurOff: false
     readonly property bool detected: stateOn && blurOff
     readonly property bool active: mode === "on" || (mode === "auto" && detected)
 
-    // 0 = el vidrio, 1 = el sólido del modo gamer, por resorte. Piso de
-    // `solid` de TODA Surface del shell (ui/Surface): con 1 ninguna conserva
-    // shader, textura del fondo ni HoverHandler.
+    // 0 = glass, 1 = gamer mode's solid, by spring. Floor of `solid` for EVERY
+    // Surface of the shell (ui/Surface): at 1 none keeps a shader, background
+    // texture or HoverHandler.
     readonly property real solid: Math.max(0, Math.min(1, solidFade.value))
     Spring {
         id: solidFade
@@ -96,9 +97,9 @@ Singleton {
     property real ramUsed: -1
     property int ramPct: -1
 
-    // Cuándo un dato pasa a exigido y a al límite (provisorios, a confirmar
-    // con Ferox). Los fps van al revés: menos es peor. El uso de la GPU y
-    // del procesador no tiene estado: en un juego, mucho uso es lo normal.
+    // When a value becomes strained and at the limit (provisional, to be
+    // confirmed with Ferox). Fps go the other way: less is worse. GPU and CPU
+    // usage have no state: in a game, high usage is normal.
     readonly property var limits: ({
             fps: [60, 30],
             gpuTemp: [75, 85],
@@ -106,8 +107,8 @@ Singleton {
             ram: [75, 90],
             ping: [60, 120]
         })
-    // Las temperaturas, de frío a muy caliente: frío, normal, caliente y
-    // muy caliente (las paradas de `Theme.gamerHeat`). Provisorias.
+    // Temperatures, from cold to very hot: cold, normal, hot and very hot (the
+    // stops of `Theme.gamerHeat`). Provisional.
     readonly property var heatStops: ({
             gpuTemp: [40, 60, 75, 85],
             cpuTemp: [45, 65, 85, 95]
@@ -139,8 +140,8 @@ Singleton {
         mode = name;
         return true;
     }
-    // Mirar ya, sin esperar al próximo vistazo (`ipc call gamer revisar`:
-    // para que hypr-perf-mode avise al prender o apagar).
+    // Look now, without waiting for the next glance (`ipc call gamer check`:
+    // so hypr-perf-mode can tell when turning on or off).
     function refresh() {
         _tries = 0;
         stateView.reload();
@@ -162,12 +163,12 @@ Singleton {
             cpuFile.reload();
     }
 
-    // --- Detección ----------------------------------------------------------
+    // --- Detection ----------------------------------------------------------
 
-    // Veces que se le preguntó a Hyprland desde el último cambio del
-    // archivo: se escribe antes de aplicar la config, así que la primera
-    // respuesta puede llegar tarde. Después de `_maxTries` no se insiste (un
-    // archivo viejo no lanza un hyprctl cada dos segundos para siempre).
+    // Times Hyprland was asked since the last file change: the file is written
+    // before the config is applied, so the first answer may arrive late. After
+    // `_maxTries` we stop insisting (an old file does not launch a hyprctl every
+    // two seconds forever).
     property int _tries: 0
     readonly property int _maxTries: 3
 
@@ -229,7 +230,7 @@ Singleton {
             root._askBlur();
         }
     }
-    // Recargar la config de Hyprland devuelve el blur aunque el archivo siga.
+    // Reloading the Hyprland config brings the blur back even if the file stays.
     Connections {
         target: Hyprland
         function onRawEvent(event: HyprlandEvent) {
@@ -240,7 +241,7 @@ Singleton {
         }
     }
 
-    // --- Datos --------------------------------------------------------------
+    // --- Data ---------------------------------------------------------------
 
     Timer {
         id: hold
@@ -278,8 +279,8 @@ Singleton {
         }
     }
 
-    // `-O` avisa cuando una respuesta no llegó: ahí el ping se queda sin
-    // valor en vez de mostrar el viejo.
+    // `-O` reports when a reply did not arrive: then the ping is left without a
+    // value instead of showing the old one.
     Process {
         id: pinger
 
@@ -297,8 +298,8 @@ Singleton {
         onExited: root.ping = -1
     }
 
-    // Los fps del juego, del log de MangoHud: un renglón cada vez que
-    // cambian, -1 cuando no hay ningún juego escribiendo.
+    // The game's fps, from MangoHud's log: a line every time they change, -1
+    // when no game is writing.
     Process {
         id: fpsReader
 
@@ -313,8 +314,8 @@ Singleton {
         onExited: root.fps = -1
     }
 
-    // El sensor del procesador se busca una vez (el número de hwmon cambia
-    // entre arranques, no durante la sesión).
+    // The CPU sensor is looked up once (the hwmon number changes between boots,
+    // not during the session).
     property string _cpuPath: ""
     property bool _cpuSearched: false
     Process {
@@ -346,8 +347,8 @@ Singleton {
         onTriggered: cpuFile.reload()
     }
 
-    // La memoria: lo que no está disponible (MemAvailable ya cuenta la
-    // caché que se puede soltar).
+    // Memory: what is not available (MemAvailable already counts the cache that
+    // can be dropped).
     FileView {
         id: memFile
 
@@ -382,8 +383,8 @@ Singleton {
         }
     }
 
-    // El uso del procesador: la primera línea de /proc/stat (tiempos
-    // acumulados) contra la lectura anterior; la primera no da número.
+    // CPU usage: the first line of /proc/stat (accumulated times) against the
+    // previous read; the first one gives no number.
     property var _cpuPrev: []
     FileView {
         id: statFile

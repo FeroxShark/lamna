@@ -4,35 +4,35 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Los discos conectados, para la ventana Discos (discos/; pedido de Ferox
-// 2026-10-11: saber cuál es un pendrive y si está enchufado). Solo lectura:
-// acá no se monta, desmonta ni expulsa nada.
+// The connected disks, for the Disks window (disks/; Ferox request
+// 2026-10-11: tell which one is a USB stick and whether it is plugged in).
+// Read only: nothing is mounted, unmounted or ejected here.
 //
-//     Discos.local       los de esta PC, los extraíbles primero
-//     Discos.remote      los del servidor (`host`), leídos por ssh
-//     Discos.refresh()   relee los dos (lo que hace la ventana al abrirse)
-//     Discos.watching    la ventana está a la vista: el servidor se relee solo
+//     Disks.local        this PC's, removable ones first
+//     Disks.remote       the server's (`host`), read over ssh
+//     Disks.refresh()    re-reads both (what the window does on opening)
+//     Disks.watching     the window is visible: the server re-reads by itself
 //
-// Cada disco es lo que arma services/discos.py (el formato está ahí):
-// `{ id, nombre, conexion, extraible, tamano, estado, detalle, particiones }`.
+// Each disk is what services/disks.py builds (the format is there):
+// `{ id, name, connection, removable, size, state, detail, partitions }`.
 //
-// Los de esta PC los sigue un discos.py que queda corriendo: avisa solo
-// cuando udev ve un enchufe o cambia la tabla de montajes (sin sondeo), y
-// una línea por su stdin le pide releer (lo ocupado no avisa). Está siempre
-// prendido para que la ventana abra con los datos puestos. Los del servidor
-// son una corrida por lectura (`ssh -o BatchMode=yes -o ConnectTimeout=5`),
-// nunca dos a la vez: por pedido (`refreshRemote`) y, mientras la ventana
-// está a la vista (`watching`), una cada `remoteEvery` y otra cuando vuelve a
-// tomar el foco (`pollRemote`). Esas van calladas: no dicen "Consultando…" y,
-// si el servidor contestó lo mismo, no tocan la lista. Con la ventana cerrada
-// u oculta no corre nada, y la lectura que estuviera en vuelo se corta.
+// This PC's are followed by a disks.py that stays running: it reports only
+// when udev sees a plug or the mount table changes (no polling), and a line
+// on its stdin asks it to re-read (used space does not report). It is always
+// on so the window opens with the data in place. The server's are one run
+// per read (`ssh -o BatchMode=yes -o ConnectTimeout=5`), never two at once:
+// on request (`refreshRemote`) and, while the window is visible
+// (`watching`), one every `remoteEvery` and another when it regains focus
+// (`pollRemote`). Those go quiet: they do not say "Checking…" and, if the
+// server answered the same, they do not touch the list. With the window
+// closed or hidden nothing runs, and a read in flight is cut.
 Singleton {
     id: root
 
     readonly property string script: Quickshell.shellPath("services/disks.py")
-    // El equipo de la sección "Servidor": un Host de ~/.ssh/config al que se
-    // entra sin contraseña (SHELL_DISCOS_SERVIDOR, en ~/.config/shell/entorno).
-    // Vacío = no hay servidor: no corre ssh y la ventana no muestra la columna.
+    // The machine of the "Server" section: a Host from ~/.ssh/config that can be
+    // entered without a password (SHELL_DISKS_SERVER, in ~/.config/shell/env).
+    // Empty = no server: no ssh runs and the window does not show the column.
     readonly property string _serverEnv: Quickshell.env("SHELL_DISKS_SERVER") || Quickshell.env("SHELL_DISCOS_SERVIDOR") || "" // lang-check: no
     property string host: _serverEnv
     readonly property bool hasRemote: host !== ""
@@ -40,32 +40,33 @@ Singleton {
     property var local: []
     property string localError: ""
     property int localReads: 0
-    // Ya llegó la primera lectura.
+    // The first read has arrived.
     property bool localLoaded: false
 
     property var remote: []
-    // Por qué no contestó, en una frase ("" si contestó).
+    // Why it did not answer, in one sentence ("" if it answered).
     property string remoteError: ""
-    // Contestó alguna vez, bien o mal.
+    // It answered at some point, well or badly.
     property bool remoteLoaded: false
-    // Una lectura pedida está en curso (las automáticas no se anuncian).
+    // A requested read is in progress (automatic ones are not announced).
     readonly property bool remoteLoading: remoteReader.running && !remoteReader.quiet
     property int remoteReads: 0
-    // Cuándo contestó bien por última vez (ms), para decir la hora de la
-    // lectura; una que falla no la mueve.
+    // When it last answered well (ms), to say the time of the read; a failed
+    // one does not move it.
     property real remoteAt: 0
-    // Cuándo terminó la última lectura (ms), buena o mala.
+    // When the last read finished (ms), good or bad.
     property real remoteTried: 0
 
-    // La pone la vista: la ventana Discos está abierta y a la vista.
+    // Set by the view: the Disks window is open and visible.
     property bool watching: false
-    // Cada cuánto se relee el servidor con la ventana a la vista (ms), y lo
-    // mínimo entre una lectura y la automática siguiente (el foco que va y
-    // viene no arma una ráfaga de ssh).
+    // How often the server is re-read with the window visible (ms), and the
+    // minimum between a read and the next automatic one (focus going back and
+    // forth does not build a burst of ssh).
     readonly property int remoteEvery: 20000
     readonly property int remoteGap: 3000
-    // Lo que se espera a una lectura en vuelo al irse la ventana, antes de
-    // cortarla (abrir y cerrar seguido no lanza y mata un ssh cada vez).
+    // How long a read in flight is awaited when the window leaves, before
+    // cutting it (opening and closing repeatedly does not launch and kill an ssh
+    // each time).
     readonly property int remoteLinger: 1000
 
     onWatchingChanged: {
@@ -89,14 +90,14 @@ Singleton {
         if (!hasRemote)
             return;
         remoteReader.quiet = false;
-        // Un pedido en medio de una lectura no se pierde: se relee al terminar.
+        // A request in the middle of a read is not lost: re-read on finishing.
         if (remoteReader.running)
             remoteReader.again = true;
         else
             remoteReader.running = true;
     }
-    // La lectura automática: callada, y solo si no hay otra en curso ni una
-    // recién terminada. El ciclo vuelve a contar desde acá.
+    // The automatic read: quiet, and only if none is in progress nor just
+    // finished. The cycle counts again from here.
     function pollRemote() {
         if (!hasRemote || !watching || remoteReader.running || Date.now() - remoteTried < remoteGap)
             return;
@@ -129,7 +130,7 @@ Singleton {
         stdout: SplitParser {
             onRead: line => {
                 root.localReads += 1;
-                // Lo que no cambió no rearma la vista.
+                // What did not change does not rebuild the view.
                 if (line === watcher.last)
                     return;
                 watcher.last = line;
@@ -171,8 +172,8 @@ Singleton {
         running: root.watching && root.hasRemote
         onTriggered: root.pollRemote()
     }
-    // La ventana se fue con una lectura en vuelo: se corta (discos.py se
-    // lleva a su ssh).
+    // The window left with a read in flight: it is cut (disks.py takes its ssh
+    // with it).
     Timer {
         id: linger
         interval: root.remoteLinger
@@ -186,16 +187,16 @@ Singleton {
         id: remoteReader
 
         property bool again: false
-        // Lectura automática: no se anuncia.
+        // Automatic read: not announced.
         property bool quiet: false
-        // La última respuesta, tal cual: la que no cambió no rearma la vista.
+        // The last response, as is: an unchanged one does not rebuild the view.
         property string last: ""
 
         command: ["python3", root.script, "--servidor", root.host]
         stdout: StdioCollector {
             onStreamFinished: {
-                // discos.py siempre contesta una línea: sin ninguna, es una
-                // lectura cortada (la ventana se fue), no una respuesta.
+                // disks.py always answers one line: with none, it is a cut read (the window
+                // left), not a response.
                 if (text.trim() === "")
                     return;
                 root.remoteTried = Date.now();
@@ -208,8 +209,8 @@ Singleton {
                     } catch (e) {
                         data = { ok: false, error: "no se entendió la respuesta" }; // i18n: no
                     }
-                    // Sin respuesta no se dejan los discos de antes: ya no
-                    // se sabe si siguen ahí.
+                    // Without a response the previous disks are not kept: there is no way to
+                    // know if they are still there.
                     root.remoteError = data.ok ? "" : data.error;
                     root.remote = data.ok ? data.disks : [];
                 }

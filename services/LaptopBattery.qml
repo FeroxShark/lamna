@@ -6,68 +6,69 @@ import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.i18n
 
-// La batería propia de la máquina (la notebook, mi-notebook; tarea
-// docs/tarea-bateria-de-la-notebook.md). Los periféricos siguen en
-// services/Bateria.qml, que la descarta a propósito.
+// The machine's own battery (the laptop, mi-notebook; task
+// docs/tarea-bateria-de-la-notebook.md). Peripherals stay in
+// services/Batteries.qml, which discards it on purpose.
 //
-// Por eventos de UPower (D-Bus), sin polling: los números salen de
-// `UPower.displayDevice` (lo que UPower arma para mostrar; con una sola
-// batería es la misma BAT0 de `upower -i`) y `presente` de que haya un
-// dispositivo `isLaptopBattery`. En la PC no hay ninguno: `presente` queda
-// en false y la vista no crea nada.
+// By UPower events (D-Bus), without polling: the numbers come from
+// `UPower.displayDevice` (what UPower builds for display; with a single
+// battery it is the same BAT0 as `upower -i`) and `present` from there being
+// an `isLaptopBattery` device. On the PC there is none: `present` stays
+// false and the view creates nothing.
 //
-//     BateriaPropia.presente          hay batería propia (o simulada)
-//     BateriaPropia.porcentaje        0..100, entero (como `upower -i`)
-//     BateriaPropia.nivel             0..1
-//     BateriaPropia.cargando          está cargando ahora
-//     BateriaPropia.enchufada         con cargador (cargando, llena o en
-//                                     espera); desenchufada = descargando
-//     BateriaPropia.minutosRestantes  para vaciarse (desenchufada) o para
-//                                     llenarse (cargando); -1 si UPower
-//                                     todavía no lo estima o está llena
-//     BateriaPropia.aviso             el último aviso de esta descarga:
-//                                     "", "bajo" o "critico"
-//     BateriaPropia.leyenda           el cartelito del chip (mouse encima):
-//                                     "Quedan 2 h 10 min · Equilibrado"
-//     BateriaPropia.describe()
+//     LaptopBattery.present       there is an own (or simulated) battery
+//     LaptopBattery.percent       0..100, integer (like `upower -i`)
+//     LaptopBattery.level         0..1
+//     LaptopBattery.charging      charging right now
+//     LaptopBattery.plugged       on the charger (charging, full or
+//                                 pending); unplugged = discharging
+//     LaptopBattery.minutesLeft   to empty (unplugged) or to fill
+//                                 (charging); -1 if UPower does not
+//                                 estimate it yet or it is full
+//     LaptopBattery.warned        the last warning of this discharge:
+//                                 "", "low" or "critical"
+//     LaptopBattery.caption       the chip's tooltip (mouse over):
+//                                 "2 h 10 min left · Balanced"
+//     LaptopBattery.describe()
 //
-// Perfil de energía (power-profiles-daemon por D-Bus, el singleton
-// PowerProfiles de Quickshell; solo se toca si hay batería propia):
+// Power profile (power-profiles-daemon over D-Bus, Quickshell's
+// PowerProfiles singleton; only touched if there is an own battery):
 //
-//     BateriaPropia.perfil            PowerProfile.PowerSaver | Balanced |
-//                                     Performance (el pedido, optimista)
-//     BateriaPropia.perfilNombre      "Ahorro", "Equilibrado", "Rendimiento"
-//     BateriaPropia.cambiarPerfil()   al siguiente (ahorro → equilibrado →
-//                                     rendimiento → ahorro; sin rendimiento
-//                                     si la máquina no lo tiene)
-//     BateriaPropia.elegirPerfil(p)   uno de `perfiles`
-//     BateriaPropia.perfilFallo       "" o por qué no se pudo (vuelve solo)
+//     LaptopBattery.profile       PowerProfile.PowerSaver | Balanced |
+//                                 Performance (the requested one, optimistic)
+//     LaptopBattery.profileName   "Power saver", "Balanced", "Performance"
+//     LaptopBattery.cycleProfile()  to the next (saver → balanced →
+//                                 performance → saver; without performance
+//                                 if the machine lacks it)
+//     LaptopBattery.setProfile(p) one of `profiles`
+//     LaptopBattery.profileFailed "" or why it could not (clears itself)
 //
-// El cambio es optimista: `perfil` pasa ya al pedido y, si el daemon no lo
-// confirma en `perfilEsperaMs`, vuelve al real y `perfilFallo` lo dice.
+// The change is optimistic: `profile` goes to the requested one at once and,
+// if the daemon does not confirm it within `profileTimeoutMs`, it returns to
+// the real one and `profileFailed` says so.
 //
-// Avisos (la lógica vive acá, nunca en la vista): una notificación al
-// `bajo` (20 %) y otra crítica al `critico` (5 %), una vez por descarga; se
-// rearman al enchufar. Enchufar o desenchufar no saca nada visual aparte
-// del chip.
+// Warnings (the logic lives here, never in the view): a notification at
+// `lowAt` (20 %) and a critical one at `criticalAt` (5 %), once per
+// discharge; they rearm on plugging in. Plugging or unplugging shows nothing
+// visual besides the chip.
 //
-// Para probar sin descargarla (IPC, en el shell que corre):
-//     battery simulate 18 discharging  presente, 18 %, sin cargador
-//     battery simulate 60 charging     también: plugged | full
-//     battery real                     vuelve a UPower
+// To test without discharging it (IPC, on the running shell):
+//     battery simulate 18 discharging  present, 18 %, no charger
+//     battery simulate 60 charging     also: plugged | full
+//     battery real                     back to UPower
 //     battery status
-//     battery profile                  como el click: al siguiente perfil
-// Lo simulado pasa por los mismos avisos que lo real.
+//     battery profile                  like the click: next profile
+// The simulated one goes through the same warnings as the real one.
 Singleton {
     id: root
 
     readonly property int lowAt: 20
     readonly property int criticalAt: 5
 
-    // La simulada: { porcentaje, estado } o null.
+    // The simulated one: { percentage, state } or null.
     property var sim: null
 
-    // El primer dispositivo que es la batería de la máquina.
+    // The first device that is the machine's battery.
     readonly property var bat: {
         const list = UPower.devices.values;
         for (let i = 0; i < list.length; i++) {
@@ -77,8 +78,8 @@ Singleton {
         }
         return null;
     }
-    // De dónde salen los números: el agregado de UPower si es una batería, si
-    // no la batería misma.
+    // Where the numbers come from: UPower's aggregate if it is a single battery,
+    // otherwise the battery itself.
     readonly property var dev: {
         const dd = UPower.displayDevice;
         if (!bat)
@@ -92,7 +93,7 @@ Singleton {
             return Math.max(0, Math.min(1, sim.percentage / 100));
         if (!dev)
             return 0;
-        // Quickshell da 0..1; por las dudas, como en Bateria.qml.
+        // Quickshell gives 0..1; just in case, as in Batteries.qml.
         const p = dev.percentage > 1 ? dev.percentage / 100 : dev.percentage;
         return Math.max(0, Math.min(1, p));
     }
@@ -102,8 +103,8 @@ Singleton {
     readonly property bool plugged: sim ? sim.state !== "discharging" : present && (!UPower.onBattery || charging || deviceState === UPowerDeviceState.FullyCharged || deviceState === UPowerDeviceState.PendingCharge)
     readonly property int minutesLeft: {
         if (sim) {
-            // Una estimación inventada pero creíble: ~3 h la carga entera
-            // descargando, ~1,5 h para llenarse.
+            // A made-up but believable estimate: ~3 h for a full charge discharging,
+            // ~1.5 h to fill.
             if (sim.state === "discharging")
                 return Math.round(sim.percentage * 1.8);
             if (sim.state === "charging")
@@ -116,7 +117,7 @@ Singleton {
         return s > 0 ? Math.round(s / 60) : -1;
     }
 
-    // "1 h 20 min", "45 min": para los avisos y para el que quiera texto.
+    // "1 h 20 min", "45 min": for the warnings and whoever wants text.
     function formatDuration(min: int): string {
         if (min < 0)
             return "";
@@ -127,14 +128,14 @@ Singleton {
         return m > 0 ? `${h} h ${m} min` : `${h} h`;
     }
 
-    // ---- Perfil de energía ----
-    // Sin batería propia no se toca PowerProfiles (en la PC no hay daemon).
-    // Simulada, el perfil también es de mentira (`perfilSim`).
+    // ---- Power profile ----
+    // Without an own battery PowerProfiles is not touched (the PC has no daemon).
+    // Simulated, the profile is fake too (`simProfile`).
     readonly property bool _realProfile: bat !== null && sim === null
     property int simProfile: PowerProfile.Balanced
     readonly property int daemonProfile: _realProfile ? PowerProfiles.profile : simProfile
     readonly property bool hasPerformance: _realProfile ? PowerProfiles.hasPerformanceProfile : true
-    // El pedido mientras el daemon no contesta; -1 = ninguno.
+    // The requested one while the daemon does not answer; -1 = none.
     property int _requested: -1
     readonly property int profile: _requested >= 0 ? _requested : daemonProfile
     readonly property string profileName: nameOf(profile)
@@ -151,7 +152,7 @@ Singleton {
         const i = profiles.indexOf(profile);
         setProfile(profiles[(i + 1) % profiles.length]);
     }
-    // Uno en particular (Configuración → Pantalla y energía).
+    // One in particular (Settings → Screen and power).
     function setProfile(sig: int) {
         if (!present || profiles.indexOf(sig) < 0 || sig === profile)
             return;
@@ -181,15 +182,15 @@ Singleton {
             _failureShown.restart();
         }
     }
-    // El fallo se lee un rato y la leyenda vuelve a lo de siempre.
+    // The failure is readable for a while and the caption goes back to usual.
     Timer {
         id: _failureShown
         interval: root.profileTimeoutMs * 2
         onTriggered: root.profileFailed = ""
     }
 
-    // El cartelito del chip: cuánto queda (o cuánto falta para llenarse)
-    // y el perfil, que es lo que cambia el click.
+    // The chip's tooltip: how much is left (or how long until full) and the
+    // profile, which is what the click changes.
     readonly property string caption: {
         if (!present)
             return "";
@@ -200,14 +201,14 @@ Singleton {
         return status ? `${status} · ${profileName}` : profileName;
     }
 
-    // ---- Avisos ----
-    // Los datos ya llegaron: UPower registra el dispositivo antes de mandar
-    // sus propiedades (hasta entonces el porcentaje es 0 y saldría un aviso
-    // crítico falso al arrancar).
+    // ---- Warnings ----
+    // The data has arrived: UPower registers the device before sending its
+    // properties (until then the percentage is 0 and a false critical warning
+    // would appear at startup).
     readonly property bool ready: sim !== null || (dev !== null && dev.ready)
     property string warned: ""
-    // Al terminar el evento: varias propiedades cambian juntas (porcentaje,
-    // estado, minutos) y el aviso tiene que leerlas ya asentadas.
+    // At the end of the event: several properties change together (percentage,
+    // state, minutes) and the warning has to read them already settled.
     function _scheduleReview() {
         Qt.callLater(_review);
     }
@@ -273,7 +274,7 @@ Singleton {
         function status(): string {
             return root.describe();
         }
-        // Lo mismo que el click en el chip.
+        // The same as clicking the chip.
         function profile(): string {
             root.cycleProfile();
             return root.describe();
