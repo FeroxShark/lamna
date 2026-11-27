@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-// Un archivo por carpeta del shell y por idioma (ver CLAUDE.md, «Idiomas»).
+// One file per shell folder and per language (see CLAUDE.md, "Idiomas").
 import "es/settings.js" as EsSettings
 import "es/services.js" as EsServices
 import "es/debug.js" as EsDebug
@@ -26,25 +26,25 @@ import "es/launcher.js" as EsLauncher
 import "es/glass.js" as EsGlass
 import "es/root.js" as EsRoot
 
-// Los textos de la interfaz en el idioma elegido. Quickshell no carga
-// traducciones Qt (.qm, qsTr): no instala un QTranslator ni expone
-// retranslate(). Por eso un singleton con diccionarios en JS.
+// The interface texts in the chosen language. Quickshell does not load Qt
+// translations (.qm, qsTr): it installs no QTranslator nor exposes
+// retranslate(). Hence a singleton with dictionaries in JS.
 //
-// La clave es el texto en inglés: `I18n.tr("Settings")`. El inglés es el
-// idioma por defecto y el de respaldo: lo que no está en la tabla del
-// idioma elegido sale en inglés. Cambiar `lang` reevalúa todos los bindings
-// que llamaron a tr/trn/trc (leen `lang` y `_table`): se ve sin reiniciar.
+// The key is the English text: `I18n.tr("Settings")`. English is the default
+// and the fallback language: what is not in the chosen language's table comes
+// out in English. Changing `lang` reevaluates every binding that called
+// tr/trn/trc (they read `lang` and `_table`): it shows without restarting.
 //
-//     I18n.tr("Battery")                                → "Batería"
-//     I18n.tr("Automatic: {name}", { name: "DP-1" })    → "Automático: DP-1"
-//     I18n.trn("{n} minute", "{n} minutes", 5)          → "5 minutos"
-//     I18n.trc("bar shape", "Mode")                     → contexto para
-//                                                         homónimos
-//     I18n.mark("Clock")  → no traduce: marca una clave para el chequeo y se
-//                           traduce después con I18n.tr(variable)
+//     I18n.tr("Battery")                                → the table entry
+//     I18n.tr("Automatic: {name}", { name: "DP-1" })    → {name} filled in
+//     I18n.trn("{n} minute", "{n} minutes", 5)          → plural form
+//     I18n.trc("bar shape", "Mode")                     → context for
+//                                                         homonyms
+//     I18n.mark("Clock")  → does not translate: marks a key for the check, to
+//                           be translated later with I18n.tr(variable)
 //
-// Quién elige el idioma: Services.Ajustes (`idioma` en ajustes.json), por
-// un Binding a `lang`. SHELL_IDIOMA lo fija para una instancia de prueba.
+// Who picks the language: Services.Settings (`language` in settings.json),
+// through a Binding to `lang`. SHELL_LANGUAGE fixes it for a test instance.
 Singleton {
     id: root
 
@@ -55,10 +55,10 @@ Singleton {
             en: "English",
             es: "Español"
         })
-    // Para fechas y números (Qt.locale): los nombres de los meses, etc.
+    // For dates and numbers (Qt.locale): month names and so on.
     readonly property var locale: Qt.locale(lang === "es" ? "es_AR" : "en_US")
 
-    // idioma → lista de tablas (una por carpeta del shell).
+    // language → list of tables (one per shell folder).
     readonly property var _tables: ({
             es: [EsSettings.strings, EsServices.strings, EsDebug.strings, EsBar.strings, EsViewer.strings, EsWallpaper.strings, EsClipboard.strings, EsDisks.strings, EsCapture.strings, EsShortcuts.strings, EsLock.strings, EsNotifs.strings, EsMixer.strings, EsColorpicker.strings, EsTheme.strings, EsRecording.strings, EsUi.strings, EsMotion.strings, EsPower.strings, EsLauncher.strings, EsGlass.strings, EsRoot.strings]
         })
@@ -78,8 +78,8 @@ Singleton {
         const t = _table[text];
         return _fill(typeof t === "string" && t !== "" ? t : text, args);
     }
-    // Plural: inglés y español tienen dos formas (1 y el resto). En la tabla
-    // la clave es la forma singular y el valor, [singular, plural]. `{n}` es n.
+    // Plural: English and Spanish have two forms (1 and the rest). In the table
+    // the key is the singular form and the value, [singular, plural]. `{n}` is n.
     function trn(singular, plural, n, args): string {
         const t = _table[singular];
         const forms = Array.isArray(t) && t.length === 2 ? t : [singular, plural];
@@ -89,7 +89,7 @@ Singleton {
         const t = _table[context + "\u0004" + text];
         return _fill(typeof t === "string" && t !== "" ? t : text, args);
     }
-    // Un número con los decimales y la coma o el punto del idioma.
+    // A number with the decimals and the decimal separator of the language.
     function number(value, decimals): string {
         return Number(value).toLocaleString(locale, "f", decimals ?? 0);
     }
