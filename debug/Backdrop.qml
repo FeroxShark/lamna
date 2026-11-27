@@ -57,9 +57,7 @@ Scope {
     }
 
     function _path(name: string): string {
-        // generate.py still writes the files under the old names.
-        const file = ({ light: "claro", dark: "oscuro", saturated: "saturado" })[name]; // lang-check: no
-        return Quickshell.shellPath(`backdrops/${file}.png`);
+        return Quickshell.shellPath(`backdrops/${name}.png`);
     }
 
     Spring {

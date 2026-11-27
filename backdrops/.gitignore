@@ -1,2 +1,2 @@
-# Los genera generar.py: no se versionan (el saturado pesa ~5 MB).
+# generate.py makes them: not versioned (the saturated one weighs ~5 MB).
 *.png
