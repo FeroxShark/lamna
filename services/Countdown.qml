@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.i18n
 import Quickshell.Io
 
 // Quick timer (Ferox 2026-11-19). Created from the clock popup
