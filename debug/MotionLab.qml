@@ -7,39 +7,39 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Laboratorio de movimiento (CLAUDE.md §6, Fase 1): acá Ferox siente cada
-// resorte y fija sus valores.
+// Motion lab (CLAUDE.md §6, Phase 1): here Ferox feels each spring and sets
+// its values.
 //
-//     SHELL_LAB=1 ./run.sh                   arranca con el laboratorio abierto
-//     ./run.sh ipc call lab toggle           lo abre o lo cierra
-//     ./run.sh ipc call lab token smooth     elige el token que se ajusta
-//     ./run.sh ipc call lab set a 0.35 0.88  response y dampingRatio de A o de B
-//     ./run.sh ipc call lab popup            abre o cierra los popups de demo
-//     ./run.sh ipc call lab move             mueve los objetos de demo
-//     ./run.sh ipc call lab spam 20 3        20 cambios de popup por segundo, 3 s
+//     SHELL_LAB=1 ./run.sh                   starts with the lab open
+//     ./run.sh ipc call lab toggle           opens or closes it
+//     ./run.sh ipc call lab token smooth     chooses the token being tuned
+//     ./run.sh ipc call lab set a 0.35 0.88  response and dampingRatio of A or B
+//     ./run.sh ipc call lab popup            opens or closes the demo popups
+//     ./run.sh ipc call lab move             moves the demo objects
+//     ./run.sh ipc call lab spam 20 3        20 popup changes per second, 3 s
 //     ./run.sh ipc call lab save | reset | status
 //
-// A es el token de verdad: sus sliders cambian Motion en vivo, en todo el
-// shell. B es un juego de valores aparte, solo para comparar. Los demos de los
-// dos lados se disparan juntos. Guardar escribe A en motion/tokens.json.
+// A is the real token: its sliders change Motion live, across the whole shell.
+// B is a separate set of values, only to compare. The demos on both sides fire
+// together. Saving writes A to motion/tokens.json.
 //
-// Está siempre instanciado y su ventana siempre mapeada (cerrado es
-// transparente y sin input): mapear una ventana cuesta unos 40 ms, y así
-// abrirlo es solo mover un resorte.
+// It is always instantiated and its window always mapped (closed it is
+// transparent and takes no input): mapping a window costs some 40 ms, and this
+// way opening it is just moving a spring.
 Scope {
     id: root
 
     required property ShellScreen screen
-    // Para prender y apagar el overlay de frames desde acá.
+    // To turn the frame overlay on and off from here.
     required property DebugOverlay overlay
     property bool shown: Quickshell.env("SHELL_LAB") === "1"
-    // Token que se está ajustando.
+    // Token being tuned.
     property string selected: "smooth"
-    // Juego B: un par de valores por token. Arranca igual a lo guardado.
+    // Set B: a pair of values per token. Starts equal to what is saved.
     property var b: Motion.defaults
     property bool bLoaded: false
 
-    // Estado de los demos, compartido por los dos lados.
+    // Demo state, shared by both sides.
     property bool moved: false
     property bool popupOpen: false
 
@@ -51,7 +51,7 @@ Scope {
     property real lastA: 0
     property real lastB: 0
 
-    // Para el checklist de §11 (ver Debug.spamTargets).
+    // For the §11 checklist (see Debug.spamTargets).
     readonly property string spamName: "lab"
     readonly property bool spamQuiet: !popupOpen && !sideA.animating && !sideB.animating
 
@@ -62,7 +62,7 @@ Scope {
         spammer.restart();
     }
 
-    // Cambia el token real: todo el shell reevalúa sus resortes.
+    // Changes the real token: the whole shell re-evaluates its springs.
     function setA(response: real, dampingRatio: real) {
         Debug.measure("lab.setToken", () => Motion.setToken(selected, response, dampingRatio));
     }
@@ -86,7 +86,7 @@ Scope {
     function describe(): string {
         const a = Motion.token(selected);
         const other = b[selected];
-        return `lab=${shown ? "on" : "off"} token=${selected} A=${a.response}/${a.dampingRatio} B=${other.response}/${other.dampingRatio} sinGuardar=${Motion.dirty} popup=${popupOpen} progreso=${sideA.progress.toFixed(3)} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} hoverDemo=${sideA.hovers + sideB.hovers} pressDemo=${sideA.presses + sideB.presses}`;
+        return `lab=${shown ? "on" : "off"} token=${selected} A=${a.response}/${a.dampingRatio} B=${other.response}/${other.dampingRatio} unsaved=${Motion.dirty} popup=${popupOpen} progress=${sideA.progress.toFixed(3)} maxStep=${maxStep.toFixed(4)} spam=${spamLeft} hoverDemo=${sideA.hovers + sideB.hovers} pressDemo=${sideA.presses + sideB.presses}`;
     }
 
     Component.onCompleted: {
@@ -133,7 +133,7 @@ Scope {
             else if (side === "b")
                 root.setB(root.selected, response, dampingRatio);
             else
-                return "uso: set <a|b> <response> <dampingRatio>";
+                return "usage: set <a|b> <response> <dampingRatio>";
             return root.describe();
         }
         function popup(): string {
@@ -147,16 +147,16 @@ Scope {
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: spam <cambios por segundo> <segundos>";
+                return "usage: spam <changes per second> <seconds>";
             root.spamTest(perSecond, seconds);
             return root.describe();
         }
         function save(): string {
-            Debug.measure("lab.guardar", () => Motion.saveTokens());
+            Debug.measure("lab.save", () => Motion.saveTokens());
             return root.describe();
         }
         function reset(): string {
-            Debug.measure("lab.restablecer", () => Motion.resetTokens());
+            Debug.measure("lab.reset", () => Motion.resetTokens());
             return root.describe();
         }
         function status(): string {
@@ -178,8 +178,8 @@ Scope {
         })
     }
 
-    // Salto más grande de progreso entre dos frames, en cualquiera de los dos
-    // popups: una interrupción que hiciera saltar la animación se ve acá.
+    // Largest progress jump between two frames, in either of the two popups: an
+    // interruption that made the animation jump shows up here.
     FrameAnimation {
         running: sideA.animating || sideB.animating
         onTriggered: {
@@ -220,7 +220,7 @@ Scope {
 
         screen: root.screen
         color: "transparent"
-        // El margen de la sombra deja pasar los clicks, y cerrado no recibe nada.
+        // The shadow margin lets clicks through, and closed it receives nothing.
         mask: Region {
             item: root.shown ? panel : null
         }
@@ -229,8 +229,8 @@ Scope {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: root.shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-        // Sin anclas: queda centrado en el monitor. El alto incluye el
-        // recorrido de la entrada.
+        // No anchors: it stays centered on the monitor. The height includes the
+        // travel of the entrance.
         implicitWidth: panel.width + Theme.shadowMargin * 2
         implicitHeight: panel.height + Theme.shadowMargin * 2 + Motion.enterOffset
 
@@ -261,7 +261,7 @@ Scope {
                 width: panel.width - panel.pad * 2
                 spacing: Theme.space.lg
 
-                // Título.
+                // Title.
                 Item {
                     width: parent.width
                     height: heading.height
@@ -272,30 +272,30 @@ Scope {
                         spacing: Theme.space.xs
 
                         Label {
-                            text: "Laboratorio de movimiento"
+                            text: "Motion lab"
                             font: Theme.type.title
                         }
                         Label {
-                            text: "Elegí un resorte, mové los sliders y probalo. A y B se mueven juntos, para comparar."
+                            text: "Pick a spring, move the sliders and try it. A and B move together, to compare."
                             color: Theme.textMuted
                         }
                     }
                     Chip {
                         anchors.right: parent.right
-                        label: "Cerrar"
+                        label: "Close"
                         onClicked: root.shown = false
                     }
                 }
 
-                // Qué token se ajusta.
+                // Which token is tuned.
                 Row {
                     id: tokens
 
                     readonly property var uses: ({
                         snappy: "hover, press, toggles",
-                        smooth: "popups, paneles, menús",
-                        gentle: "transiciones grandes",
-                        bouncy: "momentos de deleite"
+                        smooth: "popups, panels, menus",
+                        gentle: "large transitions",
+                        bouncy: "moments of delight"
                     })
 
                     spacing: Theme.space.sm
@@ -315,7 +315,7 @@ Scope {
                     }
                 }
 
-                // Los dos juegos de valores, lado a lado.
+                // The two sets of values, side by side.
                 Row {
                     spacing: Theme.space.lg
 
@@ -325,8 +325,8 @@ Scope {
                         width: panel.sideWidth
                         radius: Theme.innerRadius(panel.radius, Theme.space.sm)
                         title: "A"
-                        caption: "el que usa el shell"
-                        copyLabel: "Copiar a B"
+                        caption: "the one the shell uses"
+                        copyLabel: "Copy to B"
                         response: Motion.token(root.selected).response
                         dampingRatio: Motion.token(root.selected).dampingRatio
                         moved: root.moved
@@ -342,8 +342,8 @@ Scope {
                         width: panel.sideWidth
                         radius: Theme.innerRadius(panel.radius, Theme.space.sm)
                         title: "B"
-                        caption: "para comparar"
-                        copyLabel: "Copiar a A"
+                        caption: "to compare"
+                        copyLabel: "Copy to A"
                         response: root.b[root.selected].response
                         dampingRatio: root.b[root.selected].dampingRatio
                         moved: root.moved
@@ -355,7 +355,7 @@ Scope {
                     }
                 }
 
-                // Cámara lenta, menos movimiento y overlay de frames.
+                // Slow motion, reduced motion and frame overlay.
                 Item {
                     width: parent.width
                     height: speeds.height
@@ -367,7 +367,7 @@ Scope {
 
                         Label {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Velocidad"
+                            text: "Speed"
                             color: Theme.textMuted
                         }
                         Repeater {
@@ -387,38 +387,38 @@ Scope {
                         spacing: Theme.space.sm
 
                         Chip {
-                            label: "Menos movimiento"
+                            label: "Reduce motion"
                             selected: Motion.reducedMotion
                             onClicked: Motion.reducedMotion = !Motion.reducedMotion
                         }
                         Chip {
-                            label: "Medir frames"
+                            label: "Measure frames"
                             selected: root.overlay.shown
                             onClicked: root.overlay.shown = !root.overlay.shown
                         }
                     }
                 }
 
-                // Guardar y restablecer.
+                // Save and reset.
                 Item {
                     width: parent.width
                     height: actions.height
 
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Hay cambios sin guardar"
+                        text: "Unsaved changes"
                         color: Theme.textMuted
                         opacity: dirtyMark.value
                     }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Guardado"
+                        text: "Saved"
                         color: Theme.success
                         opacity: savedMark.value
                     }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "No se pudo guardar"
+                        text: "Could not save"
                         color: Theme.critical
                         opacity: failedMark.value
                     }
@@ -429,13 +429,13 @@ Scope {
                         spacing: Theme.space.sm
 
                         Chip {
-                            label: "Restablecer"
-                            onClicked: Debug.measure("lab.restablecer", () => Motion.resetTokens())
+                            label: "Reset"
+                            onClicked: Debug.measure("lab.reset", () => Motion.resetTokens())
                         }
                         Chip {
-                            label: "Guardar"
+                            label: "Save"
                             selected: Motion.dirty
-                            onClicked: Debug.measure("lab.guardar", () => Motion.saveTokens())
+                            onClicked: Debug.measure("lab.save", () => Motion.saveTokens())
                         }
                     }
                 }
@@ -443,7 +443,7 @@ Scope {
         }
     }
 
-    // Un slider con su nombre, su valor y qué significa cada punta.
+    // A slider with its name, its value and what each end means.
     component Param: Item {
         id: param
 
@@ -493,7 +493,7 @@ Scope {
             anchors.right: number.left
             anchors.rightMargin: Theme.space.sm
             anchors.baseline: number.baseline
-            text: "fuera de regla"
+            text: "outside the rule"
             font: Theme.type.caption
             color: Theme.warning
             opacity: warn.value
@@ -529,8 +529,9 @@ Scope {
         }
     }
 
-    // Un juego de valores con sus sliders y sus tres demos: el objeto que va y
-    // viene, el popup que nace de su botón y un botón para sentir hover y press.
+    // A set of values with its sliders and three demos: the object that goes back
+    // and forth, the popup that grows from its button and a button to feel hover
+    // and press.
     component Side: Surface {
         id: side
 
@@ -544,8 +545,8 @@ Scope {
 
         readonly property real progress: popup.progress
         readonly property bool animating: popup.animating
-        // Veces que el botón de demo recibió hover y press del mouse real.
-        // Salen en `status`: distinguen "no llega el input" de "no se nota".
+        // Times the demo button got hover and press from the real mouse. They show in
+        // `status`: they tell "the input does not arrive" from "it is not noticeable".
         property int hovers: 0
         property int presses: 0
 
@@ -554,7 +555,7 @@ Scope {
         signal moveRequested()
         signal popupRequested()
 
-        // El resorte de este lado y su salida (§3.4).
+        // This side's spring and its exit (§3.4).
         readonly property SpringToken token: SpringToken {
             response: Motion.clampResponse(side.response)
             dampingRatio: Motion.clampDamping(side.dampingRatio)
@@ -564,7 +565,7 @@ Scope {
         }
 
         readonly property int pad: Theme.space.lg
-        // Lugar para el popup abierto, debajo de su botón.
+        // Room for the open popup, below its button.
         readonly property int popupRoom: Theme.space.xxl * 2
 
         height: stack.height + pad * 2 + popupRoom
@@ -608,19 +609,19 @@ Scope {
             }
 
             Param {
-                label: "Respuesta"
+                label: "Response"
                 unit: " s"
-                low: "veloz"
-                high: "lento"
+                low: "fast"
+                high: "slow"
                 from: Motion.responseMin
                 to: Motion.responseMax
                 value: side.response
                 onMoved: value => side.edited(value, side.dampingRatio)
             }
             Param {
-                label: "Amortiguación"
-                low: "con vida"
-                high: "firme"
+                label: "Damping"
+                low: "lively"
+                high: "firm"
                 from: Motion.dampingMin
                 to: Motion.dampingMax
                 warnBelow: Motion.dampingRule
@@ -628,11 +629,11 @@ Scope {
                 onMoved: value => side.edited(side.response, value)
             }
 
-            // El objeto que va y viene: acá se siente el rebote al llegar.
+            // The object that goes back and forth: here you feel the bounce on arrival.
             Pressable {
                 id: lane
 
-                // El riel deja lugar a los costados para que se vea el rebote.
+                // The rail leaves room at the sides so the bounce is visible.
                 readonly property real inset: Theme.space.xxl + Theme.space.sm
                 readonly property real travel: width - inset * 2
 
@@ -679,14 +680,14 @@ Scope {
                     id: opener
 
                     width: Math.floor((stack.width - parent.spacing) / 2)
-                    label: "Abrir popup"
+                    label: "Open popup"
                     token: side.token
                     exitToken: side.exitToken
                     onClicked: side.popupRequested()
                 }
                 Chip {
                     width: opener.width
-                    label: "Pasá y apretá"
+                    label: "Hover and press"
                     token: side.token
                     exitToken: side.exitToken
                     onHoveredChanged: {
@@ -713,11 +714,11 @@ Scope {
                 spacing: Theme.space.xs
 
                 Label {
-                    text: "Nace del botón"
+                    text: "Grows from the button"
                     font: Theme.type.label
                 }
                 Label {
-                    text: "y vuelve a él."
+                    text: "and returns to it."
                     font: Theme.type.caption
                     color: Theme.textMuted
                 }
