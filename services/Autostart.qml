@@ -108,7 +108,7 @@ Singleton {
 
     function _done(unit: string, want: bool, ok: bool, err: string) {
         if (!ok) {
-            lastError = `systemctl ${want ? "enable" : "disable"} ${unit}: ${err || "falló"}`; // i18n: no
+            lastError = `systemctl ${want ? "enable" : "disable"} ${unit}: ${err || "failed"}`; // i18n: no
             console.warn("inicio:", lastError);
         }
         // El estado real lo dice la relectura; mientras, si falló, vuelve.
@@ -128,12 +128,12 @@ Singleton {
     function list(): string {
         const lines = [];
         for (const u of units)
-            lines.push(`${enabled(u.unit) ? "[x]" : "[ ]"} ${u.unit}${u.protected ? " (protegida)" : ""}${u.active ? " corriendo" : ""}  ${u.name}`);
+            lines.push(`${enabled(u.unit) ? "[x]" : "[ ]"} ${u.unit}${u.protected ? " (protected)" : ""}${u.active ? " running" : ""}  ${u.name}`);
         for (const h of hyprland)
             lines.push(`[h] ${h.name}  ${h.command}`); // i18n: no
         for (const x of xdg)
             lines.push(`${x.starts ? "[x]" : "[ ]"} xdg ${x.file}  ${x.name}`); // i18n: no
-        return lines.join("\n") || "vacío"; // i18n: no
+        return lines.join("\n") || "empty"; // i18n: no
     }
 
     Process {

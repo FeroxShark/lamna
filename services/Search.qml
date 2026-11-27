@@ -106,13 +106,13 @@ Singleton {
                 i++;
                 const v = expr();
                 if (peek() !== ")")
-                    throw "paréntesis";  // i18n: no
+                    throw "parenthesis";  // i18n: no
                 i++;
                 return v;
             }
             const m = /^\d*\.?\d+(e[+-]?\d+)?|^\d+\./.exec(s.slice(i));
             if (!m)
-                throw "número";  // i18n: no
+                throw "number";  // i18n: no
             i += m[0].length;
             return parseFloat(m[0]);
         }

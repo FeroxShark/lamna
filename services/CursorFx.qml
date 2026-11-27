@@ -145,11 +145,11 @@ Singleton {
             if (edge < 0)
                 continue;
             const along = edge < 2 ? y0 + (y1 - y0) * 0.4 : x0 + (x1 - x0) * 0.4;
-            lastEvent = `prueba ${s.name}->${n.name} borde=${edge} a=${Math.round(along)}`;
+            lastEvent = `test ${s.name}->${n.name} edge=${edge} at=${Math.round(along)}`;
             crossed(n.name, s.name, edge, along);
             return true;
         }
-        lastEvent = `prueba ${n.name} sin vecinos`; // i18n: no
+        lastEvent = `test ${n.name} no neighbors`; // i18n: no
         crossed(n.name, "", 0, n.y + n.height * 0.4);
         return true;
     }

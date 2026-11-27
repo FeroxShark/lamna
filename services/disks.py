@@ -213,7 +213,7 @@ def uevents():
         s.bind((0, 2))  # grupo 2: udev; el 1 es el kernel, antes de las reglas
         return s
     except OSError as e:
-        print(f"discos.py: sin eventos de udev ({e}); solo montajes", file=sys.stderr)
+        print(f"disks.py: no udev events ({e}); mounts only", file=sys.stderr)
         return None
 
 

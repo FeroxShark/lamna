@@ -54,7 +54,7 @@ Singleton {
     property string language: "en"
     function setLanguage(code: string): bool {
         if (I18n.languages.indexOf(code) < 0) {
-            lastError = `no hay idioma ${code} (${I18n.languages.join(", ")})`; // i18n: no
+            lastError = `unknown language ${code} (${I18n.languages.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -278,7 +278,7 @@ Singleton {
     function _setBar(profile: string, key: string, value: var): bool {
         profile = normProfile(profile);
         if (barProfiles.indexOf(profile) < 0) {
-            lastError = `no hay perfil ${profile} (${barProfiles.join(", ")})`; // i18n: no
+            lastError = `unknown profile ${profile} (${barProfiles.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -293,7 +293,7 @@ Singleton {
         profile = normProfile(profile);
         name = normPiece(name);
         if (pillNames.indexOf(name) < 0) {
-            lastError = `no hay pieza ${name} (${pillNames.join(", ")})`; // i18n: no
+            lastError = `unknown piece ${name} (${pillNames.join(", ")})`; // i18n: no
             return false;
         }
         const pieces = Object.assign({}, bars[profile]?.pieces ?? {});
@@ -308,7 +308,7 @@ Singleton {
         const order = barOrder(profile);
         const from = order.indexOf(name);
         if (from < 0 || name === "clock") {
-            lastError = `no hay pieza ${name} para mover`; // i18n: no
+            lastError = `no piece ${name} to move`; // i18n: no
             return false;
         }
         const to = Math.max(0, Math.min(order.length - 1, from + delta));
@@ -325,7 +325,7 @@ Singleton {
     function setBarMode(profile: string, mode: string): bool {
         mode = normBarMode(mode);
         if (barModes.indexOf(mode) < 0) {
-            lastError = `no hay modo ${mode} (${barModes.join(", ")})`; // i18n: no
+            lastError = `unknown mode ${mode} (${barModes.join(", ")})`; // i18n: no
             return false;
         }
         return _setBar(profile, "mode", mode);
@@ -333,7 +333,7 @@ Singleton {
     function setBarCollapse(profile: string, collapse: string): bool {
         collapse = normBarCollapse(collapse);
         if (barCollapses.indexOf(collapse) < 0) {
-            lastError = `no hay repliegue ${collapse} (${barCollapses.join(", ")})`; // i18n: no
+            lastError = `unknown collapse ${collapse} (${barCollapses.join(", ")})`; // i18n: no
             return false;
         }
         return _setBar(profile, "collapse", collapse);
@@ -345,7 +345,7 @@ Singleton {
         from = normProfile(from);
         to = normProfile(to);
         if (barProfiles.indexOf(from) < 0 || barProfiles.indexOf(to) < 0) {
-            lastError = `no hay perfil ${barProfiles.indexOf(from) < 0 ? from : to} (${barProfiles.join(", ")})`; // i18n: no
+            lastError = `unknown profile ${barProfiles.indexOf(from) < 0 ? from : to} (${barProfiles.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -387,7 +387,7 @@ Singleton {
     function setCursorMode(mode: string): bool {
         mode = normCursorMode(mode);
         if (cursorModes.indexOf(mode) < 0) {
-            lastError = `modo inválido: ${mode} (${cursorModes.join(", ")})`; // i18n: no
+            lastError = `invalid mode: ${mode} (${cursorModes.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -398,7 +398,7 @@ Singleton {
     function setCursorColor(color: string): bool {
         color = normCursorColor(color);
         if (color !== "white" && color !== "accent" && !validAccent(color)) {
-            lastError = `color inválido: ${color} (white, accent o #rrggbb)`; // i18n: no
+            lastError = `invalid color: ${color} (white, accent or #rrggbb)`; // i18n: no
             return false;
         }
         lastError = "";
@@ -408,7 +408,7 @@ Singleton {
     }
     function setCursorIntensity(v: int): bool {
         if (!Number.isInteger(v) || v < 0 || v > 100) {
-            lastError = "intensidad: un entero de 0 a 100"; // i18n: no
+            lastError = "intensity: an integer from 0 to 100"; // i18n: no
             return false;
         }
         lastError = "";
@@ -418,7 +418,7 @@ Singleton {
     }
     function setCursorSize(v: int): bool {
         if (!Number.isInteger(v) || v < 0 || v > 100) {
-            lastError = "tamaño: un entero de 0 a 100"; // i18n: no
+            lastError = "size: an integer from 0 to 100"; // i18n: no
             return false;
         }
         lastError = "";
@@ -428,7 +428,7 @@ Singleton {
     }
     function setCursorDuration(v: int): bool {
         if (!Number.isInteger(v) || v < Motion.cursorDurationMin || v > Motion.cursorDurationMax) {
-            lastError = `duración: un entero de ${Motion.cursorDurationMin} a ${Motion.cursorDurationMax} (%)`; // i18n: no
+            lastError = `duration: an integer from ${Motion.cursorDurationMin} to ${Motion.cursorDurationMax} (%)`; // i18n: no
             return false;
         }
         lastError = "";
@@ -608,7 +608,7 @@ Singleton {
     }
     function setAccent(hex: string): bool {
         if (hex !== "" && !validAccent(hex)) {
-            lastError = `color inválido: ${hex}`; // i18n: no
+            lastError = `invalid color: ${hex}`; // i18n: no
             return false;
         }
         lastError = "";
@@ -624,7 +624,7 @@ Singleton {
     function setPill(name: string, on: bool): bool {
         name = normPiece(name);
         if (pillNames.indexOf(name) < 0) {
-            lastError = `no hay pastilla ${name} (${pillNames.join(", ")})`; // i18n: no
+            lastError = `unknown pill ${name} (${pillNames.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -647,7 +647,7 @@ Singleton {
 
     function setBehavior(name: string, on: bool): bool {
         if (behaviorNames.indexOf(name) < 0) {
-            lastError = `no hay comportamiento ${name} (${behaviorNames.join(", ")})`; // i18n: no
+            lastError = `unknown behavior ${name} (${behaviorNames.join(", ")})`; // i18n: no
             return false;
         }
         lastError = "";
@@ -662,11 +662,11 @@ Singleton {
         name = normSetting(name);
         const g = spec(name);
         if (!g) {
-            lastError = `no hay ajuste ${name} (${generalNames.join(", ")})`; // i18n: no
+            lastError = `unknown setting ${name} (${generalNames.join(", ")})`; // i18n: no
             return false;
         }
         if (!_validSetting(g, value)) {
-            lastError = g.kind === "bool" ? `${name}: true o false` : `${name}: un entero de ${g.min} a ${g.max}`; // i18n: no
+            lastError = g.kind === "bool" ? `${name}: true or false` : `${name}: an integer from ${g.min} to ${g.max}`; // i18n: no
             return false;
         }
         lastError = "";

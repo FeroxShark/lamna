@@ -277,7 +277,7 @@ Singleton {
                 try {
                     list = JSON.parse(text);
                 } catch (e) {
-                    console.warn("Audio: no se pudo leer sinks:", e);
+                    console.warn("Audio: could not read sinks:", e);
                     return;
                 }
                 root.moveFromIndex = list.filter(s => s.name !== setter.target && root.moveFrom.includes(s.name)).map(s => s.index);
@@ -298,7 +298,7 @@ Singleton {
                 try {
                     list = JSON.parse(text);
                 } catch (e) {
-                    console.warn("Audio: no se pudo leer sink-inputs:", e);
+                    console.warn("Audio: could not read sink-inputs:", e);
                     return;
                 }
                 for (const input of list) {
@@ -461,13 +461,13 @@ Singleton {
         onLoaded: root.parseConfig(text())
         onLoadFailed: error => {
             if (error !== FileViewError.FileNotFound)
-                console.warn("Audio: no se pudo leer audio.json:", FileViewError.toString(error));
+                console.warn("Audio: could not read audio.json:", FileViewError.toString(error));
         }
         onSaved: {
             root.saves += 1;
             root.saved();
         }
-        onSaveFailed: error => console.warn("Audio: no se pudo guardar audio.json:", FileViewError.toString(error)) // i18n: no
+        onSaveFailed: error => console.warn("Audio: could not save audio.json:", FileViewError.toString(error)) // i18n: no
     }
 
     function parseConfig(text: string) {

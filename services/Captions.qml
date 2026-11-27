@@ -64,11 +64,11 @@ Singleton {
     Process {
         id: probe
 
-        command: ["sh", "-c", "test -x \"$1\" || { echo falta; exit 0; }; systemctl --user is-active \"$2\" 2>/dev/null; true", "sh", root.script, root.unit]
+        command: ["sh", "-c", "test -x \"$1\" || { echo missing; exit 0; }; systemctl --user is-active \"$2\" 2>/dev/null; true", "sh", root.script, root.unit]
         stdout: StdioCollector {
             onStreamFinished: {
                 const s = text.trim();
-                root.present = s !== "falta";
+                root.present = s !== "missing";
                 root.on = root.present && (s === "active" || s === "activating");
             }
         }
