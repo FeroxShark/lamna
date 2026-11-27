@@ -10,98 +10,98 @@ import qs.i18n
 import qs.motion
 import qs.services as Services
 
-// Estado de la pantalla de bloqueo. El lock es BloqueoLock (WlSessionLock,
-// protocolo ext-session-lock-v1: una superficie por monitor, que pone el
-// compositor encima de todo); la vista, BloqueoVista; el IPC, BloqueoIpc.
+// Lock screen state. The lock itself is LockSession (WlSessionLock,
+// ext-session-lock-v1 protocol: one surface per monitor, which the compositor
+// puts on top of everything); the view, LockView; the IPC, LockIpc.
 //
-//     Bloqueo.bloquear("")        bloquea; el campo va en el monitor principal
-//     Bloqueo.escribir("a")       suma al campo (lo llaman las teclas)
-//     Bloqueo.enviar()            verifica con PAM; si está bien, desbloquea
-//     Bloqueo.limpiar()           vacía el campo (Esc)
+//     Lock.lock("")      locks; the field goes on the main monitor
+//     Lock.type("a")     appends to the field (called by the keys)
+//     Lock.submit()      checks with PAM; if it is right, unlocks
+//     Lock.clear()       empties the field (Esc)
 //
-// La contraseña la verifica PAM con bloqueo/pam/bloqueo (pam_unix y nada
-// más), leído desde el repo: no hace falta instalar nada en /etc/pam.d.
-// Desbloquear solo pasa por un PAM exitoso, o por SHELL_BLOQUEO_PRUEBA (el
-// autodesbloqueo de una instancia de prueba, ver run.sh). Bloquear no
-// suspende ni apaga pantallas: la PC nunca se suspende (Ferox).
+// The password is checked by PAM with lock/pam/lock (pam_unix and nothing
+// else), read from the repo: nothing has to be installed in /etc/pam.d.
+// Unlocking only goes through a successful PAM, or through SHELL_LOCK_TEST (the
+// auto-unlock of a test instance, see run.sh). Locking does not suspend or turn
+// off screens: the PC is never suspended (Ferox).
 //
-// Autolock: después de los minutos de la Configuración sin actividad
-// (Ajustes.autolockMinutes, 30; SHELL_AUTOLOCK_MIN los pisa; 0 = apagado)
-// bloquea solo, salvo que haya un inhibidor de idle (fullscreen con
-// idle_inhibit, un video, un IdleInhibitor). Solo bloquea: no suspende ni
-// apaga pantallas. `ipc call bloqueo autolock false` lo pausa en vivo.
+// Autolock: after the minutes set in Settings without activity
+// (Settings.autolockMinutes, 30; SHELL_AUTOLOCK_MIN overrides them; 0 = off)
+// it locks by itself, unless there is an idle inhibitor (fullscreen with
+// idle_inhibit, a video, an IdleInhibitor). It only locks: it does not suspend
+// or turn off screens. `ipc call lock autolock false` pauses it live.
 //
-// Si el proceso muere con la sesión bloqueada, el compositor la deja
-// bloqueada (pantalla roja en Hyprland): se recupera desde un TTY
-// (docs/bloqueo.md).
+// If the process dies with the session locked, the compositor leaves it locked
+// (red screen in Hyprland): it is recovered from a TTY (docs/bloqueo.md).
 Singleton {
     id: root
 
-    // Pedido de bloqueo: BloqueoLock lo sigue con `locked`.
+    // Lock request: LockSession follows it with `locked`.
     property bool locked: false
-    // Con la sesión bloqueada el shell no se recarga al guardar un archivo:
-    // recargar destruye el WlSessionLock y Hyprland queda en la pantalla roja
-    // (pasó el 2026-11-11 con un merge mientras Ferox no estaba). Al
-    // desbloquear vuelve a vigilar; lo guardado mientras tanto vale desde el
-    // próximo cambio o reinicio.
+    // With the session locked the shell does not reload when a file is saved:
+    // reloading destroys the WlSessionLock and Hyprland stays on the red screen
+    // (happened on 2026-11-11 with a merge while Ferox was away). On unlock it
+    // watches again; what was saved meanwhile applies from the next change or
+    // restart.
     onLockedChanged: Quickshell.watchFiles = !locked
-    // El compositor confirmó el lock (todas las superficies dibujadas): lo
-    // escribe BloqueoLock.
+    // The compositor confirmed the lock (all surfaces drawn): written by
+    // LockSession.
     property bool secure: false
-    // PAM dijo que sí: la vista hace la salida y al terminar llama a
-    // _finish(), que suelta el lock.
+    // PAM said yes: the view plays the exit and when done calls _finish(), which
+    // releases the lock.
     property bool unlocking: false
-    // Monitor donde va el campo: siempre el principal (Ajustes.mainScreenName,
-    // el del centro; Ferox 2026-11-15), salvo `en SALIDA`. Los otros muestran
-    // solo el fondo y el reloj.
+    // Monitor where the field goes: always the main one (Settings.mainScreenName,
+    // the middle one; Ferox 2026-11-15), except with `at OUTPUT`. The others show
+    // only the wallpaper and the clock.
     property string screenName: ""
-    // Con el modo Viaje prendido (~/Proyectos/modos) existe la salida virtual VIAJE,
-    // que es lo único que ve Ferox por Moonlight (los monitores físicos están en
-    // reposo): el campo, el error y el reloj van ahí, aunque pidan otra salida. Es
-    // un binding: si VIAJE aparece o desaparece con la sesión bloqueada, se mueve.
+    // With Travel mode on (~/Proyectos/modos) there is the virtual output VIAJE,
+    // which is the only thing Ferox sees over Moonlight (the physical monitors are
+    // asleep): the field, the error and the clock go there, even if another output
+    // is requested. It is a binding: if VIAJE appears or disappears while the
+    // session is locked, it moves.
     readonly property string _travelEnv: Quickshell.env("SHELL_TRAVEL_OUTPUT") || Quickshell.env("SHELL_VIAJE_OUTPUT") || "" // lang-check: no
     readonly property string travelOutput: _travelEnv || "VIAJE"
-    readonly property bool viaje: Quickshell.screens.some(s => s.name === travelOutput)
-    readonly property string fieldScreen: viaje ? travelOutput : Quickshell.screens.some(s => s.name === screenName) ? screenName : Services.Settings.mainScreenName
+    readonly property bool travel: Quickshell.screens.some(s => s.name === travelOutput)
+    readonly property string fieldScreen: travel ? travelOutput : Quickshell.screens.some(s => s.name === screenName) ? screenName : Services.Settings.mainScreenName
 
-    // La vista de prueba (BloqueoDemo): la misma UI en una ventana normal,
-    // sin tomar el lock. Verifica con PAM igual; si está bien, se cierra.
+    // The test view (LockDemo): the same UI in a normal window, without taking the
+    // lock. It checks with PAM all the same; if it is right, it closes.
     property bool demo: false
-    // La demo muestra un lateral (sin campo, el reloj chico): `ipc call
-    // bloqueo demolateral`.
+    // The demo shows a side monitor (no field, small clock): `ipc call lock
+    // demoside`.
     property bool demoSide: false
     readonly property bool active: locked || demo
-    // La vista de la demo, para `ipc call bloqueo foto` (la escribe ella).
+    // The demo view, for `ipc call lock photo` (it writes it itself).
     property Item demoView: null
 
-    // Lo escrito. Vive acá (no en un TextInput) porque el foco de teclado
-    // puede estar en la superficie de cualquier monitor: todas escriben acá.
+    // What has been typed. It lives here (not in a TextInput) because keyboard
+    // focus may be on the surface of any monitor: they all write here.
     property string buffer: ""
     readonly property int maxLength: 256
-    // PAM está verificando.
+    // PAM is checking.
     readonly property bool busy: pam.active
-    // Lo que se muestra debajo del campo.
+    // What is shown below the field.
     property string message: ""
     property bool messageIsError: false
-    // La vista sacude el campo.
+    // The view shakes the field.
     signal rejected()
 
-    // Fantasma (Ferox 2026-11-15): bloqueada y quieta, la vista muestra el
-    // fondo nítido (el video sigue andando), el reloj y la info; una tecla,
-    // un click o mover el mouse la despiertan: entra el desenfoque y sube el
-    // campo. Sin tocar nada Motion.lockGhostMs, vuelve a fantasma y lo
-    // escrito se borra. Mientras PAM verifica no se duerme.
+    // Ghost (Ferox 2026-11-15): locked and idle, the view shows the sharp
+    // wallpaper (the video keeps playing), the clock and the info; a key, a click
+    // or moving the mouse wakes it: the blur comes in and the field rises. After
+    // Motion.lockGhostMs without touching anything it goes back to ghost and what
+    // was typed is erased. While PAM is checking it does not fall asleep.
     property bool awake: false
-    // El clima de la info (Services.Clima) arranca con el shell, no con el
-    // primer bloqueo: al bloquear ya hay un dato.
-    readonly property bool climaListo: Services.Weather.ready
+    // The weather in the info (Services.Weather) starts with the shell, not with
+    // the first lock: when locking there is already a value.
+    readonly property bool weatherReady: Services.Weather.ready
     function wake() {
         if (!active || unlocking)
             return;
         awake = true;
         ghost.restart();
     }
-    // Vuelve a fantasma ya (lo que hace la espera; para probar).
+    // Back to ghost right away (what the wait does; for testing).
     function sleep() {
         if (!active || unlocking || busy)
             return;
@@ -118,10 +118,9 @@ Singleton {
         }
     }
 
-    // Bloq Mayús prendido: el aviso debajo del campo. Qt no da el estado de
-    // las luces, así que se le pregunta a Hyprland (`hyprctl devices`, el
-    // teclado principal, asíncrono) al bloquear y cada vez que la vista ve
-    // pasar la tecla (revisarMayus).
+    // Caps Lock on: the warning below the field. Qt does not report the state of
+    // the LEDs, so Hyprland is asked (`hyprctl devices`, the main keyboard,
+    // async) on lock and every time the view sees the key go by (checkCaps).
     property bool capsLock: false
     function checkCaps() {
         if (active)
@@ -146,8 +145,8 @@ Singleton {
             checkCaps();
     }
 
-    // Quién está bloqueado: el nombre de la cuenta (GECOS de getent, una
-    // vez al arrancar; si no, el usuario) y la imagen de ~/.face, si hay.
+    // Who is locked: the account name (GECOS from getent, once at startup;
+    // otherwise the user) and the ~/.face image, if any.
     readonly property string user: Quickshell.env("USER") || ""
     property string userName: user
     readonly property string userInitial: userName.charAt(0).toUpperCase()
@@ -171,18 +170,18 @@ Singleton {
         }
     }
 
-    // Para `status`.
+    // For `status`.
     property int locks: 0
     property int failures: 0
     property string lastResult: ""
 
-    // SHELL_LOCK_TEST=N: solo para una instancia de prueba, desbloquea
-    // solo N segundos después de bloquear y habilita `ipc call bloqueo
-    // probar`. 0 = nunca (el valor de siempre).
+    // SHELL_LOCK_TEST=N: only for a test instance, unlocks by itself N seconds
+    // after locking and enables `ipc call lock attempt`. 0 = never (the usual
+    // value).
     readonly property string _testEnv: Quickshell.env("SHELL_LOCK_TEST") || Quickshell.env("SHELL_BLOQUEO_PRUEBA") || "" // lang-check: no
     readonly property int testSeconds: parseInt(_testEnv || "0") || 0
-    // SHELL_LOCK_PAM: otra carpeta con el archivo de PAM, para
-    // probar el desbloqueo sin la contraseña de Ferox. Vacía = la del repo.
+    // SHELL_LOCK_PAM: another folder with the PAM file, to test unlocking without
+    // Ferox's password. Empty = the one in the repo.
     readonly property string _pamEnv: Quickshell.env("SHELL_LOCK_PAM") || Quickshell.env("SHELL_BLOQUEO_PAM") || "" // lang-check: no
     readonly property string pamDir: _pamEnv || Quickshell.shellPath("lock/pam")
     property string pamConfig: "bloqueo" // lang-check: no
@@ -196,22 +195,21 @@ Singleton {
         }
     }
 
-    // Autolock por inactividad: los minutos de la Configuración
-    // (Ajustes.autolockMinutes, 30 de entrada). SHELL_AUTOLOCK_MIN, si
-    // viene, los pisa (run.sh lo pone en 0 en una instancia de prueba), y
-    // SHELL_AUTOLOCK_SEC (segundos, solo para probar) pisa a los dos.
-    // 0 = apagado.
+    // Idle autolock: the minutes from Settings (Settings.autolockMinutes, 30 by
+    // default). SHELL_AUTOLOCK_MIN, if set, overrides them (run.sh sets it to 0 in
+    // a test instance), and SHELL_AUTOLOCK_SEC (seconds, only for testing)
+    // overrides both. 0 = off.
     readonly property string _autolockSecEnv: Quickshell.env("SHELL_AUTOLOCK_SEC") || Quickshell.env("SHELL_AUTOLOCK_SEG") || "" // lang-check: no
     readonly property int autolockSeconds: {
-        const seg = parseInt(_autolockSecEnv || "0") || 0;
-        if (seg > 0)
-            return seg;
+        const sec = parseInt(_autolockSecEnv || "0") || 0;
+        if (sec > 0)
+            return sec;
         const min = parseInt(Quickshell.env("SHELL_AUTOLOCK_MIN") || "");
         return (isNaN(min) ? Services.Settings.autolockMinutes : Math.max(0, min)) * 60;
     }
-    // Pausa en vivo (ipc call bloqueo autolock false). No se guarda.
+    // Live pause (ipc call lock autolock false). Not saved.
     property bool autolockPaused: false
-    // El modo cafeína (Services.Cafeina) también lo frena, mientras esté prendido.
+    // Caffeine mode (Services.Caffeine) also holds it back, while it is on.
     readonly property bool autolockOn: autolockSeconds > 0 && !autolockPaused && !Services.Caffeine.active
     property int autolocks: 0
 
@@ -223,13 +221,13 @@ Singleton {
             if (!isIdle || root.locked || !root.autolockOn)
                 return;
             root.autolocks += 1;
-            console.log(`bloqueo: autolock tras ${root.autolockSeconds} s sin actividad`);
+            console.log(`lock: autolock after ${root.autolockSeconds} s without activity`);
             root.lock("");
         }
     }
 
     function describeAutolock(): string {
-        return `autolock=${autolockSeconds <= 0 ? "off" : autolockPaused ? "pausado" : Services.Caffeine.active ? "caffeine" : "on"} espera=${autolockSeconds} s inactivo=${idle.isIdle} autobloqueos=${autolocks}`;
+        return `autolock=${autolockSeconds <= 0 ? "off" : autolockPaused ? "paused" : Services.Caffeine.active ? "caffeine" : "on"} wait=${autolockSeconds} s idle=${idle.isIdle} autolocks=${autolocks}`;
     }
 
     function focusedOutput(): string {
@@ -245,7 +243,7 @@ Singleton {
         locks += 1;
         unlocking = false;
         locked = true;
-        console.log(`bloqueo: bloqueado, campo en ${fieldScreen}${testSeconds > 0 ? `, se desbloquea solo en ${testSeconds} s (SHELL_LOCK_TEST)` : ""}`);
+        console.log(`lock: locked, field on ${fieldScreen}${testSeconds > 0 ? `, unlocks by itself in ${testSeconds} s (SHELL_LOCK_TEST)` : ""}`);
     }
 
     function openDemo(screen: string, lateral: bool) {
@@ -286,7 +284,7 @@ Singleton {
     function submit() {
         if (!active || unlocking || busy)
             return;
-        // Vacío: solo la sacudida, no cuenta como intento.
+        // Empty: just the shake, does not count as an attempt.
         if (buffer === "") {
             rejected();
             return;
@@ -300,11 +298,11 @@ Singleton {
         }
     }
 
-    // Apagar o reiniciar desde el bloqueo (los botones de abajo a la
-    // derecha, después de confirmar en la vista). Solo esas dos: nunca
-    // suspender. Corre Services.Power (systemctl; logind lo deja a la sesión
-    // activa sin polkit), que con SHELL_POWER_DRY=1 solo lo loguea. En la
-    // demo no corre nunca: es una vista de prueba.
+    // Power off or restart from the lock screen (the bottom-right buttons, after
+    // confirming in the view). Only those two: never suspend. Services.Power runs
+    // it (systemctl; logind allows it to the active session without polkit), which
+    // with SHELL_POWER_DRY=1 only logs it. In the demo it never runs: it is a test
+    // view.
     readonly property list<string> powerActions: ["apagar", "reiniciar"]
     property int powerRequests: 0
     function power(action: string) {
@@ -312,14 +310,14 @@ Singleton {
             return;
         powerRequests += 1;
         if (demo) {
-            console.log(`bloqueo (demo): ${action}, no se corre`);
+            console.log(`lock (demo): ${action}, not run`);
             return;
         }
         Services.Power.run(action);
     }
 
-    // El lock ya puede soltarse (la vista terminó la salida, o se cumplió la
-    // espera de respaldo).
+    // The lock can be released now (the view finished the exit, or the backup
+    // wait ran out).
     function _finish() {
         if (!unlocking)
             return;
@@ -330,7 +328,7 @@ Singleton {
             return;
         }
         locked = false;
-        console.log("bloqueo: desbloqueado");
+        console.log("lock: unlocked");
     }
 
     function _accept(why: string) {
@@ -357,7 +355,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `bloqueo=${locked ? "on" : "off"} seguro=${secure} despierto=${awake} demo=${demo ? (demoSide ? "lateral" : "on") : "off"} monitor=${fieldScreen || "-"} enfocado=${focusedOutput()} campo=${buffer.length} verificando=${busy} mayus=${capsLock} saliendo=${unlocking} mensaje=${message || "-"} bloqueos=${locks} fallos=${failures} ultimo=${lastResult || "-"} energia=${powerRequests} prueba=${testSeconds} pam=${pamDir} ${describeAutolock()}`;
+        return `locked=${locked} secure=${secure} awake=${awake} demo=${demo ? (demoSide ? "side" : "on") : "off"} monitor=${fieldScreen || "-"} focused=${focusedOutput()} field=${buffer.length} verifying=${busy} caps=${capsLock} unlocking=${unlocking} message=${message || "-"} locks=${locks} failures=${failures} last=${lastResult || "-"} power=${powerRequests} test=${testSeconds} pam=${pamDir} ${describeAutolock()}`;
     }
 
     property string _pending: ""
@@ -369,8 +367,8 @@ Singleton {
         onPamMessage: {
             if (!responseRequired)
                 return;
-            // pam_unix pide la contraseña una sola vez: un segundo pedido
-            // es algo raro de la configuración, y se corta.
+            // pam_unix asks for the password only once: a second request is
+            // something odd in the configuration, and it is aborted.
             if (root._pending === "") {
                 abort();
                 return;
@@ -381,50 +379,50 @@ Singleton {
         onCompleted: result => {
             root._pending = "";
             if (result === PamResult.Success) {
-                console.log("bloqueo: contraseña correcta");
+                console.log("lock: password accepted");
                 root._accept("ok");
                 return;
             }
             root.lastResult = PamResult.toString(result);
-            console.log(`bloqueo: contraseña rechazada (${root.lastResult})`);
+            console.log(`lock: password rejected (${root.lastResult})`);
             root._reject(I18n.tr("Incorrect password"));
         }
         onError: error => {
             root._pending = "";
             root.lastResult = PamError.toString(error);
-            console.log(`bloqueo: error de PAM (${root.lastResult})`);
+            console.log(`lock: PAM error (${root.lastResult})`);
             root._reject(I18n.tr("Could not verify"));
         }
     }
 
-    // Respaldo de la salida: si la vista no avisa (no hay superficie, se
-    // cerró), el lock se suelta igual. Sigue a speedScale como la salida.
+    // Exit backup: if the view does not report (there is no surface, it was
+    // closed), the lock is released anyway. Follows speedScale like the exit.
     property Timer exitFallback: Timer {
         interval: Motion.large * 2
         onTriggered: root._finish()
     }
 
-    // Si el compositor no confirma el lock en este tiempo (no soporta el
-    // protocolo, ya hay otro bloqueador), no hay nada bloqueado: se suelta
-    // el pedido, así `bloquear` vuelve a andar. Espera, no movimiento.
+    // If the compositor does not confirm the lock within this time (it does not
+    // support the protocol, there is already another locker), nothing is locked:
+    // the request is dropped, so `lock` works again. A wait, not motion.
     readonly property int secureTimeoutMs: 3000
     property Timer secureTimer: Timer {
         interval: root.secureTimeoutMs
         running: root.locked && !root.secure && !root.unlocking
         onTriggered: {
-            console.warn("bloqueo: el compositor no confirmó el lock; se suelta el pedido");
+            console.warn("lock: the compositor did not confirm the lock; dropping the request");
             root._reset();
             root.locked = false;
         }
     }
 
-    // SHELL_BLOQUEO_PRUEBA: el autodesbloqueo de la instancia de prueba.
+    // SHELL_LOCK_TEST: the auto-unlock of the test instance.
     property Timer testTimer: Timer {
         interval: root.testSeconds * 1000
         running: root.testSeconds > 0 && root.locked && !root.unlocking
         onTriggered: {
-            console.log("bloqueo: autodesbloqueo de prueba (SHELL_LOCK_TEST)");
-            root._accept("prueba");
+            console.log("lock: test auto-unlock (SHELL_LOCK_TEST)");
+            root._accept("test");
         }
     }
 }
