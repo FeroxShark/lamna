@@ -16,7 +16,7 @@ QtObject {
     // Day name and number: "Tuesday 6".
     readonly property string date: locale.toString(clock.date, "dddd d")
     // The short date of the compact pill: "Wed 7" (Ferox, 2026-10-07). Qt
-    // abbreviates with a period in some languages ("mié."): it is removed.
+    // abbreviates with a period in some languages (like a trailing dot): it is removed.
     readonly property string dateShort: locale.toString(clock.date, "ddd d").replace(/\./g, "")
 
     readonly property var locale: I18n.locale
