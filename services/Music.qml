@@ -4,19 +4,19 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Mpris
 
-// La música que suena, por MPRIS (Spotify, el navegador...). La usa la
-// pantalla de bloqueo (bloqueo/BloqueoVista): título, artista, tapa y los
-// tres botones. La vista no le habla al reproductor: pasa por acá.
+// The music playing, over MPRIS (Spotify, the browser...). Used by the lock
+// screen (lock/LockView): title, artist, cover and the three buttons. The
+// view does not talk to the player: it goes through here.
 //
-//     Musica.player               el que suena, o el último que sonó, o null
-//     Musica.alternar()           play / pausa
-//     Musica.siguiente()  Musica.anterior()
+//     Music.player               the one playing, or the last that played, or null
+//     Music.toggle()             play / pause
+//     Music.next()  Music.previous()
 Singleton {
     id: root
 
-    // El que está sonando; si ninguno, el último que sonó mientras sigue
-    // abierto; si tampoco, el primero que tenga un tema cargado. Sin tema
-    // no hay nada que mostrar.
+    // The one playing; if none, the last that played while it stays open; failing
+    // that too, the first with a track loaded. Without a track there is nothing
+    // to show.
     readonly property MprisPlayer player: {
         const all = Mpris.players.values;
         const playing = all.find(p => p.isPlaying);

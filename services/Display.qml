@@ -5,17 +5,17 @@ import Quickshell
 import Quickshell.Io
 import qs.motion
 
-// Luz nocturna y escala de grises (Ferox 2026-11-10): dos ajustes aparte y
-// combinables, con su intensidad, que vienen apagados y solo se prenden a
-// mano (Configuración → Comportamiento → Pantalla, o `ipc call configuracion
-// ajuste nightLight true`). Se aplican con una matriz de color (CTM) que
-// hace la placa, por pantalla/ctm (hyprland-ctm-control-v1): sin shader,
-// sin costo de GPU y sin cortar el direct scanout. Con NVIDIA Hyprland no
-// anima el CTM, así que el cambio lo funde este servicio (Motion.standard).
-// Con los dos apagados el proceso no corre y la pantalla queda como siempre.
+// Night light and grayscale (Ferox 2026-11-10): two separate, combinable
+// settings with their intensity, which come off and are only turned on by
+// hand (Settings → Behavior → Screen, or `ipc call settings
+// set nightLight true`). They are applied with a color matrix (CTM) done by
+// the card, via display/ctm (hyprland-ctm-control-v1): no shader, no GPU
+// cost and without cutting direct scanout. With NVIDIA, Hyprland does not
+// animate the CTM, so this service fades the change (Motion.standard). With
+// both off the process does not run and the screen stays as always.
 //
-// Matriz = cálido · grises: primero se saca el color (mezcla con la
-// luminancia Rec. 709) y después se tiñe con el blanco de la temperatura.
+// Matrix = warm · gray: first the color is removed (mix with Rec. 709
+// luminance) and then it is tinted with the temperature's white.
 Singleton {
     id: root
 
@@ -23,7 +23,7 @@ Singleton {
     readonly property bool grayOn: Settings.setting("grayscale") === true
     readonly property real nightTarget: nightOn ? Settings.setting("nightIntensity") / 100 : 0
     readonly property real grayTarget: grayOn ? Settings.setting("grayIntensity") / 100 : 0
-    // Lo que se ve ahora (fundido hacia el destino).
+    // What is seen now (fading toward the target).
     property real night: nightTarget
     property real gray: grayTarget
     Behavior on night {
@@ -43,11 +43,11 @@ Singleton {
     readonly property bool active: night > 0.001 || gray > 0.001 || nightOn || grayOn
     property string lastError: ""
 
-    // 6500 K (neutro) a 2700 K con intensidad 1.
+    // 6500 K (neutral) to 2700 K at intensity 1.
     readonly property real kelvin: 6500 - night * 3800
 
-    // El blanco de una temperatura (aproximación de Tanner Helland),
-    // normalizado a 6500 K.
+    // The white of a temperature (Tanner Helland's approximation), normalized to
+    // 6500 K.
     function _rgb(k: real): var {
         const t = k / 100;
         const r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);

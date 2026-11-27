@@ -5,22 +5,21 @@ import Quickshell
 import Quickshell.Io
 import qs.i18n
 
-// La ficha del equipo para la sección "Sistema" de la Configuración (como
-// el "Acerca de" de Windows): equipo, CPU, GPU, RAM, discos, monitores y
-// software. La lee services/sistema.py en otro proceso, al arrancar y cada
-// vez que se abre la Configuración (refresh): la RAM, los discos y el
-// tiempo encendido cambian. Solo lectura.
+// The machine's profile for Settings' "System" section (like Windows'
+// "About"): host, CPU, GPU, RAM, disks, monitors and software.
+// services/system.py reads it in another process, at startup and every time
+// Settings opens (refresh): RAM, disks and uptime change. Read only.
 Singleton {
     id: root
 
-    // { equipo, cpu, gpu: [...], memoria, disks: [...], monitors: [...],
-    // software }; vacío hasta la primera lectura.
+    // { host, cpu, gpu: [...], memory, disks: [...], monitors: [...],
+    // software }; empty until the first read.
     property var info: ({})
     readonly property bool loaded: info.software !== undefined
     readonly property bool loading: reader.running
     property string lastError: ""
     property int reads: 0
-    // Cuándo se leyó (ms): el tiempo encendido se cuenta desde acá.
+    // When it was read (ms): uptime is counted from here.
     property real readAt: 0
 
     readonly property string script: Quickshell.shellPath("services/system.py")
@@ -30,7 +29,7 @@ Singleton {
             reader.running = true;
     }
 
-    // 1536 MiB → "1,5 GB" (de a 1024, como el resto del escritorio).
+    // 1536 MiB → "1.5 GB" (by 1024, like the rest of the desktop).
     function bytes(n: real): string {
         const units = ["B", "KB", "MB", "GB", "TB"];
         let i = 0;
@@ -39,10 +38,10 @@ Singleton {
             i++;
         }
         const digits = n >= 100 || i === 0 ? 0 : 1;
-        // El separador decimal lo pone I18n.number (coma en español, punto en inglés).
+        // I18n.number sets the decimal separator (comma in Spanish, point in English).
         return `${I18n.number(n, digits).replace(/[.,]0$/, "")} ${units[i]}`;
     }
-    // 135332 s → "1 d 13 h"; menos de un día, "13 h 35 min".
+    // 135332 s → "1 d 13 h"; under a day, "13 h 35 min".
     function duration(s: real): string {
         const d = Math.floor(s / 86400);
         const h = Math.floor(s % 86400 / 3600);

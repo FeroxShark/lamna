@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-# Lanza `pactl subscribe` para services/Audio.qml, pero que no sobreviva al shell.
+# Launches `pactl subscribe` for services/Audio.qml, without letting it
+# outlive the shell.
 #
-# Por qué existe: un Process de Quickshell que muere con el shell (reload,
-# reinicio, SIGKILL) deja a `pactl subscribe` huérfano, reparentado a
-# systemd --user. Cada huérfano ocupa una conexión de pipewire-pulse; con el
-# límite lleno se cae todo el audio.
+# Why it exists: a Quickshell Process that dies with the shell (reload,
+# restart, SIGKILL) leaves `pactl subscribe` orphaned, reparented to
+# systemd --user. Each orphan takes a pipewire-pulse connection; with the
+# limit full, all audio goes down.
 #
-# Qué hace: PR_SET_PDEATHSIG = SIGTERM (el kernel manda SIGTERM al hijo cuando
-# muere el padre, pase lo que pase con el shell), después `exec` para que el
-# pid sea el de pactl (así Quickshell lo mata directo). Si el padre ya cambió
-# antes del prctl, sale sin lanzar nada.
+# What it does: PR_SET_PDEATHSIG = SIGTERM (the kernel sends SIGTERM to the
+# child when the parent dies, whatever happens to the shell), then `exec` so
+# the pid is pactl's (so Quickshell kills it directly). If the parent already
+# changed before the prctl, it exits without launching anything.
 import ctypes
 import os
 import signal
@@ -21,7 +22,8 @@ parent = os.getppid()
 libc = ctypes.CDLL(None, use_errno=True)
 if libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0) != 0:
     sys.stderr.write("pactl_subscribe: prctl failed, continuing without PDEATHSIG\n")
-# Si el padre murió entre el fork y el prctl, ya no lo podemos ver: salir.
+# If the parent died between the fork and the prctl, we can no longer see it:
+# exit.
 if os.getppid() != parent:
     sys.exit(0)
 

@@ -4,17 +4,18 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// El modo ausente del proyecto presencia (apaga las pantallas y libera la
-// GPU): los minutos sin input los lee presencia de ~/.config/presencia/config
-// (JSON, clave "ausente_min", entero de 5 a 240), no ajustes.json.
-// SHELL_PRESENCIA_CONFIG apunta a otro archivo: una instancia de prueba no
-// pisa lo de Ferox.
+// The away mode of the presencia project (turns off the screens and frees the
+// GPU): presencia reads the idle minutes from ~/.config/presencia/config
+// (JSON, key "ausente_min", integer from 5 to 240), not from settings.json.
+// SHELL_PRESENCE_CONFIG points to another file: a test instance does not
+// overwrite Ferox's.
 //
-// Se cambia solo esa clave y se escribe atómico (tmp + rename, en un python3
-// aparte que relee el archivo justo antes: no pisa lo que presencia cambió), con el resto
-// del archivo intacto. Sin archivo se muestra 45 y no se crea hasta que se
-// cambia el valor (entonces, solo con esa clave). Si el archivo está roto o
-// no se puede leer, no se escribe: se perderían las otras claves.
+// Only that key is changed and it is written atomically (tmp + rename, in a
+// separate python3 that re-reads the file right before: it does not overwrite
+// what presencia changed), leaving the rest of the file intact. Without a file
+// 45 is shown and it is not created until the value changes (then, with only
+// that key). If the file is broken or unreadable, nothing is written: the
+// other keys would be lost.
 Singleton {
     id: root
 
@@ -27,12 +28,12 @@ Singleton {
     readonly property var steps: [5, 10, 15, 20, 30, 45, 60, 90, 120, 240]
 
     property int awayMin: def
-    // El archivo existe y es un JSON que se puede reescribir.
+    // The file exists and is a JSON that can be rewritten.
     property bool _loaded: false
     property bool _missing: true
     property string lastError: ""
-    // Ya se miró el archivo (esté o no) y si existe: con presencia, el
-    // apagado de pantalla lo cumple su modo ausente (services/Reposo).
+    // The file has been checked (present or not) and whether it exists: with
+    // presence, its away mode turns the screen off (services/Idle).
     property bool loaded: false
     readonly property bool exists: loaded && !_missing
 
@@ -47,8 +48,8 @@ Singleton {
         }
         lastError = "";
         awayMin = value;
-        // Se relee al escribir (en otro proceso): lo que presencia cambió
-        // recién no se pisa. Cambios seguidos se encolan: va el último.
+        // Re-read on writing (in another process): what presencia just changed is not
+        // overwritten. Consecutive changes are queued: the last one goes.
         _pending = value;
         if (!writer.running)
             _write();

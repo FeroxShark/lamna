@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Los archivos abiertos hace poco (recently-used.xbel), para el launcher.
+"""The recently opened files (recently-used.xbel), for the launcher.
 
-Uso: recientes.py [XBEL]  ->  una línea JSON con [{path, name, dir, mime}],
-del más nuevo al más viejo, solo los que todavía existen, hasta 80. Corre
-en otro proceso (services/Buscador): el hilo de UI no lee ni parsea el XML.
+Usage: recent.py [XBEL]  ->  one line of JSON with [{path, name, dir, mime}],
+from newest to oldest, only those that still exist, up to 80. It runs in
+another process (services/Search): the UI thread neither reads nor parses
+the XML.
 """
 import json
 import os

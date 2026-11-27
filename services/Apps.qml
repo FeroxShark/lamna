@@ -3,11 +3,11 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Apps en segundo plano. Por ahora es un stub con la API de
-// maquetas/FakeData.qml: solo el estado del toggle, sin lista de apps.
+// Background apps. For now a stub with the API of maquetas/FakeData.qml: just
+// the toggle's state, no app list.
 Singleton {
     id: root
 
-    // El toggle de apps en segundo plano.
+    // The background apps toggle.
     property bool backgroundApps: false
 }

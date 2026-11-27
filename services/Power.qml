@@ -4,17 +4,17 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Apagar, reiniciar y cerrar la sesión. Solo esas tres: suspender e hibernar
-// no existen acá a propósito (Ferox, 2026-10-06). La vista (power/) nunca
-// ejecuta nada: le pide a este servicio una acción por nombre.
+// Shut down, restart and log out. Only those three: suspend and hibernate do
+// not exist here on purpose (Ferox, 2026-10-06). The view (power/) never runs
+// anything: it asks this service for an action by name.
 //
 //     Power.run("apagar")        systemctl poweroff
 //     Power.run("reiniciar")     systemctl reboot
 //     Power.run("salir")         uwsm stop
 //
-// Modo seco (`dry`): el comando se registra en `lastCommand` y en el log,
-// pero no corre. Arranca prendido con SHELL_POWER_DRY=1 (run.sh) y se cambia
-// en vivo con `ipc call power seco`. Toda prueba automatizada va en seco.
+// Dry mode (`dry`): the command is recorded in `lastCommand` and in the log,
+// but does not run. It starts on with SHELL_POWER_DRY=1 (run.sh) and is
+// changed live with `ipc call power dry`. Every automated test runs dry.
 Singleton {
     id: root
 
@@ -26,9 +26,9 @@ Singleton {
     readonly property list<string> actions: Object.keys(commands)
 
     property bool dry: Quickshell.env("SHELL_POWER_DRY") === "1"
-    // Último comando pedido (corrido o en seco), para `status`.
+    // Last command requested (run or dry), for `status`.
     property string lastCommand: ""
-    // Veces que se pidió algo, corrido o en seco.
+    // Times something was requested, run or dry.
     property int runs: 0
 
     signal ran(string action, bool executed)
@@ -56,7 +56,7 @@ Singleton {
         return true;
     }
 
-    // Asíncrono: el shell no espera a que el sistema conteste.
+    // Asynchronous: the shell does not wait for the system to answer.
     Process {
         id: proc
     }

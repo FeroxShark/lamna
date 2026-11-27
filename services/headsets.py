@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Batería de los auriculares USB que UPower no ve, para services/Bateria.
+"""Battery of the USB headphones UPower does not see, for services/Batteries.
 
-Imprime el JSON de `headsetcontrol -b -o json` (versión 4.x) y le suma los
-que headsetcontrol no soporta y se leen por hidraw:
+Prints the JSON of `headsetcontrol -b -o json` (version 4.x) and adds those
+headsetcontrol does not support, read via hidraw:
 
-  - HyperX Cloud Flight S (0951:16ea), interfaz 5. Protocolo de
+  - HyperX Cloud Flight S (0951:16ea), interface 5. Protocol from
     https://github.com/esdedev/nogenuity (docs/PROTOCOL.md, "Second command
-    set") y HyperHeadset (cloud_ii_wireless.rs): se escribe el reporte 0x06
-    con el subcomando en el byte 15 (0x01 conexión, 0x02 batería, 0x03
-    carga) y la respuesta llega por el endpoint de interrupción como
-    `0B 00 BB <sub> …`: conexión byte 4 == 1 (si no, el auricular duerme),
-    batería byte 7 en %, carga byte 4 == 1 (2 = llena).
+    set") and HyperHeadset (cloud_ii_wireless.rs): report 0x06 is written
+    with the subcommand in byte 15 (0x01 connection, 0x02 battery, 0x03
+    charging) and the answer arrives on the interrupt endpoint as
+    `0B 00 BB <sub> …`: connection byte 4 == 1 (otherwise the headset is
+    asleep), battery byte 7 in %, charging byte 4 == 1 (2 = full).
 
-Apagado o sin dongle no imprime ese auricular. Nunca falla con ruido: sin
-permisos o sin dispositivo, la lista queda vacía. Se corre cada minuto.
+Off or without the dongle it does not print that headset. It never fails
+noisily: without permissions or device, the list stays empty. It runs every
+minute.
 """
 import glob
 import json

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Lo que el widget de pilas (~/Proyectos/widgets-reactivos) ya sabe de las
-baterías, para services/Bateria: la última lectura de cada una y cuántas
-horas de uso le quedan hasta la próxima carga.
+"""What the batteries widget (~/Proyectos/widgets-reactivos) already knows
+about the batteries, for services/Batteries: the last reading of each and
+how many hours of use are left until the next charge.
 
-No recalcula nada: importa `horas_restantes` de widget-info.py (su
-estimación, con el historial que el widget guarda en
-~/.local/state/widgets-reactivos/pilas-hist.json) y lee pilas.json (última
-lectura). Las claves del widget se pasan a los `kind` del shell
+It recomputes nothing: it imports `horas_restantes` from widget-info.py (its  lang-check: no
+estimate, with the history the widget keeps in
+~/.local/state/widgets-reactivos/pilas-hist.json) and reads pilas.json
+(last reading). The widget's keys become the shell's `kind`s
 (hyperx -> headset, mouse -> mouse).
 
-Imprime {"headset": {"level": 12, "ts": epoch, "hours": 0.0}, ...}; sin el
-widget o con un error, {}.
+Prints {"headset": {"level": 12, "ts": epoch, "hours": 0.0}, ...}; without
+the widget or on error, {}.
 """
 import importlib.util
 import json

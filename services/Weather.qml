@@ -5,21 +5,22 @@ import Quickshell
 import Quickshell.Io
 import qs.i18n
 
-// El clima de ahora, para la pantalla de bloqueo (Ferox 2026-11-15: "clima
-// sí"). Sale de Open-Meteo (gratis, sin cuenta ni clave) para el lugar de
-// `SHELL_CLIMA` ("lat,lon", en ~/.config/shell/entorno); sin él no se pide
-// nada y el clima no se muestra. Se pide con curl en otro proceso al
-// arrancar y cada `cadaMin`; si falla, se reintenta a los `reintentoMin` y
-// queda lo último que se supo mientras tenga menos de `vigenciaMin`.
+// The current weather, for the lock screen (Ferox 2026-11-15: "weather
+// yes"). It comes from Open-Meteo (free, no account or key) for the place in
+// `SHELL_WEATHER` ("lat,lon", in ~/.config/shell/env); without it nothing is
+// requested and the weather is not shown. It is fetched with curl in another
+// process at startup and every `everyMin`; if it fails, it retries after
+// `retryMin` and the last known value stays while it is younger than
+// `validMin`.
 //
-//     Clima.listo        hay un dato vigente
-//     Clima.degrees       la temperatura, redondeada
-//     Clima.texto        "Nublado", "Lluvia leve"…
-//     Clima.symbol      un nombre de Material Symbols ("cloud", "rainy"…)
-//     Clima.horas        las próximas horas: [{hour: "14:00", grados, simbolo,
-//                        lluvia (% de probabilidad)}], `horasN` como mucho
-//                        (las del popup del reloj; vienen en el mismo pedido)
-//     Clima.describe()
+//     Weather.ready      there is current data
+//     Weather.degrees    the temperature, rounded
+//     Weather.text       "Cloudy", "Light rain"…
+//     Weather.symbol     a Material Symbols name ("cloud", "rainy"…)
+//     Weather.hours      the next hours: [{hour: "14:00", degrees, symbol,
+//                        rain (% probability)}], `hourCount` at most (for the
+//                        clock popup; they come in the same request)
+//     Weather.describe()
 //
 //     ./run.sh ipc call weather status | now
 Singleton {
@@ -39,7 +40,7 @@ Singleton {
     property string error: ""
     readonly property int hourCount: 6
     property var hours: []
-    // Se reevalúa con cada pedido (y con el reloj de afuera, si hace falta).
+    // Re-evaluated on every request (and with the outside clock, if needed).
     property real _now: Date.now()
     readonly property bool ready: _has && _now - _at < validMin * 60000
 
@@ -91,8 +92,8 @@ Singleton {
         return "cloud";
     }
 
-    // Las horas que vienen: la primera es la de ahora (se saltea), con la hora
-    // en "HH:00" tal como la manda Open-Meteo (ya en la zona del lugar).
+    // The coming hours: the first is the current one (skipped), with the time as
+    // "HH:00" just as Open-Meteo sends it (already in the place's zone).
     function _hours(h): var {
         const t = h?.time;
         if (!Array.isArray(t))
@@ -155,7 +156,7 @@ Singleton {
         interval: root.everyMin * 60000
         onTriggered: root.refresh()
     }
-    // Al arrancar, un rato después: que no compita con el inicio del shell.
+    // At startup, a while later: so it does not compete with the shell's start.
     Timer {
         interval: 5000
         running: true
@@ -169,7 +170,7 @@ Singleton {
         function status(): string {
             return root.describe();
         }
-        // Lo pide de nuevo ahora (la respuesta llega en unos segundos).
+        // Requests it again now (the answer arrives in a few seconds).
         function now(): string {
             root.refresh();
             return root.describe();

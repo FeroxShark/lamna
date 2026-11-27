@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""La ficha del equipo, en JSON, para la sección "Sistema" de la Configuración
-(services/System.qml), como el "Acerca de" de Windows.
+"""The machine's profile, as JSON, for Settings' "System" section
+(services/System.qml), like Windows' "About".
 
     python3 services/system.py
 
-Solo lee: /proc, /sys, /etc/os-release, `df`, `lsblk`, `hyprctl` y
-`nvidia-smi --query-gpu` (una consulta; no carga nada en la GPU). Lo que no
-se puede leer sale vacío, nunca rompe el resto.
+Read only: /proc, /sys, /etc/os-release, `df`, `lsblk`, `hyprctl` and
+`nvidia-smi --query-gpu` (a query; it loads nothing on the GPU). What cannot
+be read comes out empty, never breaking the rest.
+
 """
 import json
 import os
@@ -88,7 +89,7 @@ def memory_info() -> dict:
 
 
 def disk_list() -> list[dict]:
-    # Modelo y tipo del disco de cada partición.
+    # Model and kind of the disk of each partition.
     models = {}
     try:
         tree = json.loads(run(["lsblk", "-J", "-o", "NAME,MODEL,TYPE,ROTA,TRAN"]) or "{}")
@@ -108,8 +109,8 @@ def disk_list() -> list[dict]:
         src, fs, size, used, target = parts
         if target.startswith(("/boot", "/efi")):
             continue
-        # Un btrfs con subvolúmenes sale una vez por punto de montaje: el
-        # más corto (/ antes que /home).
+        # A btrfs with subvolumes appears once per mount point: the shortest one
+        # (/ before /home).
         if src in seen and len(seen[src]["mount"]) <= len(target):
             continue
         model, kind = models.get(src, ("", ""))
@@ -124,7 +125,7 @@ def disk_list() -> list[dict]:
     return sorted(seen.values(), key=lambda d: (d["mount"] != "/", d["mount"]))
 
 
-# Marcas como las dice el EDID → como se las conoce.
+# Brands as the EDID says them → as they are known.
 MAKES = {"GIGA-BYTE": "Gigabyte", "PHILIPS": "Philips", "SAMSUNG": "Samsung", "LG": "LG",
          "DELL": "Dell", "ASUSTEK": "ASUS", "AOC": "AOC", "BENQ": "BenQ", "ACER": "Acer"}
 
