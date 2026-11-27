@@ -145,16 +145,16 @@ Item {
         close();
     }
 
-    // Una tecla: "arriba", "abajo", "enter" o "esc". Devuelve si la usó.
+    // Una tecla: "up", "down", "enter" o "esc". Devuelve si la usó.
     function key(name: string): bool {
         if (!open)
             return false;
         const n = entries.length;
         switch (name) {
-        case "arriba":
-        case "abajo":
+        case "up":
+        case "down":
             {
-                const step = name === "abajo" ? 1 : -1;
+                const step = name === "down" ? 1 : -1;
                 const from = current >= 0 ? current : (step > 0 ? -1 : 0);
                 current = (((from + step) % n) + n) % n;
                 showRow(current);
@@ -173,8 +173,8 @@ Item {
 
     Keys.onPressed: event => {
         const names = {
-            [Qt.Key_Up]: "arriba",
-            [Qt.Key_Down]: "abajo",
+            [Qt.Key_Up]: "up",
+            [Qt.Key_Down]: "down",
             [Qt.Key_Return]: "enter",
             [Qt.Key_Enter]: "enter",
             [Qt.Key_Space]: "enter",
@@ -218,20 +218,20 @@ Item {
 
     Spring {
         id: reveal
-        objectName: "ventanas.menu"
+        objectName: "windows.menu"
         token: root.open ? Motion.smooth : Motion.smoothExit
         to: root.open ? 1 : 0
         fade: true
     }
     Spring {
         id: widthSpring
-        objectName: "ventanas.menu.ancho"
+        objectName: "windows.menu.ancho"
         token: Motion.smooth
         to: root.targetW
     }
     Spring {
         id: heightSpring
-        objectName: "ventanas.menu.alto"
+        objectName: "windows.menu.alto"
         token: Motion.smooth
         to: root.targetH
     }
@@ -420,7 +420,7 @@ Item {
 
     // --- Spam test (debug/Checklist) --------------------------------------
 
-    readonly property string spamName: "ventanas.menu"
+    readonly property string spamName: "windows.menu"
     property int spamLeft: 0
     readonly property bool spamQuiet: !open && !busy
     property real maxStep: 0
@@ -439,7 +439,7 @@ Item {
         spamLeft = Math.max(1, Math.round(perSecond * seconds));
         spammer.interval = Math.max(1, Math.round(1000 / Math.max(1, perSecond)));
         spammer.start();
-        return `ok: ${spamLeft} toques`;
+        return `ok: ${spamLeft} toggles`;
     }
     Timer {
         id: spammer
@@ -474,7 +474,7 @@ Item {
     // Para el IPC: el estado en una línea.
     function describe(): string {
         if (!open)
-            return "cerrado";
+            return "closed";
         return `${entries.length} rows ${targetW}x${targetH} at ${targetX},${targetY} ${header !== "" ? `title=${JSON.stringify(header)} (${Math.ceil(headText.implicitWidth)} px in ${Math.floor(headText.width)}) ` : ""}[${current >= 0 ? label(current) : "-"}] ${entries.map(e => e.address).join(",")}`; // i18n: no
     }
 }

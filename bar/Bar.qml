@@ -71,12 +71,12 @@ Singleton {
     // `setCollapse` los escriben ahí. Los laterales tienen los suyos.
     readonly property var modes: Services.Settings.barModes
     readonly property string mode: Services.Settings.barMode("main")
-    readonly property bool flotante: mode === "floating"
-    readonly property bool muesca: mode === "notch"
+    readonly property bool floating: mode === "floating"
+    readonly property bool notched: mode === "notch"
 
     readonly property var collapseModes: Services.Settings.barCollapses
     readonly property string collapseMode: Services.Settings.barCollapse("main")
-    readonly property bool compacta: collapseMode === "compact"
+    readonly property bool collapsesToCompact: collapseMode === "compact"
     readonly property bool line: collapseMode === "line"
 
     // La forma de la pastilla (Ferox 2026-11-19, variante A de la pastilla
@@ -86,13 +86,13 @@ Singleton {
     // la dividida; SHELL_PASTILLA=unica o `ipc call barra forma unica` vuelven
     // a la anterior. Datos de mentira fijos para sacar capturas:
     // SHELL_PASTILLA_DEMO=1 (nunca en el shell real).
-    readonly property list<string> shapes: ["dividida", "unica"]
+    readonly property list<string> shapes: ["split", "single"]
     // lang-check: legacy-start
     readonly property string _pillEnv: Quickshell.env("SHELL_PILL") || Quickshell.env("SHELL_PASTILLA") || ""
-    readonly property string _pillInit: ({ split: "dividida", single: "unica" })[_pillEnv] ?? _pillEnv
+    readonly property string _pillInit: ({ dividida: "split", unica: "single" })[_pillEnv] ?? _pillEnv
     // lang-check: legacy-end
-    property string shape: shapes.indexOf(_pillInit) >= 0 ? _pillInit : "dividida"
-    readonly property bool split: shape === "dividida"
+    property string shape: shapes.indexOf(_pillInit) >= 0 ? _pillInit : "split"
+    readonly property bool split: shape === "split"
     readonly property string _pillDemoEnv: Quickshell.env("SHELL_PILL_DEMO") || Quickshell.env("SHELL_PASTILLA_DEMO") || "" // lang-check: no
     property bool demo: _pillDemoEnv === "1"
 
@@ -237,7 +237,7 @@ Singleton {
     }
 
     function cover(name: string): bool {
-        const v = { auto: -1, no: 0, si: 1, "sí": 1 }[name]; // i18n: no
+        const v = { auto: -1, no: 0, yes: 1 }[name];
         if (v === undefined)
             return false;
         coveredOverride = v;
@@ -255,6 +255,6 @@ Singleton {
     }
 
     function describe(): string {
-        return `forma=${shape} modo=${mode} repliegue=${collapseMode} laterales=${Services.Settings.barMode("side")}/${Services.Settings.barCollapse("side")} cubierta=${covered} replegada=${collapsed} replegado=${collapse.toFixed(3)} repliegues=${collapses} mouse=${linger} reservado=${exclusive} pastilla=${pill.x},${pill.y} ${pill.width}x${pill.height} compacta=${compact.x},${compact.y} ${compact.width}x${compact.height} cubiertaForzada=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "si" : "no"} aviso=${volumeShown} mic=${micShown} avisos=${volumeShows} vistazo=${glancing} vistazos=${glances} asomada=${peeking} super=${peekHeld} asomos=${peeks} ${strip}`;
+        return `shape=${shape} mode=${mode} collapseTo=${collapseMode} side=${Services.Settings.barMode("side")}/${Services.Settings.barCollapse("side")} covered=${covered} collapsed=${collapsed} collapseProgress=${collapse.toFixed(3)} collapses=${collapses} mouse=${linger} reserved=${exclusive} pill=${pill.x},${pill.y} ${pill.width}x${pill.height} compact=${compact.x},${compact.y} ${compact.width}x${compact.height} forcedCovered=${coveredOverride < 0 ? "auto" : coveredOverride > 0 ? "yes" : "no"} osd=${volumeShown} mic=${micShown} osds=${volumeShows} glance=${glancing} glances=${glances} peeking=${peeking} super=${peekHeld} peeks=${peeks} ${strip}`;
     }
 }

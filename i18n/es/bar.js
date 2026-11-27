@@ -11,6 +11,8 @@ var strings = {
     "Other: 20m, 1h30, 1:30": "Otra: 20m, 1h30, 1:30",
     "of {duration}": "de {duration}",
 
+    "battery\u0004now": "ya",
+
     "No weather data": "Sin datos del clima",
 
     "Live captions (Alt+T)": "Subtítulos en vivo (Alt+T)",

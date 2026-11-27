@@ -191,7 +191,7 @@ Item {
             p.showRow(index);
     }
 
-    // Una tecla: "arriba", "abajo", "derecha", "izquierda", "enter" o "esc".
+    // Una tecla: "up", "down", "right", "left", "enter" o "esc".
     // Devuelve si la usó.
     function key(name: string): bool {
         if (!open || depth < 1)
@@ -200,17 +200,17 @@ Item {
         const level = depth - 1;
         const p = panel(level);
         switch (name) {
-        case "arriba":
-        case "abajo":
+        case "up":
+        case "down":
             {
-                const step = name === "abajo" ? 1 : -1;
+                const step = name === "down" ? 1 : -1;
                 const from = p.current >= 0 ? p.current : (step > 0 ? -1 : 0);
                 const i = nextUsable(level, from, step);
                 if (i >= 0)
                     select(level, i);
                 return true;
             }
-        case "derecha":
+        case "right":
         case "enter":
             {
                 const e = p.entries[p.current];
@@ -224,7 +224,7 @@ Item {
                 }
                 return true;
             }
-        case "izquierda":
+        case "left":
             if (level > 0)
                 truncate(level);
             return true;
@@ -240,10 +240,10 @@ Item {
 
     Keys.onPressed: event => {
         const names = {
-            [Qt.Key_Up]: "arriba",
-            [Qt.Key_Down]: "abajo",
-            [Qt.Key_Right]: "derecha",
-            [Qt.Key_Left]: "izquierda",
+            [Qt.Key_Up]: "up",
+            [Qt.Key_Down]: "down",
+            [Qt.Key_Right]: "right",
+            [Qt.Key_Left]: "left",
             [Qt.Key_Return]: "enter",
             [Qt.Key_Enter]: "enter",
             [Qt.Key_Space]: "enter",
@@ -323,7 +323,7 @@ Item {
 
     // --- Spam test (debug/Checklist) --------------------------------------
 
-    readonly property string spamName: "bandeja.menu"
+    readonly property string spamName: "tray.menu"
     property int spamLeft: 0
     readonly property bool spamQuiet: !open && !busy
     property real maxStep: 0
@@ -347,7 +347,7 @@ Item {
         spamLeft = Math.max(1, Math.round(perSecond * seconds));
         spammer.interval = Math.max(1, Math.round(1000 / Math.max(1, perSecond)));
         spammer.start();
-        return `ok: ${spamLeft} toques`;
+        return `ok: ${spamLeft} toggles`;
     }
     Timer {
         id: spammer
@@ -384,7 +384,7 @@ Item {
     // Para el IPC: el estado en una línea.
     function describe(): string {
         if (!open)
-            return "cerrado";
+            return "closed";
         const parts = [];
         for (let i = 0; i < depth; i++) {
             const p = panel(i);

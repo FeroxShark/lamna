@@ -140,7 +140,7 @@ Item {
     Pressable {
         id: more
 
-        objectName: "bateria.mas"
+        objectName: "battery.more"
         visible: dotsFade.value > 0.01
         opacity: dotsFade.value
         x: Math.round(root.place(dotsSlide.value, width))

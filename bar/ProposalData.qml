@@ -17,10 +17,10 @@ QtObject {
     property bool demo: false
 
     // --- Clima ---------------------------------------------------------------
-    readonly property bool climaListo: demo ? true : Services.Weather.ready
+    readonly property bool weatherReady: demo ? true : Services.Weather.ready
     readonly property int degrees: demo ? 21 : Services.Weather.degrees
     readonly property string symbol: demo ? "rainy" : Services.Weather.symbol
-    readonly property string climaTexto: demo ? I18n.tr("Rain") : Services.Weather.text
+    readonly property string weatherText: demo ? I18n.tr("Rain") : Services.Weather.text
     readonly property var hours: demo ? [
         { hour: "15:00", degrees: 21, symbol: "rainy", rain: 70 },
         { hour: "16:00", degrees: 20, symbol: "rainy", rain: 85 },
@@ -32,7 +32,7 @@ QtObject {
 
     // El tono del ícono de cada tiempo, con los colores del nivel del shell:
     // lo mojado en el azul, el sol en el cálido y el resto en el gris.
-    function tinte(symbol: string): color {
+    function tintOf(symbol: string): color {
         if (/rain|snow|thunder/.test(symbol))
             return Theme.levelLow;
         if (/sunny|partly_cloudy_day/.test(symbol))
@@ -43,48 +43,48 @@ QtObject {
     }
 
     // --- Baterías (auriculares y mouse) ----------------------------------------
-    readonly property var baterias: demo ? [
+    readonly property var batteries: demo ? [
         { name: "HyperX Cloud Flight S", kind: "headset", level: 0.82, charging: false, off: false, hours: 14 }, // i18n: no
         { name: "Logitech PRO X", kind: "mouse", level: 0.46, charging: false, off: false, hours: 30 } // i18n: no
     ] : Services.Batteries.devices.slice(0, 2)
 
     // --- Notificaciones ----------------------------------------------------------
-    readonly property int sinLeer: demo ? 3 : Notifs.unread
-    readonly property bool noMolestar: demo ? false : Notifs.quiet
+    readonly property int unread: demo ? 3 : Notifs.unread
+    readonly property bool quiet: demo ? false : Notifs.quiet
 
     // --- Derecha -----------------------------------------------------------------
-    property bool demoSubtitulos: true
-    property bool demoCafeina: false
-    property real demoVolumen: 0.62
+    property bool demoCaptions: true
+    property bool demoCaffeine: false
+    property real demoVolume: 0.62
     property bool demoMute: false
-    readonly property bool subtitulos: demo ? demoSubtitulos : Services.Captions.on
-    readonly property bool cafeina: demo ? demoCafeina : Services.Caffeine.active
-    readonly property string cafeinaTexto: demo ? "47 min" : Services.Caffeine.label()
-    readonly property real volumen: demo ? demoVolumen : Services.Audio.volume
-    readonly property real volumenMax: demo ? 1.5 : Services.Audio.volumeMax
+    readonly property bool captions: demo ? demoCaptions : Services.Captions.on
+    readonly property bool caffeine: demo ? demoCaffeine : Services.Caffeine.active
+    readonly property string caffeineText: demo ? "47 min" : Services.Caffeine.label()
+    readonly property real volume: demo ? demoVolume : Services.Audio.volume
+    readonly property real volumeMax: demo ? 1.5 : Services.Audio.volumeMax
     readonly property bool mute: demo ? demoMute : Services.Audio.muted
 
-    function setVolumen(v: real) {
+    function setVolume(v: real) {
         if (demo)
-            demoVolumen = v;
+            demoVolume = v;
         else
             Services.Audio.setVolume(v);
     }
-    function alternarMute() {
+    function toggleMute() {
         if (demo)
             demoMute = !demoMute;
         else
             Services.Audio.toggleMuted();
     }
-    function alternarSubtitulos() {
+    function toggleCaptions() {
         if (demo)
-            demoSubtitulos = !demoSubtitulos;
+            demoCaptions = !demoCaptions;
         else
             Services.Captions.toggle();
     }
-    function alternarCafeina() {
+    function toggleCaffeine() {
         if (demo)
-            demoCafeina = !demoCafeina;
+            demoCaffeine = !demoCaffeine;
         else
             Services.Caffeine.toggle();
     }
@@ -96,5 +96,5 @@ QtObject {
         { id: 3, windows: [] },
         { id: 4, windows: [{ class: "spotify", address: "0x4" }] }
     ] : null
-    readonly property int workspaceActivo: demo ? 1 : -1
+    readonly property int activeWorkspace: demo ? 1 : -1
 }

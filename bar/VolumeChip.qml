@@ -13,7 +13,7 @@ import qs.ui
 Pressable {
     id: root
 
-    required property ProposalData datos
+    required property ProposalData barData
 
     // El mouse está encima (para abrir el popup del slider).
     readonly property alias over: hover.hovered
@@ -24,12 +24,12 @@ Pressable {
     padding: 0
     implicitHeight: Theme.hitTarget
     implicitWidth: lead + Theme.space.lg + Theme.space.xs + Math.ceil(widest.advanceWidth) + lead
-    onClicked: root.datos.alternarMute()
+    onClicked: root.barData.toggleMute()
 
     Spring {
         id: mutedFade
         token: Motion.snappy
-        to: root.datos.mute ? 1 : 0
+        to: root.barData.mute ? 1 : 0
         fade: true
     }
     TextMetrics {
@@ -44,7 +44,7 @@ Pressable {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
             const dir = event.angleDelta.y > 0 ? 1 : -1;
-            root.datos.setVolumen(Math.max(0, Math.min(root.datos.volumenMax, Math.round((root.datos.volumen + dir * 0.05) * 100) / 100)));
+            root.barData.setVolume(Math.max(0, Math.min(root.barData.volumeMax, Math.round((root.barData.volume + dir * 0.05) * 100) / 100)));
         }
     }
 
@@ -66,9 +66,9 @@ Pressable {
         y: (root.height - height) / 2
         width: implicitWidth
         height: implicitHeight
-        text: `${Math.round(root.datos.volumen * 100)}`
+        text: `${Math.round(root.barData.volume * 100)}`
         font: Theme.type.title
-        color: root.datos.volumen > 1 ? Theme.warning : Theme.text
+        color: root.barData.volume > 1 ? Theme.warning : Theme.text
         opacity: root.dim
     }
 }

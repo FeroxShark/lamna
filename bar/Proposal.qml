@@ -34,17 +34,17 @@ import qs.ui
 PanelWindow {
     id: win
 
-    required property ProposalData datos
+    required property ProposalData barData
     required property FakeData fake
     property string variant: "a"
     property bool shown: false
     property bool pinned: false
 
-    readonly property bool tres: variant === "a"
-    readonly property bool anyPopup: cal.open || clima.open || notif.open || pow.open
+    readonly property bool threePills: variant === "a"
+    readonly property bool anyPopup: cal.open || weatherPopup.open || notif.open || pow.open
     property bool volOpen: false
-    readonly property bool calendarioAbierto: cal.open
-    readonly property bool climaAbierto: clima.open
+    readonly property bool calendarOpen: cal.open
+    readonly property bool weatherOpen: weatherPopup.open
     readonly property bool expanded: shown && (hover.hovered || linger || pinned || anyPopup || volOpen)
     property bool linger: false
 
@@ -68,7 +68,7 @@ PanelWindow {
     readonly property real lW: lIn + phSide * 2
     readonly property real rW: rIn + phSide * 2
     readonly property real cW: cNat + phCenter * 2
-    readonly property real between: tres ? sectionGap : 0
+    readonly property real between: threePills ? sectionGap : 0
     readonly property real cX: Math.round(cx - cW / 2)
     readonly property real lX: Math.round(cX - between - lW)
     readonly property real rX: Math.round(cX + cW + between)
@@ -87,30 +87,30 @@ PanelWindow {
 
     mask: Region {
         item: win.shown ? zone : null
-        regions: [cal.region, clima.region, notif.region, pow.region, vol.region]
+        regions: [cal.region, weatherPopup.region, notif.region, pow.region, vol.region]
     }
 
     // Para sacar capturas (Propuestas: `propuesta capturar RUTA`).
-    function capturar(path: string) {
+    function capture(path: string) {
         body.grabToImage(r => r.saveToFile(path));
     }
-    function cerrarTodo() {
+    function closeAll() {
         cal.open = false;
-        clima.open = false;
+        weatherPopup.open = false;
         pow.open = false;
         if (Notifs.panelOpen)
             Notifs.hidePanel();
     }
     // Abre uno y cierra los otros (los popups no conviven).
-    function abrir(name: string) {
-        const was = { calendario: cal.open, weather: clima.open, power: pow.open, notifs: notif.open }[name];
-        cerrarTodo();
+    function openPopup(name: string) {
+        const was = { calendar: cal.open, weather: weatherPopup.open, power: pow.open, notifs: notif.open }[name];
+        closeAll();
         if (was)
             return;
-        if (name === "calendario")
+        if (name === "calendar")
             cal.open = true;
         else if (name === "weather")
-            clima.open = true;
+            weatherPopup.open = true;
         else if (name === "power")
             pow.open = true;
         else if (name === "notifs")
@@ -142,7 +142,7 @@ PanelWindow {
     HyprlandFocusGrab {
         windows: [win]
         active: win.anyPopup
-        onCleared: win.cerrarTodo()
+        onCleared: win.closeAll()
     }
 
     // Cada pieza, con su lugar en la fila: entra y sale por resorte (ancho y
@@ -178,7 +178,7 @@ PanelWindow {
         anchors.fill: parent
         opacity: Math.max(0, Math.min(1, presence.value))
         focus: win.anyPopup
-        Keys.onEscapePressed: win.cerrarTodo()
+        Keys.onEscapePressed: win.closeAll()
 
         HoverHandler {
             id: hover
@@ -204,14 +204,14 @@ PanelWindow {
 
         // --- El vidrio ---------------------------------------------------------
         Repeater {
-            model: win.tres ? [0, 1, 2] : [0]
+            model: win.threePills ? [0, 1, 2] : [0]
 
             Surface {
                 required property int modelData
 
-                x: win.tres ? (modelData === 0 ? win.lX : modelData === 1 ? win.cX : win.rX) : win.totalX
+                x: win.threePills ? (modelData === 0 ? win.lX : modelData === 1 ? win.cX : win.rX) : win.totalX
                 y: win.edgeGap
-                width: win.tres ? (modelData === 0 ? win.lW : modelData === 1 ? win.cW : win.rW) : win.totalW
+                width: win.threePills ? (modelData === 0 ? win.lW : modelData === 1 ? win.cW : win.rW) : win.totalW
                 height: win.pillH
                 radius: height / 2
                 material: Theme.mix(Theme.material.thin, Theme.material.regular, win.p)
@@ -222,7 +222,7 @@ PanelWindow {
         // Divisiones internas de la B: cortas y apenas visibles, en el borde
         // entre una parte y la otra.
         Repeater {
-            model: win.tres ? [] : [win.lX + win.lW, win.cX + win.cW]
+            model: win.threePills ? [] : [win.lX + win.lW, win.cX + win.cW]
 
             Rectangle {
                 required property real modelData
@@ -243,18 +243,18 @@ PanelWindow {
             y: win.btnY
 
             Slot {
-                on: win.expanded && win.datos.baterias.length > 0
+                on: win.expanded && win.barData.batteries.length > 0
                 BatteryDevice {
-                    dev: win.datos.baterias[0] ?? null
+                    dev: win.barData.batteries[0] ?? null
                     shown: true
                     width: implicitWidth
                     height: Theme.hitTarget
                 }
             }
             Slot {
-                on: win.expanded && win.datos.baterias.length > 1
+                on: win.expanded && win.barData.batteries.length > 1
                 BatteryDevice {
-                    dev: win.datos.baterias[1] ?? null
+                    dev: win.barData.batteries[1] ?? null
                     shown: true
                     width: implicitWidth
                     height: Theme.hitTarget
@@ -262,10 +262,10 @@ PanelWindow {
             }
             Slot {
                 Workspaces {
-                    items: win.datos.workspaces ?? Services.Workspaces.of(win.screen.name).shown
-                    current: win.datos.demo ? win.datos.workspaceActivo : Services.Workspaces.of(win.screen.name).active
+                    items: win.barData.workspaces ?? Services.Workspaces.of(win.screen.name).shown
+                    current: win.barData.demo ? win.barData.activeWorkspace : Services.Workspaces.of(win.screen.name).active
                     onPicked: id => {
-                        if (!win.datos.demo)
+                        if (!win.barData.demo)
                             Services.Workspaces.goTo(id);
                     }
                     width: implicitWidth
@@ -292,7 +292,7 @@ PanelWindow {
                     height: Theme.hitTarget
                     radius: height / 2
                     padding: 0
-                    onClicked: win.abrir("calendario")
+                    onClicked: win.openPopup("calendar")
 
                     Clock {
                         id: fullClock
@@ -318,27 +318,27 @@ PanelWindow {
                 }
             }
             Slot {
-                on: win.expanded || win.datos.sinLeer > 0 || win.datos.noMolestar
+                on: win.expanded || win.barData.unread > 0 || win.barData.quiet
                 BellChip {
                     id: bellBtn
 
-                    datos: win.datos
+                    barData: win.barData
                     panelOpen: notif.open
                     width: implicitWidth
                     height: Theme.hitTarget
-                    onClicked: win.abrir("notifs")
+                    onClicked: win.openPopup("notifs")
                 }
             }
             Slot {
                 WeatherChip {
-                    id: climaBtn
+                    id: weatherBtn
 
-                    datos: win.datos
+                    barData: win.barData
                     wide: win.p
-                    popupOpen: clima.open
+                    popupOpen: weatherPopup.open
                     width: implicitWidth
                     height: Theme.hitTarget
-                    onClicked: win.abrir("weather")
+                    onClicked: win.openPopup("weather")
                 }
             }
         }
@@ -354,7 +354,7 @@ PanelWindow {
                 VolumeChip {
                     id: volBtn
 
-                    datos: win.datos
+                    barData: win.barData
                     width: implicitWidth
                     height: Theme.hitTarget
                     onOverChanged: {
@@ -368,21 +368,21 @@ PanelWindow {
                 }
             }
             Slot {
-                on: win.expanded || win.datos.subtitulos
+                on: win.expanded || win.barData.captions
                 IconButton {
                     icon: "captions"
                     objectName: "captions"
-                    checked: win.datos.subtitulos
-                    onClicked: win.datos.alternarSubtitulos()
+                    checked: win.barData.captions
+                    onClicked: win.barData.toggleCaptions()
                 }
             }
             Slot {
-                on: win.expanded || win.datos.cafeina
+                on: win.expanded || win.barData.caffeine
                 IconButton {
                     icon: "coffee"
                     objectName: "caffeine"
-                    checked: win.datos.cafeina
-                    onClicked: win.datos.alternarCafeina()
+                    checked: win.barData.caffeine
+                    onClicked: win.barData.toggleCaffeine()
                 }
             }
             Slot {
@@ -391,7 +391,7 @@ PanelWindow {
                     icon: "settings"
                     objectName: "settings"
                     onClicked: {
-                        if (!win.datos.demo)
+                        if (!win.barData.demo)
                             SettingsPanel.toggle(win.screen.name);
                     }
                 }
@@ -404,7 +404,7 @@ PanelWindow {
                     icon: "power"
                     objectName: "power"
                     checked: pow.open
-                    onClicked: win.abrir("power")
+                    onClicked: win.openPopup("power")
                 }
             }
         }
@@ -420,10 +420,10 @@ PanelWindow {
             gap: (win.pillH - Theme.hitTarget) / 2 + Theme.space.sm
         }
         WeatherPopup {
-            id: clima
+            id: weatherPopup
 
-            origin: climaBtn
-            datos: win.datos
+            origin: weatherBtn
+            barData: win.barData
             gap: (win.pillH - Theme.hitTarget) / 2 + Theme.space.sm
         }
         NotifPanel {
@@ -437,7 +437,7 @@ PanelWindow {
             id: vol
 
             origin: volBtn
-            datos: win.datos
+            barData: win.barData
             open: win.volOpen && !win.anyPopup
             gap: (win.pillH - Theme.hitTarget) / 2 + Theme.space.xs
             onOverChanged: {
@@ -475,7 +475,7 @@ PanelWindow {
                         radius: Theme.radius.md
                         onClicked: {
                             pow.open = false;
-                            if (!win.datos.demo)
+                            if (!win.barData.demo)
                                 Services.Power.run(modelData.action);
                         }
 

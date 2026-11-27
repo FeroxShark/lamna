@@ -76,7 +76,7 @@ Singleton {
         }
         onExited: code => {
             if (code !== 0)
-                console.warn(`hyprctl getoption ${option} terminó con código ${code}`);
+                console.warn(`hyprctl getoption ${option} exited with code ${code}`);
             if (stale) {
                 stale = false;
                 running = true;
@@ -109,7 +109,7 @@ Singleton {
         }
         onExited: code => {
             if (code !== 0)
-                console.warn(`hyprctl getoption general:border_size terminó con código ${code}`);
+                console.warn(`hyprctl getoption general:border_size exited with code ${code}`);
             if (stale) {
                 stale = false;
                 running = true;

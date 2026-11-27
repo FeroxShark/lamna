@@ -33,7 +33,7 @@ import qs.mixer
 Popup {
     id: root
 
-    objectName: "salidas"
+    objectName: "outputs"
     edge: Qt.BottomEdge
     material: Theme.material.regular
     radius: Theme.radius.lg
@@ -62,7 +62,7 @@ Popup {
     property int rowsMoving: 0
 
     // Para `status` y el checklist (Debug.spamTargets).
-    readonly property string spamName: "salidas"
+    readonly property string spamName: "outputs"
     // Anotarse en Debug.spamTargets (solo el del principal: los laterales
     // tienen el suyo instanciado pero nunca abre).
     property bool register: true
@@ -213,7 +213,7 @@ Popup {
 
     Spring {
         id: heightSpring
-        objectName: "salidas.alto"
+        objectName: "outputs.height"
         token: Motion.smooth
         to: root.contentHeight
     }
@@ -254,7 +254,7 @@ Popup {
     }
 
     function describe(): string {
-        return `selector=${open ? "on" : "off"} edicion=${editing} otras=${othersCount} mostrarOtras=${showOthers} filas=${shownCount} alto=${contentHeight.toFixed(0)} animando=${busy} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} elecciones=${picks} clicksAfuera=${outsideClicks}`;
+        return `picker=${open ? "on" : "off"} editing=${editing} others=${othersCount} showOthers=${showOthers} rows=${shownCount} height=${contentHeight.toFixed(0)} animating=${busy} maxStep=${maxStep.toFixed(4)} spam=${spamLeft} opens=${opens} picks=${picks} outsideClicks=${outsideClicks}`;
     }
 
     // --- Contenido ---------------------------------------------------------------
@@ -280,7 +280,7 @@ Popup {
             x: content.width - width
             y: 0
             icon: "pencil"
-            objectName: "salidas.editar"
+            objectName: "outputs.edit"
             checked: root.editing
             onClicked: root.editing = !root.editing
         }
@@ -318,7 +318,7 @@ Popup {
 
                 Spring {
                     id: ry
-                    objectName: "salidas.fila"
+                    objectName: "outputs.row"
                     token: Motion.smooth
                     to: row.targetY
                     onRunningChanged: root.rowsMoving += running ? 1 : -1
@@ -348,7 +348,7 @@ Popup {
 
                 Pressable {
                     anchors.fill: parent
-                    objectName: "salida." + row.label
+                    objectName: "output." + row.label
                     radius: root.rowRadius
                     padding: 0
                     enabled: row.shownRow && (row.choosable || root.editing)
@@ -422,13 +422,13 @@ Popup {
 
                             IconButton {
                                 icon: "pin"
-                                objectName: "salidas.fijar"
+                                objectName: "outputs.pin"
                                 checked: row.pinned
                                 onClicked: Services.Audio.togglePinned(row.name)
                             }
                             IconButton {
                                 icon: row.hidden ? "eyeOff" : "eye"
-                                objectName: "salidas.ocultar"
+                                objectName: "outputs.hide"
                                 onClicked: Services.Audio.toggleHidden(row.name)
                             }
                         }
@@ -441,7 +441,7 @@ Popup {
         Pressable {
             id: footerRow
 
-            objectName: "salidas.otras"
+            objectName: "outputs.others"
             x: 0
             y: fy.running ? fy.value : Math.round(fy.value)
             width: content.width
@@ -479,7 +479,7 @@ Popup {
         Pressable {
             id: mixerRow
 
-            objectName: "salidas.mezclador"
+            objectName: "outputs.mixer"
             x: 0
             y: my.running ? my.value : Math.round(my.value)
             width: content.width

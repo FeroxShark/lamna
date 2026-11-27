@@ -86,8 +86,8 @@ Scope {
 
     function describe(): string {
         if (!current)
-            return `maqueta=off reserva=${reserve}`;
-        return `maqueta=${variant} revelada=${current.revealed} fija=${pinned} progreso=${current.progress.toFixed(3)} animando=${current.animating} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} bandejaspam=${traySpamLeft} hovers=${current.hovers} reserva=${reserve} altoReposo=${current.restExtent.toFixed(1)} altoAbierta=${current.openExtent.toFixed(1)} huecoBorde=${current.edgeGap} huecoVentanas=${current.windowGap} reservado=${current.exclusiveZone} ${variant === "a" ? loader.item.describeA() : ""} laterales=${variant === "a" ? loader.item.describeLaterales() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).shown.map(s => `${s.id}:${s.windows.length}`))} activo=${Services.Workspaces.of(screen.name).active} enfocada=${Services.Workspaces.focused || "-"} vacios=${JSON.stringify(Services.Workspaces.of(screen.name).spare)} bandeja=${JSON.stringify(SystemTray.items.values.map(t => t.id))} recargas=${HyprlandGaps.reloads}`;
+            return `mockup=off reserve=${reserve}`;
+        return `mockup=${variant} revealed=${current.revealed} pinned=${pinned} progress=${current.progress.toFixed(3)} animating=${current.animating} maxStep=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} trayspam=${traySpamLeft} hovers=${current.hovers} reserve=${reserve} restHeight=${current.restExtent.toFixed(1)} openHeight=${current.openExtent.toFixed(1)} edgeGap=${current.edgeGap} windowGap=${current.windowGap} reserved=${current.exclusiveZone} ${variant === "a" ? loader.item.describeA() : ""} sides=${variant === "a" ? loader.item.describeSides() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).shown.map(s => `${s.id}:${s.windows.length}`))} active=${Services.Workspaces.of(screen.name).active} focused=${Services.Workspaces.focused || "-"} spare=${JSON.stringify(Services.Workspaces.of(screen.name).spare)} tray=${JSON.stringify(SystemTray.items.values.map(t => t.id))} reloads=${HyprlandGaps.reloads}`;
     }
 
     // El calendario: el abierto, o el del principal.
@@ -96,12 +96,12 @@ Scope {
     }
     // El selector de salida: el abierto, o el del monitor enfocado.
     function describeAudio(): string {
-        const picker = root.loaded ? loader.item.picker().describe() : "selector=not loaded";
+        const picker = root.loaded ? loader.item.picker().describe() : "picker=not loaded";
         return `${picker} ${Services.Audio.describe()}`;
     }
     // El modo de la pastilla y las ventanas que la cruzan (en el principal).
-    function describeBarra(): string {
-        return `${Bar.describe()} ventanas=${Services.Clients.describe(screen.name)}`;
+    function describeBar(): string {
+        return `${Bar.describe()} windows=${Services.Clients.describe(screen.name)}`;
     }
 
     onVariantChanged: {
@@ -419,14 +419,13 @@ Scope {
         function key(name: string): string {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
-            // TrayMenu.key still takes the old names.
             // lang-check: legacy-start
-            const k = ({ up: "arriba", down: "abajo", right: "derecha", left: "izquierda" })[name] ?? name;
-            if (["arriba", "abajo", "derecha", "izquierda", "esc"].indexOf(k) < 0)
-                return "usage: key up|down|right|left|esc"; // i18n: no
+            name = ({ arriba: "up", abajo: "down", derecha: "right", izquierda: "left" })[name] ?? name;
             // lang-check: legacy-end
+            if (["up", "down", "right", "left", "esc"].indexOf(name) < 0)
+                return "usage: key up|down|right|left|esc"; // i18n: no
             const m = loader.item.trayMenu();
-            m.key(k);
+            m.key(name);
             return m.describe();
         }
         function close(): string {
@@ -446,7 +445,7 @@ Scope {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             const m = loader.item.trayMenu();
-            return `${m.describe()} animando=${m.busy} saltoMax=${m.maxStep.toFixed(4)} spam=${m.spamLeft} aperturas=${m.opens} activadas=${m.triggers}`;
+            return `${m.describe()} animating=${m.busy} maxStep=${m.maxStep.toFixed(4)} spam=${m.spamLeft} opens=${m.opens} triggers=${m.triggers}`;
         }
     }
 
@@ -492,14 +491,13 @@ Scope {
         function key(name: string): string {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
-            // WindowMenu.key still takes the old names.
             // lang-check: legacy-start
-            const k = ({ up: "arriba", down: "abajo" })[name] ?? name;
-            if (["arriba", "abajo", "enter", "esc"].indexOf(k) < 0)
-                return "usage: key up|down|enter|esc"; // i18n: no
+            name = ({ arriba: "up", abajo: "down" })[name] ?? name;
             // lang-check: legacy-end
+            if (["up", "down", "enter", "esc"].indexOf(name) < 0)
+                return "usage: key up|down|enter|esc"; // i18n: no
             const m = loader.item.windowMenu();
-            m.key(k);
+            m.key(name);
             return m.describe();
         }
         function close(): string {
@@ -518,7 +516,7 @@ Scope {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
             const m = loader.item.windowMenu();
-            return `${m.describe()} animando=${m.busy} saltoMax=${m.maxStep.toFixed(4)} spam=${m.spamLeft} aperturas=${m.opens} pedidas=${m.triggers} ${Services.Windows.describe()}`;
+            return `${m.describe()} animating=${m.busy} maxStep=${m.maxStep.toFixed(4)} spam=${m.spamLeft} opens=${m.opens} requests=${m.triggers} ${Services.Windows.describe()}`;
         }
     }
 
@@ -543,40 +541,36 @@ Scope {
         function mode(name: string): string {
             if (!Bar.set(name))
                 return `usage: mode <${Bar.modes.join("|")}>  (current: ${Bar.mode})`; // i18n: no
-            return root.describeBarra();
+            return root.describeBar();
         }
         // Abre un popup de la pastilla del principal, o los cierra.
         function open(name: string): string {
             if (!loader.item?.a)
                 return "mockup A is not loaded"; // i18n: no
-            // BarA.abrirPopup still takes the old name for the calendar.
             // lang-check: legacy-start
             name = ({ clima: "weather", volumen: "volume", calendario: "calendar", cerrar: "close" })[name] ?? name;
-            const popup = name === "calendar" ? "calendario" : name;
             // lang-check: legacy-end
             if (["weather", "volume", "calendar", "close"].indexOf(name) < 0)
                 return "usage: open <weather|volume|calendar|close>"; // i18n: no
-            loader.item.a.abrirPopup(popup);
-            return root.describeBarra();
+            loader.item.a.openPopup(name);
+            return root.describeBar();
         }
         // Pastilla dividida (split) o única (single).
         function shape(name: string): string {
-            // Bar.shapes still holds the old names.
             // lang-check: legacy-start
-            const v = ({ split: "dividida", single: "unica" })[name] ?? name;
-            const current = ({ dividida: "split", unica: "single" })[Bar.shape] ?? Bar.shape;
+            name = ({ dividida: "split", unica: "single" })[name] ?? name;
             // lang-check: legacy-end
-            if (Bar.shapes.indexOf(v) < 0)
-                return `usage: shape <split|single>  (current: ${current})`; // i18n: no
-            Bar.shape = v;
-            return root.describeBarra();
+            if (Bar.shapes.indexOf(name) < 0)
+                return `usage: shape <split|single>  (current: ${Bar.shape})`; // i18n: no
+            Bar.shape = name;
+            return root.describeBar();
         }
         // Guarda lo que dibuja la ventana de la pastilla (el principal) en un
         // PNG, sin fondo: para las capturas de la documentación.
         function capture(path: string): string {
             if (!loader.item?.a)
                 return "mockup A is not loaded"; // i18n: no
-            loader.item.a.capturar(path);
+            loader.item.a.capture(path);
             return `capturing ${path}`; // i18n: no
         }
         // Lo mismo con la pastilla de otro monitor (un secundario).
@@ -584,14 +578,14 @@ Scope {
             const w = loader.item?.byScreen(output);
             if (!w || w.screen.name !== output)
                 return `no pill on ${output}`; // i18n: no
-            w.capturar(path);
+            w.capture(path);
             return `capturing ${output} to ${path}`; // i18n: no
         }
         // A qué se repliega la pastilla cubierta: line, compact o none.
         function collapse(name: string): string {
             if (!Bar.setCollapse(name))
                 return `usage: collapse <${Bar.collapseModes.join("|")}>  (current: ${Bar.collapseMode})`; // i18n: no
-            return root.describeBarra();
+            return root.describeBar();
         }
         // Lo mismo para un perfil (main o side): `mode`, `collapse`, `reset`
         // (vuelve a lo de siempre) o `copy` (piezas y orden del perfil
@@ -605,7 +599,7 @@ Scope {
             const ok = key === "mode" ? A.setBarMode(profile, value) : key === "collapse" ? A.setBarCollapse(profile, value) : key === "reset" ? A.resetBar(profile) : key === "copy" ? A.copyBar(value, profile) : false;
             if (!ok)
                 return `usage: profile <${A.barProfiles.join("|")}> <mode ${A.barModes.join("|")}|collapse ${A.barCollapses.join("|")}|reset -|copy PROFILE> -> ${A.lastError}`; // i18n: no
-            return `${A.describeBars()}\n${root.describeBarra()}`;
+            return `${A.describeBars()}\n${root.describeBar()}`;
         }
         // Prende o apaga una pieza en un perfil.
         function piece(profile: string, name: string, on: bool): string {
@@ -627,12 +621,12 @@ Scope {
         }
         // Fuerza que "una ventana cruza la pastilla" (yes, no o auto).
         function covered(name: string): string {
-            // Bar.cover still takes the old name for yes.
             // lang-check: legacy-start
-            if (!Bar.cover(name === "yes" ? "si" : name))
-                return "usage: covered <yes|no|auto>"; // i18n: no
+            name = ({ si: "yes", "sí": "yes" })[name] ?? name; // i18n: no
             // lang-check: legacy-end
-            return root.describeBarra();
+            if (!Bar.cover(name))
+                return "usage: covered <yes|no|auto>"; // i18n: no
+            return root.describeBar();
         }
         // Como Super apretada (true) o soltada (false): las barras se
         // asoman en los tres monitores.
@@ -643,26 +637,26 @@ Scope {
             if (v === undefined)
                 return "usage: peek <true|false>"; // i18n: no
             Bar.peek(v);
-            return root.describeBarra();
+            return root.describeBar();
         }
         // Muestra el aviso de volumen sin tocar el volumen.
         function volume(): string {
             Bar.showVolume();
-            return root.describeBarra();
+            return root.describeBar();
         }
         // Muestra el aviso de micrófono sin tocar el mute.
         function mic(): string {
             Bar.showMic();
-            return root.describeBarra();
+            return root.describeBar();
         }
         // El vistazo de la pastilla del principal, como si hubiera cambiado
         // el workspace, sin tocar Hyprland.
         function glance(): string {
             loader.item?.a?.glance();
-            return root.describeBarra();
+            return root.describeBar();
         }
         function status(): string {
-            return root.describeBarra();
+            return root.describeBar();
         }
     }
     // lang-check: legacy-start
@@ -787,13 +781,13 @@ Scope {
 
         Scope {
             // La A del monitor principal (la que mide y escribe en Barra).
-            readonly property BarA a: pastillas.instances.find(w => w.main) ?? null
+            readonly property BarA a: pills.instances.find(w => w.main) ?? null
 
             function byName(name: string): BarWindow {
                 return name === "a" ? a : name === "b" ? b : name === "c" ? c : null;
             }
             function byScreen(name: string): BarA {
-                return pastillas.instances.find(w => w.screen.name === name) ?? a;
+                return pills.instances.find(w => w.screen.name === name) ?? a;
             }
             // La A del principal: dónde está el centro del reloj (y el del
             // monitor), cuántos vacíos agregó el equilibrador, la pastilla
@@ -804,14 +798,14 @@ Scope {
             // `mitadIzq` / `mitadDer`, lo que mide el vidrio de cada lado
             // del centro, y `horaCorrida`, cuánto se corre la hora.
             function describeA(): string {
-                return `subtitulos=[${Services.Captions.describe()} boton=${a.subsOn}] horaCentro=${a.clockCenter.toFixed(1)} centro=${a.cx.toFixed(1)} horaCorrida=${(a.clockCenter - a.cx).toFixed(1)} pastillaDesvio=${root.pillDrift.toFixed(2)} mitadIzq=${a.pillLeftHalf.toFixed(1)} mitadDer=${a.pillRightHalf.toFixed(1)} relleno=${a.fill} bandejaBorde=${a.trayToEdge.toFixed(1)} wsBorde=${a.wsToEdge.toFixed(1)} pastilla=${a.pillW.toFixed(1)} bandejaX=${a.trayX.toFixed(1)} campanaX=${a.bellX.toFixed(1)} bandejaAbierta=${a.trayOpen} despliegues=${a.trayOpens}`;
+                return `captions=[${Services.Captions.describe()} button=${a.subsOn}] clockCenter=${a.clockCenter.toFixed(1)} center=${a.cx.toFixed(1)} clockShift=${(a.clockCenter - a.cx).toFixed(1)} pillDrift=${root.pillDrift.toFixed(2)} leftHalf=${a.pillLeftHalf.toFixed(1)} rightHalf=${a.pillRightHalf.toFixed(1)} fill=${a.fill} trayToEdge=${a.trayToEdge.toFixed(1)} wsToEdge=${a.wsToEdge.toFixed(1)} pill=${a.pillW.toFixed(1)} trayX=${a.trayX.toFixed(1)} bellX=${a.bellX.toFixed(1)} trayOpen=${a.trayOpen} trayOpens=${a.trayOpens}`;
             }
             function toggleTray() {
                 a.trayOpen = !a.trayOpen;
             }
             // El selector abierto, si hay uno; si no, el del principal.
             function picker(): OutputPicker {
-                return (pastillas.instances.find(w => w.picker.open) ?? a).picker;
+                return (pills.instances.find(w => w.picker.open) ?? a).picker;
             }
             // El del monitor enfocado (Launcher.focusedOutput, el mismo
             // criterio que el launcher y el apagado).
@@ -819,18 +813,18 @@ Scope {
                 return byScreen(Launcher.focusedOutput()).picker;
             }
             function closePickers() {
-                for (const w of pastillas.instances)
+                for (const w of pills.instances)
                     w.picker.open = false;
             }
             // El calendario abierto, si hay uno; si no, el del principal.
             function calendar(): Calendar {
-                return (pastillas.instances.find(w => w.calendarOn) ?? a).calendar;
+                return (pills.instances.find(w => w.calendarOn) ?? a).calendar;
             }
             function focusedCalendar(): Calendar {
                 return byScreen(Launcher.focusedOutput()).calendar;
             }
             function closeCalendars() {
-                for (const w of pastillas.instances)
+                for (const w of pills.instances)
                     w.calendar.open = false;
             }
             function setTray(open: bool) {
@@ -839,16 +833,16 @@ Scope {
             // El menú de la bandeja abierto, si hay uno; si no, el del
             // principal.
             function trayMenu(): TrayMenu {
-                return (pastillas.instances.find(w => w.trayMenuOn) ?? a).trayMenu;
+                return (pills.instances.find(w => w.trayMenuOn) ?? a).trayMenu;
             }
             function closeTrayMenus() {
-                for (const w of pastillas.instances)
+                for (const w of pills.instances)
                     w.trayMenu.close();
             }
             // El menú de ventana abierto, si hay uno; si no, el del
             // principal.
             function windowMenu(): WindowMenu {
-                return (pastillas.instances.find(w => w.windowMenuOn) ?? a).windowMenu;
+                return (pills.instances.find(w => w.windowMenuOn) ?? a).windowMenu;
             }
             function mainWindowMenu(): WindowMenu {
                 return a.windowMenu;
@@ -857,17 +851,17 @@ Scope {
             function windowMenuFor(address: string): var {
                 if (address === "")
                     return null;
-                return pastillas.instances.find(w => w.workspaces.menuZone(address) !== null) ?? null;
+                return pills.instances.find(w => w.workspaces.menuZone(address) !== null) ?? null;
             }
             function windowAddresses(): var {
                 let out = [];
-                for (const w of pastillas.instances)
+                for (const w of pills.instances)
                     for (const it of w.wsItems)
                         out = out.concat(it.windows.map(x => x.address));
                 return out;
             }
             function closeWindowMenus() {
-                for (const w of pastillas.instances)
+                for (const w of pills.instances)
                     w.windowMenu.close();
             }
             FrameAnimation {
@@ -878,8 +872,8 @@ Scope {
             // lo reservado, el ancho de la pantalla, el hueco con cada
             // borde (izquierdo, derecho y arriba), en píxeles lógicos, y si
             // está revelada o replegada.
-            function describeLaterales(): string {
-                return pastillas.instances.filter(w => !w.main).map(w => `${w.screen.name}:${w.exclusiveZone}[ancho=${w.width} izq=${w.restRect.x.toFixed(1)} der=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} arriba=${w.restRect.y} pastilla=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)} revelada=${w.revealed} cubierta=${w.covered} replegada=${w.collapsed} vistazo=${w.glancing} vistazos=${w.glances}]`).join(" ");
+            function describeSides(): string {
+                return pills.instances.filter(w => !w.main).map(w => `${w.screen.name}:${w.exclusiveZone}[width=${w.width} left=${w.restRect.x.toFixed(1)} right=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} top=${w.restRect.y} pill=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)} revealed=${w.revealed} covered=${w.covered} collapsed=${w.collapsed} glance=${w.glancing} glances=${w.glances}]`).join(" ");
             }
 
             // No se llama `fake`: adentro del delegate de Variants ese nombre
@@ -893,7 +887,7 @@ Scope {
             // escribe en Barra y la única que toma el pin y los workspaces de
             // mentira de `wsspam`.
             Variants {
-                id: pastillas
+                id: pills
 
                 model: Quickshell.screens
 

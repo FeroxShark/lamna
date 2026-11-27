@@ -14,12 +14,12 @@ import qs.ui
 Pressable {
     id: root
 
-    required property ProposalData datos
+    required property ProposalData barData
     // 0 = ícono y grados; 1 = también el nombre del tiempo.
     property real wide: 1
     property bool popupOpen: false
 
-    readonly property color tint: root.datos.tinte(root.datos.symbol)
+    readonly property color tint: root.barData.tintOf(root.barData.symbol)
     readonly property real textW: Math.ceil(textM.advanceWidth)
 
     radius: height / 2
@@ -34,7 +34,7 @@ Pressable {
     TextMetrics {
         id: textM
         font: Theme.type.body
-        text: root.datos.climaTexto
+        text: root.barData.weatherText
     }
 
     // El chip queda "apretado" mientras el popup está abierto.
@@ -57,7 +57,7 @@ Pressable {
         x: root.lead
         y: (root.height - height) / 2
         size: Theme.space.xl - Theme.space.xs
-        name: root.datos.symbol
+        name: root.barData.symbol
         color: root.tint
         filled: true
     }
@@ -68,14 +68,14 @@ Pressable {
         y: (root.height - height) / 2
         width: implicitWidth
         height: implicitHeight
-        text: root.datos.climaListo ? `${root.datos.degrees}°` : "–"
+        text: root.barData.weatherReady ? `${root.barData.degrees}°` : "–"
         font: Theme.type.title
         color: Theme.text
     }
     Text {
         x: degrees.x + degrees.width + Theme.space.xs
         y: (root.height - height) / 2
-        text: root.datos.climaTexto
+        text: root.barData.weatherText
         font: Theme.type.body
         color: Theme.textMuted
         renderType: Theme.textRenderType

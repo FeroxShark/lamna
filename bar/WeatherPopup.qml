@@ -15,7 +15,7 @@ import qs.ui
 Popup {
     id: root
 
-    required property ProposalData datos
+    required property ProposalData barData
 
     objectName: "weather"
     edge: Qt.BottomEdge
@@ -41,20 +41,20 @@ Popup {
             SymbolIcon {
                 anchors.verticalCenter: parent.verticalCenter
                 size: Theme.space.xxl
-                name: root.datos.symbol
-                color: root.datos.tinte(root.datos.symbol)
+                name: root.barData.symbol
+                color: root.barData.tintOf(root.barData.symbol)
                 filled: true
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.datos.climaListo ? `${root.datos.degrees}°` : "–"
+                text: root.barData.weatherReady ? `${root.barData.degrees}°` : "–"
                 font: Theme.type.display
                 color: Theme.text
                 renderType: Theme.textRenderType
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.datos.climaListo ? root.datos.climaTexto : I18n.tr("No weather data")
+                text: root.barData.weatherReady ? root.barData.weatherText : I18n.tr("No weather data")
                 font: Theme.type.body
                 color: Theme.textMuted
                 renderType: Theme.textRenderType
@@ -72,7 +72,7 @@ Popup {
             y: root.nowH + root.gapY
 
             Repeater {
-                model: root.datos.hours
+                model: root.barData.hours
 
                 Column {
                     id: hour
@@ -95,7 +95,7 @@ Popup {
                         anchors.horizontalCenter: parent.horizontalCenter
                         name: hour.modelData.symbol
                         size: Theme.space.lg + Theme.space.xs
-                        color: root.datos.tinte(hour.modelData.symbol)
+                        color: root.barData.tintOf(hour.modelData.symbol)
                         filled: true
                     }
                     Text {

@@ -140,7 +140,7 @@ Item {
     }
 
     function describe(): string {
-        return `rayita=${light ? "clara" : "oscura"} gris=${gray.toFixed(3)} borde=${Theme.stripBorder} luminancia=${luma < 0 ? "-" : luma.toFixed(3)} lo=${lumaLo < 0 ? "-" : lumaLo.toFixed(3)} hi=${lumaHi < 0 ? "-" : lumaHi.toFixed(3)} franja=${band.x},${band.y},${band.width}x${band.height} pixeles=${pixels} muestras=${samples} muestreoMs=${lastMs} paso=${_step} captura=${shot.hasContent ? shot.sourceSize.width + "x" + shot.sourceSize.height : "no"}`;
+        return `line=${light ? "light" : "dark"} gray=${gray.toFixed(3)} border=${Theme.stripBorder} luma=${luma < 0 ? "-" : luma.toFixed(3)} lo=${lumaLo < 0 ? "-" : lumaLo.toFixed(3)} hi=${lumaHi < 0 ? "-" : lumaHi.toFixed(3)} franja=${band.x},${band.y},${band.width}x${band.height} pixels=${pixels} samples=${samples} sampleMs=${lastMs} step=${_step} capture=${shot.hasContent ? shot.sourceSize.width + "x" + shot.sourceSize.height : "no"}`;
     }
 
     width: 0

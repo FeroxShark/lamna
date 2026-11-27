@@ -11,7 +11,7 @@ import qs.ui
 Popup {
     id: root
 
-    required property ProposalData datos
+    required property ProposalData barData
 
     // El mouse está sobre el popup (el dueño lo suma al del chip).
     readonly property alias over: hover.hovered
@@ -31,11 +31,11 @@ Popup {
 
         width: Theme.space.xxl * 5
         height: Theme.hitTarget
-        to: root.datos.volumenMax
-        warnAbove: root.datos.volumenMax > 1 ? 1 : NaN
-        value: root.datos.volumen
+        to: root.barData.volumeMax
+        warnAbove: root.barData.volumeMax > 1 ? 1 : NaN
+        value: root.barData.volume
         fill: Theme.accent
-        opacity: root.datos.mute ? Theme.mutedOpacity : 1
-        onMoved: v => root.datos.setVolumen(v)
+        opacity: root.barData.mute ? Theme.mutedOpacity : 1
+        onMoved: v => root.barData.setVolume(v)
     }
 }

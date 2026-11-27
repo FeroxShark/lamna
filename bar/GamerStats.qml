@@ -39,23 +39,23 @@ Item {
     // La forma compacta (los monitores secundarios, donde la pieza está
     // siempre a la vista): mismos datos, con menos aire entre ellos.
     property bool compact: false
-    // Qué datos: "todo", "izq" (fps y GPU) o "der" (procesador, memoria y
+    // Qué datos: "all", "left" (fps y GPU) o "right" (procesador, memoria y
     // ping).
-    property string part: "todo"
+    property string part: "all"
     // Aire de cada lado (adentro de la pieza): el que la separa de las
     // demás piezas de su pastilla, que van más juntas entre sí.
     property real padStart: 0
     property real padEnd: 0
 
-    readonly property bool leftData: part !== "der"
-    readonly property bool rightData: part !== "izq"
+    readonly property bool leftData: part !== "right"
+    readonly property bool rightData: part !== "left"
 
     readonly property string none: "–"
     readonly property bool fpsOn: leftData && Services.Gamer.fps >= 0
     // Los últimos que hubo: mientras se van, siguen diciendo eso.
     property int fps: 0
     // Lo que ocupan los fps con su separación.
-    readonly property real fpsSlot: fpsDato.implicitWidth + row.spacing
+    readonly property real fpsSlot: fpsStat.implicitWidth + row.spacing
 
     function keepFps() {
         if (Services.Gamer.fps >= 0)
@@ -108,7 +108,7 @@ Item {
         fade: true
     }
 
-    component Dato: Item {
+    component Stat: Item {
         id: dato
 
         property string icon: ""
@@ -187,8 +187,8 @@ Item {
         }
     }
 
-    Dato {
-        id: fpsDato
+    Stat {
+        id: fpsStat
 
         // Pegados a los demás datos: creciendo hacia la izquierda, donde
         // estaban en la pantalla aunque la pieza ya se haya achicado.
@@ -211,14 +211,14 @@ Item {
             visible: root.leftData
             spacing: root.compact ? Theme.space.xs : Theme.space.sm
 
-            Dato {
+            Stat {
                 icon: "gpu"
                 value: root.degrees(Services.Gamer.gpuTemp)
                 widest: "100°"
                 chip: true
                 heat: Services.Gamer.heat("gpuTemp", Services.Gamer.gpuTemp)
             }
-            Dato {
+            Stat {
                 value: Services.Gamer.gpuUse < 0 ? root.none : `${Services.Gamer.gpuUse} %`
                 widest: "100 %"
             }
@@ -227,26 +227,26 @@ Item {
             visible: root.rightData
             spacing: root.compact ? Theme.space.xs : Theme.space.sm
 
-            Dato {
+            Stat {
                 icon: "cpu"
                 value: root.degrees(Services.Gamer.cpuTemp)
                 widest: "100°"
                 chip: true
                 heat: Services.Gamer.heat("cpuTemp", Services.Gamer.cpuTemp)
             }
-            Dato {
+            Stat {
                 value: Services.Gamer.cpuUse < 0 ? root.none : `${Services.Gamer.cpuUse} %`
                 widest: "100 %"
             }
         }
-        Dato {
+        Stat {
             visible: root.rightData
             icon: "ram"
             value: Services.Gamer.ramUsed < 0 ? root.none : `${Services.Gamer.ramUsed.toFixed(1).replace(".", ",")} GB`
             widest: "00,0 GB"
             level: Services.Gamer.level("ram", Services.Gamer.ramPct)
         }
-        Dato {
+        Stat {
             visible: root.rightData
             icon: "ping"
             value: Services.Gamer.ping < 0 ? root.none : `${Math.min(999, Math.max(1, Math.round(Services.Gamer.ping)))} ms`

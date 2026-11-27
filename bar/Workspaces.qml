@@ -305,7 +305,7 @@ Item {
         to: root.focusX
     }
     Spring {
-        id: fon
+        id: focusFade
         token: root.focusOn ? Motion.snappy : Motion.snappyExit
         to: root.focusOn ? 1 : 0
         fade: true
@@ -317,8 +317,8 @@ Item {
         height: width
         radius: width / 2
         color: Theme.activeFill
-        opacity: fon.value
-        scale: Motion.scaleAt(fon.value)
+        opacity: focusFade.value
+        scale: Motion.scaleAt(focusFade.value)
         visible: opacity > 0
     }
 

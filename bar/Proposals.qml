@@ -45,7 +45,7 @@ Scope {
     readonly property Proposal current: loader.item ? (variant === "a" ? loader.item.a : variant === "b" ? loader.item.b : null) : null
 
     function describe(): string {
-        return `propuesta=${variant || "off"} expandida=${current?.expanded ?? false} fija=${pinned} demo=${demo} ancho=${current ? current.totalW.toFixed(1) : "-"} alto=${current ? current.pillH.toFixed(1) : "-"} calendario=${current?.calendarioAbierto ?? false} clima=${current?.climaAbierto ?? false}`;
+        return `proposal=${variant || "off"} expanded=${current?.expanded ?? false} pinned=${pinned} demo=${demo} width=${current ? current.totalW.toFixed(1) : "-"} height=${current ? current.pillH.toFixed(1) : "-"} calendar=${current?.calendarOpen ?? false} weather=${current?.weatherOpen ?? false}`;
     }
 
     IpcHandler {
@@ -75,18 +75,16 @@ Scope {
                 return "no proposal shown"; // i18n: no
             // lang-check: legacy-start
             name = ({ clima: "weather", apagado: "power", calendario: "calendar" })[name] ?? name;
-            // Proposal.abrir still takes the old name for the calendar.
-            const popup = name === "calendar" ? "calendario" : name;
             // lang-check: legacy-end
             if (["calendar", "weather", "notifs", "power"].indexOf(name) < 0)
                 return "usage: open <calendar|weather|notifs|power>"; // i18n: no
-            root.current.abrir(popup); // lang-check: no
+            root.current.openPopup(name);
             return root.describe();
         }
         function capture(path: string): string {
             if (!root.current)
                 return "no proposal shown"; // i18n: no
-            root.current.capturar(path);
+            root.current.capture(path);
             return `capturing ${path}`; // i18n: no
         }
         function status(): string {
@@ -120,7 +118,7 @@ Scope {
                 id: fakeObj
             }
             ProposalData {
-                id: datosObj
+                id: barDataObj
 
                 demo: root.demo
             }
@@ -128,7 +126,7 @@ Scope {
                 id: propA
 
                 screen: root.screen
-                datos: datosObj
+                barData: barDataObj
                 fake: fakeObj
                 variant: "a"
                 shown: root.variant === "a"
@@ -138,7 +136,7 @@ Scope {
                 id: propB
 
                 screen: root.screen
-                datos: datosObj
+                barData: barDataObj
                 fake: fakeObj
                 variant: "b"
                 shown: root.variant === "b"

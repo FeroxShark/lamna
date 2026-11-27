@@ -198,13 +198,13 @@ Popup {
 
     Spring {
         id: listH
-        objectName: "notifs.panel.alto"
+        objectName: "notifs.panel.height"
         token: Motion.smooth
         to: Math.min(root.maxListH, Math.max(root.emptyH, root.listTarget))
     }
 
     function describe(): string {
-        return `panel=${open ? "on" : "off"} vista=${showAll ? "historial" : "sinLeer"} entradas=${inViewCount} alto=${listH.value.toFixed(1)}/${listTarget.toFixed(1)} animando=${busy}`;
+        return `panel=${open ? "on" : "off"} view=${showAll ? "history" : "unread"} entries=${inViewCount} height=${listH.value.toFixed(1)}/${listTarget.toFixed(1)} animating=${busy}`;
     }
 
     // --- Contenido ---------------------------------------------------------------
@@ -244,7 +244,7 @@ Popup {
                 TextChip {
                     id: clear
 
-                    objectName: "notifs.panel.borrarTodo"
+                    objectName: "notifs.panel.clearAll"
                     anchors.right: parent.right
                     label: I18n.trc("notifications", "Clear all")
                     shown: 1 - viewFade.value
@@ -254,7 +254,7 @@ Popup {
                 TextChip {
                     id: wipe
 
-                    objectName: "notifs.panel.vaciar"
+                    objectName: "notifs.panel.empty"
                     anchors.right: parent.right
                     label: I18n.tr("Clear history")
                     shown: viewFade.value
@@ -263,13 +263,13 @@ Popup {
                 }
             }
             IconButton {
-                objectName: "notifs.panel.historial"
+                objectName: "notifs.panel.history"
                 icon: "history"
                 checked: root.showAll
                 onClicked: root.showAll = !root.showAll
             }
             IconButton {
-                objectName: "notifs.panel.noMolestar"
+                objectName: "notifs.panel.dnd"
                 icon: "bellOff"
                 checked: Notifs.dnd
                 onClicked: Notifs.setDnd(!Notifs.dnd)
@@ -292,7 +292,7 @@ Popup {
                 renderType: Theme.textRenderType
             }
             TextChip {
-                objectName: "notifs.panel.confirmar"
+                objectName: "notifs.panel.confirm"
                 label: I18n.trc("notifications", "Clear")
                 tone: Theme.critical
                 onClicked: {
@@ -301,7 +301,7 @@ Popup {
                 }
             }
             TextChip {
-                objectName: "notifs.panel.cancelar"
+                objectName: "notifs.panel.cancel"
                 label: I18n.tr("Cancel")
                 tone: Theme.textMuted
                 onClicked: root.confirmingClear = false

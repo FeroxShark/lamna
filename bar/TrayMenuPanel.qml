@@ -143,7 +143,7 @@ Item {
     // cortos.
     Spring {
         id: reveal
-        objectName: `bandeja.menu.${root.edge === Qt.BottomEdge ? "raiz" : "sub"}`
+        objectName: `tray.menu.${root.edge === Qt.BottomEdge ? "root" : "sub"}`
         token: root.open ? (root.vertical ? Motion.smooth : Motion.snappy) : (root.vertical ? Motion.smoothExit : Motion.snappyExit)
         to: root.open ? 1 : 0
         fade: true

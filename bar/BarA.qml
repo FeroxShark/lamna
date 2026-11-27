@@ -119,8 +119,8 @@ BarWindow {
     // (Theme.lateralGap: el gaps_out entero era demasiado, Ferox 2026-10-07).
     readonly property string profile: main ? "main" : "side"
     readonly property string mode: Services.Settings.barMode(profile)
-    readonly property bool flotante: mode === "floating"
-    readonly property bool muesca: mode === "notch"
+    readonly property bool floating: mode === "floating"
+    readonly property bool notched: mode === "notch"
     // La forma (Ferox 2026-11-19, variante A de la pastilla dividida): tres
     // pastillas de vidrio con aire entre ellas, o la única de antes (Barra.forma).
     // Dividida: izquierda = baterías y workspaces; centro = hora y fecha,
@@ -128,26 +128,26 @@ BarWindow {
     // cafeína, ajustes y apagado. Un solo motor: lo de abajo (repliegue,
     // vistazo, aviso de volumen, launcher, apagado, popups) es el mismo; cambia
     // la geometría (sección "La pastilla dividida") y el centro es el `bar`.
-    readonly property bool dividida: Bar.split
+    readonly property bool isSplit: Bar.split
     // Los datos de las piezas nuevas (clima, volumen compacto): los reales de
     // los servicios (con SHELL_PASTILLA_DEMO=1, de mentira, para capturas).
-    readonly property ProposalData datos: ProposalData {
+    readonly property ProposalData barData: ProposalData {
         demo: Bar.demo
     }
     // A qué se repliega en flotante: "rayita", "compacta" o "nada" (la
     // rayita que se apaga: misma geometría y misma zona de input).
     readonly property string collapseKind: Services.Settings.barCollapse(profile)
 
-    edgeGap: flotante ? Theme.space.xs : muesca ? Theme.notchGap : Math.round(HyprlandGaps.at(edge) * Theme.lateralGap)
-    windowGap: muesca ? 0 : edgeGap
-    subtractGaps: !muesca
-    reservable: !flotante
+    edgeGap: floating ? Theme.space.xs : notched ? Theme.notchGap : Math.round(HyprlandGaps.at(edge) * Theme.lateralGap)
+    windowGap: notched ? 0 : edgeGap
+    subtractGaps: !notched
+    reservable: !floating
     peeked: Bar.peeking || ovHere
 
     // El cambio de modo mueve la pastilla y le cambia el aire: por resorte,
     // como todo. Lo que reserva no se anima (sería un reconfigure del
     // compositor por frame): usa los destinos.
-    readonly property int padVTarget: muesca ? Theme.space.xs : Theme.space.sm
+    readonly property int padVTarget: notched ? Theme.space.xs : Theme.space.sm
     // El aire de las puntas, el mismo que arriba y abajo de un control
     // (Ferox 2026-11-15: "todos los bordes iguales"): el botón de la punta
     // queda concéntrico con la curva del vidrio.
@@ -189,7 +189,7 @@ BarWindow {
     // que debería quedar entre las dos).
     // `Barra.coveredOverride` lo fuerza por IPC, para probar el repliegue y
     // la rayita sin mover ventanas.
-    readonly property bool covered: flotante && (Bar.coveredOverride >= 0 ? Bar.coveredOverride > 0 : Services.Clients.covers(screen.name, Qt.rect(restRect.x - windowGap, restRect.y - windowGap, restRect.width + windowGap * 2, restRect.height + windowGap * 2)))
+    readonly property bool covered: floating && (Bar.coveredOverride >= 0 ? Bar.coveredOverride > 0 : Services.Clients.covers(screen.name, Qt.rect(restRect.x - windowGap, restRect.y - windowGap, restRect.width + windowGap * 2, restRect.height + windowGap * 2)))
     // Se repliega cuando el mouse se fue hace más de Motion.lingerMs
     // (`linger`, de MaquetaWindow). Cubierta, el reveal espera lo mismo
     // (`lingers`): el cierre y el repliegue salen en el mismo tick y son un
@@ -202,7 +202,7 @@ BarWindow {
     hoverReveals: !main || Services.Settings.hoverReveal
     // La dividida ya es chica en reposo: con el repliegue "compacta" no hay
     // nada más que achicar (sigue flotando sobre las ventanas).
-    readonly property bool collapsible: !dividida || collapseKind !== "compact"
+    readonly property bool collapsible: !isSplit || collapseKind !== "compact"
     collapsed: shown && covered && collapsible && !(linger && hoverReveals) && !holding && !pinned && !picking && !Bar.peeking && !ovHere && !glancing
     property int collapses: 0
 
@@ -230,12 +230,12 @@ BarWindow {
     // A qué se repliega: 0 = la pastilla compacta, 1 = la rayita (o nada,
     // que es la rayita sin vidrio), según el perfil. Cambiarlo en vivo es
     // una transición, no un salto.
-    readonly property bool rayitaHere: collapseKind !== "compact"
+    readonly property bool lineHere: collapseKind !== "compact"
     Spring {
         id: stripMix
         objectName: "rayitaMix"
         token: Motion.smooth
-        to: root.rayitaHere ? 1 : 0
+        to: root.lineHere ? 1 : 0
         fade: true
     }
     readonly property real stripOn: stripMix.value
@@ -281,7 +281,7 @@ BarWindow {
     readonly property real collapsedY: lerp(fromEdge(edgeGapSpring.value, compactH), stripY, stripOn)
     // Cuánto de la compacta se ve (0 con la rayita).
     readonly property real compactFade: cFade * compactOn
-    collapsedZone: rayitaHere ? edgeRectAt(restX, restW, Math.max(stripY + stripH, HyprlandGaps.windowsAt(edge))) : edgeRectAt(compactTargetX, compactTargetW, edgeGap + compactTargetH)
+    collapsedZone: lineHere ? edgeRectAt(restX, restW, Math.max(stripY + stripH, HyprlandGaps.windowsAt(edge))) : edgeRectAt(compactTargetX, compactTargetW, edgeGap + compactTargetH)
 
     Binding {
         target: Bar
@@ -348,10 +348,10 @@ BarWindow {
     property bool glanceShown: false
     // Veces que salió el vistazo (una racha de cambios cuenta una).
     property int glances: 0
-    readonly property bool glancing: flotante && rayitaHere && (glanceShown || Bar.volumeShown)
+    readonly property bool glancing: floating && lineHere && (glanceShown || Bar.volumeShown)
 
     function glance() {
-        if (!flotante || !rayitaHere)
+        if (!floating || !lineHere)
             return;
         if (!glanceShown)
             glances += 1;
@@ -560,7 +560,7 @@ BarWindow {
 
     held: holding
     heldZone: launcherOn ? edgeRect(launcherW, edgeGap + launcherPanel.implicitHeight) : edgeRect(powerW, edgeGap + powerPanel.implicitHeight)
-    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || statsRW.running || batW.running || battery.animating || nbW.running || nbFade.running || cafW.running || cafFade.running || spreadSpring.running || climaShow.running || climaPop.animating || volPop.animating
+    extraAnimating: launcherAnimating || powerAnimating || collapseSpring.running || collapseFade.running || stripMix.running || compactClockW.running || compactClockH.running || padVSpring.running || restPadSpring.running || edgeGapSpring.running || tray.animating || picker.busy || calendar.busy || notifPanel.busy || trayMenu.busy || windowMenu.busy || bellW.running || bellFade.running || ghostMix.running || volW.running || powW.running || cfgW.running || gamerFade.running || statsW.running || statsRW.running || batW.running || battery.animating || nbW.running || nbFade.running || cafW.running || cafFade.running || spreadSpring.running || weatherShow.running || weatherPop.animating || volPop.animating
 
     // --- Selector de salida ----------------------------------------------------
 
@@ -596,10 +596,10 @@ BarWindow {
     readonly property bool windowMenuOn: shown && windowMenu.open
     // El pronóstico (ClimaPopup, solo la dividida) nace del chip del clima con
     // la misma mecánica que el calendario.
-    readonly property bool climaPopOn: shown && climaPop.open
-    picking: pickerOn || calendarOn || notifsOn || trayMenuOn || windowMenuOn || climaPopOn
+    readonly property bool weatherPopOn: shown && weatherPop.open
+    picking: pickerOn || calendarOn || notifsOn || trayMenuOn || windowMenuOn || weatherPopOn
     pickExtra: trayMenuOn ? trayMenu.extraZones : []
-    pickZone: windowMenuOn ? windowMenu.zone : trayMenuOn ? trayMenu.zone : notifsOn ? Qt.rect(notifPanel.x, notifPanel.y, notifPanel.width, notifPanel.height) : calendarOn ? Qt.rect(calendar.x, calendar.y, calendar.width, calendar.height) : climaPopOn ? Qt.rect(climaPop.x, climaPop.y, climaPop.width, climaPop.height) : Qt.rect(picker.x, picker.y, picker.width, picker.height)
+    pickZone: windowMenuOn ? windowMenu.zone : trayMenuOn ? trayMenu.zone : notifsOn ? Qt.rect(notifPanel.x, notifPanel.y, notifPanel.width, notifPanel.height) : calendarOn ? Qt.rect(calendar.x, calendar.y, calendar.width, calendar.height) : weatherPopOn ? Qt.rect(weatherPop.x, weatherPop.y, weatherPop.width, weatherPop.height) : Qt.rect(picker.x, picker.y, picker.width, picker.height)
     function hideNotifs() {
         if (notifsHere)
             Notifs.hidePanel();
@@ -613,7 +613,7 @@ BarWindow {
         if (notifsOn) {
             picker.open = false;
             calendar.open = false;
-            climaPop.open = false;
+            weatherPop.open = false;
             trayMenu.close();
             windowMenu.close();
         }
@@ -622,7 +622,7 @@ BarWindow {
         if (trayMenuOn) {
             picker.open = false;
             calendar.open = false;
-            climaPop.open = false;
+            weatherPop.open = false;
             windowMenu.close();
             hideNotifs();
         }
@@ -631,7 +631,7 @@ BarWindow {
         if (windowMenuOn) {
             picker.open = false;
             calendar.open = false;
-            climaPop.open = false;
+            weatherPop.open = false;
             trayMenu.close();
             hideNotifs();
         }
@@ -639,7 +639,7 @@ BarWindow {
     onPressedOutsidePick: {
         picker.open = false;
         calendar.open = false;
-        climaPop.open = false;
+        weatherPop.open = false;
         trayMenu.close();
         windowMenu.close();
         hideNotifs();
@@ -650,7 +650,7 @@ BarWindow {
         if (holding) {
             picker.open = false;
             calendar.open = false;
-            climaPop.open = false;
+            weatherPop.open = false;
             trayMenu.close();
             windowMenu.close();
             hideNotifs();
@@ -670,9 +670,9 @@ BarWindow {
         id: grab
         windows: [root]
         active: root.holding || root.picking
-        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "activo" : "inactivo"} (launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn} menuBandeja=${trayMenu.open} menuVentana=${windowMenu.open})`)
+        onActiveChanged: console.log(`grab ${root.screen.name}: ${active ? "active" : "inactive"} (launcher=${Launcher.open} power=${Power.open} outputs=${picker.open} calendar=${calendar.open} notifs=${root.notifsOn} trayMenu=${trayMenu.open} windowMenu=${windowMenu.open})`)
         onCleared: {
-            console.log(`grab ${root.screen.name}: cleared (click afuera o foco perdido; launcher=${Launcher.open} power=${Power.open} salidas=${picker.open} calendario=${calendar.open} notifs=${root.notifsOn} menuBandeja=${trayMenu.open} menuVentana=${windowMenu.open})`);
+            console.log(`grab ${root.screen.name}: cleared (clicked outside or lost focus; launcher=${Launcher.open} power=${Power.open} outputs=${picker.open} calendar=${calendar.open} notifs=${root.notifsOn} trayMenu=${trayMenu.open} windowMenu=${windowMenu.open})`);
             if (Launcher.open)
                 Launcher.outsideClicks += 1;
             if (Power.open)
@@ -683,7 +683,7 @@ BarWindow {
             Power.hide();
             picker.open = false;
             calendar.open = false;
-            climaPop.open = false;
+            weatherPop.open = false;
             trayMenu.close();
             windowMenu.close();
             root.hideNotifs();
@@ -771,24 +771,24 @@ BarWindow {
     // junto a los controles de la derecha. Prendido, también en reposo (con lo
     // que falta); apagado, solo con la pastilla revelada. Sale con el mismo
     // resorte que el chip de la batería.
-    readonly property bool cafeinaPiece: Services.Settings.barPiece(profile, "caffeine")
-    readonly property bool cafeinaOn: cafeinaPiece && (Services.Caffeine.active || revealed)
+    readonly property bool caffeinePiece: Services.Settings.barPiece(profile, "caffeine")
+    readonly property bool caffeineOn: caffeinePiece && (Services.Caffeine.active || revealed)
     Spring {
         id: cafW
         objectName: "caffeine"
-        token: root.cafeinaOn ? Motion.smooth : Motion.smoothExit
-        to: root.cafeinaOn ? cafeina.implicitWidth : 0
+        token: root.caffeineOn ? Motion.smooth : Motion.smoothExit
+        to: root.caffeineOn ? caffeine.implicitWidth : 0
     }
     Spring {
         id: cafFade
         token: cafW.token
-        to: root.cafeinaOn ? 1 : 0
+        to: root.caffeineOn ? 1 : 0
         fade: true
     }
     Spring {
         id: volW
         token: Motion.smooth
-        to: root.volumeOn ? (root.dividida ? volChip.implicitWidth : volume.implicitWidth) : 0
+        to: root.volumeOn ? (root.isSplit ? volChip.implicitWidth : volume.implicitWidth) : 0
     }
     Spring {
         id: powW
@@ -818,7 +818,7 @@ BarWindow {
     // Con el modo gamer prendido (Services.Gamer: sin blur en Hyprland) el
     // vidrio pasa a un sólido opaco pensado para eso (Theme.gamerSurface,
     // con su contorno; sin brillo ni sombra), la hora y la fecha van en
-    // blanco pleno y con más peso, y revelada suma la pieza "datos"
+    // blanco pleno y con más peso, y revelada suma la pieza "stats"
     // (GamerStats: fps, GPU, procesador y ping) en la punta del lado que no
     // tiene los controles. Los datos se leen solo mientras alguna pastilla
     // los muestra (`Gamer.viewers`). Lo que cuelga de la pastilla (el
@@ -832,8 +832,8 @@ BarWindow {
     // (pedido de Ferox 2026-11-21: jugando en el principal no va a apretar
     // Super para ver la GPU, el procesador y el ping desde el otro monitor).
     // Con la forma única los laterales siguen sin datos (no entran).
-    readonly property bool statsPinned: gamer && !main && dividida
-    readonly property bool statsOn: gamer && (main || dividida)
+    readonly property bool statsPinned: gamer && !main && isSplit
+    readonly property bool statsOn: gamer && (main || isSplit)
     // Cuánto de los datos se ve: fijos, todo; en el principal, lo que
     // descubre el reveal.
     readonly property real statsK: statsPinned ? 1 : progress
@@ -852,13 +852,13 @@ BarWindow {
         to: root.statsOn ? stats.implicitWidth : 0
     }
     // Con la pastilla dividida los datos se reparten (Ferox 2026-11-22): los
-    // fps y la GPU en la izquierda ("datos"), el procesador, la memoria y el
-    // ping en la punta de la derecha ("datosDer"), así los costados quedan
+    // fps y la GPU en la izquierda ("stats"), el procesador, la memoria y el
+    // ping en la punta de la derecha ("statsRight"), así los costados quedan
     // parejos.
     Spring {
         id: statsRW
         token: Motion.smooth
-        to: root.statsOn && root.dividida ? statsR.implicitWidth : 0
+        to: root.statsOn && root.isSplit ? statsR.implicitWidth : 0
     }
     readonly property bool statsShown: statsOn && (revealed || statsPinned)
     onStatsShownChanged: Services.Gamer.viewers += statsShown ? 1 : -1
@@ -896,8 +896,8 @@ BarWindow {
     // con menos controles (a la izquierda si empatan). Sin modo gamer miden
     // cero y no cuentan.
     readonly property bool statsLeft: order.slice(0, clockAt).filter(n => isControl(n)).length <= order.slice(clockAt + 1).filter(n => isControl(n)).length
-    readonly property var leftPieces: order.slice(0, clockAt).reverse().concat(statsLeft ? ["datos"] : [])
-    readonly property var rightPieces: order.slice(clockAt + 1).concat(statsLeft ? [] : ["datos"])
+    readonly property var leftPieces: order.slice(0, clockAt).reverse().concat(statsLeft ? ["stats"] : [])
+    readonly property var rightPieces: order.slice(clockAt + 1).concat(statsLeft ? [] : ["stats"])
     // De qué lado están los workspaces: -1 a la izquierda, 1 a la derecha.
     readonly property int wsSide: rightPieces.indexOf("workspaces") >= 0 ? 1 : -1
 
@@ -913,8 +913,8 @@ BarWindow {
     readonly property real bellRestW: bellPinned ? bellSlot + bellCountW : 0
     readonly property real bellOpenW: bellOn ? bellSlot + bellCountW : 0
     readonly property real notebookW: notebookOn ? notebook.implicitWidth : 0
-    readonly property real cafeinaW: cafeinaPiece && Services.Caffeine.active ? cafeina.implicitWidth : 0
-    readonly property real cafeinaOpenW: cafeinaPiece ? cafeina.implicitWidth : 0
+    readonly property real caffeineW: caffeinePiece && Services.Caffeine.active ? caffeine.implicitWidth : 0
+    readonly property real caffeineOpenW: caffeinePiece ? caffeine.implicitWidth : 0
 
     function isControl(n: string): bool {
         return n === "battery" || n === "volume" || n === "captions" || n === "settings" || n === "power";
@@ -926,7 +926,7 @@ BarWindow {
     function gapBetween(prev: string, n: string): real {
         const a = isControl(prev);
         const b = isControl(n);
-        if (prev === "datos" || n === "datos")
+        if (prev === "stats" || n === "stats")
             return gap;
         if (a && b)
             return Theme.space.xs;
@@ -964,19 +964,19 @@ BarWindow {
     // Anchos de destino: en reposo (la bandeja plegada, la campanita solo
     // si está fija) y revelada. `f` = vacíos del equilibrador.
     function restWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "tray" ? trayButtonW : n === "bell" ? bellRestW : n === "notebook" ? notebookW : n === "caffeine" ? cafeinaW : n === "captions" ? (subsOn && Services.Captions.on ? Theme.hitTarget : 0) : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "tray" ? trayButtonW : n === "bell" ? bellRestW : n === "notebook" ? notebookW : n === "caffeine" ? caffeineW : n === "captions" ? (subsOn && Services.Captions.on ? Theme.hitTarget : 0) : 0;
     }
     function openWidth(n: string, f: int): real {
-        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "tray" ? tray.targetWidth : n === "bell" ? bellOpenW : n === "notebook" ? notebookW : n === "caffeine" ? cafeinaOpenW : n === "volume" ? (volumeOn ? volume.implicitWidth : 0) : n === "captions" ? (subsOn ? Theme.hitTarget : 0) : n === "settings" ? (settingsOn ? Theme.hitTarget : 0) : n === "power" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "datos" ? (statsOn ? stats.implicitWidth : 0) : n === "battery" ? (batteryOn ? battery.implicitWidth : 0) : 0;
+        return n === "workspaces" ? wsBaseW + f * workspaces.slot : n === "tray" ? tray.targetWidth : n === "bell" ? bellOpenW : n === "notebook" ? notebookW : n === "caffeine" ? caffeineOpenW : n === "volume" ? (volumeOn ? volume.implicitWidth : 0) : n === "captions" ? (subsOn ? Theme.hitTarget : 0) : n === "settings" ? (settingsOn ? Theme.hitTarget : 0) : n === "power" ? (powerButtonOn ? Theme.hitTarget : 0) : n === "stats" ? (statsOn ? stats.implicitWidth : 0) : n === "battery" ? (batteryOn ? battery.implicitWidth : 0) : 0;
     }
     // Anchos animados (lo que se ve).
     function animWidth(n: string): real {
-        return n === "workspaces" ? workspaces.implicitWidth : n === "tray" ? tray.implicitWidth : n === "bell" ? bellW.value : n === "notebook" ? nbW.value : n === "caffeine" ? cafW.value : n === "volume" ? volW.value * progress : n === "captions" ? Math.max(subRestW.value, subW.value * progress) : n === "settings" ? cfgW.value * progress : n === "power" ? powW.value * progress : n === "datos" ? statsW.value * statsK : n === "battery" ? batW.value * progress : 0;
+        return n === "workspaces" ? workspaces.implicitWidth : n === "tray" ? tray.implicitWidth : n === "bell" ? bellW.value : n === "notebook" ? nbW.value : n === "caffeine" ? cafW.value : n === "volume" ? volW.value * progress : n === "captions" ? Math.max(subRestW.value, subW.value * progress) : n === "settings" ? cfgW.value * progress : n === "power" ? powW.value * progress : n === "stats" ? statsW.value * statsK : n === "battery" ? batW.value * progress : 0;
     }
     function animOn(n: string): real {
         const ref = n === "workspaces" ? workspaces.slot : Theme.hitTarget;
-        const hidden = (isControl(n) && n !== "captions") || n === "datos" || n === "datosDer";
-        const base = n === "volume" ? volW.value : n === "settings" ? cfgW.value : n === "power" ? powW.value : n === "datos" ? statsW.value : n === "datosDer" ? statsRW.value : n === "battery" ? batW.value : animWidth(n);
+        const hidden = (isControl(n) && n !== "captions") || n === "stats" || n === "statsRight";
+        const base = n === "volume" ? volW.value : n === "settings" ? cfgW.value : n === "power" ? powW.value : n === "stats" ? statsW.value : n === "statsRight" ? statsRW.value : n === "battery" ? batW.value : animWidth(n);
         return Math.max(0, Math.min(1, base / ref)) * (hidden ? Math.max(0, Math.min(1, progress)) : 1);
     }
     function restSpan(list: var, f: int): var {
@@ -1046,11 +1046,11 @@ BarWindow {
 
     // En la compacta no hay nada que equilibrar: solo los que hay que
     // mostrar.
-    readonly property int fill: dividida || (collapsed && !rayitaHere) ? 0 : revealed ? openFill : restFill
+    readonly property int fill: isSplit || (collapsed && !lineHere) ? 0 : revealed ? openFill : restFill
     // Lo que suma cada separación del lado de los workspaces (el
     // equilibrio): en la vista, por resorte; entre las ranuras, lo hace
     // Workspaces (`between`).
-    readonly property real wsPer: dividida || (collapsed && !rayitaHere) ? 0 : revealed ? openBal.per : restBal.per
+    readonly property real wsPer: isSplit || (collapsed && !lineHere) ? 0 : revealed ? openBal.per : restBal.per
     Spring {
         id: spreadSpring
         token: Motion.smooth
@@ -1072,11 +1072,11 @@ BarWindow {
         }
         return out.sort((a, b) => a.id - b.id);
     }
-    readonly property real restW: dividida ? dRestTotal : restHalfL + restHalfR
-    readonly property real openW: dividida ? dOpenTotal : openHalfL + openHalfR
+    readonly property real restW: isSplit ? dRestTotal : restHalfL + restHalfR
+    readonly property real openW: isSplit ? dOpenTotal : openHalfL + openHalfR
     // Borde izquierdo de la píldora en reposo.
-    readonly property real restX: dividida ? dRestX : cx - restW / 2
-    readonly property real openX: dividida ? dOpenX : cx - openW / 2
+    readonly property real restX: isSplit ? dRestX : cx - restW / 2
+    readonly property real openX: isSplit ? dOpenX : cx - openW / 2
 
     // --- Lo que se ve (resortes)
     readonly property real sidePad: lerp(restPad, pad, progress)
@@ -1091,7 +1091,7 @@ BarWindow {
     readonly property real airR: wsSide < 0 ? airOther : airWs
     readonly property real halfL: clockW.value / 2 + spanL.total + sidePad + airL
     readonly property real halfR: clockW.value / 2 + spanR.total + sidePad + airR
-    readonly property real pillW: dividida ? dCW : halfL + halfR
+    readonly property real pillW: isSplit ? dCW : halfL + halfR
     // El centro de la hora: la pastilla centrada en el monitor deja el
     // borde izquierdo en `cx - pillW / 2` y la hora a `halfL` de ahí. Con
     // los lados equilibrados, el centro del monitor.
@@ -1103,7 +1103,7 @@ BarWindow {
     }
     // El borde izquierdo de una pieza de ancho `w` (en el monitor).
     function pieceX(n: string, w: real): real {
-        if (dividida)
+        if (isSplit)
             return dX(n) + (dW(n) - w) / 2;
         return leftPieces.indexOf(n) >= 0 ? clockCx - pieceAt(n) - w : clockCx + pieceAt(n);
     }
@@ -1118,9 +1118,9 @@ BarWindow {
     // igualan al más ancho (el contenido queda centrado en su pastilla).
     // El orden es fijo (el de la Configuración no cuenta en esta forma); sí
     // cuenta qué piezas están prendidas.
-    readonly property var divL: ["rec", "datos", "notebook", "battery", "workspaces"]
+    readonly property var divL: ["rec", "stats", "notebook", "battery", "workspaces"]
     readonly property var divC: ["clock", "bell", "weather"]
-    readonly property var divR: ["tray", "volume", "captions", "caffeine", "settings", "power", "datosDer"]
+    readonly property var divR: ["tray", "volume", "captions", "caffeine", "settings", "power", "statsRight"]
     // Entre piezas de una misma pastilla, el aire de adentro de cada costado
     // y del centro, y entre pastillas.
     readonly property real divGap: Theme.space.xs
@@ -1133,15 +1133,15 @@ BarWindow {
 
     // El clima: la pieza "clima" prendida y con datos (el chip se apaga y
     // se prende por resorte, como la campanita).
-    readonly property bool climaOn: dividida && Services.Settings.barPiece(profile, "weather") && datos.climaListo
+    readonly property bool weatherOn: isSplit && Services.Settings.barPiece(profile, "weather") && barData.weatherReady
     Spring {
-        id: climaShow
+        id: weatherShow
         objectName: "weather"
-        token: root.climaOn ? Motion.smooth : Motion.smoothExit
-        to: root.climaOn ? 1 : 0
+        token: root.weatherOn ? Motion.smooth : Motion.smoothExit
+        to: root.weatherOn ? 1 : 0
         fade: true
     }
-    readonly property real climaK: unit(climaShow.value)
+    readonly property real weatherK: unit(weatherShow.value)
     function unit(v: real): real {
         return Math.max(0, Math.min(1, v));
     }
@@ -1150,9 +1150,9 @@ BarWindow {
     function dW(n: string): real {
         if (n === "rec")
             return recDot.size * recDot.on;
-        if (n === "datos")
+        if (n === "stats")
             return statsW.value * statsK;
-        if (n === "datosDer")
+        if (n === "statsRight")
             return statsRW.value * statsK;
         if (n === "notebook")
             return nbW.value;
@@ -1165,7 +1165,7 @@ BarWindow {
         if (n === "bell")
             return bellW.value;
         if (n === "weather")
-            return climaChip.implicitWidth * climaK;
+            return weatherChip.implicitWidth * weatherK;
         if (n === "tray")
             return tray.implicitWidth;
         if (n === "volume")
@@ -1184,7 +1184,7 @@ BarWindow {
         if (n === "clock")
             return 1;
         if (n === "weather")
-            return climaK;
+            return weatherK;
         if (n === "rec")
             return recDot.on;
         if (n === "volume")
@@ -1197,9 +1197,9 @@ BarWindow {
     function dRestW(n: string): real {
         if (n === "rec")
             return recordingHere ? recDot.size : 0;
-        if (n === "datos")
+        if (n === "stats")
             return statsPinned ? stats.implicitWidth : 0;
-        if (n === "datosDer")
+        if (n === "statsRight")
             return statsPinned ? statsR.implicitWidth : 0;
         if (n === "notebook")
             return notebookW;
@@ -1210,7 +1210,7 @@ BarWindow {
         if (n === "bell")
             return bellRestW;
         if (n === "weather")
-            return climaOn ? climaChip.narrowW : 0;
+            return weatherOn ? weatherChip.narrowW : 0;
         if (n === "tray")
             return trayButtonW;
         if (n === "volume")
@@ -1218,15 +1218,15 @@ BarWindow {
         if (n === "captions")
             return subsOn && Services.Captions.on ? Theme.hitTarget : 0;
         if (n === "caffeine")
-            return cafeinaW;
+            return caffeineW;
         return 0;
     }
     function dOpenW(n: string): real {
         if (n === "rec")
             return recordingHere ? recDot.size : 0;
-        if (n === "datos")
+        if (n === "stats")
             return statsOn ? stats.implicitWidth : 0;
-        if (n === "datosDer")
+        if (n === "statsRight")
             return statsOn ? statsR.implicitWidth : 0;
         if (n === "notebook")
             return notebookW;
@@ -1239,7 +1239,7 @@ BarWindow {
         if (n === "bell")
             return bellOpenW;
         if (n === "weather")
-            return climaOn ? climaChip.wideW : 0;
+            return weatherOn ? weatherChip.wideW : 0;
         if (n === "tray")
             return tray.targetWidth;
         if (n === "volume")
@@ -1247,7 +1247,7 @@ BarWindow {
         if (n === "captions")
             return subsOn ? Theme.hitTarget : 0;
         if (n === "caffeine")
-            return cafeinaOpenW;
+            return caffeineOpenW;
         if (n === "settings")
             return settingsOn ? Theme.hitTarget : 0;
         if (n === "power")
@@ -1421,7 +1421,7 @@ BarWindow {
     // centro, que se apagan con el launcher, el apagado, el aviso de volumen
     // (lo toma el centro) y la rayita.
     Repeater {
-        model: root.dividida ? [0, 1] : []
+        model: root.isSplit ? [0, 1] : []
 
         Surface {
             required property int modelData
@@ -1499,9 +1499,9 @@ BarWindow {
         id: uncover
 
         // Dividida: las tres pastillas (todo el ancho que ocupan).
-        x: root.dividida ? root.dLX : bar.x
+        x: root.isSplit ? root.dLX : bar.x
         y: bar.y
-        width: root.dividida ? root.dRX + root.dRW - root.dLX : bar.width
+        width: root.isSplit ? root.dRX + root.dRW - root.dLX : bar.width
         height: bar.height
         clip: true
         opacity: root.contentFade
@@ -1513,7 +1513,7 @@ BarWindow {
         VolumeControl {
             id: volume
 
-            visible: root.volumeOn && !root.dividida
+            visible: root.volumeOn && !root.isSplit
             x: Math.round(root.pieceX("volume", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             width: implicitWidth
@@ -1553,8 +1553,8 @@ BarWindow {
 
             visible: batW.value > 0
             open: root.revealed
-            growLeft: root.dividida || root.leftPieces.indexOf("battery") >= 0
-            opacity: root.dividida ? Math.pow(Math.max(0, Math.min(1, root.dW("battery") / Math.max(1, implicitWidth))), 2) : 1
+            growLeft: root.isSplit || root.leftPieces.indexOf("battery") >= 0
+            opacity: root.isSplit ? Math.pow(Math.max(0, Math.min(1, root.dW("battery") / Math.max(1, implicitWidth))), 2) : 1
             x: Math.round(root.pieceX("battery", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             width: implicitWidth
@@ -1567,11 +1567,11 @@ BarWindow {
             id: stats
 
             visible: statsW.value > 0 && !root.statsPinned
-            part: root.dividida ? "izq" : "todo"
+            part: root.isSplit ? "left" : "all"
             compact: root.statsPinned
-            padEnd: root.dividida ? root.statsGap : 0
-            growLeft: root.dividida || root.statsLeft
-            x: Math.round(root.pieceX("datos", width)) - uncover.x
+            padEnd: root.isSplit ? root.statsGap : 0
+            growLeft: root.isSplit || root.statsLeft
+            x: Math.round(root.pieceX("stats", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             width: implicitWidth
             height: implicitHeight
@@ -1580,11 +1580,11 @@ BarWindow {
             id: statsR
 
             visible: statsRW.value > 0 && !root.statsPinned
-            part: "der"
+            part: "right"
             compact: root.statsPinned
             padStart: root.statsGap
             growLeft: false
-            x: Math.round(root.pieceX("datosDer", width)) - uncover.x
+            x: Math.round(root.pieceX("statsRight", width)) - uncover.x
             y: Math.round((bar.baseH - height) / 2)
             width: implicitWidth
             height: implicitHeight
@@ -1599,7 +1599,7 @@ BarWindow {
         id: statsPin
 
         active: root.statsPinned
-        x: root.px(root.pieceX("datos", width))
+        x: root.px(root.pieceX("stats", width))
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: item ? item.implicitWidth : 0
         height: item ? item.implicitHeight : 0
@@ -1607,7 +1607,7 @@ BarWindow {
         visible: opacity > 0
         sourceComponent: GamerStats {
             compact: true
-            part: "izq"
+            part: "left"
             padEnd: root.statsGap
             growLeft: true
         }
@@ -1616,7 +1616,7 @@ BarWindow {
         id: statsPinR
 
         active: root.statsPinned
-        x: root.px(root.pieceX("datosDer", width))
+        x: root.px(root.pieceX("statsRight", width))
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: item ? item.implicitWidth : 0
         height: item ? item.implicitHeight : 0
@@ -1624,7 +1624,7 @@ BarWindow {
         visible: opacity > 0
         sourceComponent: GamerStats {
             compact: true
-            part: "der"
+            part: "right"
             padStart: root.statsGap
             growLeft: false
         }
@@ -1635,13 +1635,13 @@ BarWindow {
     OutputPicker {
         id: picker
 
-        origin: root.dividida ? volChip : volume.sliderItem
+        origin: root.isSplit ? volChip : volume.sliderItem
         register: root.main
         solid: root.gamerOn
         onOpenChanged: {
             if (open) {
                 calendar.open = false;
-                climaPop.open = false;
+                weatherPop.open = false;
                 trayMenu.close();
                 windowMenu.close();
                 root.hideNotifs();
@@ -1709,7 +1709,7 @@ BarWindow {
     Popup {
         id: trayTip
 
-        objectName: "bandeja.nombre"
+        objectName: "tray.name"
         origin: tray.hint ?? tray
         open: root.trayTipReady && tray.hint !== null && tray.open && !root.picking
         edge: Qt.BottomEdge
@@ -1849,7 +1849,7 @@ BarWindow {
         onWindowMenuRequested: zone => windowMenu.toggle(zone, root.windowEntries(zone))
         // Siguen a la vista en la compacta, no en la rayita.
         opacity: root.restFade * (1 - root.cFade * (1 - root.compactOn)) * root.osdOut * wsShow.value
-        enabled: root.wsOn && !root.holding && !(root.collapsed && root.rayitaHere)
+        enabled: root.wsOn && !root.holding && !(root.collapsed && root.lineHere)
         x: root.px(root.lerp(root.pieceX("workspaces", width), root.wsSide < 0 ? root.compactX + root.compactPadH : root.compactClockCx + compactClockW.value / 2 + root.wsGapAnim, root.cFade * root.compactOn))
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: implicitWidth
@@ -1865,10 +1865,10 @@ BarWindow {
         strong: root.gamer
         timeColor: root.mix(Theme.text, Theme.gamerText, root.gamerOn)
         dateColor: root.mix(Theme.textMuted, Theme.gamerText, root.gamerOn)
-        opacity: root.restFade * (1 - root.cFade) * root.osdOut * (root.dividida ? root.fadeProgress : 1)
+        opacity: root.restFade * (1 - root.cFade) * root.osdOut * (root.isSplit ? root.fadeProgress : 1)
         width: implicitWidth
         height: implicitHeight
-        x: root.dividida ? root.px(root.dX("clock") + Theme.space.sm) : root.px(root.shownClockCx - clockW.value / 2)
+        x: root.isSplit ? root.px(root.dX("clock") + Theme.space.sm) : root.px(root.shownClockCx - clockW.value / 2)
         y: root.px(bar.y + (bar.baseH - height) / 2)
     }
     // Click en el reloj: el calendario. Hover y press como cualquier
@@ -1879,11 +1879,11 @@ BarWindow {
         objectName: "clock"
         x: clock.x - Theme.space.sm
         y: Math.round(bar.y + (bar.baseH - height) / 2)
-        width: root.dividida ? root.dW("clock") : clock.width + Theme.space.sm * 2
+        width: root.isSplit ? root.dW("clock") : clock.width + Theme.space.sm * 2
         height: Theme.hitTarget
         radius: height / 2
         padding: 0
-        opacity: root.dividida ? root.restFade * (1 - root.cFade) * root.osdOut : clock.opacity
+        opacity: root.isSplit ? root.restFade * (1 - root.cFade) * root.osdOut : clock.opacity
         enabled: opacity > 0 && !root.holding && !root.collapsed
         onClicked: calendar.toggle()
     }
@@ -1892,7 +1892,7 @@ BarWindow {
     Calendar {
         id: calendar
 
-        origin: root.dividida ? clockBtn : clock
+        origin: root.isSplit ? clockBtn : clock
         today: root.fake.clock.date
         register: root.main
         solid: root.gamerOn
@@ -1900,7 +1900,7 @@ BarWindow {
         onOpenChanged: {
             if (open) {
                 picker.open = false;
-                climaPop.open = false;
+                weatherPop.open = false;
                 trayMenu.close();
                 windowMenu.close();
                 root.hideNotifs();
@@ -1913,29 +1913,29 @@ BarWindow {
     // tiempo. Click: el pronóstico por horas (ClimaPopup), que cuelga debajo
     // y se cierra como el calendario (click afuera, Esc).
     WeatherChip {
-        id: climaChip
+        id: weatherChip
 
-        datos: root.datos
+        barData: root.barData
         wide: root.fadeProgress
-        popupOpen: climaPop.open
+        popupOpen: weatherPop.open
         objectName: "weather"
         x: root.px(root.dX("weather") + (root.dW("weather") - width) / 2)
         y: root.px(bar.y + (bar.baseH - height) / 2)
         width: implicitWidth
         height: implicitHeight
-        scale: Motion.scaleAt(root.climaK)
-        opacity: root.climaK * root.restFade * (1 - root.cFade) * root.osdOut
-        visible: root.dividida && opacity > 0
-        enabled: root.climaOn && !root.holding && !root.collapsed
-        onClicked: climaPop.toggle()
+        scale: Motion.scaleAt(root.weatherK)
+        opacity: root.weatherK * root.restFade * (1 - root.cFade) * root.osdOut
+        visible: root.isSplit && opacity > 0
+        enabled: root.weatherOn && !root.holding && !root.collapsed
+        onClicked: weatherPop.toggle()
     }
     WeatherPopup {
-        id: climaPop
+        id: weatherPop
 
-        origin: climaChip
-        datos: root.datos
+        origin: weatherChip
+        barData: root.barData
         solid: root.gamerOn
-        gap: Math.round(bar.y + bar.baseH - climaChip.y - climaChip.height) + Theme.space.sm
+        gap: Math.round(bar.y + bar.baseH - weatherChip.y - weatherChip.height) + Theme.space.sm
         onOpenChanged: {
             if (open) {
                 picker.open = false;
@@ -1963,7 +1963,7 @@ BarWindow {
 
         readonly property real on: root.unit(volW.value / Theme.hitTarget)
 
-        datos: root.datos
+        barData: root.barData
         objectName: "volume"
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         x: root.px(root.dX("volume") + (root.dW("volume") - width) / 2)
@@ -1972,7 +1972,7 @@ BarWindow {
         height: implicitHeight
         scale: Motion.scaleAt(on)
         opacity: on * root.restFade * (1 - root.cFade) * root.osdOut
-        visible: root.dividida && opacity > 0
+        visible: root.isSplit && opacity > 0
         enabled: root.volumeOn && !root.holding && !root.collapsed
         onSecondaryClicked: picker.toggle()
         onOverChanged: {
@@ -1988,9 +1988,9 @@ BarWindow {
         id: volPop
 
         origin: volChip
-        datos: root.datos
+        barData: root.barData
         solid: root.gamerOn
-        open: root.volOpen && root.dividida && !root.picking && !root.holding && !root.collapsed
+        open: root.volOpen && root.isSplit && !root.picking && !root.holding && !root.collapsed
         gap: Math.round(bar.y + bar.baseH - volChip.y - volChip.height) + Theme.space.xs
         onOverChanged: {
             if (over) {
@@ -2006,9 +2006,9 @@ BarWindow {
 
     // Abre un popup de la pastilla por IPC (`barra abrir clima|volumen|
     // calendario|cerrar`), para probar y sacar capturas sin mouse.
-    function abrirPopup(name: string) {
-        climaPop.open = name === "weather";
-        calendar.open = name === "calendario";
+    function openPopup(name: string) {
+        weatherPop.open = name === "weather";
+        calendar.open = name === "calendar";
         volOpen = name === "volume";
         if (name !== "volume")
             volTimer.stop();
@@ -2038,7 +2038,7 @@ BarWindow {
     // El modo cafeína (Ferox 2026-11-19): el botón de la taza (CafeinaChip).
     // Click: alterna con el último tiempo; click derecho: el siguiente tiempo.
     CaffeineChip {
-        id: cafeina
+        id: caffeine
 
         readonly property real on: Math.max(0, Math.min(1, cafFade.value))
 
@@ -2052,21 +2052,21 @@ BarWindow {
         scale: Motion.scaleAt(on)
         opacity: on * root.restFade * (1 - root.cFade) * root.osdOut
         visible: opacity > 0
-        enabled: root.cafeinaOn && !root.holding && !root.collapsed
+        enabled: root.caffeineOn && !root.holding && !root.collapsed
     }
     // El cartel del botón: el tiempo que queda y qué hace cada click.
     Popup {
-        id: cafeinaTip
+        id: caffeineTip
 
         objectName: "cafeina.cartel"
-        origin: cafeina
-        open: cafeina.hovered && cafeina.enabled && !root.picking
+        origin: caffeine
+        open: caffeine.hovered && caffeine.enabled && !root.picking
         edge: Qt.BottomEdge
         material: Theme.material.regular
         radius: Theme.radius.md
         padding: Theme.space.sm
         solid: root.gamerOn
-        gap: Math.round(bar.y + bar.baseH - cafeina.y - cafeina.height) + Theme.space.sm
+        gap: Math.round(bar.y + bar.baseH - caffeine.y - caffeine.height) + Theme.space.sm
 
         Text {
             text: Services.Caffeine.notice()
@@ -2217,11 +2217,11 @@ BarWindow {
         timeColor: clock.timeColor
         dateColor: clock.dateColor
         compact: true
-        opacity: root.dividida ? root.restFade * (1 - root.cFade) * root.osdOut * (1 - Math.max(0, Math.min(1, root.fadeProgress))) : root.compactFade * root.osdOut
+        opacity: root.isSplit ? root.restFade * (1 - root.cFade) * root.osdOut * (1 - Math.max(0, Math.min(1, root.fadeProgress))) : root.compactFade * root.osdOut
         visible: opacity > 0
         width: implicitWidth
         height: implicitHeight
-        x: root.dividida ? root.px(root.dX("clock") + Theme.space.sm) : root.px(root.shownClockCx - compactClockW.value / 2)
+        x: root.isSplit ? root.px(root.dX("clock") + Theme.space.sm) : root.px(root.shownClockCx - compactClockW.value / 2)
         y: root.px(bar.y + (bar.baseH - height) / 2)
     }
 
@@ -2279,7 +2279,7 @@ BarWindow {
         width: size
         height: size
         // Dividida: en su lugar de la pastilla de la izquierda; replegada, en la tapa de la rayita.
-        x: root.px(root.dividida ? root.lerp(root.dX("rec") + (root.dW("rec") - size) / 2, bar.x + Math.min(leftPad, bar.baseH) / 2 - size / 2, root.cFade) : bar.x + Math.min(leftPad, bar.baseH) / 2 - size / 2)
+        x: root.px(root.isSplit ? root.lerp(root.dX("rec") + (root.dW("rec") - size) / 2, bar.x + Math.min(leftPad, bar.baseH) / 2 - size / 2, root.cFade) : bar.x + Math.min(leftPad, bar.baseH) / 2 - size / 2)
         y: root.px(bar.y + (bar.baseH - size) / 2)
         opacity: on * root.restFade * root.osdOut
         scale: root.lerp(Motion.enterScale, 1, on)

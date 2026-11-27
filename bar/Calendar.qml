@@ -35,7 +35,7 @@ import qs.ui
 Popup {
     id: root
 
-    objectName: "calendario"
+    objectName: "calendar"
     edge: Qt.BottomEdge
     material: Theme.material.regular
     radius: Theme.radius.lg
@@ -77,7 +77,7 @@ Popup {
     property int pagesMoving: 0
 
     // Para `calendario status` y el checklist (Debug.spamTargets).
-    readonly property string spamName: "calendario"
+    readonly property string spamName: "calendar"
     // Anotarse en Debug.spamTargets (solo el del principal).
     property bool register: true
     property int spamLeft: 0
@@ -208,7 +208,7 @@ Popup {
     }
 
     function describe(): string {
-        return `calendario=${open ? "on" : "off"} mes=${shownYear}-${String(shownMonth + 1).padStart(2, "0")} desplazamiento=${offset} hoy=${Qt.formatDate(today, "yyyy-MM-dd")} animando=${busy} saltoMax=${maxStep.toFixed(4)} spam=${spamLeft} aperturas=${opens} cambiosDeMes=${flips}`;
+        return `calendar=${open ? "on" : "off"} month=${shownYear}-${String(shownMonth + 1).padStart(2, "0")} offset=${offset} today=${Qt.formatDate(today, "yyyy-MM-dd")} animating=${busy} maxStep=${maxStep.toFixed(4)} spam=${spamLeft} opens=${opens} monthFlips=${flips}`;
     }
 
     // --- Contenido ---------------------------------------------------------------
@@ -242,12 +242,12 @@ Popup {
             x: 0
             y: 0
             icon: "chevron"
-            objectName: "calendario.anterior"
+            objectName: "calendar.previous"
             rotation: -90
             onClicked: root.flip(-1)
         }
         Pressable {
-            objectName: "calendario.hoy"
+            objectName: "calendar.today"
             x: Math.round((content.width - width) / 2)
             y: 0
             width: title.implicitWidth + Theme.space.lg * 2
@@ -271,7 +271,7 @@ Popup {
             x: content.width - width
             y: 0
             icon: "chevron"
-            objectName: "calendario.siguiente"
+            objectName: "calendar.next"
             rotation: 90
             onClicked: root.flip(1)
         }
@@ -338,7 +338,7 @@ Popup {
 
                     Spring {
                         id: presence
-                        objectName: "calendario.mes"
+                        objectName: "calendar.month"
                         onRunningChanged: root.pagesMoving += running ? 1 : -1
                         token: page.front ? Motion.smooth : Motion.smoothExit
                         to: page.front ? 1 : 0
@@ -431,7 +431,7 @@ Popup {
 
                             required property int modelData
 
-                            objectName: `calendario.temporizador.${modelData}`
+                            objectName: `calendar.timer.${modelData}`
                             width: Math.floor((creating.width - Theme.space.xs * (root.presets.length - 1)) / root.presets.length)
                             height: Theme.hitTarget
                             radius: height / 2
@@ -471,7 +471,7 @@ Popup {
 
                         property bool bad: false
 
-                        objectName: "calendario.temporizador.campo"
+                        objectName: "calendar.timer.field"
                         anchors.fill: parent
                         anchors.leftMargin: fieldIcon.x + fieldIcon.width + Theme.space.sm
                         anchors.rightMargin: Theme.space.md
@@ -547,7 +547,7 @@ Popup {
                     renderType: Theme.textRenderType
                 }
                 IconButton {
-                    objectName: "calendario.temporizador.cancelar"
+                    objectName: "calendar.timer.cancel"
                     x: parent.width - width
                     icon: "close"
                     onClicked: Services.Countdown.stop()

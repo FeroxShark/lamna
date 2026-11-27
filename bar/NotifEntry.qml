@@ -83,7 +83,7 @@ Item {
 
     Spring {
         id: presence
-        objectName: "notifs.entrada"
+        objectName: "notifs.entry"
         token: entry.inView ? Motion.smooth : Motion.smoothExit
         to: entry.inView ? 1 : 0
     }
@@ -96,19 +96,19 @@ Item {
     }
     Spring {
         id: ySpring
-        objectName: "notifs.lista"
+        objectName: "notifs.list"
         token: Motion.smooth
         to: entry.targetY
     }
     Spring {
         id: depthSpring
-        objectName: "notifs.lista.fondo"
+        objectName: "notifs.list.background"
         token: Motion.smooth
         to: entry.slot.stacked ? Math.min(entry.slot.rank, Motion.stackPeek + 1) : 0
     }
     Spring {
         id: heightSpring
-        objectName: "notifs.lista.alto"
+        objectName: "notifs.list.height"
         token: Motion.smooth
         to: entry.slot.stacked ? entry.slot.frontH : entry.implicitHeight
         precision: 0.05
@@ -202,7 +202,7 @@ Item {
                     anchors.fill: parent
                     radius: entry.radius
                     padding: 0
-                    objectName: "notifs.panel.entrada"
+                    objectName: "notifs.panel.entry"
                     enabled: entry.inView && entry.depth < 0.5 && (entry.slot.stacked && entry.slot.first || entry.live && entry.hasDefault)
                     onClicked: {
                         // Con la pila cerrada, la de adelante la despliega.
@@ -341,7 +341,7 @@ Item {
                     IconButton {
                         id: close
 
-                        objectName: "notifs.panel.descartar"
+                        objectName: "notifs.panel.dismiss"
                         x: parent.width - width + entry.pad
                         y: -entry.pad
                         icon: "close"
@@ -370,7 +370,7 @@ Item {
                                 width: (buttonRow.width - buttonRow.spacing * (entry.buttons.length - 1)) / entry.buttons.length
                                 height: Theme.hitTarget
                                 radius: Theme.innerRadius(entry.radius, entry.pad)
-                                objectName: "notifs.panel.accion"
+                                objectName: "notifs.panel.action"
                                 onClicked: Notifs.invoke(entry.key, button.modelData.id)
 
                                 Rectangle {

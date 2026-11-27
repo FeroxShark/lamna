@@ -11,10 +11,10 @@ import qs.ui
 Pressable {
     id: root
 
-    required property ProposalData datos
+    required property ProposalData barData
     property bool panelOpen: false
 
-    readonly property int count: datos.sinLeer
+    readonly property int count: barData.unread
     readonly property real lead: Theme.space.sm
     readonly property real countW: count > 0 ? Math.ceil(countM.advanceWidth) + Theme.space.xs : 0
 
@@ -32,7 +32,7 @@ Pressable {
     Spring {
         id: dnd
         token: Motion.snappy
-        to: root.datos.noMolestar ? 1 : 0
+        to: root.barData.quiet ? 1 : 0
         fade: true
     }
     TextMetrics {

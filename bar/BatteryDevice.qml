@@ -1,4 +1,5 @@
 import QtQuick
+import qs.i18n
 import QtQuick.Shapes
 import qs.motion
 import qs.theme
@@ -63,7 +64,7 @@ Item {
         if (typeof h !== "number" || h < 0)
             return "";
         if (h <= 0)
-            return "ya";
+            return I18n.trc("battery", "now");
         if (h < 1)
             return `~${Math.max(5, Math.round(h * 12) * 5)}m`;
         if (h < 24)

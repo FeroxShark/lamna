@@ -195,7 +195,7 @@ PanelWindow {
     }
     // Para las capturas (`ipc call barra capturar RUTA`): lo que dibuja la
     // ventana, con fondo transparente.
-    function capturar(path: string) {
+    function capture(path: string) {
         stage.grabToImage(r => r.saveToFile(path));
     }
     // Alineado al píxel solo cuando está quieto (SMOOTHNESS §5).
