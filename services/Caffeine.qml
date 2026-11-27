@@ -11,7 +11,7 @@ import qs.i18n
 //     Caffeine.active        it is on
 //     Caffeine.remaining     seconds left; -1 = until turned off
 //     Caffeine.duration      the minutes of "turn on" (0 = until turned off)
-//     Caffeine.activate(min) on for `min` minutes (0 = until turned off); if it
+//     Caffeine.start(min)    on for `min` minutes (0 = until turned off); if it
 //                            already was, changes the term
 //     Caffeine.stop()
 //     Caffeine.toggle()      on with `duration`, or off

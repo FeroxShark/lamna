@@ -8,7 +8,7 @@ import qs.motion
 // Night light and grayscale (Ferox 2026-11-10): two separate, combinable
 // settings with their intensity, which come off and are only turned on by
 // hand (Settings → Behavior → Screen, or `ipc call settings
-// set nightLight true`). They are applied with a color matrix (CTM) done by
+// setting nightLight true`). They are applied with a color matrix (CTM) done by
 // the card, via display/ctm (hyprland-ctm-control-v1): no shader, no GPU
 // cost and without cutting direct scanout. With NVIDIA, Hyprland does not
 // animate the CTM, so this service fades the change (Motion.standard). With
