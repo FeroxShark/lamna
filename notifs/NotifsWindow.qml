@@ -8,64 +8,64 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// Las notificaciones a la vista: una capa arriba a la derecha del monitor
-// principal (namespace shell-notifs, con el vidrio de ^shell-.*$), mapeada
-// desde el arranque. Sin tarjetas es transparente y sin input; con tarjetas,
-// la máscara es la pila y nada más.
+// The notifications on screen: a layer at the top of the main monitor
+// (namespace shell-notifs, with the glass of ^shell-.*$), mapped from startup.
+// Without cards it is transparent and takes no input; with cards, the mask is
+// the stack and nothing else.
 //
-// La más nueva arriba. Las tarjetas (NotifCard) se apilan con Theme.space.sm
-// entre ellas, a gaps_out del borde de arriba y del derecho, como las
-// ventanas. El lugar de cada una (`slots`) lo decide `relayout()` (la suma de
-// los altos de las de arriba que no están saliendo); la que sale se queda
-// donde está mientras se va y las demás ocupan su lugar con `smooth`.
+// Newest on top. The cards (NotifCard) stack with Theme.space.sm between them,
+// at gaps_out from the edges, like windows. `relayout()` decides the place of
+// each one (`slots`: the sum of the heights of the ones above that are not
+// leaving); the leaving one stays where it is while it goes and the others
+// take its place with `smooth`.
 //
-// Las de una misma app forman una pila (Notifs.groupKey; las críticas no se
-// apilan): la más nueva adelante y detrás hasta Motion.stackPeek asoman
-// corridas Theme.space.sm hacia abajo, más chicas y más tenues, como cartas.
-// El resto queda escondido detrás de la segunda. Un click en la pila la
-// despliega (`Notifs.toggleStack`) y las tarjetas se abren una debajo de la
-// otra, con resorte; el "+N" del frente pasa a "Contraer". Una pila ocupa
-// el alto de la tarjeta de adelante más lo que asoman las de atrás.
+// Cards of the same app form a stack (Notifs.groupKey; critical ones never
+// stack): the newest in front and behind it up to Motion.stackPeek peek out,
+// shifted Theme.space.sm down, smaller and fainter, like playing cards. The
+// rest hide behind the second one. A click on the stack expands it
+// (`Notifs.toggleStack`) and the cards open one below the other, with a spring;
+// the "+N" on the front one turns into "Collapse". A stack takes the height of
+// the front card plus what the back ones peek out.
 //
-// Teclado: solo mientras se escribe una respuesta (Notifs.replyKey): la
-// capa pide el foco a demanda (OnDemand, nunca Exclusive: una capa exclusiva
-// rompe el click afuera) y un HyprlandFocusGrab; un click afuera cancela la
-// respuesta. Fuera de eso, el teclado queda en None y la capa no roba nada.
+// Keyboard: only while a reply is being typed (Notifs.replyKey): the layer
+// asks for focus on demand (OnDemand, never Exclusive: an exclusive layer
+// breaks clicking outside) plus a HyprlandFocusGrab; a click outside cancels
+// the reply. Otherwise the keyboard stays on None and the layer steals nothing.
 //
-// En modo gamer (Services.Gamer) las tarjetas van con el sólido de la
-// pastilla en vez del vidrio: sin blur no se leen.
+// In gamer mode (Services.Gamer) the cards use the pill's solid instead of the
+// glass: without blur they are unreadable.
 PanelWindow {
     id: win
 
-    // Compacta (Ferox 2026-11-19: tapaban cosas).
+    // Compact (Ferox 2026-11-19: they covered things).
     readonly property int cardW: Theme.space.xxl * 10
     readonly property int gap: Theme.space.sm
-    // Lugar a cada lado para que la tarjeta deslice hacia la derecha sin que
-    // la ventana la corte (la ventana queda centrada, la pila también).
+    // Room on each side so the card can swipe right without the window
+    // cutting it off (the window stays centered, and so does the stack).
     readonly property int slideRoom: Math.round(cardW * 0.45)
-    // Dónde termina la pastilla en reposo (desde el borde de arriba del
-    // monitor), o -1 si no hay (la pasa shell.qml; Barra.restBottomOf), y el
-    // gaps_out de Hyprland de arriba por si no hay pastilla.
+    // Where the resting pill ends (from the monitor's top edge), or -1 if
+    // there is none (shell.qml passes it; Bar.restBottomOf), and Hyprland's
+    // top gaps_out in case there is no pill.
     property real pillBottom: -1
     property int topGap: Theme.space.sm
-    // Donde empieza la pila: la gotita se despega de la pastilla y cae
-    // `drop` hasta ahí (NotifCard.dropGap).
+    // Where the stack starts: the droplet detaches from the pill and falls
+    // `drop` down to there (NotifCard.dropGap).
     readonly property int drop: Theme.space.md
     readonly property real stackTop: (pillBottom >= 0 ? pillBottom : topGap) + drop
 
-    // key → su lugar en la pila: { y, rank (0 = adelante o suelta), count
-    // (tamaño de su pila), stacked (pila cerrada), first (es la de adelante
-    // de una pila de dos o más), frontH (alto de la de adelante) }.
+    // key → its place in the stack: { y, rank (0 = front or alone), count
+    // (size of its stack), stacked (closed stack), first (is the front one of
+    // a stack of two or more), frontH (height of the front one) }.
     property var slots: ({})
     readonly property var noSlot: ({ y: 0, rank: 0, count: 1, stacked: false, first: false, frontH: 0 })
-    // Lo que asoma cada tarjeta de atrás por debajo de la de adelante.
+    // How much each back card peeks out below the front one.
     readonly property int peek: Theme.space.sm
-    // La pila que tiene el mouse encima: no expira ninguna de sus tarjetas.
+    // The stack under the mouse: none of its cards expire.
     property string hoverGroup: ""
-    // Hasta dónde llega la pila (para la máscara).
+    // How far down the stack reaches (for the mask).
     property real stackBottom: 0
 
-    // 0 = el vidrio de siempre, 1 = el sólido del modo gamer.
+    // 0 = the usual glass, 1 = the gamer mode solid.
     Spring {
         id: gamerFade
         objectName: "notifs.gamer"
@@ -75,8 +75,8 @@ PanelWindow {
     }
 
     function relayout() {
-        // Las pilas, en el orden de su tarjeta más nueva (el modelo va de la
-        // más nueva a la más vieja). Lo que se está yendo queda donde está.
+        // The stacks, in the order of their newest card (the model goes from
+        // newest to oldest). Whatever is leaving stays where it is.
         const groups = [];
         const byGroup = {};
         for (let i = 0; i < cards.count; i++) {
@@ -146,14 +146,14 @@ PanelWindow {
         onCleared: Notifs.stopReply()
     }
 
-    // Arriba y al centro, bajo la pastilla: sin anclas a los lados el
-    // compositor la centra.
+    // Top center, below the pill: with no side anchors the compositor
+    // centers it.
     anchors.top: true
     implicitWidth: (Theme.shadowMargin + slideRoom) * 2 + cardW
     implicitHeight: Math.round(screen.height / 2)
 
-    // Para las capturas de la documentación (`ipc call notifswindow capture
-    // PATH`): lo que dibuja la ventana, con fondo transparente.
+    // For the documentation screenshots (`ipc call notifswindow capture
+    // PATH`): what the window draws, on a transparent background.
     IpcHandler {
         id: windowIpc
 
@@ -161,7 +161,7 @@ PanelWindow {
 
         function capture(path: string): string {
             stackGrab.grabToImage(r => r.saveToFile(path));
-            // Dónde queda en el monitor (la ventana va centrada arriba).
+            // Where it ends up on the monitor (the window is top-centered).
             return `${Math.round((win.screen.width - win.width) / 2 + stackGrab.x)},${Math.round(stackGrab.y)}`;
         }
     }
@@ -174,7 +174,7 @@ PanelWindow {
     }
     // lang-check: legacy-end
 
-    // Lo que recibe input: la pila entera.
+    // What takes input: the whole stack.
     Item {
         id: stackBox
 

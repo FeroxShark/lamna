@@ -3,27 +3,27 @@ import Quickshell
 import Quickshell.Io
 import qs.launcher
 
-// IPC de las notificaciones:
+// IPC of the notifications:
 //
-//     ./run.sh ipc call notifs panel            abre o cierra el panel (en el monitor enfocado)
-//     ./run.sh ipc call notifs panelAt DP-1     lo mismo en ese monitor (para probar en una instancia aparte)
-//     ./run.sh ipc call notifs history          las últimas (• = sin leer), y las marca leídas
-//     ./run.sh ipc call notifs dnd true|false   no molestar (pasan las críticas; el historial guarda igual)
-//     ./run.sh ipc call notifs toggleDnd        lo da vuelta (para un bind)
-//     ./run.sh ipc call notifs dismiss          cierra las que están a la vista (quedan leídas)
-//     ./run.sh ipc call notifs markRead         marca todo leído sin listarlo
-//     ./run.sh ipc call notifs clearAll         "Borrar todo" del panel: descarta las sin leer (el historial queda)
-//     ./run.sh ipc call notifs clear            vacía el historial ("Vaciar historial", sin preguntar)
-//     ./run.sh ipc call notifs simulate app title body false   una de mentira (true = crítica), sin el bus
-//     ./run.sh ipc call notifs simulateReply app title body   una de mentira que ofrece "Responder" (la respuesta queda en status)
-//     ./run.sh ipc call notifs stack app        despliega o repliega la pila de esa app (lo mismo que el click)
-//     ./run.sh ipc call notifs reply            abre el campo de respuesta de la tarjeta de adelante que lo ofrece
-//     ./run.sh ipc call notifs panelStack app   lo mismo en el panel
-//     ./run.sh ipc call notifs sendReply text         manda lo escrito en la tarjeta que se está respondiendo (como Enter)
-//     ./run.sh ipc call notifs cancelReply             lo mismo que Esc en el campo
-//     ./run.sh ipc call notifs expire KEY       le acaba el tiempo a esa tarjeta (las keys, en status: aVista)
-//     ./run.sh ipc call notifs dismissOne KEY   la descarta, como el click en una tarjeta suelta
-//     ./run.sh ipc call notifs swipeTest PX        fija cuánto corrió el deslizar de las tarjetas (-1 = el real), para probar sin mouse
+//     ./run.sh ipc call notifs panel            opens or closes the panel (on the focused monitor)
+//     ./run.sh ipc call notifs panelAt DP-1     same on that monitor (to test on a separate instance)
+//     ./run.sh ipc call notifs history          the latest ones (• = unread), and marks them read
+//     ./run.sh ipc call notifs dnd true|false   do not disturb (critical ones get through; history still records)
+//     ./run.sh ipc call notifs toggleDnd        flips it (for a bind)
+//     ./run.sh ipc call notifs dismiss          closes the ones on screen (they end up read)
+//     ./run.sh ipc call notifs markRead         marks everything read without listing it
+//     ./run.sh ipc call notifs clearAll         the panel's "Clear all": dismisses the unread ones (history stays)
+//     ./run.sh ipc call notifs clear            empties the history ("Clear history", without asking)
+//     ./run.sh ipc call notifs simulate app title body false   a fake one (true = critical), without the bus
+//     ./run.sh ipc call notifs simulateReply app title body   a fake one that offers "Reply" (the reply shows in status)
+//     ./run.sh ipc call notifs stack app        expands or collapses that app's stack (same as the click)
+//     ./run.sh ipc call notifs reply            opens the reply field of the front card that offers it
+//     ./run.sh ipc call notifs panelStack app   same in the panel
+//     ./run.sh ipc call notifs sendReply text         sends the text on the card being replied to (like Enter)
+//     ./run.sh ipc call notifs cancelReply             same as Esc in the field
+//     ./run.sh ipc call notifs expire KEY       times that card out (keys are in status: visible)
+//     ./run.sh ipc call notifs dismissOne KEY   dismisses it, like clicking a lone card
+//     ./run.sh ipc call notifs swipeTest PX        pins how far the cards are swiped (-1 = the real value), to test without a mouse
 //     ./run.sh ipc call notifs status
 Scope {
     IpcHandler {

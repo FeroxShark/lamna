@@ -4,17 +4,17 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// El chip de una pila de notificaciones (NotifCard, NotifEntry): cerrada dice
-// cuántas hay detrás ("+3"); desplegada, "Contraer". El cambio es un
-// crossfade `snappy` y el ancho lo sigue con resorte. Un click lo da vuelta
-// (la señal `toggled`); la zona de click nunca mide menos de Theme.hitTarget,
-// aunque la pastilla se vea más chica.
+// The chip of a notification stack (NotifCard, NotifEntry): closed, it says how
+// many are behind ("+3"); expanded, "Collapse". The change is a `snappy`
+// crossfade and the width follows it with a spring. A click flips it (the
+// `toggled` signal); the click area is never smaller than Theme.hitTarget,
+// even if the pill looks smaller.
 //
 //     StackChip { extra: 3; expanded: false; onToggled: Notifs.toggleStack(app) }
 Pressable {
     id: chip
 
-    // Cuántas hay detrás de la de adelante.
+    // How many are behind the front one.
     property int extra: 0
     property bool expanded: false
 
@@ -27,7 +27,7 @@ Pressable {
     height: Theme.space.lg + Theme.space.xs
     radius: height / 2
     padding: 0
-    objectName: "notifs.pila"
+    objectName: "notifs.stack"
     onClicked: chip.toggled()
 
     Spring {

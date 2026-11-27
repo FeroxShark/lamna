@@ -3,22 +3,22 @@ import Quickshell.Widgets
 import qs.motion
 import qs.theme
 
-// El logo de una notificación, en la tarjeta (NotifCard) y en el panel
-// (NotifEntry), igual en los dos:
+// The logo of a notification, on the card (NotifCard) and in the panel
+// (NotifEntry), the same in both:
 //
-//   - con imagen (la foto del que escribe, una captura): la imagen recortada
-//     con el radio concéntrico y el logo de la app en un círculo chico abajo
-//     a la derecha;
-//   - sin imagen: el ícono de la app (Notifs._iconOf: app_icon, el .desktop
-//     de desktop-entry o el del nombre de la app);
-//   - del sistema (notify-send sin app, uwsm, systemd, el propio shell;
-//     Notifs._isSystem) o sin ícono que se encuentre: una baldosa de vidrio
-//     con el símbolo de su pieza (Notifs.symbolFor: la cámara de la captura,
-//     la videocámara de la grabación; la campana si no tiene); la de una app
-//     desconocida lleva su inicial. Las críticas, del lado crítico.
+//   - with an image (the sender's photo, a screenshot): the image clipped
+//     with the concentric radius and the app logo in a small circle at the
+//     bottom right;
+//   - without an image: the app icon (Notifs._iconOf: app_icon, the .desktop
+//     of desktop-entry or the one for the app name);
+//   - system ones (notify-send without an app, uwsm, systemd, the shell itself;
+//     Notifs._isSystem) or with no icon to be found: a glass tile with the
+//     symbol of its piece (Notifs.symbolFor: the camera for capture, the video
+//     camera for recording; the bell if it has none); the one of an unknown
+//     app carries its initial. Critical ones, in the critical color.
 //
-// Todo entra con un fade `snappy` cuando la imagen termina de cargar
-// (asíncrona): nunca un hueco que salta.
+// Everything comes in with a `snappy` fade once the image finishes loading
+// (async): never a gap that jumps.
 //
 //     NotifArt { size: 40; radius: 10; image: …; icon: …; system: …; appName: … }
 Item {
@@ -32,22 +32,22 @@ Item {
     property bool critical: false
     property string appName
 
-    // El símbolo de una app del sistema (Notifs.symbolFor): el de su pieza,
-    // la campana si no tiene.
+    // The symbol of a system app (Notifs.symbolFor): the one of its piece,
+    // the bell if it has none.
     readonly property string systemSymbol: Notifs.symbolFor(appName)
     readonly property bool hasPicture: picture.status === Image.Ready
     readonly property bool hasIcon: !system && appIcon.status === Image.Ready
-    // Qué va en grande: la imagen, el ícono o la baldosa.
+    // What goes big: the image, the icon or the tile.
     readonly property string mode: hasPicture ? "picture" : hasIcon ? "icon" : "tile"
     readonly property color glyphColor: critical ? Theme.critical : Theme.text
     readonly property int badge: Math.round(size * 0.45)
-    // Dónde va el círculo: asomando apenas de la esquina.
+    // Where the circle goes: barely peeking out of the corner.
     readonly property real badgeAt: size - badge + Theme.space.xs / 2
 
     implicitWidth: size
     implicitHeight: size
 
-    // La imagen de la notificación, recortada.
+    // The notification image, clipped.
     ClippingRectangle {
         anchors.fill: parent
         radius: root.radius
@@ -74,7 +74,7 @@ Item {
         fade: true
     }
 
-    // El ícono de la app, en grande (o en el círculo, con imagen).
+    // The app icon, big (or in the circle, when there is an image).
     IconImage {
         id: appIcon
 
@@ -94,7 +94,7 @@ Item {
         fade: true
     }
 
-    // La baldosa: sistema, o app sin ícono (su inicial).
+    // The tile: system, or an app without an icon (its initial).
     Rectangle {
         anchors.fill: parent
         radius: root.radius
@@ -134,8 +134,8 @@ Item {
         fade: true
     }
 
-    // Con imagen: el logo de la app en un círculo abajo a la derecha (el
-    // ícono va encima, z: 2); del sistema, el símbolo.
+    // With an image: the app logo in a circle at the bottom right (the icon
+    // goes on top, z: 2); for system ones, the symbol.
     Rectangle {
         x: root.badgeAt
         y: root.badgeAt
