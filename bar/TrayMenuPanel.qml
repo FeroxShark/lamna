@@ -7,47 +7,49 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Un nivel del menú de la bandeja (TrayMenu): el menú de la app o uno de sus
-// submenús, en vidrio. Las filas salen de `handle` (un QsMenuHandle: el
-// `menu` del ítem de la bandeja, o una entrada con hijos) por QsMenuOpener,
-// que mientras lo tiene le avisa a la app que está abierto.
+// One level of the tray menu (TrayMenu): the app menu or one of its submenus,
+// in glass. Rows come from `handle` (a QsMenuHandle: the `menu` of the tray
+// item, or an entry with children) through QsMenuOpener, which while holding
+// it tells the app it is open.
 //
-// Cada fila: la marca de checkbox o radio (si alguna del nivel la tiene), el
-// ícono (si alguna lo trae), el texto y la flechita de submenú. Las
-// deshabilitadas van tenues y no se iluminan; los separadores son una línea.
-// La fila iluminada (`current`) es una sola, la del mouse o la del teclado.
+// Each row: the checkbox or radio mark (if some row of the level has one),
+// the icon (if any brings one), the text and the submenu arrow. Disabled ones
+// are faint and do not light up; separators are a line. There is a single lit
+// row (`current`), the mouse's or the keyboard's.
 //
-// Nace de `anchorRect` (el ícono de la bandeja, o la fila del padre) por el
-// lado `edge`, y si no entra en la pantalla por ese lado sale por el otro
-// (`side`). El alto y el ancho siguen a lo que hay por resorte: las filas
-// que llegan por D-Bus después de abrir lo agrandan, no lo hacen saltar. Lo
-// que no entra en alto se desplaza con la ruedita.
+// Born from `anchorRect` (the tray icon, or the parent row) on side `edge`,
+// and if it does not fit on screen on that side it comes out on the other
+// (`side`). Height and width follow the content by spring: rows arriving over
+// D-Bus after opening enlarge it, they do not make it jump. What does not fit
+// in height scrolls with the wheel.
 //
-// Lo arma TrayMenu: TrayMenuPanel { handle: menu; open: true; anchorRect: r }
+// Built by TrayMenu: TrayMenuPanel { handle: menu; open: true; anchorRect: r
+// }
 Item {
     id: root
 
-    // El menú de este nivel, o null. Cerrado lo conserva hasta que termina de
-    // irse, así sale con lo que mostraba.
+    // The menu of this level, or null. Closed it keeps it until it finishes
+    // leaving, so it leaves with what it showed.
     property var handle: null
     property bool open: false
-    // De qué nace, en coordenadas del padre (TrayMenu, que cubre la ventana).
+    // What it is born from, in parent coordinates (TrayMenu, which covers the
+    // window).
     property rect anchorRect
-    // Qt.BottomEdge (el primer nivel, debajo del ícono), Qt.RightEdge o
-    // Qt.LeftEdge (un submenú, al costado de su fila).
+    // Qt.BottomEdge (the first level, below the icon), Qt.RightEdge or
+    // Qt.LeftEdge (a submenu, beside its row).
     property int edge: Qt.BottomEdge
-    // Separación con lo que lo abrió.
+    // Gap with what opened it.
     property real gap: Theme.space.xs
-    // Cuánto del sólido del modo gamer (0..1; ui/Surface).
+    // How much of the gamer mode solid (0..1; ui/Surface).
     property real solid: 0
-    // La fila iluminada (-1 = ninguna) y la que tiene su submenú abierto.
+    // The lit row (-1 = none) and the one with its submenu open.
     property int current: -1
     property int expanded: -1
-    // Elegir la primera fila habilitada apenas lleguen (el submenú abierto
-    // con el teclado: sus filas llegan por D-Bus después).
+    // Choose the first enabled row as soon as they arrive (the submenu
+    // opened with the keyboard: its rows arrive over D-Bus later).
     property bool selectFirst: false
 
-    // Margen con los bordes de la pantalla.
+    // Margin to the screen edges.
     readonly property real margin: Theme.space.sm
     readonly property real padding: Theme.space.xs
     readonly property real rowH: Theme.hitTarget - Theme.space.xs
@@ -57,15 +59,16 @@ Item {
     readonly property real symbolSize: Theme.space.lg + 2
     readonly property real iconSize: Theme.space.lg
 
-    // Lo que tiene el nivel: hay marcas, íconos o submenús (reservan su lugar
-    // en todas las filas, así los textos quedan alineados).
+    // What the level has: marks, icons or submenus (they reserve their place
+    // in every row, so texts are aligned).
     property bool hasToggles: false
     property bool hasIcons: false
     property bool hasSubmenus: false
     property real naturalW: minW
     property real naturalH: padding * 2
 
-    // Lado por el que salió de verdad: el pedido o, si no entra, el otro.
+    // Side it really came out on: the requested one or, if it does not fit,
+    // the other.
     readonly property bool vertical: edge === Qt.BottomEdge
     readonly property int side: {
         if (vertical)
@@ -78,7 +81,7 @@ Item {
         return left || !right ? Qt.LeftEdge : Qt.RightEdge;
     }
 
-    // Tamaño final (sin resortes): lo que hay, hasta lo que entra.
+    // Final size (without springs): the content, up to what fits.
     readonly property real targetW: Math.ceil(Math.max(minW, Math.min(maxW, naturalW)))
     readonly property real maxH: Math.max(rowH + padding * 2, (parent?.height ?? 0) - Theme.shadowMargin - margin - (vertical ? y : margin))
     readonly property real targetH: Math.round(Math.min(naturalH, maxH))
@@ -86,17 +89,17 @@ Item {
     readonly property real progress: reveal.value
     readonly property bool animating: reveal.running || widthSpring.running || heightSpring.running
     readonly property int count: rows.count
-    // Las filas (QsMenuEntry), para el teclado.
+    // The rows (QsMenuEntry), for the keyboard.
     readonly property var entries: opener.children?.values ?? []
 
     signal rowHovered(int index)
     signal rowLeft(int index)
     signal rowClicked(int index)
-    // La lista se desplazó (la ruedita o arrastrando): los submenús abiertos
-    // quedarían colgando de una fila que ya no está ahí.
+    // The list scrolled (wheel or dragging): open submenus would hang from a
+    // row that is no longer there.
     signal scrolled()
 
-    // Posición final, alineada al píxel; la entrada va en `transform`.
+    // Final position, pixel aligned; the entrance goes in `transform`.
     x: {
         const avail = parent?.width ?? 0;
         let p;
@@ -111,7 +114,8 @@ Item {
     y: {
         if (vertical)
             return Math.round(anchorRect.y + anchorRect.height + gap);
-        // La primera fila a la altura de la del padre; si no entra, más arriba.
+        // The first row at the height of the parent's; if it does not fit,
+        // higher.
         const avail = parent?.height ?? 0;
         const p = anchorRect.y - padding;
         return Math.round(Math.max(margin, Math.min(p, avail - Theme.shadowMargin - margin - targetH)));
@@ -122,8 +126,8 @@ Item {
     enabled: open
     visible: opacity > 0
 
-    // Crece desde el centro del ícono, o desde el borde de la fila del padre,
-    // y arranca corrido hacia ahí.
+    // Grows from the center of the icon, or from the edge of the parent row,
+    // and starts shifted towards it.
     readonly property real _originX: vertical ? anchorRect.x + anchorRect.width / 2 - x : side === Qt.RightEdge ? 0 : width
     readonly property real _originY: vertical ? 0 : anchorRect.y + anchorRect.height / 2 - y
     transform: [
@@ -139,8 +143,7 @@ Item {
         }
     ]
 
-    // El primero, como los demás popups de la pastilla; los submenús, más
-    // cortos.
+    // The first, like the other pill popups; submenus, shorter.
     Spring {
         id: reveal
         objectName: `tray.menu.${root.edge === Qt.BottomEdge ? "root" : "sub"}`
@@ -162,7 +165,7 @@ Item {
         token: Motion.smooth
         to: root.targetH
     }
-    // Abre ya con su tamaño: crece solo con lo que llega después.
+    // Opens already with its size: it only grows with what arrives later.
     onOpenChanged: {
         if (open && reveal.value <= 0) {
             widthSpring.jump(targetW);
@@ -185,7 +188,7 @@ Item {
         menu: root.handle
     }
 
-    // Recorre las filas: qué columnas hacen falta y el tamaño natural.
+    // Walks the rows: which columns are needed and the natural size.
     function measure() {
         let toggles = false, icons = false, subs = false, h = 0;
         for (let i = 0; i < rows.count; i++) {
@@ -231,7 +234,7 @@ Item {
     }
     onSelectFirstChanged: remeasure()
 
-    // La fila `index` a la vista (el teclado), en coordenadas del panel.
+    // Row `index` in view (the keyboard), in panel coordinates.
     function showRow(index: int) {
         const row = rows.itemAt(index);
         if (!row)
@@ -257,8 +260,8 @@ Item {
         return Qt.rect(x, p.y, targetW, row.height);
     }
 
-    // La ruedita, cuando el menú no la usa para desplazarse, tampoco llega al
-    // volumen de la pastilla.
+    // The wheel, when the menu does not use it to scroll, does not reach the
+    // pill volume either.
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
@@ -300,8 +303,8 @@ Item {
                 root.scrolled();
         }
 
-        // La ruedita cruda, una muesca = unas tres filas (con el flick de
-        // Qt avanzaba muy poco).
+        // The raw wheel, one notch = about three rows (with the Qt flick
+        // it advanced very little).
         WheelScroll {
             id: wheel
             flickable: flick
@@ -364,7 +367,7 @@ Item {
                         fade: true
                     }
 
-                    // Separador: una línea con aire.
+                    // Separator: a line with air.
                     Rectangle {
                         visible: row.entry.isSeparator
                         x: Theme.space.sm
@@ -392,8 +395,7 @@ Item {
                             opacity: pressSpring.value
                         }
 
-                        // La marca: el checkbox o el radio, prendido o apagado
-                        // cruzándose.
+                        // The mark: checkbox or radio, on or off crossfading.
                         Item {
                             id: mark
 
@@ -470,14 +472,14 @@ Item {
         }
     }
 
-    // El texto de DBusMenu trae mnemónicos ("_Salir"): el guion bajo se va,
-    // el doble queda como uno.
+    // DBusMenu text brings mnemonics ("_Quit"): the underscore goes away, a
+    // double one stays as one.
     function label(text: string): string {
         return text.replace(/_(_?)/g, "$1");
     }
 
-    // Un símbolo de Material Symbols Rounded (Theme.symbolFamily), centrado
-    // en alto.
+    // A Material Symbols Rounded glyph (Theme.symbolFamily), vertically
+    // centered.
     component Glyph: Text {
         property string name
         property bool filled: false

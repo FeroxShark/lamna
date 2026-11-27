@@ -5,31 +5,31 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// Los workspaces de un monitor, en fila. Cada uno es una ranura de click:
-// vacío, un punto; con ventanas, los íconos de sus apps (hasta `maxIcons`,
-// después un "+N" con las que sobran) y la ranura se ensancha lo que hagan
-// falta. El activo lleva un relleno de acento detrás (una píldora chica si
-// está vacío, el fondo entero si tiene ventanas) que viaja de uno a otro y
-// cambia de forma con resortes. Cuando aparece o desaparece un workspace,
-// la ranura entra o sale con un fade y los vecinos se corren; una ventana
-// que entra o se va cambia el ancho de su ranura al mismo ritmo. Todo son
-// resortes que cambian de destino: un cambio rápido (Super+rueda) redirige,
-// nunca encola.
+// The workspaces of a monitor, in a row. Each is a click slot: empty, a dot;
+// with windows, the icons of its apps (up to `maxIcons`, then a "+N" with the
+// rest) and the slot widens as needed. The active one has an accent fill
+// behind (a small pill if empty, the whole background if it has windows) that
+// travels from one to another and changes shape with springs. When a
+// workspace appears or disappears, the slot fades in or out and the neighbors
+// move; a window entering or leaving changes the width of its slot at the
+// same pace. Everything is springs changing target: a quick switch
+// (Super+wheel) redirects, never queues.
 //
-// En el activo cada ícono es su propio botón (pedido 2026-10-07): click le
-// da el foco a esa ventana, y la enfocada lleva un círculo del mismo relleno
-// encima del del activo, concéntrico con él, que viaja de ícono en ícono
-// como el relleno de workspace en workspace. Si la enfocada es de las que
-// resume el "+N", el círculo va detrás del "+N", y click ahí recorre las
-// escondidas. En los demás workspaces la ranura entera sigue siendo un solo
-// botón que va a ese workspace. La geometría es la misma en los dos casos:
-// nada se mueve bajo el mouse al revelar ni al cambiar de workspace.
+// On the active one each icon is its own button (request 2026-10-07): click
+// focuses that window, and the focused one has a circle of the same fill on
+// top of the active one's, concentric with it, travelling from icon to icon
+// like the fill from workspace to workspace. If the focused one is among
+// those summed up by "+N", the circle goes behind the "+N", and clicking
+// there cycles through the hidden ones. On the other workspaces the whole
+// slot is still a single button that goes to that workspace. The geometry is
+// the same in both cases: nothing moves under the mouse when revealing or
+// switching workspace.
 //
-// Click derecho sobre un ícono (en cualquier workspace, no solo el activo)
-// pide el menú de esa ventana, `windowMenuRequested(zona)`; sobre el "+N", el
-// de las que resume (pedido 2026-10-11, "Finalizar tarea"; el menú es
-// WindowMenu y lo pone quien usa esto). Las zonas del derecho son aparte de
-// los botones y solo toman ese botón: el izquierdo y el hover siguen igual.
+// Right click on an icon (on any workspace, not only the active one) asks for
+// that window's menu, `windowMenuRequested(zone)`; on the "+N", that of the
+// ones it sums up (request 2026-10-11, "End task"; the menu is WindowMenu and
+// whoever uses this provides it). The right click zones are separate from the
+// buttons and only take that button: left and hover stay the same.
 //
 //     Workspaces {
 //         items: ws.shown; current: ws.active; focused: Workspaces.focused
@@ -40,23 +40,24 @@ import qs.services as Services
 Item {
     id: root
 
-    // [{ id, windows: [{ class, address }] }], ordenados por id.
+    // [{ id, windows: [{ class, address }] }], sorted by id.
     property var items: []
-    // Id del activo.
+    // Id of the active one.
     property int current: -1
-    // Dirección de la ventana enfocada ("" ninguna): si es del activo, su
-    // ícono lleva el círculo.
+    // Address of the focused window ("" none): if it belongs to the
+    // active one, its icon gets the circle.
     property string focused: ""
 
     signal picked(int id)
     signal windowPicked(string address)
-    // Click derecho sobre un ícono o sobre el "+N". `zone` es de dónde nace
-    // el menú: tiene `addresses` (las ventanas que representa) y `key` (las
-    // mismas en un string: si cambia, el menú ya no es de ese ícono).
+    // Right click on an icon or on the "+N". `zone` is where the menu is
+    // born from: it has `addresses` (the windows it represents) and `key`
+    // (the same in a string: if it changes, the menu no longer belongs to
+    // that icon).
     signal windowMenuRequested(Item zone)
 
-    // La zona del click derecho que hoy muestra la ventana `address` (null
-    // si no está), para abrir su menú sin mouse (IPC).
+    // The right click zone that currently shows window `address` (null if
+    // not there), to open its menu without a mouse (IPC).
     function menuZone(address: string): Item {
         for (let i = 0; i < cells.count; i++) {
             const cell = cells.itemAt(i);
@@ -66,7 +67,7 @@ Item {
         }
         return null;
     }
-    // La primera zona con una ventana, o null (el spam test del menú).
+    // The first zone with a window, or null (the menu spam test).
     function firstMenuZone(): Item {
         for (let i = 0; i < cells.count; i++) {
             const cell = cells.itemAt(i);
@@ -76,41 +77,41 @@ Item {
         return null;
     }
 
-    // Cada workspace ocupa al menos una zona de click entera.
+    // Each workspace takes at least a whole click zone.
     readonly property int slot: Theme.hitTarget
     readonly property int iconSize: Theme.space.lg
     readonly property int iconGap: Theme.space.xs
     readonly property int padX: Theme.space.sm
-    // Paso entre íconos: lo que mide la zona de click de cada uno.
+    // Step between icons: what the click zone of each measures.
     readonly property int pitch: iconSize + iconGap
-    // Íconos por workspace antes de resumir con "+N".
+    // Icons per workspace before summing up with "+N".
     readonly property int maxIcons: 4
-    // Alto del relleno del activo con ventanas: los íconos con su aire.
+    // Height of the active fill with windows: the icons with their air.
     readonly property int fillH: slot - Theme.space.xs * 2
-    // Aire de más entre ranura y ranura: el equilibrio de MaquetaA, para que
-    // el lado de los workspaces mida justo lo que el otro.
+    // Extra air between slots: the balance of BarA, so that the workspaces
+    // side measures exactly what the other does.
     property real between: 0
     onBetweenChanged: layout()
-    // Ranuras a la vista (las que se están yendo no cuentan).
+    // Visible slots (the leaving ones do not count).
     property int alive: 0
-    // El activo está entre las ranuras.
+    // The active one is among the slots.
     property bool hasCurrent: false
-    // Relleno del activo: destino.
+    // Active fill: target.
     property real activeX: 0
     property real activeW: Theme.space.lg
     property real activeH: Theme.space.sm
     property real activeFill: 0
-    // Círculo de la enfocada: centro destino (x) y si está a la vista.
+    // Focused circle: target center (x) and whether it is visible.
     property real focusX: 0
     property bool focusOn: false
-    // Círculo de la enfocada: concéntrico con el relleno del activo.
+    // Focused circle: concentric with the active fill.
     readonly property int focusSize: iconSize + iconGap
 
     implicitWidth: widthSpring.value
     implicitHeight: slot
 
-    // El ancho pasa por un resorte, así la píldora que contiene esto se
-    // acomoda al ritmo de las ranuras.
+    // The width goes through a spring, so the pill holding this settles
+    // at the pace of the slots.
     Spring {
         id: widthSpring
         objectName: "workspaces.width"
@@ -119,8 +120,8 @@ Item {
     }
     property real totalW: 0
 
-    // El "+N" se mide una vez por largo (dígitos tabulares): el layout lo
-    // necesita antes de que exista el texto.
+    // The "+N" is measured once per length (tabular digits): the layout
+    // needs it before the text exists.
     TextMetrics {
         id: plus1
         font: Theme.type.caption
@@ -134,7 +135,7 @@ Item {
     function plusWidth(extra: int): real {
         return extra <= 0 ? 0 : Math.ceil(extra < 10 ? plus1.advanceWidth : plus2.advanceWidth);
     }
-    // Ancho de una ranura con `n` ventanas.
+    // Width of a slot with `n` windows.
     function slotWidth(n: int): real {
         if (n <= 0)
             return slot;
@@ -143,9 +144,9 @@ Item {
         return Math.max(slot, padX * 2 + k * iconSize + (k - 1) * iconGap + (extra > 0 ? iconGap + plusWidth(extra) : 0));
     }
 
-    // Una fila por ranura, ordenadas por id. Un workspace que se fue queda
-    // con alive = false hasta que su fade termina; si vuelve antes, revive
-    // en el lugar.
+    // One row per slot, sorted by id. A gone workspace stays with alive =
+    // false until its fade ends; if it comes back earlier, it revives in
+    // place.
     ListModel {
         id: rows
     }
@@ -158,24 +159,25 @@ Item {
     function sync() {
         const want = items;
         let i = 0;
-        // Dónde queda la próxima ranura viva: una nueva nace ahí, no en 0
-        // (si no, entra deslizándose desde la punta).
+        // Where the next live slot goes: a new one is born there, not at
+        // 0 (otherwise it slides in from the tip).
         let x = 0;
         let last = -1;
         for (let k = 0; k < want.length; k++) {
             const it = want[k];
             const id = it.id;
-            // Un id repetido (una lectura a medio actualizar de quien arma
-            // `items`) haría una segunda fila del mismo workspace, que al
-            // morir se queda con el relleno del activo.
+            // A repeated id (a half updated read by whoever builds
+            // `items`) would make a second row of the same workspace,
+            // which on dying keeps the active fill.
             if (id === last)
                 continue;
             last = id;
             const n = it.windows.length;
-            // Un string, no un array: ListModel convierte los arrays en
-            // modelos anidados y la ranura no podría leerlos.
+            // A string, not an array: ListModel turns arrays into
+            // nested models and the slot could not read them.
             const classes = it.windows.slice(0, maxIcons).map(w => w.class).join("\n");
-            // Todas, también las del "+N": click ahí recorre las escondidas.
+            // All of them, also those of the "+N": clicking there cycles the
+            // hidden ones.
             const addresses = it.windows.map(w => w.address).join("\n");
             while (i < rows.count && rows.get(i).wsId < id) {
                 rows.setProperty(i, "alive", false);
@@ -213,8 +215,8 @@ Item {
             const w = slotWidth(row.count);
             rows.setProperty(i, "targetX", x);
             rows.setProperty(i, "targetW", w);
-            // El que vale es el vivo: uno que se está yendo con el mismo id
-            // no le saca el relleno.
+            // The one that counts is the live one: one leaving with the
+            // same id does not take the fill from it.
             if (row.wsId === current && !foundAlive) {
                 found = true;
                 foundAlive = row.alive;
@@ -245,13 +247,14 @@ Item {
         alive = n;
         totalW = x;
         hasCurrent = found;
-        // Si la enfocada no es del activo, el círculo se apaga donde estaba.
+        // If the focused one does not belong to the active one, the circle
+        // turns off where it was.
         focusOn = focusAt >= 0;
         if (focusOn)
             focusX = focusAt;
     }
 
-    // Terminó el fade de salida: la fila se va de verdad.
+    // The fade out finished: the row really goes away.
     function drop(id: int) {
         for (let i = 0; i < rows.count; i++) {
             if (rows.get(i).wsId === id && !rows.get(i).alive) {
@@ -261,8 +264,8 @@ Item {
         }
     }
 
-    // El activo: una píldora chica en un workspace vacío, el fondo entero
-    // en uno con ventanas. Va debajo de los íconos.
+    // The active one: a small pill on an empty workspace, the whole
+    // background on one with windows. It goes below the icons.
     Spring {
         id: ax
         objectName: "workspaces.active"
@@ -297,7 +300,7 @@ Item {
         visible: root.hasCurrent
     }
 
-    // La enfocada: el mismo relleno otra vez, en círculo detrás de su ícono.
+    // The focused one: the same fill again, as a circle behind its icon.
     Spring {
         id: fx
         objectName: "workspaces.focus"
@@ -368,7 +371,7 @@ Item {
             enabled: alive
             onClicked: root.picked(wsId)
 
-            // Nace donde va a quedar, con los vecinos haciéndole lugar.
+            // Born where it will end up, with the neighbors making room.
             Component.onCompleted: presence.jump(0)
 
             Spring {
@@ -387,10 +390,11 @@ Item {
                 token: cell.alive ? Motion.snappy : Motion.snappyExit
                 to: cell.alive ? 1 : 0
                 fade: true
-                // Diferido: sacar la fila destruye este item, y mejor no
-                // desde adentro de su propia señal. Una función por fila:
-                // Qt.callLater junta las llamadas a la misma función en el
-                // mismo tick y solo sacaría la última que terminó.
+                // Deferred: removing the row destroys this item, and
+                // better not from inside its own signal. One function per
+                // row: Qt.callLater merges calls to the same function in
+                // the same tick and would only remove the last one that
+                // finished.
                 onSettled: {
                     if (!cell.alive) {
                         const id = cell.wsId;
@@ -398,15 +402,15 @@ Item {
                     }
                 }
             }
-            // El punto del vacío y los íconos se cruzan cuando llega o se va
-            // la primera ventana.
+            // The empty dot and the icons crossfade when the first window
+            // arrives or leaves.
             Spring {
                 id: dotFade
                 token: Motion.snappy
                 to: cell.count > 0 ? 0 : 1
                 fade: true
             }
-            // Los íconos del activo a pleno; los demás, atenuados.
+            // Icons of the active one at full; the others, dimmed.
             Spring {
                 id: dim
                 token: Motion.snappy
@@ -429,10 +433,10 @@ Item {
                 Repeater {
                     model: root.maxIcons
 
-                    // Un botón por ícono, del tamaño del círculo de la
-                    // enfocada; su zona de click es el paso entre íconos
-                    // por el alto de la ranura. Solo en el activo: en los
-                    // demás está apagado y el click lo toma la ranura.
+                    // One button per icon, the size of the focused
+                    // circle; its click zone is the step between icons by
+                    // the slot height. Only on the active one: on the
+                    // others it is off and the slot takes the click.
                     Pressable {
                         id: iconSlot
 
@@ -457,9 +461,9 @@ Item {
                                 root.windowPicked(cell.addressList[index]);
                         }
 
-                        // La ruta se resuelve en el handler, no en un
-                        // binding: iconForClass guarda en caché la primera
-                        // vez (ver Applications).
+                        // The path is resolved in the handler, not in a
+                        // binding: iconForClass caches the first time (see
+                        // Applications).
                         onKlassChanged: {
                             if (klass !== "") {
                                 icon.source = Services.Applications.iconForClass(klass);
@@ -489,7 +493,7 @@ Item {
                             asynchronous: true
                             opacity: iconLoaded.value
                         }
-                        // Sin ícono en el tema: un punto en su lugar.
+                        // No icon in the theme: a dot in its place.
                         Rectangle {
                             id: fallback
 
@@ -503,8 +507,8 @@ Item {
                     }
                 }
 
-                // En el activo, click en el "+N" le da el foco a la
-                // siguiente escondida (después de la enfocada, si es una).
+                // On the active one, clicking the "+N" focuses the next
+                // hidden one (after the focused one, if it is one).
                 Pressable {
                     id: plus
 
@@ -548,10 +552,10 @@ Item {
                     }
                 }
 
-                // El click derecho: una zona por ícono y una para el "+N",
-                // encima de los botones y con su misma zona de click. Solo
-                // toman el botón derecho (sin hover): el izquierdo les pasa
-                // de largo.
+                // The right click: one zone per icon and one for the "+N",
+                // on top of the buttons and with their same click zone.
+                // They only take the right button (no hover): the left one
+                // passes through.
                 Repeater {
                     id: zones
 

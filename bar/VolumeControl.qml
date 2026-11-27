@@ -3,36 +3,36 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Volumen: ícono, slider y el número. No guarda el valor: avisa con `moved`.
-// Si el valor cambia desde afuera (la ruedita), el pulgar viaja hasta el lugar
-// nuevo y el número lo acompaña.
+// Volume: icon, slider and number. It does not store the value: it signals
+// with `moved`. If the value changes from outside (the wheel), the thumb
+// travels to the new place and the number follows.
 //
-// Click derecho en cualquier parte del control (del parlante al número) avisa
-// con `secondary`: la pastilla abre ahí el selector de salida (OutputPicker),
-// anclado a `sliderItem`. Click izquierdo en el parlante avisa con `mute`:
-// el sistema entero (la salida por defecto) se silencia o vuelve. Con `muted`
-// el parlante se tacha y el slider y el número se atenúan (Theme.mutedOpacity),
-// por resorte `snappy` con fade. `highlight` (0..1) es el resalte del aviso
-// de volumen (Barra.volumeShown): un tinte detrás de todo el control cuando
-// el volumen cambia desde afuera (el teclado, el mixer) con la pastilla
-// revelada, y lo llenado del slider va hacia el color del nivel
-// (Theme.levelColor). Con `max` por encima de 1 (Audio.volumeMax, 150 %)
-// el slider llega hasta ahí y el tramo que pasa de 100 % va de advertencia
-// (Slider.warnAbove); el riel no se alarga.
+// Right click anywhere on the control (from the speaker to the number) signals
+// with `secondary`: the pill opens the output picker (OutputPicker) there,
+// anchored to `sliderItem`. Left click on the speaker signals with `mute`: the
+// whole system (the default output) is muted or comes back. With `muted` the
+// speaker is crossed out and the slider and number are dimmed
+// (Theme.mutedOpacity), by `snappy` spring with fade. `highlight` (0..1) is
+// the highlight of the volume OSD (Bar.volumeShown): a tint behind the whole
+// control when the volume changes from outside (keyboard, mixer) with the pill
+// revealed, and the slider fill goes towards the level color
+// (Theme.levelColor). With `max` above 1 (Audio.volumeMax, 150 %) the slider
+// reaches there and the part above 100 % is drawn as a warning
+// (Slider.warnAbove); the track does not get longer.
 //
-//     VolumeControl { value: algo.volume; muted: algo.muted; onMoved: v => algo.volume = v; onMute: algo.toggleMuted() }
+//     VolumeControl { value: foo.volume; muted: foo.muted; onMoved: v => foo.volume = v; onMute: foo.toggleMuted() }
 Item {
     id: root
 
-    // De 0 a `max`.
+    // From 0 to `max`.
     property real value: 0
-    // Hasta dónde llega el slider (1 = 100 %).
+    // How far the slider reaches (1 = 100 %).
     property real max: 1
-    // El sistema está en silencio.
+    // The system is muted.
     property bool muted: false
-    // El resalte del aviso de volumen, ya por resorte.
+    // The volume OSD highlight, already by spring.
     property real highlight: 0
-    // El slider, para anclarle un popup.
+    // The slider, to anchor a popup to it.
     readonly property alias sliderItem: slider
 
     signal moved(real value)
@@ -50,9 +50,10 @@ Item {
     }
     readonly property real dim: 1 - mutedFade.value * (1 - Theme.mutedOpacity)
 
-    // El resalte: el mismo aire a los dos lados del contenido (del parlante
-    // al número), no de la caja: el parlante tiene aire adentro de su botón
-    // y el número llega al borde (Ferox 2026-10-07: quedaba corrido).
+    // The highlight: the same air on both sides of the content (from the
+    // speaker to the number), not of the box: the speaker has air inside
+    // its button and the number reaches the edge (Ferox 2026-10-07: it
+    // looked off center).
     Rectangle {
         readonly property real pad: Theme.space.xs
 
@@ -76,7 +77,7 @@ Item {
             radius: Theme.hitTarget / 2
             onClicked: root.mute()
 
-            // Los dos íconos se cruzan: nunca cambia de golpe.
+            // The two icons crossfade: it never changes abruptly.
             Icon {
                 id: speaker
                 anchors.centerIn: parent
@@ -101,7 +102,8 @@ Item {
             onMoved: v => root.moved(v)
         }
         Text {
-            // Ancho reservado para el número más largo: no empuja a los vecinos.
+            // Width reserved for the longest number: it does not push the
+            // neighbors.
             width: Math.ceil(widest.advanceWidth)
             height: Theme.hitTarget
             horizontalAlignment: Text.AlignRight
@@ -119,8 +121,9 @@ Item {
             }
         }
     }
-    // El botón derecho, sobre todo el control. El Pressable del parlante y el
-    // slider solo toman el izquierdo, que pasa por esta capa sin tocarla.
+    // The right button, over the whole control. The speaker Pressable and the
+    // slider only take the left one, which passes through this layer
+    // untouched.
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton

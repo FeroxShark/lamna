@@ -6,17 +6,18 @@ import Quickshell.Widgets
 import qs.motion
 import qs.theme
 
-// La miniatura en vivo de un workspace: lo que muestra la tira de la vista de
-// Super (`overview/OverviewStrip`). El monitor entero achicado a
-// `width` x `height` (la proporción del monitor, la fija quien la usa), con
-// las ventanas del workspace en su lugar y el número arriba a la izquierda.
-// Cada ventana es un ScreencopyView que captura solo con `capturing`: con la
-// vista cerrada, `captureSource` es null y no cuesta nada. Las ventanas son
-// un delegado por dirección (las de este workspace, no todas), que vive
-// siempre pero invisible y sin captura: abrir no crea nada.
+// The live thumbnail of a workspace: what the Super view strip shows
+// (`overview/OverviewStrip`). The whole monitor shrunk to `width` x `height`
+// (the monitor ratio, set by whoever uses it), with the workspace windows in
+// their place and the number at top left. Each window is a ScreencopyView that
+// captures only with `capturing`: with the view closed, `captureSource` is
+// null and it costs nothing. Windows are one delegate per address (those of
+// this workspace, not all), which always lives but invisible and without
+// capture: opening creates nothing.
 //
-// Sin fondo ni esquinas propias: el recorte redondo lo pone quien la aloja
-// (un ClippingRectangle) y el anillo del activo, la tira. El activo lleva el número sobre el acento.
+// No background or corners of its own: the round clip is provided by the host
+// (a ClippingRectangle) and the ring of the active one, by the strip. The
+// active one has the number over the accent.
 //
 //     WorkspaceTile {
 //         wsId: 3; addresses: ["0x55…", "0x56…"]; active: true
@@ -27,23 +28,23 @@ Item {
     id: root
 
     property int wsId: 0
-    // Direcciones ("0x…") de las ventanas del workspace.
+    // Addresses ("0x…") of the workspace windows.
     property var addresses: []
     property string screenName: ""
-    // Tamaño lógico del monitor y su densidad: de ahí salen la escala y el
-    // tamaño de cada captura.
+    // Logical size of the monitor and its density: scale and size of each
+    // capture come from there.
     property size screenSize: Qt.size(0, 0)
     property real dpr: 1
     property bool active: false
-    // Con la vista a la vista: captura en vivo.
+    // With the view visible: live capture.
     property bool capturing: false
 
-    // Lo que se achica la pantalla en la miniatura.
+    // How much the screen is shrunk in the thumbnail.
     readonly property real k: screenSize.width > 0 ? width / screenSize.width : 0
 
-    // La ventana de Hyprland con esa dirección ("0x…" en el servicio,
-    // Quickshell la da sin el prefijo), o null. Se rehace cuando cambia la
-    // lista de ventanas.
+    // The Hyprland window with that address ("0x…" in the service,
+    // Quickshell gives it without the prefix), or null. Rebuilt when the
+    // window list changes.
     function toplevelOf(address: string): var {
         const want = address.startsWith("0x") ? address.slice(2) : address;
         const list = Hyprland.toplevels.values;
@@ -62,14 +63,14 @@ Item {
         fade: true
     }
 
-    // El monitor apagado: el fondo de las miniaturas vacías y detrás de las
-    // ventanas.
+    // The monitor off: the background of the empty thumbnails and behind
+    // the windows.
     Rectangle {
         anchors.fill: parent
         color: Theme.scrim
     }
 
-    // Las ventanas del workspace, en su lugar.
+    // The workspace windows, in their place.
     Repeater {
         model: root.addresses
 
@@ -83,8 +84,8 @@ Item {
             readonly property var mon: tl ? tl.monitor : null
             readonly property bool placed: !!mon && mon.name === root.screenName && !!info && !!info.at && !!info.size
 
-            // El rectángulo de la ventana en el monitor, recortado a él (una
-            // flotante puede sobresalir).
+            // The window rectangle in the monitor, clipped to it (a floating
+            // one may stick out).
             readonly property real rx: placed ? info.at[0] - mon.x : 0
             readonly property real ry: placed ? info.at[1] - mon.y : 0
             readonly property real rw: placed ? info.size[0] : 0
@@ -101,8 +102,8 @@ Item {
             y: offY
             width: Math.max(1, Math.round(cx1 * root.k) - offX)
             height: Math.max(1, Math.round(cy1 * root.k) - offY)
-            // Las flotantes arriba de las que están en mosaico, y entre
-            // ellas la más reciente arriba.
+            // Floating ones above the tiled ones, and among them the
+            // most recent on top.
             z: (info && info.floating ? 1000 : 0) - (info ? info.focusHistoryID : 0)
             opacity: Math.max(0, Math.min(1, presence.value))
             visible: opacity > 0
@@ -123,8 +124,8 @@ Item {
                 ScreencopyView {
                     id: view
 
-                    // Entera aunque la ventana sobresalga: el
-                    // ClippingRectangle la recorta.
+                    // Whole even if the window sticks out: the
+                    // ClippingRectangle clips it.
                     x: Math.round((tw.rx - tw.cx0) * root.k)
                     y: Math.round((tw.ry - tw.cy0) * root.k)
                     width: Math.round(tw.rw * root.k)
@@ -147,7 +148,8 @@ Item {
         }
     }
 
-    // Las que no son el activo, apagadas: el activo resalta sin buscarlo.
+    // The non active ones, dimmed: the active one stands out without looking
+    // for it.
     Rectangle {
         anchors.fill: parent
         z: 2000
@@ -156,7 +158,7 @@ Item {
         visible: opacity > 0
     }
 
-    // El número del workspace; el del activo, sobre el acento.
+    // The workspace number; that of the active one, over the accent.
     Rectangle {
         z: 2001
         x: Theme.space.sm

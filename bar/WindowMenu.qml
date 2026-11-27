@@ -7,70 +7,70 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// El menú de click derecho de los íconos de las ventanas (Workspaces),
-// pedido de Ferox 2026-10-11: "Finalizar tarea", para una app colgada. El
-// mismo vidrio y las mismas filas que el menú de la bandeja (TrayMenuPanel),
-// en un solo nivel: cuelga debajo de la pastilla, centrado en el ícono y sin
-// salirse de la pantalla. Cubre la ventana de la pastilla y está siempre en
-// la escena (cerrado es opacidad 0): abrir crea solo las filas.
+// The right click menu of the window icons (Workspaces), Ferox's request
+// 2026-10-11: "End task", for a hung app. Same glass and rows as the tray menu
+// (TrayMenuPanel), in a single level: it hangs below the pill, centered on the
+// icon and without going off screen. It covers the pill window and is always
+// in the scene (closed is opacity 0): opening creates only the rows.
 //
-// Un ícono es una ventana: su título arriba, en texto secundario (decisión
-// de Ferox 2026-10-11: con dos ventanas de la misma app no se sabía cuál se
-// iba), y una fila, "Finalizar tarea". El "+N" resume varias: una fila por
-// ventana con su título, para no matar la equivocada. Sin título, la app
-// (lo resuelve quien arma `entries`).
+// An icon is a window: its title on top, in secondary text (Ferox's decision
+// 2026-10-11: with two windows of the same app one could not tell which was
+// going), and one row, "End task". The "+N" sums up several: one row per
+// window with its title, so as not to kill the wrong one. Without a title, the
+// app (resolved by whoever builds `entries`).
 //
-// No mata nada: pide `killRequested(address)` y cierra. Cerrar (`close()`)
-// lo decide la ventana (click afuera, otro popup, la pastilla que se
-// repliega); se cierra solo si las ventanas de ese ícono cambian.
+// It kills nothing: it asks `killRequested(address)` and closes. Closing
+// (`close()`) is decided by the window (click outside, another popup, the pill
+// collapsing); it closes by itself only if the windows of that icon change.
 //
-// Teclado: ↑ ↓ recorren las filas, Enter o Espacio activan la elegida (sin
-// fila elegida no hacen nada: un Enter suelto no mata), Esc cierra.
+// Keyboard: ↑ ↓ walk the rows, Enter or Space activate the chosen one (with no
+// chosen row they do nothing: a stray Enter does not kill), Esc closes.
 //
 //     WindowMenu { anchors.fill: parent; under: ...; onKillRequested: a => ... }
-//     menu.toggle(zona, [{ address, title }])   // la zona de Workspaces
+//     menu.toggle(zone, [{ address, title }])   // the Workspaces zone
 Item {
     id: root
 
-    // Donde arranca: debajo de la pastilla.
+    // Where it starts: below the pill.
     property real under: 0
-    // Mientras la pastilla se mueve, sigue al ícono cuadro a cuadro.
+    // While the pill moves, it follows the icon frame by frame.
     property bool tracking: false
-    // Registrar el spam test en Debug (solo una pastilla por proceso).
+    // Register the spam test in Debug (only one pill per process).
     property bool spammable: false
-    // Cuánto del sólido del modo gamer (0..1; ui/Surface).
+    // How much of the gamer mode solid (0..1; ui/Surface).
     property real solid: 0
 
-    // La zona del ícono de la que nació (Workspaces: tiene `key`, las
-    // direcciones de sus ventanas) y la `key` que tenía al abrir.
+    // The zone of the icon it was born from (Workspaces: it has
+    // `key`, the addresses of its windows) and the `key` it had on
+    // opening.
     property Item origin: null
     property string originKey: ""
     property bool open: false
-    // [{ address, title }]: una fila por ventana.
+    // [{ address, title }]: one row per window.
     property var entries: []
-    // La fila iluminada (-1 = ninguna): la del mouse o la del teclado.
+    // The lit row (-1 = none): the mouse's or the keyboard's.
     property int current: -1
 
     signal killRequested(string address)
 
-    // Margen con los bordes de la pantalla.
+    // Margin to the screen edges.
     readonly property real margin: Theme.space.sm
     readonly property real padding: Theme.space.xs
     readonly property real rowH: Theme.hitTarget - Theme.space.xs
-    // El título de la ventana, arriba de la fila cuando es una sola: no es
-    // una fila (ni el mouse ni el teclado lo eligen).
+    // The window title, above the row when there is only one: it is not a
+    // row (neither mouse nor keyboard choose it).
     readonly property real headerH: rowH - Theme.space.xs
     readonly property string header: entries.length === 1 ? (entries[0].title !== "" ? entries[0].title : I18n.tr("Untitled window")) : ""
     readonly property real headH: header !== "" ? headerH : 0
     readonly property real minW: Theme.space.xxl * 5
     readonly property real maxW: Theme.space.xxl * 11
 
-    // De qué nace, en coordenadas propias, y la separación con eso.
+    // What it is born from, in own coordinates, and the gap with it.
     property rect anchorRect
     property real gap: Theme.space.xs
     property real naturalW: minW
 
-    // Tamaño y lugar finales (sin resortes): lo que hay, hasta lo que entra.
+    // Final size and place (without springs): the content, up to what fits.
     readonly property real targetW: Math.ceil(Math.max(minW, Math.min(maxW, naturalW, width - margin * 2)))
     readonly property real targetX: Math.round(Math.max(margin, Math.min(anchorRect.x + anchorRect.width / 2 - targetW / 2, width - targetW - margin)))
     readonly property real targetY: Math.round(anchorRect.y + anchorRect.height + gap)
@@ -79,11 +79,10 @@ Item {
 
     readonly property real progress: reveal.value
     readonly property bool busy: reveal.running || widthSpring.running || heightSpring.running
-    // El rectángulo de input, para la máscara de la ventana.
+    // The input rectangle, for the window mask.
     readonly property rect zone: open ? Qt.rect(targetX, targetY, targetW, targetH) : Qt.rect(0, 0, 0, 0)
 
-    // Veces que se abrió y tareas que se pidió finalizar, para verificar sin
-    // mirar.
+    // Times it opened and tasks asked to end, to verify without looking.
     property int opens: 0
     property int triggers: 0
 
@@ -104,7 +103,7 @@ Item {
         gap = Math.max(0, under - p.y - origin.height);
     }
 
-    // Abre el menú de `zone` o, si ya es el abierto, lo cierra.
+    // Opens the menu of `zone` or, if it is already the open one, closes it.
     function toggle(zone: Item, list: var) {
         if (open && origin === zone)
             close();
@@ -119,8 +118,9 @@ Item {
         entries = list;
         current = -1;
         flick.contentY = 0;
-        // Las filas ya están (el Repeater las arma al asignar): el ancho
-        // sale bien desde el primer frame, no el del menú anterior.
+        // The rows are already there (the Repeater builds them on
+        // assignment): the width comes out right from the first frame,
+        // not that of the previous menu.
         measure();
         place();
         if (reveal.value <= 0) {
@@ -145,7 +145,7 @@ Item {
         close();
     }
 
-    // Una tecla: "up", "down", "enter" o "esc". Devuelve si la usó.
+    // A key: "up", "down", "enter" or "esc". Returns whether it used it.
     function key(name: string): bool {
         if (!open)
             return false;
@@ -185,8 +185,8 @@ Item {
             event.accepted = key(name);
     }
 
-    // Las ventanas del ícono cambiaron (una se cerró, entró otra): las filas
-    // ya no son las de ese ícono.
+    // The windows of the icon changed (one closed, another entered): the
+    // rows are no longer those of that icon.
     readonly property bool lost: open && (!origin || origin.key !== originKey)
     onLostChanged: {
         if (lost)
@@ -201,7 +201,7 @@ Item {
         onTriggered: root.place()
     }
 
-    // La fila `index` a la vista (el teclado).
+    // Row `index` in view (the keyboard).
     function showRow(index: int) {
         const top = headH + index * rowH;
         const bottom = top + rowH;
@@ -247,7 +247,7 @@ Item {
         enabled: root.open
         visible: opacity > 0
 
-        // Crece desde el centro del ícono y arranca corrido hacia él.
+        // Grows from the center of the icon and starts shifted towards it.
         transform: [
             Scale {
                 origin.x: root.anchorRect.x + root.anchorRect.width / 2 - panel.x
@@ -260,7 +260,7 @@ Item {
             }
         ]
 
-        // La ruedita sobre el menú no llega al volumen de la pastilla.
+        // The wheel over the menu does not reach the pill volume.
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.NoButton
@@ -387,8 +387,8 @@ Item {
                             }
                         }
 
-                        // Solo el izquierdo: el derecho es el que abre el
-                        // menú, y un segundo click derecho no mata nada.
+                        // Left button only: the right one opens the menu,
+                        // and a second right click kills nothing.
                         MouseArea {
                             id: area
 
@@ -407,7 +407,7 @@ Item {
         }
     }
 
-    // El ancho que piden el título y las filas.
+    // The width asked by the title and the rows.
     function measure() {
         let w = root.headH > 0 ? head.naturalW : 0;
         for (let i = 0; i < rows.count; i++) {
@@ -424,13 +424,13 @@ Item {
     property int spamLeft: 0
     readonly property bool spamQuiet: !open && !busy
     property real maxStep: 0
-    // De dónde saca la zona el spam: la primera con ventanas de su pastilla
-    // (la pone MaquetaA), o null si no hay ninguna.
+    // Where the spam takes the zone from: the first with windows of its
+    // pill (set by BarA), or null if there is none.
     property var spamSource: null
     property var spamTarget: null
 
-    // Abre y cierra el menú del primer ícono `perSecond` veces por segundo
-    // durante `seconds`. No finaliza nada.
+    // Opens and closes the menu of the first icon `perSecond` times per
+    // second for `seconds`. Ends nothing.
     function spamTest(perSecond: real, seconds: real): string {
         spamTarget = spamSource ? spamSource() : null;
         if (!spamTarget)
@@ -453,7 +453,7 @@ Item {
             }
         }
     }
-    // El salto más grande de un cuadro a otro, para ver si se quiebra.
+    // The biggest jump from one frame to the next, to see if it breaks.
     FrameAnimation {
         property real last: 0
         running: root.spamLeft > 0 || root.busy
@@ -471,7 +471,7 @@ Item {
             Debug.unregister(root);
     }
 
-    // Para el IPC: el estado en una línea.
+    // For the IPC: the state in one line.
     function describe(): string {
         if (!open)
             return "closed";

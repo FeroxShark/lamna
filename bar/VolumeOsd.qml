@@ -1,59 +1,60 @@
 import QtQuick
 import qs.theme
 
-// El aviso de volumen dentro de una pastilla sin revelar (pedido de Ferox
-// 2026-10-07): el parlante, una barra chica con el nivel y el número. No anima
-// nada propio: el dueño (MaquetaA) le pasa el nivel y el mute ya por resorte,
-// el fade de entrada y salida en `opacity`, y lo achica con un Scale mientras
-// el vidrio crece (Theme.osdScale).
+// The volume OSD inside an unrevealed pill (Ferox's request 2026-10-07): the
+// speaker, a small bar with the level and the number. It animates nothing of
+// its own: the owner (BarA) passes level and mute already by spring, the fade
+// in and out in `opacity`, and shrinks it with a Scale while the glass grows
+// (Theme.osdScale).
 //
-// Todo se dibuja `zoom` veces más grande (el ícono, la barra, el aire y el
-// texto, que va con el pixelSize multiplicado y no escalado): con el aviso
-// del todo crecido el dueño lo deja a escala 1 y llega nítido.
+// Everything is drawn `zoom` times bigger (icon, bar, air and text, which goes
+// with the pixelSize multiplied and not scaled): with the OSD fully grown the
+// owner leaves it at scale 1 and it arrives sharp.
 //
-// Lo lleno de la barra va del color del nivel (Theme.levelColor): frío abajo,
-// el acento a la mitad, cálido cerca de 100 %, y gris en mute. La escala va
-// hasta `max` (Audio.volumeMax, 150 %; más si otra app pasó de ahí) y el
-// tramo por encima de 100 % se pinta aparte, de advertencia a crítico, como
-// el slider (Slider.warnAbove). Con mute el parlante se cruza con el tachado y la barra y el número
-// bajan además a Theme.mutedOpacity, como en VolumeControl.
+// The bar fill takes the level color (Theme.levelColor): cold at the bottom,
+// the accent at half, warm near 100 %, and gray on mute. The scale goes up to
+// `max` (Audio.volumeMax, 150 %; more if another app went past) and the part
+// above 100 % is painted separately, from warning to critical, like the slider
+// (Slider.warnAbove). On mute the speaker crossfades with the crossed one and
+// bar and number also drop to Theme.mutedOpacity, as in VolumeControl.
 //
-// Con `mic` en 1 es el aviso de micrófono (pedido de Ferox 2026-10-07): el
-// micrófono (tachado en mute, del color de advertencia), y la barra y el
-// número con el nivel del micrófono; en mute lo lleno va a advertencia en
-// vez de a gris y no se apaga. El dueño le pasa el nivel y el mute del
-// micrófono en `level` y `muted`.
+// With `mic` at 1 it is the microphone OSD (Ferox's request 2026-10-07): the
+// microphone (crossed out on mute, in the warning color), and bar and number
+// with the microphone level; on mute the fill goes to warning instead of gray
+// and does not dim. The owner passes the microphone level and mute in `level`
+// and `muted`.
 //
-//     VolumeOsd { level: nivel.value; muted: mute.value; mic: esMic.value; zoom: Theme.osdScale; width: ...; height: ... }
+//     VolumeOsd { level: level.value; muted: mute.value; mic: isMic.value; zoom: Theme.osdScale; width: ...; height: ... }
 Item {
     id: root
 
-    // El volumen, ya por resorte: de 0 a 1, o más.
+    // The volume, already by spring: 0 to 1, or more.
     property real level: 0
-    // Hasta dónde llega la escala de la barra (1 = 100 %).
+    // How far the bar scale reaches (1 = 100 %).
     property real max: 1
-    // 0 = sonando, 1 = en mute (por resorte, con fade).
+    // 0 = playing, 1 = muted (by spring, with fade).
     property real muted: 0
-    // 0 = el volumen, 1 = el micrófono (por resorte: cruza los íconos).
+    // 0 = volume, 1 = microphone (by spring: crossfades the icons).
     property real mic: 0
-    // Cuántas veces más grande se dibuja todo.
+    // How many times bigger everything is drawn.
     property real zoom: 1
-    // Lo más larga que puede ser la barra: en una pastilla ancha no se
-    // estira de punta a punta.
+    // The longest the bar can be: in a wide pill it does not stretch
+    // end to end.
     readonly property real maxBarWidth: Theme.space.xxl * 3 * zoom
 
-    // El micrófono no pasa de 100 % por sí solo: su escala vuelve a 1.
+    // The microphone does not exceed 100 % by itself: its scale goes back to
+    // 1.
     readonly property real range: Math.max(max + (1 - max) * mic, level)
     readonly property real dim: 1 - muted * (1 - mic) * (1 - Theme.mutedOpacity)
-    // Hasta 100 %, el color del nivel; el tramo que pasa, el de su punta,
-    // que ya arranca en la advertencia. El micrófono en mute va a advertencia.
+    // Up to 100 %, the level color; the excess part, that of its end, which
+    // already starts at warning. The muted microphone goes to warning.
     readonly property color fill: Theme.mix(Theme.levelColor(Math.min(1, level), muted),
                                             Theme.mix(Theme.levelColor(Math.min(1, level), 0), Theme.warning, muted), mic)
     readonly property color overFill: Theme.mix(Theme.levelColor(Math.max(Theme.levelWarnAt, level), muted),
                                                 Theme.mix(Theme.levelColor(Math.max(Theme.levelWarnAt, level), 0), Theme.warning, muted), mic)
     readonly property int spacing: Math.round(Theme.space.sm * zoom)
     readonly property font numberFont: Theme.font(Math.round(Theme.type.label.pixelSize * zoom), Theme.type.label.weight)
-    // Ancho reservado para el número más largo: no corre la barra.
+    // Width reserved for the longest number: it does not move the bar.
     readonly property real numberW: Math.ceil(widest.advanceWidth)
     readonly property real iconW: on.box * zoom
     readonly property real barW: Math.max(0, Math.min(maxBarWidth, width - iconW - numberW - spacing * 2))
@@ -67,7 +68,7 @@ Item {
         text: "150"
     }
 
-    // Centrado en lo que le dan.
+    // Centered in what it is given.
     Item {
         x: Math.round((root.width - root.groupW) / 2)
         width: root.groupW
@@ -80,8 +81,8 @@ Item {
             height: root.iconW
             anchors.verticalCenter: parent.verticalCenter
 
-            // Los dos íconos se cruzan: nunca cambia de golpe. Son trazos:
-            // agrandados siguen nítidos.
+            // The two icons crossfade: it never changes abruptly. They are
+            // strokes: enlarged they stay sharp.
             Icon {
                 id: on
                 name: "volume"
@@ -127,7 +128,7 @@ Item {
                 radius: height / 2
                 color: root.fill
             }
-            // El tramo por encima de 100 %.
+            // The part above 100 %.
             Rectangle {
                 readonly property real start: parent.width / root.range
 

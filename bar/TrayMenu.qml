@@ -7,49 +7,50 @@ import qs.debug
 import qs.motion
 import qs.theme
 
-// El menú propio de la bandeja (pedido de Ferox 2026-10-09, en lugar del
-// nativo de Qt): el DBusMenu de un ítem (SystemTrayItem.menu) en vidrio,
-// debajo de su ícono, con los submenús en cascada al costado. Cubre la
-// ventana de la pastilla y dibuja hasta cuatro niveles (TrayMenuPanel),
-// creados al arrancar: abrir no crea nada.
+// The tray's own menu (Ferox's request 2026-10-09, instead of the native Qt
+// one): the DBusMenu of an item (SystemTrayItem.menu) in glass, below its
+// icon, with submenus cascading to the side. It covers the pill window and
+// draws up to four levels (TrayMenuPanel), created at startup: opening
+// creates nothing.
 //
-// Mouse: la fila bajo el puntero se ilumina; quedarse Motion.submenuDelayMs
-// sobre una con submenú lo abre (un click lo abre ya), y sobre otra cierra
-// el abierto, así cruzar en diagonal hacia el submenú no lo cambia. Click en
-// una fila habilitada sin submenú la activa y cierra todo.
+// Mouse: the row under the pointer lights up; staying Motion.submenuDelayMs
+// on one with a submenu opens it (a click opens it right away), and on
+// another one closes the open one, so crossing diagonally towards the
+// submenu does not switch it. Clicking an enabled row without a submenu
+// activates it and closes everything.
 //
-// Teclado: ↑ ↓ recorren las filas habilitadas del nivel más profundo, → o
-// Enter abren el submenú (y eligen su primera fila), ← cierra un nivel, Esc
-// un nivel o, en el primero, el menú. Enter en una fila sin submenú la
-// activa.
+// Keyboard: ↑ ↓ walk the enabled rows of the deepest level, → or Enter open
+// the submenu (and choose its first row), ← closes a level, Esc a level or,
+// on the first, the menu. Enter on a row without a submenu activates it.
 //
-// Cerrar (`close()`) lo decide la ventana: click afuera, otro popup, la
-// pastilla que se repliega. Se cierra solo si el ítem se va.
+// Closing (`close()`) is decided by the window: click outside, another
+// popup, the pill collapsing. It closes by itself only if the item goes
+// away.
 //
 //     TrayMenu { anchors.fill: parent; under: ... }
-//     menu.toggle(cell)    // la celda (Pressable) de Tray, con su `item`
+//     menu.toggle(cell)    // the cell (Pressable) of Tray, with its `item`
 Item {
     id: root
 
-    // Donde arranca el primer nivel: debajo de la pastilla.
+    // Where the first level starts: below the pill.
     property real under: 0
-    // Mientras la pastilla o la bandeja se mueven, el primer nivel sigue al
-    // ícono cuadro a cuadro.
+    // While the pill or the tray move, the first level follows the icon
+    // frame by frame.
     property bool tracking: false
-    // Registrar el spam test en Debug (solo una pastilla por proceso).
+    // Register the spam test in Debug (only one pill per process).
     property bool spammable: false
-    // La bandeja (Tray), para buscar celdas por id.
+    // The tray (Tray), to find cells by id.
     property Item tray: null
-    // Cuánto del sólido del modo gamer (0..1), para todos los niveles.
+    // How much of the gamer mode solid (0..1), for all levels.
     property real solid: 0
 
-    // La celda de la bandeja (Pressable con `item`, el SystemTrayItem) de la
-    // que nació, y si está abierto.
+    // The tray cell (Pressable with `item`, the SystemTrayItem) it was born
+    // from, and whether it is open.
     property Item origin: null
     property bool open: false
-    // Niveles abiertos: 1 = solo el menú del ítem.
+    // Open levels: 1 = only the item menu.
     property int depth: 0
-    // Lo que dice el ítem, por si el menú se pide antes de abrir.
+    // What the item says, in case the menu is asked for before opening.
     readonly property string itemId: origin?.item?.id ?? ""
 
     readonly property int levels: 4
@@ -60,7 +61,7 @@ Item {
         }
         return false;
     }
-    // Los rectángulos de input: el primer nivel y los submenús abiertos.
+    // The input rectangles: the first level and the open submenus.
     readonly property rect zone: open ? rectOf(0) : Qt.rect(0, 0, 0, 0)
     readonly property var extraZones: {
         const out = [];
@@ -69,14 +70,14 @@ Item {
         return out;
     }
 
-    // Veces que se abrió y entradas activadas, para verificar sin mirar.
+    // Times it opened and activated entries, to verify without looking.
     property int opens: 0
     property int triggers: 0
 
     function panel(level: int): TrayMenuPanel {
         return panels.itemAt(level) as TrayMenuPanel;
     }
-    // Dónde va a quedar el nivel (sin resortes), en coordenadas de la ventana.
+    // Where the level will end up (without springs), in window coordinates.
     function rectOf(level: int): rect {
         const p = panel(level);
         if (!p)
@@ -84,7 +85,7 @@ Item {
         return Qt.rect(p.x, p.y, p.targetW, p.targetH);
     }
 
-    // El ícono, en coordenadas propias.
+    // The icon, in own coordinates.
     function originRect(): rect {
         if (!origin)
             return Qt.rect(0, 0, 0, 0);
@@ -100,7 +101,7 @@ Item {
         p.gap = Math.max(0, under - r.y - r.height);
     }
 
-    // Abre el menú de `cell` o, si ya es el abierto, lo cierra.
+    // Opens the menu of `cell` or, if it is already the open one, closes it.
     function toggle(cell: Item) {
         if (open && origin === cell)
             close();
@@ -130,7 +131,7 @@ Item {
         depth = 0;
     }
 
-    // Deja abiertos los niveles por debajo de `level`.
+    // Leaves open the levels below `level`.
     function truncate(level: int) {
         if (depth > level)
             depth = level;
@@ -138,7 +139,7 @@ Item {
             panel(level - 1).expanded = -1;
     }
 
-    // Abre el submenú de la fila `index` del nivel `level`.
+    // Opens the submenu of row `index` of level `level`.
     function expand(level: int, index: int) {
         const parentPanel = panel(level);
         const entry = parentPanel.entries[index];
@@ -149,7 +150,7 @@ Item {
         truncate(level + 1);
         const sub = panel(level + 1);
         sub.handle = entry;
-        // Hacia el mismo lado que su padre, si entra.
+        // To the same side as its parent, if it fits.
         sub.edge = level === 0 || parentPanel.side === Qt.RightEdge ? Qt.RightEdge : Qt.LeftEdge;
         sub.anchorRect = parentPanel.rowRect(index);
         sub.current = -1;
@@ -171,8 +172,8 @@ Item {
         close();
     }
 
-    // La siguiente fila habilitada desde `from` en el sentido `step`, con la
-    // vuelta; -1 si no hay ninguna.
+    // The next enabled row from `from` in direction `step`, wrapping; -1 if
+    // there is none.
     function nextUsable(level: int, from: int, step: int): int {
         const list = panel(level).entries;
         const n = list.length;
@@ -191,8 +192,8 @@ Item {
             p.showRow(index);
     }
 
-    // Una tecla: "up", "down", "right", "left", "enter" o "esc".
-    // Devuelve si la usó.
+    // A key: "up", "down", "right", "left", "enter" or "esc".
+    // Returns whether it used it.
     function key(name: string): bool {
         if (!open || depth < 1)
             return false;
@@ -254,7 +255,7 @@ Item {
             event.accepted = key(name);
     }
 
-    // El ítem se fue (o se quedó sin menú): el menú también.
+    // The item went away (or lost its menu): the menu too.
     readonly property bool lost: open && (!origin || !origin.item || !origin.item.hasMenu)
     onLostChanged: {
         if (lost)
@@ -269,7 +270,7 @@ Item {
         onTriggered: root.place()
     }
 
-    // La fila con el mouse encima, esperando para abrir (o cerrar) submenús.
+    // The row with the mouse over it, waiting to open (or close) submenus.
     Timer {
         id: hoverTimer
 
@@ -328,8 +329,8 @@ Item {
     readonly property bool spamQuiet: !open && !busy
     property real maxStep: 0
 
-    // El primer ícono de la bandeja con menú, abierto y cerrado `perSecond`
-    // veces por segundo durante `seconds`. No activa nada.
+    // The first tray icon with a menu, opened and closed `perSecond` times
+    // per second for `seconds`. Activates nothing.
     property Item spamCell: null
     function firstMenuCell(): Item {
         const list = SystemTray.items.values;
@@ -361,8 +362,8 @@ Item {
             }
         }
     }
-    // El salto más grande de un cuadro a otro del primer nivel, para ver
-    // si la animación se quiebra.
+    // The biggest jump from one frame to the next of the first level, to
+    // see if the animation breaks.
     FrameAnimation {
         property real last: 0
         running: root.spamLeft > 0 || root.busy
@@ -381,7 +382,7 @@ Item {
             Debug.unregister(root);
     }
 
-    // Para el IPC: el estado en una línea.
+    // For the IPC: the state in one line.
     function describe(): string {
         if (!open)
             return "closed";
