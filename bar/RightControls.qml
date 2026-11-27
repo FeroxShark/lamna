@@ -2,21 +2,22 @@ import QtQuick
 import qs.theme
 import qs.services as Services
 
-// Volumen y apagado. El volumen es el real (services/Audio): el slider lo
-// pide y el valor vuelve del nodo. El botón de apagado avisa con `power`: la
-// pastilla que lo aloja abre el menú ahí mismo (qs.power). El click derecho
-// sobre el control de volumen avisa con `outputs`: la pastilla abre el
-// selector de salida. El click en el parlante silencia o devuelve el sistema.
+// Volume and power. The volume is the real one (services/Audio): the slider
+// requests it and the value comes back from the node. The power button
+// signals with `power`: the pill hosting it opens the menu right there
+// (qs.power). A right click on the volume control signals with `outputs`: the
+// pill opens the output picker. Clicking the speaker mutes or restores the
+// system.
 Row {
     id: root
 
-    // El slider del volumen, para anclarle el selector de salida.
+    // The volume slider, to anchor the output picker to it.
     readonly property alias slider: volume.sliderItem
-    // El resalte del aviso de volumen (ver VolumeControl).
+    // The highlight of the volume OSD (see VolumeControl).
     property real volumeHighlight: 0
 
-    // Qué se ve (la Configuración, Services.Ajustes). Sin ninguno, la fila
-    // no ocupa nada y la pastilla no abre lugar para ella.
+    // What is shown (Settings, Services.Settings). With none of them, the
+    // row takes no space and the pill makes no room for it.
     property bool showVolume: true
     property bool showPower: true
 

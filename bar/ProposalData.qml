@@ -4,19 +4,20 @@ import qs.notifs
 import qs.theme
 import qs.services as Services
 
-// Los datos que muestran las pastillas divididas (Propuesta): los reales de
-// los servicios, o con `demo` unos de mentira fijos para sacar capturas
-// siempre iguales (rain, 21°, auriculares y mouse, tres notificaciones).
-// Con `demo` nada de esto toca el sistema: el volumen, el mute y la cafeína
-// son locales.
+// The data shown by the split pills (Proposal): the real data of the
+// services, or with `demo` fixed fake data to take screenshots that are
+// always equal (rain, 21°, headset and mouse, three notifications). With
+// `demo` none of this touches the system: volume, mute and caffeine are
+// local.
 //
-//     PropuestaDatos { demo: true }
+//     ProposalData { demo: true }
 QtObject {
     id: root
 
     property bool demo: false
 
-    // --- Clima ---------------------------------------------------------------
+    // --- Weather
+    // -------------------------------------------------------------
     readonly property bool weatherReady: demo ? true : Services.Weather.ready
     readonly property int degrees: demo ? 21 : Services.Weather.degrees
     readonly property string symbol: demo ? "rainy" : Services.Weather.symbol
@@ -30,8 +31,8 @@ QtObject {
         { hour: "20:00", degrees: 16, symbol: "clear_night", rain: 0 }
     ] : Services.Weather.hours
 
-    // El tono del ícono de cada tiempo, con los colores del nivel del shell:
-    // lo mojado en el azul, el sol en el cálido y el resto en el gris.
+    // The icon tint for each condition, with the shell level colors: wet
+    // things in blue, sun in the warm one and the rest in gray.
     function tintOf(symbol: string): color {
         if (/rain|snow|thunder/.test(symbol))
             return Theme.levelLow;
@@ -42,17 +43,20 @@ QtObject {
         return Theme.textMuted;
     }
 
-    // --- Baterías (auriculares y mouse) ----------------------------------------
+    // --- Batteries (headset and mouse)
+    // -----------------------------------------
     readonly property var batteries: demo ? [
         { name: "HyperX Cloud Flight S", kind: "headset", level: 0.82, charging: false, off: false, hours: 14 }, // i18n: no
         { name: "Logitech PRO X", kind: "mouse", level: 0.46, charging: false, off: false, hours: 30 } // i18n: no
     ] : Services.Batteries.devices.slice(0, 2)
 
-    // --- Notificaciones ----------------------------------------------------------
+    // --- Notifications
+    // -----------------------------------------------------------
     readonly property int unread: demo ? 3 : Notifs.unread
     readonly property bool quiet: demo ? false : Notifs.quiet
 
-    // --- Derecha -----------------------------------------------------------------
+    // --- Right side
+    // --------------------------------------------------------------
     property bool demoCaptions: true
     property bool demoCaffeine: false
     property real demoVolume: 0.62
@@ -89,7 +93,8 @@ QtObject {
             Services.Caffeine.toggle();
     }
 
-    // --- Workspaces --------------------------------------------------------------
+    // --- Workspaces
+    // --------------------------------------------------------------
     readonly property var workspaces: demo ? [
         { id: 1, windows: [{ class: "firefox", address: "0x1" }, { class: "kitty", address: "0x2" }] },
         { id: 2, windows: [{ class: "steam", address: "0x3" }] },

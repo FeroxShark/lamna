@@ -4,24 +4,23 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// El modo cafeína (Services.Cafeina) en la pastilla (Ferox 2026-11-19): un
-// botón con la taza, junto a los controles de la derecha. Apagado, solo la
-// taza (se ve al revelar la pastilla); prendido, resaltado (relleno del
-// acento) con la taza en el acento y lo que falta ("47 min", "1 h 20", "∞"),
-// y también en reposo. Con el ancho reservado para el texto más largo, así
-// que contar para atrás no mueve a los vecinos. Click: alterna con el último
-// tiempo usado; click derecho: el siguiente tiempo (30 min, 1 h, 2 h, hasta
-// apagarlo) y lo prende.
+// Caffeine mode (Services.Caffeine) in the pill (Ferox 2026-11-19): a button
+// with the cup, next to the right controls. Off, just the cup (visible when
+// the pill is revealed); on, highlighted (accent fill) with the cup in the
+// accent and the time left ("47 min", "1 h 20", "∞"), also at rest. The
+// width is reserved for the longest text, so counting down does not move the
+// neighbors. Click: toggles with the last used time; right click: the next
+// time (30 min, 1 h, 2 h, until turned off) and turns it on.
 //
-//     CafeinaChip { baseColor: clock.dateColor }
+//     CaffeineChip { baseColor: clock.dateColor }
 Pressable {
     id: root
 
     property color baseColor: Theme.textMuted
-    // Modo gamer: el mismo peso que la fecha.
+    // Gamer mode: same weight as the date.
     property bool strong: false
 
-    // Lo que falta; al apagarse queda lo último mientras el chip se cierra.
+    // Time left; when turning off, the last value stays while the chip closes.
     readonly property string now: Services.Caffeine.label()
     property string label: now
     onNowChanged: if (now !== "")
@@ -47,7 +46,7 @@ Pressable {
         fade: true
     }
 
-    // El resaltado del prendido.
+    // The highlight when on.
     Rectangle {
         anchors.fill: parent
         radius: root.radius
@@ -62,7 +61,7 @@ Pressable {
         name: "coffee"
         color: Theme.mix(Theme.text, Theme.accent, glow.value)
     }
-    // Reserva el ancho del más largo.
+    // Reserves the width of the longest one.
     Text {
         id: widest
 

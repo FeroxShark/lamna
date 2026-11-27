@@ -2,13 +2,13 @@ import QtQuick
 import qs.theme
 import qs.services as Services
 
-// Workspaces (reales, los del monitor `output`) y el toggle de apps en
-// segundo plano.
+// Workspaces (real, those of the `output` monitor) and the background
+// apps toggle.
 Row {
     id: root
 
     required property FakeData fake
-    // Nombre de la salida cuyos workspaces se muestran (screen.name).
+    // Name of the output whose workspaces are shown (screen.name).
     required property string output
 
     spacing: Theme.space.xs

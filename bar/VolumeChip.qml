@@ -3,19 +3,19 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// El volumen compacto de las pastillas divididas (Propuesta): el parlante y el
-// valor ("62"), nada más. El slider no está acá: aparece en un popup
-// (VolumenPopup) cuando el mouse se queda encima. Click: silencia o devuelve;
-// la ruedita sube y baja de a 5 puntos. Con mute, el parlante se tacha y el
-// número se apaga (el mismo Theme.mutedOpacity que VolumeControl).
+// The compact volume of the split pills (Proposal): the speaker and the value
+// ("62"), nothing else. The slider is not here: it shows in a popup
+// (VolumePopup) when the mouse stays over it. Click: mutes or restores; the
+// wheel steps 5 points up or down. When muted, the speaker is crossed out and
+// the number dims (the same Theme.mutedOpacity as VolumeControl).
 //
-//     VolumenChip { datos: datos }
+//     VolumeChip { barData: barData }
 Pressable {
     id: root
 
     required property ProposalData barData
 
-    // El mouse está encima (para abrir el popup del slider).
+    // The mouse is over it (to open the slider popup).
     readonly property alias over: hover.hovered
     readonly property real dim: 1 - mutedFade.value * (1 - Theme.mutedOpacity)
     readonly property real lead: Theme.space.sm
@@ -48,7 +48,7 @@ Pressable {
         }
     }
 
-    // Los dos íconos se cruzan: nunca cambia de golpe.
+    // The two icons crossfade: it never changes abruptly.
     Icon {
         x: root.lead
         y: (root.height - height) / 2

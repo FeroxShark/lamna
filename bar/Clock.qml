@@ -3,15 +3,15 @@ import qs.settings
 import qs.motion
 import qs.theme
 
-// Hora y fecha (día en nombre y número). Dígitos tabulares y crossfade al
-// cambiar: el minuto nuevo no mueve nada de lugar.
+// Time and date (day name and number). Tabular digits and a crossfade on
+// change: the new minute moves nothing.
 //
-//     Clock { fake: datos }                 en línea: "14:32  martes 6"
-//     Clock { fake: datos; stacked: true }  la hora grande y la fecha abajo
-//     Clock { fake: datos; compact: true }  chico y con la fecha corta: "14:32  mar 6"
-//                                           (la pastilla compacta, ver MaquetaA)
-//     Clock { fake: datos; countdown: "14:32" }  la cuenta regresiva del temporizador
-//                                           (services/Temporizador), discreta, a la derecha de la fecha
+//     Clock { fake: data }                 inline: "14:32  Tuesday 6"
+//     Clock { fake: data; stacked: true }  big time with the date below
+//     Clock { fake: data; compact: true }  small, with the short date: "14:32  Tue 6"
+//                                          (the compact pill, see BarA)
+//     Clock { fake: data; countdown: "14:32" }  the timer countdown
+//                                          (services/Countdown), discreet, right of the date
 Item {
     id: root
 
@@ -20,13 +20,13 @@ Item {
     property bool compact: false
     property color timeColor: Theme.text
     property color dateColor: Theme.textMuted
-    // Con más peso (el modo gamer, sobre el sólido de la pastilla).
+    // Heavier weight (gamer mode, over the solid pill).
     property bool strong: false
-    // Lo que falta del temporizador ("" = no hay): aparece junto a la fecha,
-    // chico y en el gris de la fecha; el ancho que suma entra por resorte.
+    // Time left on the timer ("" = none): it appears next to the date, small
+    // and in the date's gray; the extra width comes in by spring.
     property string countdown: ""
     readonly property bool counting: countdown !== "" && !stacked
-    // Al vaciarse conserva lo último, para que el fade de salida no quede en blanco.
+    // When it empties it keeps the last value, so the fade out is not blank.
     property string _lastCount: ""
     onCountdownChanged: {
         if (countdown !== "")
@@ -58,7 +58,7 @@ Item {
         id: date
 
         x: root.stacked ? Math.round((root.width - width) / 2) : time.width + Theme.space.sm
-        // En línea, sobre la misma línea de base que la hora.
+        // Inline, on the same baseline as the time.
         y: root.stacked ? time.height : time.baselineOffset - baselineOffset
         width: implicitWidth
         height: implicitHeight
@@ -67,7 +67,7 @@ Item {
         color: root.dateColor
     }
 
-    // El temporizador: un cronómetro y lo que falta, tabulares.
+    // The timer: a stopwatch and the time left, tabular.
     Row {
         id: count
 

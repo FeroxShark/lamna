@@ -3,11 +3,11 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// La campana con el número de las pastillas divididas (Propuesta): sin leer, la
-// campana va en el acento y el número al lado; sin nada, la campana quieta y
-// en el gris; con no molestar, tachada. Click: el panel de notificaciones.
+// The bell with the count of the split pills (Proposal): with unread ones, the
+// bell goes in the accent with the number beside it; with none, a quiet gray
+// bell; with do not disturb, crossed out. Click: the notifications panel.
 //
-//     CampanaChip { datos: datos; onClicked: panel.toggle() }
+//     BellChip { barData: barData; onClicked: panel.toggle() }
 Pressable {
     id: root
 
@@ -54,7 +54,7 @@ Pressable {
         }
     }
 
-    // El ícono centrado si no hay número; corrido a la izquierda si lo hay.
+    // The icon centered if there is no number; shifted left if there is one.
     readonly property real iconX: Math.round((width - countW - Theme.space.lg) / 2)
     Repeater {
         model: [

@@ -4,18 +4,18 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// El clima compacto de las pastillas divididas (Propuesta): el ícono con el
-// tono de lo que pasa afuera (lluvia en el azul del nivel bajo, sol en el
-// cálido, nublado en el gris) y los grados, "lluvia 21°". `wide` (0..1, por
-// resorte del dueño) suma al lado el nombre del tiempo ("Lluvia") hasta
-// donde entre. Click: el pronóstico por horas (ClimaPopup).
+// The compact weather of the split pills (Proposal): the icon tinted by
+// what is going on outside (rain in the low level blue, sun in the warm
+// one, cloudy in gray) and the degrees, "rain 21°". `wide` (0..1, by a
+// spring of the owner) adds the condition name ("Rain") beside it as far as
+// it fits. Click: the hourly forecast (WeatherPopup).
 //
-//     ClimaChip { datos: datos; wide: 1; onClicked: popup.toggle() }
+//     WeatherChip { barData: barData; wide: 1; onClicked: popup.toggle() }
 Pressable {
     id: root
 
     required property ProposalData barData
-    // 0 = ícono y grados; 1 = también el nombre del tiempo.
+    // 0 = icon and degrees; 1 = also the condition name.
     property real wide: 1
     property bool popupOpen: false
 
@@ -25,7 +25,8 @@ Pressable {
     radius: height / 2
     padding: 0
     implicitHeight: Theme.hitTarget
-    // Sin el nombre del tiempo y con él (para medir los destinos sin esperar al resorte).
+    // Without and with the condition name (to measure the targets without
+    // waiting for the spring).
     readonly property real narrowW: lead + icon.width + Theme.space.xs + degrees.implicitWidth + lead
     readonly property real wideW: narrowW + Theme.space.xs + textW
     implicitWidth: narrowW + wide * (Theme.space.xs + textW)
@@ -37,7 +38,7 @@ Pressable {
         text: root.barData.weatherText
     }
 
-    // El chip queda "apretado" mientras el popup está abierto.
+    // The chip stays "pressed" while the popup is open.
     Rectangle {
         anchors.fill: parent
         radius: root.radius

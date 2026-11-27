@@ -3,10 +3,10 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Botón redondo con un ícono. Con `checked` queda lleno con el acento: así se
-// ve un toggle prendido.
+// Round button with an icon. With `checked` it is filled with the accent: that
+// is how an enabled toggle looks.
 //
-//     IconButton { icon: "apps"; checked: algo.on; onClicked: algo.on = !algo.on }
+//     IconButton { icon: "apps"; checked: foo.on; onClicked: foo.on = !foo.on }
 Pressable {
     id: root
 
@@ -30,7 +30,7 @@ Pressable {
         color: Theme.accent
         opacity: check.value
     }
-    // Los dos colores del ícono se cruzan: nunca cambia de golpe.
+    // The two icon colors crossfade: it never changes abruptly.
     Icon {
         anchors.centerIn: parent
         name: root.icon

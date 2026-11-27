@@ -6,12 +6,13 @@ import qs.i18n
 import qs.theme
 import qs.ui
 
-// El pronóstico por horas, movido del popup del calendario a su propio popup
-// (Ferox 2026-11-19): nace del clima de la pastilla y cuelga debajo. Arriba,
-// lo de ahora en grande (ícono, grados y cómo está); abajo, las próximas
-// horas con su ícono, los grados y, si va a llover, la probabilidad.
+// The hourly forecast, moved from the calendar popup to its own popup (Ferox
+// 2026-11-19): it is born from the pill's weather and hangs below it. On
+// top, the current conditions in large (icon, degrees and state); below, the
+// coming hours with their icon, degrees and, if it will rain, the
+// probability.
 //
-//     ClimaPopup { origin: clima; datos: datos }
+//     WeatherPopup { origin: weatherChip; barData: barData }
 Popup {
     id: root
 
@@ -33,7 +34,7 @@ Popup {
         width: root.contentW
         height: root.nowH + root.gapY + root.hourH
 
-        // Ahora.
+        // Now.
         Row {
             height: root.nowH
             spacing: Theme.space.md
@@ -61,7 +62,7 @@ Popup {
             }
         }
 
-        // Las horas que vienen.
+        // The coming hours.
         Rectangle {
             y: root.nowH + root.gapY / 2
             width: parent.width

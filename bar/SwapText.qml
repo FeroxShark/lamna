@@ -2,33 +2,33 @@ import QtQuick
 import qs.motion
 import qs.theme
 
-// Texto que cambia con un crossfade en vez de un swap seco (SMOOTHNESS §3.4).
-// Para la hora y la fecha: con dígitos tabulares el ancho no se mueve.
+// Text that changes with a crossfade instead of a hard swap (SMOOTHNESS
+// §3.4). For the time and date: with tabular digits the width does not move.
 //
-//     SwapText { text: reloj.hora; font: Theme.type.title }
+//     SwapText { text: clock.time; font: Theme.type.title }
 Item {
     id: root
 
     property string text
     property font font: Theme.type.body
     property color color: Theme.text
-    // Con elide, el ancho lo pone el dueño (`width`) y el texto se corta.
+    // With elide, the owner sets the width (`width`) and the text is cut.
     property int elide: Text.ElideNone
 
     implicitWidth: Math.ceil(_onB ? b.implicitWidth : a.implicitWidth)
     implicitHeight: Math.ceil(a.implicitHeight)
     baselineOffset: a.baselineOffset
 
-    // Cuál de las dos caras muestra el texto actual.
+    // Which of the two faces shows the current text.
     property bool _onB: false
     property bool _ready: false
 
     onTextChanged: {
         if (!_ready)
             return;
-        // La cara que se va se queda con su color y la que entra sigue el
-        // de ahora: un número que cambia de color (GamerStats) lo cambia con
-        // el mismo crossfade.
+        // The leaving face keeps its color and the entering one follows the
+        // current color: a number that changes color (GamerStats) does so
+        // with the same crossfade.
         const outgoing = _onB ? b : a;
         const incoming = _onB ? a : b;
         outgoing.color = outgoing.color;
@@ -41,7 +41,7 @@ Item {
         _ready = true;
     }
 
-    // Progreso del crossfade: 0 = se ve `a`, 1 = se ve `b`.
+    // Crossfade progress: 0 = `a` is visible, 1 = `b` is visible.
     Spring {
         id: swap
 

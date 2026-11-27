@@ -2,18 +2,18 @@ import QtQuick
 import qs.theme
 import qs.ui
 
-// El slider del volumen de las pastillas divididas (Propuesta): un popup chico
-// que cuelga del VolumenChip mientras el mouse está encima de él o del popup.
-// Llega hasta el máximo del sistema (150 %); el tramo que pasa de 100 % va de
-// advertencia, como en VolumeControl.
+// The volume slider of the split pills (Proposal): a small popup hanging from
+// the VolumeChip while the mouse is over it or over the popup. It goes up to
+// the system maximum (150 %); the part above 100 % is drawn as a warning, as
+// in VolumeControl.
 //
-//     VolumenPopup { origin: volumen; datos: datos; open: ... }
+//     VolumePopup { origin: volume; barData: barData; open: ... }
 Popup {
     id: root
 
     required property ProposalData barData
 
-    // El mouse está sobre el popup (el dueño lo suma al del chip).
+    // The mouse is over the popup (the owner adds it to the chip's).
     readonly property alias over: hover.hovered
 
     objectName: "volume"

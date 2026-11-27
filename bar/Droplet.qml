@@ -3,19 +3,19 @@ import QtQuick.Shapes
 import qs.theme
 import qs.motion
 
-// La lengüeta de vidrio rojo que baja de la pastilla con el micrófono
-// tachado (mute/). Nace adentro de la pastilla: `progress` 0 la deja toda
-// arriba del borde de abajo (el contenedor recorta ahí), 1 la deja
-// colgando; con resorte rebotón pasa de 1 y vuelve. Es el único deleite a
-// la vez (SMOOTHNESS §3). Vive en la ventana de la pastilla para recibir su
-// blur.
+// The red glass tab that drops from the pill with the crossed-out
+// microphone (mute/). It is born inside the pill: `progress` 0 leaves it
+// entirely above the bottom edge (the container clips there), 1 leaves it
+// hanging; with a bouncy spring it overshoots 1 and comes back. It is the
+// only delight at a time (SMOOTHNESS §3). It lives in the pill window to
+// receive its blur.
 //
-// Un solo trazo: filetes cóncavos que la pegan a la pastilla y esquinas de
-// abajo redondeadas, así el vidrio no se duplica donde se juntan. Medidas:
-// `Theme.muteDrop*`. El ícono es el de las maquetas, centrado en lo que
-// asoma.
+// A single stroke: concave fillets that stick it to the pill and rounded
+// bottom corners, so the glass is not doubled where they meet. Measures:
+// `Theme.muteDrop*`. The icon is the one of the mockups, centered in what
+// sticks out.
 //
-//     Gota { progress: caida.value }
+//     Droplet { progress: drop.value }
 Item {
     id: root
 
@@ -26,8 +26,8 @@ Item {
     readonly property real depth: Theme.muteDropDepth
     readonly property real r: Theme.muteDropRadius
     readonly property real f: Theme.muteDropFillet
-    // La forma llega 12 px arriba del borde para que, con el rebote, no
-    // quede un hueco con la pastilla; el recorte la corta en el borde.
+    // The shape reaches 12 px above the edge so that the bounce leaves
+    // no gap with the pill; the clip cuts it at the edge.
     readonly property real overlap: -12
     readonly property real shift: (progress - 1) * depth
     readonly property real content: Math.max(0, Math.min(1, (progress - Motion.dropContentFrom) / Motion.dropContentSpan))
@@ -56,7 +56,8 @@ Item {
         }
     }
 
-    // El micrófono tachado, centrado en el tramo que asoma bajo la pastilla.
+    // The crossed-out microphone, centered in the part that sticks out below
+    // the pill.
     Item {
         id: glyph
         readonly property real size: icon.box * Theme.muteDropIconScale
