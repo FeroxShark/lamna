@@ -272,7 +272,8 @@ Scope {
             if (root.legacyIndex)
                 root.load("[]");
             else
-                root.legacyIndex = true;
+                // Changing the path from inside the handler is dropped.
+                Qt.callLater(() => root.legacyIndex = true);
         }
     }
 
