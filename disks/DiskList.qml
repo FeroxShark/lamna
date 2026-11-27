@@ -3,21 +3,21 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Una columna de discos (DiskCard). Las tarjetas son un espejo de `disks` en
-// un ListModel, con un resorte por tarjeta (y, presencia): un pendrive que se
-// enchufa entra con un fade arriba y corre a las demás; uno que se saca se
-// va con un fade. Nunca un salto.
+// A column of disks (DiskCard). The cards mirror `disks` in a ListModel, with a
+// spring per card (and presence): a pendrive plugged in comes in with a fade at
+// the top and shifts the others; one that is pulled out leaves with a fade.
+// Never a jump.
 //
-// Con `animated` en false (la ventana cerrada) el espejo se acomoda sin
-// animar: al abrir, todo está ya en su lugar. Lo que no entra en el alto se
-// recorre con la rueda.
+// With `animated` false (the window closed) the mirror is laid out without
+// animating: when opening, everything is already in place. What does not fit
+// in the height is scrolled with the wheel.
 Flickable {
     id: root
 
     property var disks: []
     property bool animated: false
     property real cardRadius: Theme.radius.sm
-    // El alto de todas las tarjetas, entren o no.
+    // The height of all the cards, whether they fit or not.
     property real fullHeight: 0
 
     contentWidth: width
@@ -41,8 +41,8 @@ Flickable {
         id: rows
     }
 
-    // El mismo aparato enchufado de nuevo es la misma tarjeta, aunque el
-    // kernel le haya cambiado la letra (sdc → sdd).
+    // The same device plugged in again is the same card, even if the kernel
+    // changed its letter (sdc → sdd).
     function keyOf(disk: var): string {
         return `${disk.name}|${disk.size}|${disk.connection}`;
     }
@@ -63,7 +63,7 @@ Flickable {
         const seen = new Set();
         let y = 0;
         for (const d of disks) {
-            // Dos aparatos iguales (mismo modelo y tamaño) no comparten tarjeta.
+            // Two identical devices (same model and size) do not share a card.
             let key = keyOf(d);
             while (seen.has(key))
                 key += "'";

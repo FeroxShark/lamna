@@ -1,10 +1,14 @@
 [Desktop Entry]
 Type=Application
-Name=Discos
-GenericName=Discos y USB conectados
-Comment=Qué discos y pendrives hay conectados, en esta PC y en el servidor
+Name=Disks
+Name[es]=Discos
+GenericName=Disks and connected USB drives
+GenericName[es]=Discos y USB conectados
+Comment=Which disks and USB drives are connected, on this PC and on the server
+Comment[es]=Qué discos y pendrives hay conectados, en esta PC y en el servidor
 Exec=shell-disks
 Icon=drive-harddisk
 Terminal=false
 Categories=System;
-Keywords=disco;discos;usb;pendrive;particiones;montaje;espacio;servidor;
+Keywords=disk;usb;pendrive;partitions;mount;space;server;
+Keywords[es]=disco;usb;pendrive;particiones;montaje;espacio;servidor;

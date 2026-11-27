@@ -6,19 +6,19 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// El contenido de la ventana Discos: dos columnas del mismo ancho, "Esta PC"
-// y "Servidor" (esta solo si hay uno configurado), cada una con su título, un
-// renglón de estado y sus discos (DiskList). El botón de arriba a la derecha
-// relee lo que haya.
+// The contents of the Disks window: two columns of the same width, "This PC"
+// and "Server" (this one only if one is configured), each with its title, a
+// status line and its disks (DiskList). The button at the top right rereads
+// what is there.
 //
-// Ancho fijo (`Discos.colW` por columna); el alto de las listas lo fija la
-// ventana al abrirse (`listH`).
+// Fixed width (`Disks.colW` per column); the window sets the lists' height
+// when it opens (`listH`).
 Item {
     id: root
 
     property real radius: Theme.radius.lg
     property real listH: Disks.listMin
-    // La ventana está a la vista: lo que cambia se anima.
+    // The window is in view: what changes is animated.
     property bool animated: false
 
     readonly property int pad: Disks.pad
@@ -49,7 +49,7 @@ Item {
         }
         Notice {
             anchors.right: parent.right
-            // Sin la columna del servidor, el botón de releer queda acá.
+            // Without the server column, the reread button sits here.
             anchors.rightMargin: Services.Disks.hasRemote ? 0 : Theme.hitTarget + Theme.space.sm
             height: Disks.titleH
             font: Theme.type.caption
@@ -65,7 +65,7 @@ Item {
         }
 
         DiskList {
-            objectName: "discos.local"
+            objectName: "disks.local"
             y: Disks.titleH + Theme.space.sm
             width: parent.width
             height: root.listH
@@ -112,14 +112,14 @@ Item {
             message: {
                 if (Services.Disks.remoteLoading)
                     return I18n.tr("Checking…");
-                // Si no contestó, lo dice el renglón de abajo.
+                // If it did not answer, the line below says so.
                 if (Services.Disks.remoteError !== "")
                     return "";
                 return Services.Disks.remoteAt > 0 ? I18n.tr("Read at {time}", { time: Qt.formatTime(new Date(Services.Disks.remoteAt), "HH:mm") }) : "";
             }
         }
         DiskList {
-            objectName: "discos.servidor"
+            objectName: "disks.server"
             y: Disks.titleH + Theme.space.sm
             width: parent.width
             height: root.listH
@@ -127,7 +127,7 @@ Item {
             animated: root.animated
             disks: root.remote
         }
-        // Una línea si no contestó: el resto de la ventana sigue igual.
+        // One line if it did not answer: the rest of the window stays the same.
         Notice {
             x: Theme.space.sm
             y: Disks.titleH + Theme.space.sm
@@ -141,11 +141,11 @@ Item {
         }
     }
 
-    // Relee esta PC y el servidor.
+    // Rereads this PC and the server.
     Pressable {
         id: reload
 
-        objectName: "discos.refrescar"
+        objectName: "disks.refresh"
         anchors.right: parent.right
         y: (Disks.titleH - height) / 2
         width: Theme.hitTarget
@@ -161,8 +161,8 @@ Item {
         }
     }
 
-    // Un renglón de estado. Cuando el mensaje cambia, el viejo se va con un
-    // fade y recién ahí entra el nuevo: nunca un cambio seco.
+    // A status line. When the message changes, the old one leaves with a fade
+    // and only then the new one comes in: never an abrupt change.
     component Notice: Text {
         id: notice
 
@@ -178,7 +178,7 @@ Item {
         opacity: fade.value
         visible: opacity > 0
 
-        // Invisible y quieto (o con la ventana cerrada): no hay nada que esperar.
+        // Invisible and still (or with the window closed): nothing to wait for.
         function swap() {
             if (shown !== message && (!root.animated || (!fade.running && fade.value <= 0)))
                 shown = message;
@@ -195,9 +195,9 @@ Item {
             token: on ? Motion.snappy : Motion.snappyExit
             to: on ? 1 : 0
             fade: true
-            // Al quedarse quieto, no al llegar: un mensaje que cambia dos
-            // veces en el mismo instante frena el resorte sin haberse movido.
-            // Después de este aviso, que el cambio lo vuelve a arrancar.
+            // When it comes to rest, not when it arrives: a message that changes
+            // twice in the same instant stops the spring without it having moved.
+            // After this notice, the change starts it again.
             onRunningChanged: {
                 if (!running)
                     Qt.callLater(notice.swap);

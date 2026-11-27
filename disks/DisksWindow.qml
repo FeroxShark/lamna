@@ -5,23 +5,23 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// La ventana Discos: una ventana normal (toplevel xdg, no una capa) como la
-// del mezclador, con título "Discos". La clase es `shell-mixer`, la misma
-// del mezclador (el `//@ pragma AppId` de shell.qml: Quickshell no tiene app
-// id por ventana), así que recibe la misma window rule de Hyprland de los
-// dotfiles de Ferox: flota, centrada, en DP-1, con el radio de
-// Theme.radius.lg. Sin la regla abre flotante (mínimo = máximo) en el
-// monitor enfocado.
+// The Disks window: a normal window (xdg toplevel, not a layer) like the
+// mixer's, titled "Disks". Its class is `shell-mixer`, the same as the
+// mixer's (the `//@ pragma AppId` of shell.qml: Quickshell has no app id per
+// window), so it gets the same Hyprland window rule from Ferox's dotfiles:
+// floating, centered, on DP-1, with the radius of Theme.radius.lg. Without the
+// rule it opens floating (min = max) on the focused monitor.
 //
-// Cierra con Esc (enfocada), con el cierre de ventana del compositor
-// (Super+Q) o por IPC. La entrada y la salida las anima Hyprland. El
-// contenido está instanciado desde el arranque (oculto) y los discos de esta
-// PC ya están leídos: abrir es mapear la ventana.
+// Closes with Esc (when focused), with the compositor's window close
+// (Super+Q), or by IPC. Hyprland animates the entry and exit. The content is
+// instantiated from startup (hidden) and this PC's disks are already read:
+// opening just maps the window.
 //
-// El alto se fija al abrir, según cuántos discos hay (entre Discos.listMin y
-// Discos.listMax), y no cambia con la ventana a la vista: un pendrive que se
-// enchufa después entra arriba y, si no hay lugar, la lista se recorre con
-// la rueda. Una ventana que cambia de tamaño sola salta.
+// The height is set on open, depending on how many disks there are (between
+// Disks.listMin and Disks.listMax), and does not change while the window is in
+// view: a pendrive plugged in later comes in at the top and, if there is no
+// room, the list is scrolled with the wheel. A window that resizes on its own
+// jumps.
 FloatingWindow {
     id: win
 
@@ -40,8 +40,8 @@ FloatingWindow {
     minimumSize: Qt.size(panel.width, panel.height)
     maximumSize: Qt.size(panel.width, panel.height)
 
-    // Sin binding a `visible`: el compositor también la cierra (Super+Q), y
-    // eso tiene que llegar a Discos.open.
+    // No binding to `visible`: the compositor also closes it (Super+Q), and that
+    // has to reach Disks.open.
     Connections {
         target: Disks
 
@@ -50,12 +50,12 @@ FloatingWindow {
                 win.fit();
             win.visible = Disks.open;
         }
-        // Ya abierta: se enfoca en vez de duplicarse.
+        // Already open: it gets focused instead of duplicated.
         function onFocusedChanged() {
             if (!Disks.focused)
                 return;
             Services.Windows.track();
-            // Volver a mirarla relee el servidor, sin esperar al ciclo.
+            // Looking at it again rereads the server, without waiting for the cycle.
             Services.Disks.pollRemote();
         }
         function onFocusRequested() {
@@ -67,8 +67,8 @@ FloatingWindow {
         property: "focused"
         value: win.visible && panel.Window.active
     }
-    // El servidor se relee solo nada más que con la ventana a la vista:
-    // cerrada, o en un workspace que no se está mostrando, no corre nada.
+    // The server is reread on its own only while the window is in view: closed,
+    // or on a workspace not being shown, nothing runs.
     Binding {
         target: Services.Disks
         property: "watching"
@@ -86,8 +86,8 @@ FloatingWindow {
 
         width: content.width + content.pad * 2
         height: content.height + content.pad * 2
-        // Sin sombra propia (la ventana es justo el vidrio; la sombra y el
-        // blur los pone Hyprland) y el radio igual al `rounding` de la regla.
+        // No shadow of its own (the window is just the glass; Hyprland adds the
+        // shadow and blur) and the radius equal to the rule's `rounding`.
         elevated: false
         focus: true
         material: Theme.material.thick

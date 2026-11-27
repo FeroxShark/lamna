@@ -4,17 +4,17 @@ import Quickshell.Io
 import qs.i18n
 import qs.services as Services
 
-// IPC de la ventana Discos (lo que llama `shell-discos` y la entrada "Discos"
-// del lanzador):
+// IPC of the Disks window (what `shell-disks` calls, and the "Disks" entry
+// of the launcher):
 //
-//     qs -p /ruta/a/este/repo ipc call disks open   abre y relee; abierta, la enfoca
-//     ./run.sh ipc call disks toggle | close        toggle cierra solo si estaba enfocada
-//     ./run.sh ipc call disks refresh               relee esta PC y el servidor
-//     ./run.sh ipc call disks status                estado de la ventana y los discos leídos
+//     qs -p /path/to/this/repo ipc call disks open  opens and rereads; if open, focuses it
+//     ./run.sh ipc call disks toggle | close        toggle closes only if it was focused
+//     ./run.sh ipc call disks refresh               rereads this PC and the server
+//     ./run.sh ipc call disks status                window state and the disks read
 //
-// Para probar la línea de "no contesta" sin tocar el servidor:
+// To test the "not responding" line without touching the server:
 //
-//     ./run.sh ipc call disks host NOMBRE           consulta a otro equipo (hasta reiniciar)
+//     ./run.sh ipc call disks host NAME             queries another machine (until restart)
 Scope {
     IpcHandler {
         id: mainIpc
@@ -46,7 +46,7 @@ Scope {
         }
     }
     // lang-check: legacy-start
-    // Nombres de antes del renombre.
+    // Names from before the rename.
     IpcHandler {
         target: "discos"
 

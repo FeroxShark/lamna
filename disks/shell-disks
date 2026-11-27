@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Abre la ventana Discos del shell (discos/, docs/discos.md): qué discos y
-# pendrives hay conectados, en esta PC y en el servidor. Es lo que corre la
-# entrada "Discos" del lanzador (discos/shell-discos.desktop).
+# Opens the shell's Disks window (disks/, docs/discos.md): which disks and
+# pendrives are connected, on this PC and on the server. It is what the "Disks"
+# launcher entry runs (disks/shell-disks.desktop).
 #
-#   shell-discos              la abre (ya abierta, la enfoca) y relee todo
-#   shell-discos close        la cierra
-#   shell-discos toggle | refrescar | status
+#   shell-disks              opens it (if already open, focuses it) and rereads all
+#   shell-disks close        closes it
+#   shell-disks toggle | refresh | status
 #
-# instalar.sh lo enlaza en ~/.local/bin. Le habla al shell que corre desde
-# este mismo repo.
+# install.sh links it into ~/.local/bin. It talks to the shell running from
+# this same repo.
 set -euo pipefail
 
 repo="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"

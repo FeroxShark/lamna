@@ -5,15 +5,15 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// Un disco: la cabecera (qué es, cómo está conectado, cuánto mide) y un
-// renglón doble por cada partición con formato: la etiqueta y dónde está
-// montada, y abajo lo ocupado (barra y números) o, sin montar, el tamaño.
+// A disk: the header (what it is, how it is connected, how big it is) and a
+// double line for each formatted partition: the label and where it is mounted,
+// and below, what is in use (bar and numbers) or, if not mounted, the size.
 //
-// Un extraíble (pendrive, disco USB, tarjeta) lleva el ícono sobre el acento
-// y la tarjeta más clara: es lo que Ferox viene a buscar. Uno que no
-// responde o está vacío se muestra igual, con su aviso.
+// A removable one (pendrive, USB disk, card) carries the icon over the accent
+// and a lighter card: it is what Ferox comes looking for. One that does not
+// respond or is empty is shown the same way, with its notice.
 //
-// `disk` es un disco de Services.Discos. El alto lo calcula Discos.cardHeight.
+// `disk` is a disk from Services.Disks. The height is computed by Disks.cardHeight.
 Rectangle {
     id: card
 
@@ -23,7 +23,7 @@ Rectangle {
     readonly property int pad: Disks.cardPad
     readonly property int chip: Theme.hitTarget
     readonly property int textX: pad + chip + Theme.space.md
-    // Ancho reservado para "931,5 GB de 931,5 GB": los números no corren la barra.
+    // Width reserved for "931.5 GB of 931.5 GB": the numbers do not move the bar.
     readonly property int numbersW: Theme.space.xxl * 4
 
     readonly property string kind: {
@@ -40,7 +40,7 @@ Rectangle {
 
     color: removable ? Theme.tile : Theme.card
 
-    // --- Cabecera --------------------------------------------------------------
+    // --- Header --------------------------------------------------------------
 
     Rectangle {
         id: badge
@@ -99,7 +99,7 @@ Rectangle {
         renderType: Theme.textRenderType
     }
 
-    // --- Aviso: no responde o está vacío ---------------------------------------
+    // --- Notice: not responding or empty ---------------------------------------
 
     Item {
         id: note
@@ -132,10 +132,10 @@ Rectangle {
         }
     }
 
-    // --- Particiones -----------------------------------------------------------
+    // --- Partitions -----------------------------------------------------------
 
-    // Por cantidad y no por lista: la fila sigue viva cuando cambia lo
-    // ocupado, y la barra llega con su resorte en vez de rearmarse.
+    // By count and not by list: the row stays alive when what is in use
+    // changes, and the bar arrives with its spring instead of being rebuilt.
     Repeater {
         model: card.disk.partitions.length
 
@@ -195,7 +195,7 @@ Rectangle {
                 renderType: Theme.textRenderType
             }
 
-            // Montada: lo ocupado.
+            // Mounted: what is in use.
             UsageBar {
                 y: parent.height / 2 + (parent.height / 2 - height) / 2
                 width: parent.width - card.numbersW
@@ -215,7 +215,7 @@ Rectangle {
                 renderType: Theme.textRenderType
                 visible: part.mounted
             }
-            // Sin montar (o intercambio, o parte del volumen de otra): el tamaño.
+            // Not mounted (or swap, or part of another volume): the size.
             Text {
                 y: parent.height / 2
                 height: parent.height / 2
@@ -229,8 +229,8 @@ Rectangle {
         }
     }
 
-    // El riel y lo ocupado con el acento (Theme.warning pasando el 90 %),
-    // igual que las barras de Configuración › Sistema. Se llena con `smooth`.
+    // The rail and the used part in the accent (Theme.warning past 90 %), like
+    // the bars in Settings › System. It fills with `smooth`.
     component UsageBar: Item {
         id: bar
 
