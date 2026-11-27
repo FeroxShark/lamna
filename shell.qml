@@ -1,7 +1,7 @@
 //@ pragma AppId shell-mixer
-// El app id del proceso es la clase de las ventanas normales del shell (la del
-// mixer, mixer/MixerWindow, y la de Discos, discos/DiscosWindow): Quickshell no
-// tiene app id por ventana.
+// The process app id is the class of the shell's normal windows (the mixer
+// one, mixer/MixerWindow, and the Disks one, disks/DisksWindow): Quickshell
+// has no per-window app id.
 import QtQuick
 import Quickshell
 import qs.debug
@@ -25,21 +25,21 @@ import qs.shortcuts
 import qs.settings
 import qs.services as Services
 
-// Raíz del shell. Se lanza con ./run.sh, que define las variables de entorno.
+// Shell root. Launched with ./run.sh, which sets the environment variables.
 ShellRoot {
     id: root
 
-    // Monitor principal: acá vive el shell (CLAUDE.md §3). El de la
-    // Configuración (Barra) manda si está conectado; si no, el de run.sh
-    // (Services.Ajustes.mainScreenName).
+    // Main monitor: the shell lives here (CLAUDE.md §3). The one from
+    // Settings (Bar) wins if it is connected; otherwise, the one from run.sh
+    // (Services.Settings.mainScreenName).
     readonly property ShellScreen mainScreen: Quickshell.screens.find(s => s.name === Services.Settings.mainScreenName) ?? Quickshell.screens[0]
-    // Las notificaciones: en el principal, salvo que la Configuración
-    // (Comportamiento) elija otro monitor conectado.
+    // Notifications: on the main one, unless Settings (Behavior) picks
+    // another connected monitor.
     readonly property string notifOutput: Services.Settings.notifOutput
     readonly property ShellScreen notifScreen: Quickshell.screens.find(s => s.name === notifOutput) ?? mainScreen
-    // Los programas de afuera que faltan (dependencias.sh): se revisan al
-    // arrancar y avisan con una notificación. Nombrarlo acá lo crea.
-    readonly property bool dependenciasRevisadas: Services.Dependencies.checked
+    // External programs that are missing (dependencies.sh): checked on
+    // startup, with a notification. Naming it here creates it.
+    readonly property bool dependenciesChecked: Services.Dependencies.checked
 
     DebugOverlay {
         id: debugOverlay
@@ -57,51 +57,51 @@ ShellRoot {
         overlay: debugOverlay
     }
 
-    // Fase 3: las maquetas del elemento siempre visible (SHELL_MAQUETA).
+    // Phase 3: mockups of the always-visible element (SHELL_BAR_VARIANT).
     Bars {
-        id: maquetas
+        id: barHost
 
         screen: root.mainScreen
     }
 
-    // Propuestas de pastilla dividida (SHELL_PROPUESTA, ipc call propuesta):
-    // apagadas por defecto, no cambian la pastilla real. Al prenderse una,
-    // apagan la maqueta elegida.
+    // Split pill proposals (SHELL_PROPOSAL, ipc call proposal): off by
+    // default, they do not change the real pill. Turning one on turns off
+    // the chosen mockup.
     Proposals {
         screen: root.mainScreen
-        onActivated: maquetas.variant = ""
+        onActivated: barHost.variant = ""
     }
 
-    // Fase 4: selector de capturas (ipc call captura iniciar).
+    // Phase 4: screenshot selector (ipc call capture start).
     Capture {
-        id: captura
+        id: captureSelector
     }
 
-    // Grabación de pantalla (ipc call grabacion toggle | region | parar):
-    // gpu-screen-recorder; la región la elige el selector de captura.
+    // Screen recording (ipc call recording toggle | region | stop):
+    // gpu-screen-recorder; the capture selector picks the region.
     RecordingIpc {
-        capture: captura
+        capture: captureSelector
     }
 
-    // Launcher (ipc call launcher toggle) y menú de apagado (ipc call power
-    // toggle): las vistas viven en la pastilla de la maqueta A de cada
-    // monitor; acá solo el IPC.
+    // Launcher (ipc call launcher toggle) and power menu (ipc call power
+    // toggle): the views live in each monitor's A bar pill; only the IPC
+    // is here.
     LauncherIpc {}
     PowerIpc {}
 
-    // Mixer (ipc call mixer toggle): una ventana normal (clase shell-mixer),
-    // instanciada oculta desde el arranque.
+    // Mixer (ipc call mixer toggle): a normal window (class shell-mixer),
+    // instantiated hidden from startup.
     MixerWindow {}
     MixerIpc {}
 
-    // Discos (ipc call discos open, el comando shell-discos): otra ventana
-    // normal, para mirar qué discos y pendrives hay conectados.
+    // Disks (ipc call disks open, the shell-disks command): another normal
+    // window, to see which disks and USB drives are connected.
     DisksWindow {}
     DisksIpc {}
 
-    // Fondo de pantalla (SHELL_FONDO=1: una capa background por monitor,
-    // fondo/FondoWindow) y su selector (ipc call fondos toggle: una capa por
-    // monitor, mapeada desde el arranque, se abre en el enfocado).
+    // Wallpaper (SHELL_WALLPAPER=1: one background layer per monitor,
+    // wallpaper/WallpaperWindow) and its picker (ipc call wallpapers toggle:
+    // one layer per monitor, mapped from startup, opens on the focused one).
     Variants {
         model: Wallpaper.enabled ? Quickshell.screens : []
 
@@ -120,8 +120,8 @@ ShellRoot {
     }
     WallpaperIpc {}
 
-    // Historial del portapapeles (ipc call portapapeles alternar, Super+V):
-    // una capa por monitor, mapeada desde el arranque, se abre en el enfocado.
+    // Clipboard history (ipc call clipboard toggle, Super+V): one layer per
+    // monitor, mapped from startup, opens on the focused one.
     Variants {
         model: Quickshell.screens
 
@@ -132,8 +132,8 @@ ShellRoot {
     }
     ClipboardIpc {}
 
-    // Hoja de atajos (ipc call atajos toggle): lista buscable de los atajos
-    // de hyprland.lua, una capa por monitor, mapeada desde el arranque.
+    // Shortcut sheet (ipc call shortcuts toggle): searchable list of the
+    // hyprland.lua binds, one layer per monitor, mapped from startup.
     Variants {
         model: Quickshell.screens
 
@@ -144,31 +144,31 @@ ShellRoot {
     }
     ShortcutsIpc {}
 
-    // Selector de color (ipc call colorpicker pick): hyprpicker en un proceso
-    // aparte, copia el hex y avisa con una muestra.
+    // Color picker (ipc call colorpicker pick): hyprpicker in a separate
+    // process, copies the hex and notifies with a swatch.
     ColorPickerIpc {}
 
-    // Notificaciones (notifs/): el servidor de org.freedesktop.Notifications
-    // vive en el singleton Notifs; las tarjetas, en una capa arriba a la
-    // derecha del principal (o del que diga la Configuración), mapeada desde
-    // el arranque. IPC: ipc call notifs.
+    // Notifications (notifs/): the org.freedesktop.Notifications server lives
+    // in the Notifs singleton; the cards, in a layer at the top right of the
+    // main monitor (or the one Settings says), mapped from startup.
+    // IPC: ipc call notifs.
     NotifsWindow {
         screen: root.notifScreen
         topGap: HyprlandGaps.top
         pillBottom: Bar.restBottomOf(root.notifScreen.name)
     }
     NotifsIpc {}
-    // No molestar automático (Notifs.autoReason): modo gamer, una ventana en
-    // pantalla completa en el monitor de las notificaciones o grabando. Las
-    // notificaciones entran igual al historial; la pastilla lo muestra.
+    // Automatic do not disturb (Notifs.autoReason): gamer mode, a fullscreen
+    // window on the notification monitor, or recording. Notifications still
+    // go to the history; the pill shows it.
     Binding {
         target: Notifs
         property: "autoReason"
         value: Services.Gamer.active ? "gamer" : Services.Clients.fullscreenOn(root.notifScreen.name) ? "fullscreen" : Recording.recording ? "recording" : "" // i18n: no
     }
 
-    // Configuración (ipc call configuracion toggle, Super+I): una capa por
-    // monitor, mapeada desde el arranque, se abre en el enfocado.
+    // Settings (ipc call settings toggle, Super+I): one layer per monitor,
+    // mapped from startup, opens on the focused one.
     Variants {
         model: Quickshell.screens
 
@@ -179,10 +179,10 @@ ShellRoot {
     }
     SettingsIpc {}
 
-    // Micrófono muteado (Services.MicMute: el del sistema o el de Discord,
-    // con Handy incluido): el marco rojo, una capa overlay por monitor sin
-    // input, mapeada desde el arranque. La gota vive en la pastilla
-    // (maquetas/MaquetaA). IPC: ipc call micmute status.
+    // Muted microphone (Services.MicMute: the system one or Discord's, Handy
+    // included): the red frame, one overlay layer per monitor with no input,
+    // mapped from startup. The drop lives in the pill (bar/BarA).
+    // IPC: ipc call micmute status.
     Variants {
         model: Quickshell.screens
 
@@ -193,10 +193,10 @@ ShellRoot {
     }
     MuteIpc {}
 
-    // Apagado de la pantalla sin uso (Services.Reposo; Configuración →
-    // Pantalla y energía): en la máquina sin presencia (la notebook), el velo
-    // de "Atenuar antes de apagar", una capa overlay por monitor sin input,
-    // mapeada desde el arranque. IPC: ipc call reposo status.
+    // Screen off on idle (Services.Idle; Settings → Screen and power): on the
+    // machine without presence (the notebook), the veil of "Dim before
+    // turning off", one overlay layer per monitor with no input, mapped from
+    // startup. IPC: ipc call idle status.
     Variants {
         model: Services.Idle.own ? Quickshell.screens : []
 
@@ -207,9 +207,9 @@ ShellRoot {
     }
     IdleIpc {}
 
-    // El efecto del cursor al pasar de un monitor a otro (Services.CursorFx;
-    // modo, color y demás en Configuración > Comportamiento): una capa overlay
-    // por monitor, sin input. IPC: ipc call cursorfx.
+    // Cursor effect when crossing from one monitor to another
+    // (Services.CursorFx; mode, color and so on in Settings > Behavior): one
+    // overlay layer per monitor, no input. IPC: ipc call cursorfx.
     Variants {
         model: Quickshell.screens
 
@@ -220,9 +220,9 @@ ShellRoot {
     }
     CursorFxIpc {}
 
-    // Vista de workspaces (Super sostenida ~0,5 s o ipc call overview abrir):
-    // una tira de vidrio por monitor que cuelga de la pastilla, mapeada desde
-    // el arranque y se abre en el enfocado.
+    // Workspace view (Super held ~0.5 s or ipc call overview open): one glass
+    // strip per monitor hanging from the pill, mapped from startup, opens on
+    // the focused one.
     Variants {
         model: Quickshell.screens
 
@@ -233,9 +233,9 @@ ShellRoot {
     }
     OverviewIpc {}
 
-    // Pantalla de bloqueo (ipc call bloqueo bloquear): un WlSessionLock, que
-    // crea una superficie por monitor solo mientras está bloqueado. La demo
-    // (ipc call bloqueo demo) es la misma UI en una ventana, sin lock.
+    // Lock screen (ipc call lock lock): a WlSessionLock, which creates one
+    // surface per monitor only while locked. The demo (ipc call lock demo) is
+    // the same UI in a window, with no lock.
     LockSession {}
     LockIpc {}
     LazyLoader {
