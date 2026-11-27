@@ -18,7 +18,7 @@ Lists, per folder:
   - script: Spanish literals in the .py/.sh the shell runs (what they print or
     notify ends up on screen: it has to be English, translated by the QML),
     and a "yes" purpose of dependencies.sh that services/Dependencies.qml does
-    not mark. Spanish is detected like rename_check.py does (accents, ¿¡ or two
+    not mark. Spanish is detected like rename_check.py does (accents, inverted punctuation or two
     Spanish stopwords): a short line without either ("no contesta") slips
     through. Docstrings and comments are not looked at.
 
