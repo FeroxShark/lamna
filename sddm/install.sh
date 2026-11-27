@@ -29,7 +29,7 @@ set -euo pipefail
 
 repo="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
 source "$repo/env.sh"
-cargar_entorno
+load_env
 wallpaper_dir="${SHELL_WALLPAPER_CONFIG:-${SHELL_FONDO_CONFIG:-$HOME/.config/fondo/}}" # lang-check: no
 # lang-check: legacy-start
 settings="${SHELL_SETTINGS:-${SHELL_AJUSTES:-}}"
