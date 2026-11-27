@@ -1,3 +1,3 @@
 import QtQuick
-// Imita Quickshell.Wayland para vidrio/Surface (que solo lee WlrLayershell.namespace).
+// Imitates Quickshell.Wayland for glass/Surface (which only reads WlrLayershell.namespace).
 QtObject { property string namespace }

@@ -1,7 +1,7 @@
 //@ pragma AppId visor-ferox
-// Visor de fotos y videos de Ferox. Es una config aparte de Quickshell (no una
-// capa del shell): `qs -p visor/`, que lanza el script `visor`. Reusa theme/,
-// motion/ y ui/ del shell por enlaces simbólicos (docs/visor.md).
+// Ferox's photo and video viewer. It is a separate Quickshell config (not a
+// shell layer): `qs -p viewer/`, launched by the `viewer` script. It reuses the
+// shell's theme/, motion/ and ui/ through symlinks (docs/visor.md).
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -10,7 +10,7 @@ import qs.i18n
 import qs.theme
 
 ShellRoot {
-    // El acento que eligió Ferox en la Configuración del shell.
+    // The accent Ferox picked in the shell's Settings.
     readonly property string _cfgDir: (Quickshell.env("XDG_CONFIG_HOME") || (Viewer.home + "/.config")) + "/shell"
     property bool _legacySettingsTried: false
     function _applySettings(text: string) {
@@ -51,8 +51,8 @@ ShellRoot {
 
     ViewerWindow {}
 
-    // Una sola ventana: `visor ARCHIVO` con un visor ya abierto le pasa el
-    // archivo por acá en vez de abrir otra (como VLC) y la trae al frente.
+    // A single window: `viewer FILE` with a viewer already open passes the file
+    // through here instead of opening another (like VLC) and brings it to front.
     IpcHandler {
         id: mainIpc
         target: "instance"

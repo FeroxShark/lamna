@@ -3,9 +3,9 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Un aviso corto arriba al centro ("Imagen copiada", "No se pudo..."): la
-// misma cápsula que el del volumen. Entra y sale con un resorte (fade + 8 px);
-// lo esconde la escena a los `Motion.osdHoldMs`.
+// A short toast at the top center ("Image copied", "Failed..."): the same
+// capsule as the volume one. It enters and leaves with a spring (fade + 8 px);
+// the scene hides it after `Motion.osdHoldMs`.
 Surface {
     id: root
 

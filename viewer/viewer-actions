@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Las acciones del menú de click derecho del visor (docs/visor.md, "Menú").
-Las llama MenuVisor en un Process async: nunca el hilo de UI.
+"""The viewer's right click menu actions (docs/visor.md).
+ViewerMenu calls them in an async Process: never the UI thread.
 
-  viewer-actions copiar-imagen ARCHIVO    la foto al portapapeles (image/png)
-  viewer-actions copiar-archivo ARCHIVO   el archivo (text/uri-list: se pega en Dolphin)
-  viewer-actions copiar-ruta ARCHIVO      la ruta como texto
-  viewer-actions carpeta ARCHIVO          abre el gestor de archivos con el archivo elegido
-  viewer-actions apps ARCHIVO             una línea por app que lo abre: ID<TAB>Nombre<TAB>ruta del ícono
-  viewer-actions abrir ID ARCHIVO         lo abre con esa app (ID = el .desktop)
-  viewer-actions papelera ARCHIVO         lo manda a la papelera (gio trash)
+  viewer-actions copy-image FILE    the photo to the clipboard (image/png)
+  viewer-actions copy-file FILE     the file (text/uri-list: pastes into Dolphin)
+  viewer-actions copy-path FILE     the path as text
+  viewer-actions show-folder FILE   opens the file manager with the file selected
+  viewer-actions apps FILE          one line per app that opens it: ID<TAB>Name<TAB>icon path
+  viewer-actions open ID FILE       opens it with that app (ID = the .desktop)
+  viewer-actions trash FILE         moves it to the trash (gio trash)
 
-Sale con 0 si anduvo; si no, escribe el motivo en stderr.
+Exits 0 on success; otherwise writes the reason to stderr.
 """
 import configparser
 import mimetypes
@@ -33,7 +33,7 @@ def mime_of(path):
 
 
 def wl_copy(data, mime):
-    # wl-copy se queda sirviendo el portapapeles en segundo plano y vuelve.
+    # wl-copy stays in the background serving the clipboard and returns.
     subprocess.run(["wl-copy", "--type", mime], input=data, check=True)
 
 
@@ -42,7 +42,7 @@ def copiar_imagen(path):
         with open(path, "rb") as f:
             data = f.read()
     else:
-        # PNG es lo que pegan todas las apps (Discord, Telegram, GIMP...).
+        # PNG is what every app can paste (Discord, Telegram, GIMP...).
         data = subprocess.run(["magick", f"{path}[0]", "-auto-orient", "png:-"], capture_output=True, check=True).stdout
     wl_copy(data, "image/png")
 
@@ -72,7 +72,7 @@ def read_desktop(path):
 
 
 def icon_file(name):
-    """La ruta de un ícono de app (lo busca en disco: el visor no carga tema)."""
+    """The path of an app icon (looked up on disk: the viewer loads no theme)."""
     if not name:
         return ""
     if os.path.isabs(name):

@@ -5,21 +5,21 @@ import qs.i18n
 import qs.motion
 import qs.theme
 
-// Una ranura de la escena: carga un archivo (foto o video) y se funde hacia
-// adentro cuando ya está lista. La escena alterna dos para que el cambio de
-// archivo sea un crossfade y nunca un salto.
+// A slot of the scene: loads a file (photo or video) and fades in once it is
+// ready. The scene alternates two so that changing files is a crossfade and
+// never a jump.
 Item {
     id: slot
 
     property string path: ""
-    // Es la que se pidió (la última); `shown` la maneja la escena.
+    // It is the requested one (the latest); `shown` is handled by the scene.
     property bool wanted: false
     property bool shown: false
 
-    // Se fija a mano en onPathChanged, antes que `source`: un binding podría
-    // actualizarse después del handler y cargar el tipo anterior.
+    // Set by hand in onPathChanged, before `source`: a binding could update
+    // after the handler and load the previous type.
     property string kind: ""
-    // La URL que se carga: la del archivo, o la del PNG convertido.
+    // The URL being loaded: the file's, or the converted PNG's.
     property url source: ""
     readonly property var viewer: loader.item
     readonly property bool isVideo: kind === "video"
@@ -45,7 +45,7 @@ Item {
         }
     }
 
-    // Fuera de escena y ya invisible: se descarga (libera el decodificador).
+    // Off scene and already invisible: unloaded (frees the decoder).
     onOpacityChanged: {
         if (!shown && !wanted && opacity < 0.01 && path !== "")
             path = "";

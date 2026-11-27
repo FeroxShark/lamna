@@ -2,8 +2,8 @@ import QtQuick
 import qs.motion
 import qs.theme
 
-// Un ícono de Material Symbols por nombre de ligadura. Al cambiar `name` cruza
-// el viejo con el nuevo con un fade `snappy` (nunca un swap seco).
+// A Material Symbols icon by ligature name. When `name` changes it crossfades
+// the old one into the new one with a `snappy` fade (never a hard swap).
 Item {
     id: root
 
@@ -11,7 +11,7 @@ Item {
     property int size: Theme.space.xl - Theme.space.xs
     property color color: Theme.text
 
-    // Qué glifo está a la vista: A o B.
+    // Which glyph is showing: A or B.
     property bool _useA: true
     property string _a: name
     property string _b: ""

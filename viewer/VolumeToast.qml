@@ -4,9 +4,9 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// El indicador flotante del volumen (rueda, ↑/↓ y M en un video): una cápsula
-// arriba al centro con el ícono, un riel y el porcentaje. Entra y sale con un
-// resorte (fade + 8 px); lo esconde la escena a los `Motion.osdHoldMs`.
+// The floating volume indicator (wheel, ↑/↓ and M on a video): a capsule at the
+// top center with the icon, a rail and the percentage. It enters and leaves with
+// a spring (fade + 8 px); the scene hides it after `Motion.osdHoldMs`.
 Surface {
     id: root
 
@@ -31,7 +31,7 @@ Surface {
         to: root.show ? 1 : 0
         fade: true
     }
-    // La barra viaja con el valor, no salta.
+    // The bar travels with the value, it does not jump.
     Spring {
         id: fill
         token: Motion.snappy

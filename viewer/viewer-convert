@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Convierte una imagen que Qt no lee (avif) a PNG en ~/.cache/visor y escribe
-# la ruta del PNG. Si ya estaba convertido, no hace nada. Lo llama el visor.
+# Converts an image Qt cannot read (avif) to PNG in ~/.cache/visor and prints
+# the PNG path. If it was already converted, does nothing. Called by the viewer.
 #
-#   visor-convertir ARCHIVO
+#   viewer-convert FILE
 set -euo pipefail
 
 src="$(readlink -f "$1")"
@@ -13,7 +13,7 @@ out="$dir/$key.png"
 
 if [[ ! -s "$out" ]]; then
     tmp="$out.$$.tmp.png"
-    # Primer cuadro, con la orientación de la cámara aplicada.
+    # First frame, with the camera orientation applied.
     magick "${src}[0]" -auto-orient "$tmp"
     mv "$tmp" "$out"
 fi

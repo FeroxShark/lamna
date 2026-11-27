@@ -3,8 +3,8 @@ import Quickshell
 import qs.i18n
 import qs.theme
 
-// La ventana del visor: una ventana normal (toplevel xdg, no una capa). La
-// clase es `visor-ferox` (el `//@ pragma AppId` de shell.qml).
+// The viewer window: a normal window (xdg toplevel, not a layer). Its class
+// is `visor-ferox` (the `//@ pragma AppId` in shell.qml).
 FloatingWindow {
     id: win
 
@@ -14,8 +14,8 @@ FloatingWindow {
     implicitWidth: Theme.space.xxl * 40
     implicitHeight: Theme.space.xxl * 24
 
-    // Cerrar la ventana (Esc, el cierre de Hyprland o Super+Q) termina el
-    // proceso: los videos se paran antes y, si algo cuelga, se mata a los 1,5 s.
+    // Closing the window (Esc, Hyprland's close or Super+Q) ends the process:
+    // videos are stopped first and, if something hangs, it is killed after 1.5 s.
     onVisibleChanged: {
         if (!visible)
             escena.salir();

@@ -3,16 +3,16 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Los controles flotantes: abajo una cápsula de vidrio con play, la barra de
-// tiempo, el volumen y el contador (en una foto, sólo el contador); arriba el
-// nombre del archivo. Aparecen con el mouse y se esconden solos.
+// The floating controls: at the bottom a glass capsule with play, the seek bar,
+// the volume and the counter (on a photo, only the counter); at the top the
+// file name. They show up with the mouse and hide by themselves.
 //
-// El tamaño de la cápsula se anima (resorte) pero su contenido tiene tamaño
-// fijo, centrado y recortado: nunca se relayoutea por frame.
+// The capsule size is animated (spring) but its content has a fixed size,
+// centered and clipped: it never relayouts per frame.
 Item {
     id: root
 
-    // El visor activo (Vid) o null en una foto.
+    // The active video viewer (Vid) or null on a photo.
     property var video: null
     property bool show: false
     property bool fullscreen: false
@@ -25,7 +25,7 @@ Item {
     signal next()
 
     readonly property bool isVideo: video !== null
-    // Flechas anterior/siguiente a los costados: sólo con más de un archivo.
+    // Previous/next arrows on the sides: only with more than one file.
     readonly property bool arrows: Viewer.total > 1
     readonly property int arrowSize: Theme.hitTarget + Theme.space.sm
     readonly property int barH: Theme.hitTarget + Theme.space.lg
@@ -55,7 +55,7 @@ Item {
         to: root.targetW
     }
 
-    // --- Barra de abajo -------------------------------------------------
+    // --- Bottom bar -----------------------------------------------------
 
     Surface {
         id: bar
@@ -195,7 +195,7 @@ Item {
                     }
                 }
 
-                // El contador: ancho reservado para el mayor ("43 / 43").
+                // The counter: width reserved for the largest one ("43 / 43").
                 Text {
                     id: counter
 
@@ -213,10 +213,10 @@ Item {
         }
     }
 
-    // --- Flechas, a los costados -------------------------------------------
-    // Nacen del borde al que apuntan (el mismo offset que la barra y el
-    // nombre) y vuelven a él. El vidrio es el del nombre; el hover y el
-    // press los pone Pressable.
+    // --- Arrows, on the sides ---------------------------------------------
+    // They come out of the edge they point to (same offset as the bar and the
+    // name) and go back into it. The glass is the name chip's; Pressable provides
+    // hover and press.
 
     Surface {
         id: prevArrow
@@ -279,7 +279,7 @@ Item {
         }
     }
 
-    // --- Nombre, arriba a la izquierda ------------------------------------
+    // --- Name, top left ---------------------------------------------------
 
     Surface {
         id: chip

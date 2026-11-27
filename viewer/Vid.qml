@@ -2,8 +2,8 @@ import QtQuick
 import QtMultimedia
 import qs.theme
 
-// Un video con QtMultimedia (ffmpeg). Empieza solo cuando es el que se ve
-// (`active`) y se pausa en cuanto deja de serlo.
+// A video with QtMultimedia (ffmpeg). It starts only when it is the one shown
+// (`active`) and pauses as soon as it stops being it.
 Item {
     id: root
 
@@ -14,7 +14,7 @@ Item {
     readonly property int position: player.position
     readonly property int duration: player.duration
     readonly property bool failed: player.error !== MediaPlayer.NoError
-    // Listo cuando ya llegó el primer cuadro (así el fade no muestra negro).
+    // Ready once the first frame has arrived (so the fade never shows black).
     property bool hasFrame: false
     readonly property bool ready: hasFrame || failed
 
@@ -31,7 +31,7 @@ Item {
         seekTo(player.position + ms);
     }
 
-    // Corta el decodificador y el audio ya (al cerrar la ventana).
+    // Cuts the decoder and the audio right away (when the window closes).
     function shutdown() {
         player.stop();
         player.source = "";
@@ -62,8 +62,8 @@ Item {
     AudioOutput {
         id: audio
 
-        // Sin esto Qt se queda con la salida que era la general al abrir, y al
-        // recrear el stream (reanudar tras una pausa) volvería a esa.
+        // Without this Qt sticks to the output that was the default at open time, and
+        // recreating the stream (resume after a pause) would go back to that one.
         device: dispositivos.defaultAudioOutput
         volume: Viewer.muted ? 0 : Viewer.volume * Viewer.volume * Viewer.volume
     }

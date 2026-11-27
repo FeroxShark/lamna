@@ -2,9 +2,9 @@ import QtQuick
 import qs.motion
 import qs.theme
 
-// Una foto con zoom y desplazamiento. Zoom 1 = ajustada a la ventana (o a su
-// tamaño si es más chica: nunca se agranda sola). Los tres destinos (zoom y
-// pan) los siguen resortes `smooth`; al arrastrar el pan va 1:1.
+// A photo with zoom and panning. Zoom 1 = fitted to the window (or its own
+// size if smaller: it never upscales by itself). The three targets (zoom and
+// pan) are followed by `smooth` springs; while dragging, the pan is 1:1.
 Item {
     id: root
 
@@ -17,7 +17,7 @@ Item {
     readonly property real zoom: zoomT
     readonly property real maxZoom: 16
 
-    // Destinos.
+    // Targets.
     property real zoomT: 1
     property real panXT: 0
     property real panYT: 0
@@ -34,8 +34,8 @@ Item {
         panYT = Math.max(-my, Math.min(my, panYT));
     }
 
-    // Zoom por `factor` alrededor del punto (cx, cy) de la ventana: la parte
-    // de la foto que está bajo el cursor se queda bajo el cursor.
+    // Zoom by `factor` around the window point (cx, cy): the part of the photo
+    // under the cursor stays under the cursor.
     function zoomAt(factor: real, cx: real, cy: real) {
         const next = Math.max(1, Math.min(maxZoom, zoomT * factor));
         const k = next / zoomT;
@@ -54,7 +54,7 @@ Item {
         panXT = 0;
         panYT = 0;
     }
-    // Arrastre 1:1 (sólo con zoom).
+    // 1:1 drag (only when zoomed).
     function dragBy(dx: real, dy: real) {
         if (zoomT <= 1)
             return;

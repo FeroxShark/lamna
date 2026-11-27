@@ -1,16 +1,16 @@
 #version 440
 
-// Lupa de vidrio líquido para el visor de fotos (visor/Lupa.qml).
+// Liquid glass magnifier for the photo viewer (viewer/Magnifier.qml).
 //
-// Esfera de vidrio redonda que muestrea la escena de la foto debajo (`photoTex`)
-// con aumento `mag` en el centro (1,3 a 4, defecto 1,8) y una lente convexa más
-// fuerte hacia el borde: las líneas rectas se curvan siguiendo el menisco.
-// En el borde lleva aberración cromática radial (flecos rojo/azul finos),
-// brillo especular arriba (con contrarreflejo suave abajo), Fresnel, anillo de
-// luz interno y sombra suave proyectada afuera (sin oscurecer el vidrio).
+// Round glass sphere that samples the photo scene below (`photoTex`) with
+// `mag` magnification at the center (1.3 to 4, default 1.8) and a convex lens
+// that gets stronger toward the rim: straight lines bend along the meniscus.
+// The rim has radial chromatic aberration (thin red/blue fringes), a specular
+// highlight on top (with a soft counter reflection below), Fresnel, an inner
+// ring of light and a soft shadow cast outwards (without darkening the glass).
 //
-// Recompilar después de tocarlo:
-//     /usr/lib/qt6/bin/qsb --qt6 -o visor/shaders/lupa.frag.qsb visor/shaders/lupa.frag
+// Rebuild after touching it:
+//     /usr/lib/qt6/bin/qsb --qt6 -o viewer/shaders/magnifier.frag.qsb viewer/shaders/magnifier.frag
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -18,26 +18,26 @@ layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
-    // Tamaño del quad en px: diámetro de la esfera + 2 * margin para la sombra.
+    // Quad size in px: sphere diameter + 2 * margin for the shadow.
     vec2 itemSize;
     float margin;
-    // Tamaño de la escena capturada (`photoTex`) en px.
+    // Size of the captured scene (`photoTex`) in px.
     vec2 stageSize;
-    // Centro de la lupa en coordenadas de la escena (px).
+    // Magnifier center in scene coordinates (px).
     vec2 center;
-    // Aumento en el centro (1,3 a 4,0).
+    // Magnification at the center (1.3 to 4.0).
     float mag;
-    // Intensidad de la aberración cromática en el borde.
+    // Strength of the chromatic aberration at the rim.
     float aberration;
-    // Intensidad del brillo especular (0 a 1).
+    // Strength of the specular highlight (0 to 1).
     float specular;
-    // Fondo detrás de la foto (`Theme.surface`, premultiplicado).
+    // Background behind the photo (`Theme.surface`, premultiplied).
     vec4 bgColor;
-    // Borde interno de luz (`Theme.edgeTop` y `Theme.edgeBottom`, premultiplicados).
+    // Inner light edge (`Theme.edgeTop` and `Theme.edgeBottom`, premultiplied).
     vec4 edgeTop;
     vec4 edgeBottom;
     float edgeWidth;
-    // Sombra suave (`Theme.shadow*`, color premultiplicado).
+    // Soft shadow (`Theme.shadow*`, premultiplied color).
     vec4 shadowColor;
     float shadowBlur;
     float shadowOffset;
@@ -69,10 +69,10 @@ void main() {
         vec2 u = c * invR;
         vec2 n2 = dist > 1e-4 ? c/dist : vec2(0.0, -1.0);
 
-        // Perfil óptico de la esfera: centro nítido con aumento `mag` y curvatura
-        // suave que se acentúa hacia el menisco del borde. Al muestrear más
-        // afuera cerca del borde (`s` crece con `r`), el borde comprime y curva
-        // el contenido hacia adentro sin estirar ni manchar.
+        // Optical profile of the sphere: sharp center with `mag` magnification and a
+        // soft curvature that grows toward the rim meniscus. By sampling further out
+        // near the edge (`s` grows with `r`), the rim compresses and bends the content
+        // inwards without stretching or smearing.
         float r2 = r * r;
         float r4 = r2 * r2;
         float curve = 0.12 * r2 + 0.88 * r4 * sqrt(r);
@@ -81,15 +81,15 @@ void main() {
         float delta = mix(0.52, 0.72, zoomT);
         float bend = delta * curve;
 
-        // Aberración cromática radial: nula en el centro, flecos rojo/azul
-        // finos donde la lente dobla más el rayo cerca del borde.
+        // Radial chromatic aberration: none at the center, thin red/blue fringes
+        // where the lens bends the ray the most near the rim.
         float disp = bend * smoothstep(0.28, 1.0, r) * aberration;
         float sR = baseScale + bend - disp;
         float sG = baseScale + bend;
         float sB = baseScale + bend + disp;
 
-        // Cuatro muestras en cruz girada a medio píxel: evita serrucho y moiré
-        // en la banda comprimida del borde.
+        // Four samples in a cross rotated by half a pixel: avoids jaggies and moire
+        // in the compressed band of the rim.
         vec3 refr = vec3(0.0);
         for (int i = 0; i < 4; i++) {
             vec2 j = vec2(i < 2 ? 0.5 : -0.5, (i == 0 || i == 2) ? 0.25 : -0.25);
@@ -101,15 +101,15 @@ void main() {
         }
         refr *= 0.25;
 
-        // Normal 3D de la cúpula para reflejo especular y Fresnel.
+        // 3D dome normal for the specular reflection and Fresnel.
         float z = sqrt(max(0.001, 1.0 - r2));
         vec3 N = normalize(vec3(u, z * 1.15));
         vec3 V = vec3(0.0, 0.0, 1.0);
         vec3 L = normalize(vec3(-0.18, -0.78, 0.60));
         vec3 H = normalize(L + V);
 
-        // Brillo especular arriba: reflejo suave en la cúpula + arco nítido
-        // pegado al borde superior, más un contrarreflejo cáustico tenue abajo.
+        // Specular highlight on top: soft reflection on the dome + a sharp arc right
+        // at the top edge, plus a faint caustic counter reflection below.
         float domeSpec = pow(max(dot(N, H), 0.0), 26.0) * 0.24;
         vec2 L2 = normalize(vec2(-0.18, -0.98));
         float topArc = pow(max(dot(n2, L2), 0.0), 4.0);
@@ -120,13 +120,13 @@ void main() {
         float secondarySpec = botArc * (rimLine * 0.28 + r4 * r4 * 0.16);
         float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
 
-        // Volumen sutil de vidrio grueso en el borde (sin apagar la foto).
+        // Subtle thick glass volume at the rim (without dimming the photo).
         vec3 col = refr * (1.0 - 0.04 * r4);
         float specA = clamp(specular * (primarySpec + secondarySpec + fresnel * 0.12), 0.0, 0.90);
         col = col * (1.0 - specA) + vec3(specA);
 
-        // Anillo interno de luz (edgeTop -> edgeBottom) y trazo exterior muy
-        // fino para que el borde se lea también sobre fotos blancas.
+        // Inner ring of light (edgeTop -> edgeBottom) and a very thin outer stroke
+        // so the edge also reads over white photos.
         float ring = cover - clamp(0.5 - d - edgeWidth, 0.0, 1.0);
         float down = clamp(0.5 + u.y * 0.5, 0.0, 1.0);
         vec4 edge = mix(edgeTop, edgeBottom, down) * ring;
@@ -138,12 +138,12 @@ void main() {
         glass = vec4(col * cover, cover);
     }
 
-    // Sombra suave debajo de la esfera, recortada fuera del vidrio.
+    // Soft shadow under the sphere, clipped outside the glass.
     vec2 sc = c - vec2(0.0, shadowOffset * 1.25);
     float ds = length(sc) - max(radius - shadowOffset * 0.25, 0.0);
     float soft = 1.0 - smoothstep(-shadowBlur * 0.45, shadowBlur * 0.70, ds);
     soft = soft * soft;
-    // Sombra de contacto corta cerca del borde inferior para despegar la esfera.
+    // Short contact shadow near the bottom edge to lift the sphere off.
     float contact = 1.0 - smoothstep(-shadowBlur * 0.12, shadowBlur * 0.28, ds);
     float shadowMask = clamp(soft * 0.82 + contact * 0.28, 0.0, 1.0);
     vec4 shadow = shadowColor * shadowMask * (1.0 - cover);

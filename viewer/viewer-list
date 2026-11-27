@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Lista los archivos visibles (fotos y videos) de la carpeta de un archivo,
-en el orden de Dolphin: último modificado primero (mtime descendente) y, si
-empatan, por nombre sin distinguir mayúsculas ni números ("2" antes de "10").
+"""Lists the visible files (photos and videos) of a file's folder, in Dolphin's
+order: last modified first (mtime descending) and, on a tie, by name ignoring
+case and comparing numbers as numbers ("2" before "10").
 
-    viewer-list ARCHIVO|CARPETA     una ruta absoluta por línea
+    viewer-list FILE|FOLDER     one absolute path per line
 
-Es la única fuente del orden: el visor (QML) y `visor --listar` lo llaman.
+This is the only source of the order: the viewer (QML) and `viewer --list` call it.
 """
 import os
 import re

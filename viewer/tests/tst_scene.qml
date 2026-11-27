@@ -34,7 +34,7 @@ TestCase {
         wait(400);
         e.grabToImage(function(r) { r.saveToFile("/tmp/visor-prueba/captura.png"); });
         wait(300);
-        // flechas: izquierda y derecha, centradas verticalmente
+        // arrows: left and right, vertically centered
         mouseMove(e, 40, 280); wait(300);
         mouseClick(e, 40, 280); wait(100);
         compare(Viewer.index, 2, "click flecha izquierda = anterior");
@@ -115,13 +115,13 @@ TestCase {
         compare(l.open, false, "arranca cerrada");
         compare(l.activeVisible, false, "sin dibujar en reposo");
 
-        // Mantener Z abre la lupa; soltarla la cierra.
+        // Holding Z opens the magnifier; releasing it closes it.
         mouseMove(e, 450, 280); wait(50);
         keyPress(Qt.Key_Z); wait(150);
         verify(e.lupaOpen && l.open, "mantener Z abre la lupa");
         verify(l.progress > 0.2, "resorte de entrada avanza");
 
-        // La rueda con la lupa abierta cambia su aumento (1.3 a 4) sin tocar el zoom de la foto.
+        // The wheel with the magnifier open changes its magnification (1.3 to 4) without touching the photo zoom.
         var fotoZoomAntes = e.viewer.zoom;
         mouseWheel(e, 450, 280, 0, 120); wait(50);
         verify(l.zoom > 1.8, "rueda arriba sube el aumento");
@@ -137,7 +137,7 @@ TestCase {
         verify(!e.lupaOpen && !l.open, "soltar Z cierra la lupa");
         compare(l.activeVisible, false, "vuelve a opacidad 0");
 
-        // Spam test: abrir y cerrar rápido no traba ni rompe.
+        // Spam test: opening and closing fast neither jams nor breaks.
         for (var k = 0; k < 6; k++) {
             keyPress(Qt.Key_Z); wait(30);
             keyRelease(Qt.Key_Z); wait(30);
@@ -145,7 +145,7 @@ TestCase {
         wait(400);
         verify(!e.lupaOpen && !l.activeVisible, "spam test cierra limpio");
 
-        // Sostener click derecho abre la lupa y al soltar NO abre el menú.
+        // Holding right click opens the magnifier and releasing does NOT open the menu.
         var m = findChild(e, "menuVisor");
         mousePress(e, 420, 260, Qt.RightButton);
         wait(250);

@@ -6,8 +6,8 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Todo lo que hay dentro de la ventana: las dos ranuras (crossfade), el mouse,
-// la rueda, el teclado y los controles flotantes.
+// Everything inside the window: the two slots (crossfade), the mouse,
+// the wheel, the keyboard and the floating controls.
 FocusScope {
     id: root
 
@@ -16,20 +16,20 @@ FocusScope {
     signal toggleFullscreen()
     signal closeRequested()
 
-    // Ranura que se pidió (la última) y su visor.
+    // Requested slot (the latest) and its viewer.
     property int wantedIdx: 0
     readonly property var wantedSlot: wantedIdx === 0 ? slotA : slotB
     readonly property var viewer: wantedSlot.viewer
     readonly property bool onVideo: wantedSlot.isVideo && viewer !== null
     readonly property bool onPhoto: !wantedSlot.isVideo && viewer !== null && viewer.zoomAt !== undefined
 
-    // El indicador de volumen a la vista (rueda, ↑/↓, M en un video).
+    // The volume indicator is showing (wheel, ↑/↓, M on a video).
     property bool osd: false
-    // Controles a la vista.
+    // Controls showing.
     property bool hot: true
-    // Escondidos a pedido (click en el vacío): mover el mouse o tocar una
-    // tecla no los trae; vuelven con otro click o al llevar el mouse a un
-    // borde, donde están los botones (Ferox 2026-11-10).
+    // Hidden on request (click on empty space): moving the mouse or pressing a
+    // key does not bring them back; another click does, or taking the mouse to an
+    // edge, where the buttons are (Ferox 2026-11-10).
     property bool stashed: false
     readonly property real wakeBand: Theme.hitTarget + Theme.space.xl
     property bool lupaMouse: false
@@ -41,7 +41,7 @@ FocusScope {
     readonly property bool lupaOpen: lupaReady && (lupaMouse || lupaKey || lupaIpc)
     readonly property bool cursorHidden: (!hot && !controls.hovered && !menu.open) || lupaOpen
 
-    // Cambia el volumen en `delta` y muestra el indicador.
+    // Changes the volume by `delta` and shows the indicator.
     function nudgeVolume(delta: real) {
         Viewer.setVolume(Math.round((Viewer.volume + delta) * 100) / 100);
         showOsd();
@@ -50,16 +50,16 @@ FocusScope {
         osd = true;
         osdTimer.restart();
     }
-    // Para los videos y termina el proceso: sin esto el audio sigue sonando.
+    // Stops the videos and ends the process: otherwise the audio keeps playing.
     function salir() {
         slotA.viewer?.shutdown?.();
         slotB.viewer?.shutdown?.();
-        // Red de seguridad: si el cierre normal cuelga (hilos de ffmpeg), se
-        // mata este mismo proceso, por su pid, a los 1,5 s.
+        // Safety net: if the normal shutdown hangs (ffmpeg threads), this same
+        // process is killed, by its pid, after 1.5 s.
         Quickshell.execDetached(["sh", "-c", "sleep 1.5; kill -KILL \"$1\" 2>/dev/null", "sh", String(Quickshell.processId)]);
         Qt.quit();
     }
-    // Un aviso corto arriba al centro (copiado, error de una acción).
+    // A short toast at the top center (copied, an action failed).
     function avisar(texto: string, icono: string, malo: bool) {
         aviso.text = texto;
         aviso.icon = icono;
@@ -114,8 +114,8 @@ FocusScope {
         if (!onPhoto)
             closeLupa();
     }
-    // Arrastrar hacia afuera saca una copia (sin zoom; con zoom arrastrar
-    // mueve la foto). Lo arrastrado es el archivo (text/uri-list).
+    // Dragging outwards drags out a copy (without zoom; zoomed in, dragging
+    // moves the photo). What gets dragged is the file (text/uri-list).
     readonly property bool canDragOut: wantedSlot.path !== "" && (onVideo || (onPhoto && viewer.zoom <= 1))
     function go(delta: int) {
         Viewer.go(delta);
@@ -134,8 +134,8 @@ FocusScope {
         hideTimer.start();
         forceActiveFocus();
     }
-    // El teclado siempre en la escena: al abrir, al recibir el foco la ventana
-    // y después de usar un control con el mouse, sin hacer click antes.
+    // The keyboard always stays on the scene: on open, when the window gets focus
+    // and after using a control with the mouse, with no click needed first.
     Window.onActiveChanged: {
         if (Window.active)
             forceActiveFocus();
@@ -210,8 +210,8 @@ FocusScope {
         id: notches
     }
 
-    // Los mismos gestos por IPC (`qs -p visor/ --pid PID ipc call viewer ...`):
-    // sirven para probar sin teclado ni mouse reales.
+    // The same gestures over IPC (`qs -p viewer/ --pid PID ipc call viewer ...`):
+    // useful for testing without a real keyboard or mouse.
     IpcHandler {
         id: mainIpc
         target: "viewer"
@@ -239,8 +239,8 @@ FocusScope {
             root.poke();
         }
         function wheel(notches: int): void {
-            // Lo mismo que la rueda del mouse (arriba = positivo): aumento de la
-            // lupa si está abierta, volumen en un video, zoom al centro en una foto.
+            // Same as the mouse wheel (up = positive): magnification if the magnifier
+            // is open, volume on a video, zoom to center on a photo.
             if (root.lupaOpen)
                 lupa.nudgeZoom(notches * 120);
             else if (root.onVideo)
@@ -337,7 +337,7 @@ FocusScope {
         }
     }
 
-    // El de al lado ya decodificado: la rueda no espera al disco.
+    // The neighbors already decoded: the wheel never waits for the disk.
     Repeater {
         model: [Viewer.files[Viewer.index - 1] ?? "", Viewer.files[Viewer.index + 1] ?? ""]
 
@@ -354,8 +354,8 @@ FocusScope {
         }
     }
 
-    // Mouse: mover muestra los controles, arrastrar corre la foto con zoom,
-    // doble click es pantalla completa.
+    // Mouse: moving shows the controls, dragging pans the zoomed photo,
+    // double click is fullscreen.
     MouseArea {
         id: drag
 
@@ -365,9 +365,9 @@ FocusScope {
         property real startY: 0
         property real rightStartX: 0
         property real rightStartY: 0
-        // Click derecho corto abre el menú al soltar; sostener o mover abre la lupa.
+        // A short right click opens the menu on release; holding or moving opens the magnifier.
         property bool rightPending: false
-        // Este press puede terminar en arrastrar hacia afuera.
+        // This press may end up dragging outwards.
         property bool mayDragOut: false
 
         anchors.fill: parent
@@ -433,9 +433,9 @@ FocusScope {
             rightPending = false;
             root.lupaMouse = false;
         }
-        // Click en el vacío (sin arrastrar) esconde los controles hasta otro
-        // click o hasta ir a un borde. El segundo click de un doble click no
-        // llega acá: la pantalla completa no los vuelve a alternar.
+        // A click on empty space (without dragging) hides the controls until another
+        // click or until going to an edge. The second click of a double click does not
+        // get here: fullscreen does not toggle them again.
         onClicked: mouse => {
             if (mouse.button !== Qt.LeftButton || Math.hypot(mouse.x - startX, mouse.y - startY) >= Qt.styleHints.startDragDistance)
                 return;
@@ -448,10 +448,10 @@ FocusScope {
             if (mouse.button === Qt.LeftButton)
                 root.toggleFullscreen();
         }
-        // Rueda: con la lupa abierta cambia su aumento (1,3 a 4); en una foto,
-        // zoom con el cursor fijo (acumula el delta, continuo, con o sin Ctrl);
-        // en un video, volumen (muescas, no eventos). Va acá y no en un
-        // WheelHandler: con la rueda real el MouseArea se queda con el evento.
+        // Wheel: with the magnifier open it changes its magnification (1.3 to 4); on a
+        // photo, zoom with the cursor fixed (accumulates the delta, continuous, with or
+        // without Ctrl); on a video, volume (notches, not events). It lives here and not
+        // in a WheelHandler: with the real wheel the MouseArea keeps the event.
         onWheel: wheel => {
             if (root.lupaOpen) {
                 lupa.nudgeZoom(wheel.angleDelta.y);
@@ -468,7 +468,7 @@ FocusScope {
         }
     }
 
-    // Mantiene el cursor al día incluso cuando pasa por encima de Controles.
+    // Keeps the cursor up to date even when it passes over Controls.
     HoverHandler {
         onPointChanged: {
             if (hovered) {
@@ -478,7 +478,7 @@ FocusScope {
         }
     }
 
-    // Lo que se arrastra hacia afuera: el archivo, con una miniatura.
+    // What gets dragged outwards: the file, with a thumbnail.
     Item {
         id: dragOut
 

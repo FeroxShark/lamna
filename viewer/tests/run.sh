@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Prueba de entrada del visor SIN compositor ni la sesión real: carga Escena.qml
-# en un QQuickWindow offscreen con qmltestrunner y le manda teclas, rueda y
-# clicks de verdad (keyClick, mouseWheel, mouseClick). Quickshell no existe fuera
-# de `qs`, así que pruebas/stubs/Quickshell lo imita con QML puro.
-# Uso: visor/pruebas/correr.sh   (deja una captura en /tmp/visor-prueba/captura.png)
+# Input test for the viewer WITHOUT a compositor or the real session: loads
+# Scene.qml in an offscreen QQuickWindow with qmltestrunner and sends it real
+# keys, wheel and clicks (keyClick, mouseWheel, mouseClick). Quickshell does not
+# exist outside `qs`, so tests/stubs/Quickshell imitates it in plain QML.
+# Usage: viewer/tests/run.sh   (leaves a screenshot in /tmp/viewer-test/capture.png)
 set -euo pipefail
 aqui="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 visor="$(dirname "$aqui")"

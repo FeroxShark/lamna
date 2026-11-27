@@ -6,32 +6,32 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// El menú de click derecho del visor (pedido de Ferox 2026-11-07): copiar la
-// imagen, el archivo o la ruta, mostrarlo en la carpeta, abrirlo con otra app
-// y mandarlo a la papelera. El mismo vidrio y las mismas filas que el menú de
-// la bandeja y el de "Finalizar tarea" (maquetas/WindowMenu), en material
-// opaco como el resto del visor (una ventana normal no tiene blur).
+// The viewer's right click menu (requested by Ferox 2026-11-07): copy the
+// image, the file or the path, show it in its folder, open it with another app
+// and move it to the trash. Same glass and same rows as the tray menu and the
+// "End task" one (bar/WindowMenu), with the opaque material like the rest of
+// the viewer (a normal window has no blur).
 //
-// Nace en el cursor y crece desde ahí; si no entra, se da vuelta hacia el otro
-// lado. "Abrir con…" cambia las filas en el lugar por las apps (con "Volver"
-// arriba), con un fundido. "Mover a la papelera" pide un segundo click: la
-// fila pasa a "Confirmar: a la papelera" en rojo.
+// It is born at the cursor and grows from there; if it does not fit, it flips to
+// the other side. "Open with…" swaps the rows in place for the apps (with "Back"
+// on top), with a fade. "Move to trash" asks for a second click: the row turns
+// into "Confirm: move to trash" in red.
 //
-// No ejecuta nada: pide `triggered(accion, extra)` y se cierra. Siempre está
-// en la escena (cerrado es opacidad 0).
+// It runs nothing: it emits `triggered(action, extra)` and closes. It is always
+// in the scene (closed means opacity 0).
 Item {
     id: root
 
     property bool open: false
-    // El archivo y si es un video (en un video no hay "Copiar imagen").
+    // The file and whether it is a video (a video has no "Copy image").
     property string path: ""
     property bool video: false
-    // "main" o "apps".
+    // "main" or "apps".
     property string page: "main"
     property bool confirmTrash: false
-    // La fila iluminada (-1 = ninguna): la del mouse o la del teclado.
+    // The highlighted row (-1 = none): the mouse's or the keyboard's.
     property int current: -1
-    // Dónde se hizo el click.
+    // Where the click happened.
     property point at
 
     signal triggered(string accion, string extra)
@@ -44,7 +44,7 @@ Item {
     readonly property real minW: Theme.space.xxl * 5
     readonly property real maxW: Theme.space.xxl * 9
 
-    // [{ id, label, icon (Material Symbols) o appIcon, more, danger }]
+    // [{ id, label, icon (Material Symbols) or appIcon, more, danger }]
     readonly property var entries: page === "apps" ? _appRows() : _mainRows()
 
     function _mainRows(): var {
@@ -70,7 +70,7 @@ Item {
     property real naturalW: minW
     readonly property real targetW: Math.ceil(Math.max(minW, Math.min(maxW, naturalW, width - margin * 2)))
     readonly property real targetH: Math.round(Math.min(entries.length * rowH + padding * 2, height - margin * 2))
-    // Abajo a la derecha del cursor; si no entra, del otro lado.
+    // Below and right of the cursor; if it does not fit, the other side.
     readonly property bool flipX: at.x + targetW > width - margin
     readonly property bool flipY: at.y + targetH > height - margin
     readonly property real targetX: Math.round(Math.max(margin, Math.min(flipX ? at.x - targetW : at.x, width - targetW - margin)))
@@ -124,7 +124,7 @@ Item {
         close();
     }
 
-    // Una tecla: "arriba", "abajo", "enter", "izquierda", "derecha" o "esc".
+    // One key: "up", "down", "enter", "left", "right" or "esc".
     function key(name: string): bool {
         if (!open)
             return false;
@@ -178,7 +178,7 @@ Item {
         token: Motion.smooth
         to: root.targetH
     }
-    // Las filas nuevas (otra página) entran con un fundido.
+    // New rows (another page) fade in.
     Spring {
         id: swap
         token: Motion.smooth
@@ -186,7 +186,7 @@ Item {
         fade: true
     }
 
-    // Click afuera: cierra (y no llega a la foto).
+    // Click outside: closes (and does not reach the photo).
     MouseArea {
         anchors.fill: parent
         enabled: root.open
@@ -206,7 +206,7 @@ Item {
         enabled: root.open
         visible: opacity > 0
 
-        // Crece desde el cursor.
+        // Grows from the cursor.
         transform: Scale {
             origin.x: root.at.x - panel.x
             origin.y: root.at.y - panel.y
@@ -361,7 +361,7 @@ Item {
         }
     }
 
-    // El ancho que piden las filas.
+    // The width the rows ask for.
     function measure() {
         let w = 0;
         for (let i = 0; i < rows.count; i++) {
@@ -372,7 +372,7 @@ Item {
         naturalW = w + padding * 2;
     }
 
-    // Para el IPC: el estado en una línea.
+    // For IPC: the state in one line.
     function describe(): string {
         if (!open)
             return "cerrado";

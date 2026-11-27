@@ -4,29 +4,29 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Estado del visor: la carpeta del archivo abierto, cuál se ve y el volumen.
-// La lista la arma `visor-listar` (un Process async, nunca el hilo de UI) en
-// el orden de Dolphin: último modificado primero.
+// Viewer state: the folder of the opened file, which one is shown and the volume.
+// The list is built by `viewer-list` (an async Process, never the UI thread) in
+// Dolphin's order: last modified first.
 Singleton {
     id: root
 
     readonly property string home: Quickshell.env("HOME")
-    // El archivo (o la carpeta) con que se lanzó: lo pasa el script `visor`.
-    // Cambia con `abrir()`: un `visor` nuevo reusa esta ventana (como VLC).
+    // The file (or folder) it was launched with: passed by the `viewer` script.
+    // Changes with `open()`: a new `viewer` reuses this window (like VLC).
     property string start: Quickshell.env("VIEWER_FILE") || Quickshell.env("VISOR_ARCHIVO") || "" // lang-check: no
 
     readonly property list<string> videoExt: ["mp4", "mkv", "webm", "mov", "m4v", "avi"]
-    // Lo que Qt no sabe leer y se convierte a PNG antes (`visor-convertir`).
+    // What Qt cannot read and gets converted to PNG first (`viewer-convert`).
     readonly property list<string> convertExt: ["avif"]
-    // Lo que puede traer cuadros (se muestra con AnimatedImage).
+    // What may carry frames (shown with AnimatedImage).
     readonly property list<string> animatedExt: ["gif", "webp"]
 
     property var files: start === "" ? [] : [start]
     property int index: 0
     readonly property int total: files.length
-    // El archivo que se ve. No es un binding de `files` e `index`: al llegar
-    // la lista, los dos cambian uno detrás del otro y el archivo de en medio
-    // se vería un instante.
+    // The file being shown. Not a binding of `files` and `index`: when the list
+    // arrives, both change one after the other and the file in between would
+    // flash for an instant.
     property string path: start
     property bool _batch: false
     readonly property string name: baseName(path)
@@ -39,7 +39,7 @@ Singleton {
     }
     readonly property bool isVideo: kindOf(path) === "video"
 
-    // Volumen (0 a 1) y silencio, guardados en ~/.config/visor/volumen.
+    // Volume (0 to 1) and mute, stored in ~/.config/viewer/volume.
     property real volume: 1
     property bool muted: false
 
@@ -62,13 +62,13 @@ Singleton {
         return p === "" ? "" : "photo";
     }
 
-    // La URL de un archivo local (con los caracteres raros escapados).
+    // The URL of a local file (with unusual characters escaped).
     function fileUrl(p: string): url {
         return "file://" + p.split("/").map(encodeURIComponent).join("/");
     }
 
-    // Anterior/siguiente: circular, al pasar la última vuelve a la primera
-    // (y al revés). Inicio/Fin usan goTo, que sí se queda en la punta.
+    // Previous/next: circular, past the last one goes back to the first
+    // (and vice versa). Home/End use goTo, which does stop at the ends.
     function go(delta: int) {
         if (total > 0)
             index = ((index + delta) % total + total) % total;
@@ -89,13 +89,13 @@ Singleton {
         _save.restart();
     }
 
-    // --- Acciones del menú de click derecho (visor-acciones, async) -------
+    // --- Right click menu actions (viewer-actions, async) -------------------
 
-    // Las apps que abren el archivo del menú: [{ id, name, icon }].
+    // The apps that open the menu's file: [{ id, name, icon }].
     property var apps: []
     property string appsFor: ""
     readonly property bool appsLoading: _apps.running
-    // Lo último que pasó (para el aviso y el IPC): `ok` y el texto.
+    // The last thing that happened (for the toast and IPC): `ok` and the text.
     signal acted(string action, bool ok, string detalle)
 
     function action(nombre: string, p: string, extra: string) {
@@ -116,8 +116,8 @@ Singleton {
         _apps.command = [Quickshell.shellPath("viewer-actions"), "apps", p];
         _apps.running = true;
     }
-    // Otro archivo en esta misma ventana (lo pide el script `visor` por IPC
-    // cuando ya hay uno abierto): se ve enseguida y su carpeta llega después.
+    // Another file in this same window (requested by the `viewer` script over IPC
+    // when one is already open): shown right away, its folder arrives later.
     function open(p: string) {
         if (p === "")
             return;
@@ -132,8 +132,8 @@ Singleton {
         _listar.running = true;
     }
 
-    // Saca de la lista un archivo que ya no está (la papelera) y muestra el
-    // que quedó en su lugar.
+    // Drops from the list a file that is gone (trashed) and shows the one
+    // that took its place.
     function quitar(p: string) {
         const at = files.indexOf(p);
         if (at < 0)
@@ -195,8 +195,8 @@ Singleton {
                 const lines = text.split("\n").filter(l => l !== "");
                 if (lines.length === 0)
                     return;
-                // El archivo con que se abrió: se busca por nombre (la ruta
-                // que llega puede pasar por un enlace simbólico).
+                // The file it was opened with: looked up by name (the incoming
+                // path may go through a symlink).
                 const want = root.baseName(root.start);
                 const at = lines.findIndex(l => root.baseName(l) === want);
                 root._batch = true;
@@ -212,7 +212,7 @@ Singleton {
         }
     }
 
-    // Volumen guardado.
+    // Stored volume.
     readonly property string _cfgBase: Quickshell.env("XDG_CONFIG_HOME") || (root.home + "/.config")
     readonly property string _volPath: _cfgBase + "/viewer/volume"
     readonly property string _legacyVolPath: _cfgBase + "/visor/volumen" // lang-check: no

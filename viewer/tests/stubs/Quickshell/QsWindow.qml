@@ -1,4 +1,4 @@
 pragma Singleton
 import QtQuick
-// Imita el adjunto QsWindow: fuera de una ventana de Quickshell no hay ventana.
+// Imitates the QsWindow attached object: outside a Quickshell window there is no window.
 QtObject { readonly property var window: null }

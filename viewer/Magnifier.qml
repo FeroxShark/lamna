@@ -2,13 +2,13 @@ import QtQuick
 import qs.motion
 import qs.theme
 
-// Lupa de vidrio líquido para el visor de fotos: esfera redonda (unos 380 px)
-// centrada en el cursor que muestrea la escena de la foto debajo (`stage`) con
-// ShaderEffectSource + ShaderEffect (visor/shaders/lupa.frag).
+// Liquid glass magnifier for the photo viewer: a round sphere (about 380 px)
+// centered on the cursor that samples the photo scene below (`stage`) with
+// ShaderEffectSource + ShaderEffect (viewer/shaders/magnifier.frag).
 //
-// Entra y sale con resorte de escala y opacidad (`Motion.smooth` y `smoothExit`,
-// `Motion.scaleAt`), respetando `speedScale` y `reducedMotion`. Cerrada no
-// actualiza la textura ni dibuja nada.
+// It enters and leaves with a scale and opacity spring (`Motion.smooth` and
+// `smoothExit`, `Motion.scaleAt`), honoring `speedScale` and `reducedMotion`.
+// Closed, it neither updates the texture nor draws anything.
 Item {
     id: root
 
@@ -35,8 +35,8 @@ Item {
         setZoom(zoom * Math.exp(deltaY * 0.0015));
     }
 
-    // Centro congelado al cerrar para que se repliegue en su origen sin saltar
-    // si el cursor se corre al soltar.
+    // Center frozen on close so it folds back where it was, without jumping
+    // if the cursor moves on release.
     property real _cx: width * 0.5
     property real _cy: height * 0.5
 
