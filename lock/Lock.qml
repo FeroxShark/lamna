@@ -303,7 +303,7 @@ Singleton {
     // it (systemctl; logind allows it to the active session without polkit), which
     // with SHELL_POWER_DRY=1 only logs it. In the demo it never runs: it is a test
     // view.
-    readonly property list<string> powerActions: ["apagar", "reiniciar"]
+    readonly property list<string> powerActions: ["poweroff", "reboot"]
     property int powerRequests: 0
     function power(action: string) {
         if (!active || unlocking || !powerActions.includes(action))

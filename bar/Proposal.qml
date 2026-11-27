@@ -467,9 +467,9 @@ PanelWindow {
             Column {
                 Repeater {
                     model: [
-                        { action: "apagar", label: I18n.tr("Shut down"), icon: "power" },
-                        { action: "reiniciar", label: I18n.tr("Restart"), icon: "restart" },
-                        { action: "salir", label: I18n.tr("Log out"), icon: "logout" }
+                        { action: "poweroff", label: I18n.tr("Shut down"), icon: "power" },
+                        { action: "reboot", label: I18n.tr("Restart"), icon: "restart" },
+                        { action: "logout", label: I18n.tr("Log out"), icon: "logout" }
                     ]
 
                     Pressable {

@@ -1022,7 +1022,7 @@ Item {
     // typing, on touching something else or on unlock. Only on the field monitor.
     property string armed: ""
     // The last armed one: the exit leaves the text still.
-    property string _armedLast: "apagar"
+    property string _armedLast: "poweroff"
     onArmedChanged: {
         if (armed !== "")
             _armedLast = armed;
@@ -1084,7 +1084,7 @@ Item {
             Text {
                 id: armedLabel
 
-                text: root._armedLast === "reiniciar" ? I18n.tr("Tap again to restart") : I18n.tr("Tap again to power off")
+                text: root._armedLast === "reboot" ? I18n.tr("Tap again to restart") : I18n.tr("Tap again to power off")
                 font: Theme.type.body
                 color: Theme.critical
                 renderType: Theme.textRenderType
@@ -1100,11 +1100,11 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
 
             PowerButton {
-                action: "apagar"
+                action: "poweroff"
                 symbol: "power_settings_new"
             }
             PowerButton {
-                action: "reiniciar"
+                action: "reboot"
                 symbol: "restart_alt"
             }
         }

@@ -8,9 +8,9 @@ import Quickshell.Io
 // not exist here on purpose (Ferox, 2026-10-06). The view (power/) never runs
 // anything: it asks this service for an action by name.
 //
-//     Power.run("apagar")        systemctl poweroff
-//     Power.run("reiniciar")     systemctl reboot
-//     Power.run("salir")         uwsm stop
+//     Power.run("poweroff")      systemctl poweroff
+//     Power.run("reboot")        systemctl reboot
+//     Power.run("logout")        uwsm stop
 //
 // Dry mode (`dry`): the command is recorded in `lastCommand` and in the log,
 // but does not run. It starts on with SHELL_POWER_DRY=1 (run.sh) and is
@@ -19,9 +19,9 @@ Singleton {
     id: root
 
     readonly property var commands: ({
-        apagar: ["systemctl", "poweroff"],
-        reiniciar: ["systemctl", "reboot"],
-        salir: ["uwsm", "stop"]
+        poweroff: ["systemctl", "poweroff"],
+        reboot: ["systemctl", "reboot"],
+        logout: ["uwsm", "stop"]
     })
     readonly property list<string> actions: Object.keys(commands)
 
@@ -46,7 +46,7 @@ Singleton {
         lastCommand = cmd.join(" ");
         runs += 1;
         if (dry) {
-            console.log(`Power (seco): ${lastCommand}`);
+            console.log(`Power (dry): ${lastCommand}`);
         } else {
             console.log(`Power: ${lastCommand}`);
             proc.command = cmd;

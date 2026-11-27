@@ -100,13 +100,10 @@ Scope {
             const view = Lock.demoView;
             if (!Lock.demo || !view)
                 return "demo only";
-            // Services.Power takes its action ids in Spanish (Lock.powerActions).
-            const internal = ({ poweroff: "apagar", reboot: "reiniciar" })[action] ?? action; // lang-check: no
-            if (!Lock.powerActions.includes(internal))
+            if (!Lock.powerActions.includes(action))
                 return "power poweroff|reboot";
-            view.tapPower(internal);
-            const armed = ({ apagar: "poweroff", reiniciar: "reboot" })[view.armed] ?? "-"; // lang-check: no
-            return `armed=${armed} ${Lock.describe()}`;
+            view.tapPower(action);
+            return `armed=${view.armed || "-"} ${Lock.describe()}`;
         }
         function photo(path: string): string {
             const view = Lock.demoView;
@@ -150,7 +147,9 @@ Scope {
         function escribir(text: string): string { return mainIpc.type(text); }
         function esc(): string { return mainIpc.esc(); }
         function enter(): string { return mainIpc.enter(); }
-        function energia(action: string): string { return mainIpc.power(action); }
+        function energia(action: string): string {
+            return mainIpc.power(({ apagar: "poweroff", reiniciar: "reboot" })[action] ?? action);
+        }
         function foto(path: string): string { return mainIpc.photo(path); }
         function autolock(state: string): string { return mainIpc.autolock(state); }
         function status(): string { return mainIpc.status(); }
