@@ -1,164 +1,165 @@
 #!/usr/bin/env bash
-# Deja el shell instalado en la sesión según la receta de proyecto.toml: los
-# enlaces y la unit de usuario. Se puede correr las veces
-# que haga falta: lo que ya está bien no se toca.
+# Leaves the shell installed in the session following the proyecto.toml recipe:
+# the links and the user unit. It can be run as many times as needed: what is
+# already right is not touched.
 #
-#   ./instalar.sh            instala
-#   ./instalar.sh --mirar    dice qué haría, sin tocar nada
+#   ./install.sh              installs
+#   ./install.sh --dry-run    says what it would do, without touching anything
 #
-# Lo que hace:
-#   - ~/.config/systemd/user/shell.service, generada desde
-#     systemd/shell.service.in con la ruta de este clon, y la habilita.
-#     Si el clon se mueve o la plantilla cambia, hay que volver a correrlo. Si el shell no está corriendo lo arranca; si ya corre no lo
-#     reinicia (una unit cambiada vale desde el próximo arranque, o con
+# What it does:
+#   - ~/.config/systemd/user/shell.service, generated from
+#     systemd/shell.service.in with the path of this clone, and enables it.
+#     If the clone moves or the template changes, run it again. If the shell is
+#     not running it starts it; if it is already running it does not restart it
+#     (a changed unit applies from the next start, or with
 #     `systemctl --user restart shell.service`).
-#   - ~/.config/MangoHud/MangoHud.conf -> gamer/MangoHud.conf (los fps del
-#     modo gamer, docs/modo-gamer.md).
-#   - ~/.local/bin/shell-discos -> discos/shell-discos y
-#     ~/.local/share/applications/shell-discos.desktop ->
-#     discos/shell-discos.desktop: el comando y la entrada "Discos" del
-#     lanzador (docs/discos.md).
+#   - ~/.config/MangoHud/MangoHud.conf -> gamer/MangoHud.conf (the gamer mode
+#     fps, docs/modo-gamer.md).
+#   - ~/.local/bin/shell-disks -> disks/shell-disks (plus the old name
+#     shell-discos) and ~/.local/share/applications/shell-disks.desktop ->
+#     disks/shell-disks.desktop: the command and the "Disks" entry of the
+#     launcher (docs/discos.md).
 #
-#   - ~/.local/bin/visor -> visor/visor y
-#     ~/.local/share/applications/visor-ferox.desktop: el visor de fotos y
-#     videos (docs/visor.md). El predeterminado de cada tipo (xdg-mime) lo
-#     eligió Ferox en ~/.config/mimeapps.list; no se toca acá.
+#   - ~/.local/bin/viewer -> viewer/viewer (plus the old name visor) and
+#     ~/.local/share/applications/visor-ferox.desktop: the photo and video
+#     viewer (docs/visor.md). The default for each type (xdg-mime) was chosen
+#     by Ferox in ~/.config/mimeapps.list; it is not touched here.
 #
-#   - ~/.local/share/qs-glass -> glass/: el vidrio líquido como módulo
-#     compartido (`import qs.glass`). Otra config de Quickshell lo usa con
-#     un enlace `vidrio` en su raíz, al lado de su shell.qml:
+#   - ~/.local/share/qs-glass -> glass/: the liquid glass as a shared module
+#     (`import qs.glass`). Another Quickshell config uses it with a `glass`
+#     link in its root, next to its shell.qml:
 #         ln -s ~/.local/share/qs-glass <config>/glass
-#     (CLAUDE.md, "Módulo qs.vidrio").
+#     (see CLAUDE.md).
 #
-# Lo que NO hace, porque pide sudo o es de Ferox:
-#   - los paquetes (la lista está en proyecto.toml, y programa por programa en
-#     dependencias.sh; avisa los que faltan con el comando para instalarlos);
-#   - el tema de SDDM: sddm/instalar.sh lo arma e imprime los comandos;
-#   - los atajos y las layerrules de ~/.config/hypr/hyprland.lua.
+# What it does NOT do, because it needs sudo or is Ferox's call:
+#   - the packages (the list is in proyecto.toml, and program by program in
+#     dependencies.sh; it warns about the missing ones with the install command);
+#   - the SDDM theme: sddm/install.sh builds it and prints the commands;
+#   - the binds and layerrules of ~/.config/hypr/hyprland.lua.
 #
-# Un archivo que no es el enlace esperado se guarda al lado como
-# <nombre>.antes-de-instalar antes de reemplazarlo.
+# A file that is not the expected link is kept next to it as
+# <name>.antes-de-instalar before replacing it.
 #
-# Se comprueba con `proyectos-doctor shell`.
+# Check with `proyectos-doctor shell`.
 set -euo pipefail
 
 repo="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-mirar=0
-[[ "${1:-}" == "--dry-run" || "${1:-}" == "--mirar" ]] && mirar=1 # lang-check: no
+dry_run=0
+[[ "${1:-}" == "--dry-run" || "${1:-}" == "--mirar" ]] && dry_run=1 # lang-check: no
 
-# Desde un worktree los enlaces quedarían apuntando a una carpeta que se
-# borra: solo se instala desde el tree principal.
+# From a worktree the links would point at a folder that gets deleted: only
+# install from the main tree.
 if [[ "$(git -C "$repo" rev-parse --git-dir 2>/dev/null)" != "$(git -C "$repo" rev-parse --git-common-dir 2>/dev/null)" ]]; then
-    echo "install.sh: $repo es un worktree; corrélo desde el tree principal del proyecto" >&2
+    echo "install.sh: $repo is a worktree; run it from the main tree of the project" >&2
     exit 1
 fi
 
-hacer() {
-    if ((mirar)); then
-        echo "  haría: $*"
+run() {
+    if ((dry_run)); then
+        echo "  would: $*"
     else
         "$@"
     fi
 }
 
-# enlazar <ruta> <destino>: deja <ruta> como symlink a <destino>.
-enlazar() {
-    local ruta="$1" destino="$2"
-    if [[ ! -e "$destino" ]]; then
-        echo "falta $destino" >&2
+# link <path> <target>: leaves <path> as a symlink to <target>.
+link() {
+    local link_path="$1" target="$2"
+    if [[ ! -e "$target" ]]; then
+        echo "missing $target" >&2
         exit 1
     fi
-    if [[ -L "$ruta" && "$(readlink -f "$ruta")" == "$(readlink -f "$destino")" ]]; then
-        echo "ok      $ruta"
+    if [[ -L "$link_path" && "$(readlink -f "$link_path")" == "$(readlink -f "$target")" ]]; then
+        echo "ok      $link_path"
         return
     fi
-    echo "enlazo  $ruta -> $destino"
-    hacer mkdir -p "$(dirname "$ruta")"
-    if [[ -e "$ruta" || -L "$ruta" ]]; then
-        hacer mv -f "$ruta" "$ruta.antes-de-instalar"
+    echo "link    $link_path -> $target"
+    run mkdir -p "$(dirname "$link_path")"
+    if [[ -e "$link_path" || -L "$link_path" ]]; then
+        run mv -f "$link_path" "$link_path.antes-de-instalar"
     fi
-    hacer ln -s "$destino" "$ruta"
+    run ln -s "$target" "$link_path"
 }
 
-# generar_unit <ruta>: la unit con la ruta real del clon.
-generar_unit() {
-    local ruta="$1" contenido clon="${repo//%/%%}"
-    contenido="$(<"$repo/systemd/shell.service.in")"
-    contenido="${contenido//@REPO@/"$clon"}"
-    if [[ -f "$ruta" && ! -L "$ruta" && "$(<"$ruta")" == "$contenido" ]]; then
-        echo "ok      $ruta"
+# generate_unit <path>: the unit with the real path of the clone.
+generate_unit() {
+    local unit_path="$1" content clone="${repo//%/%%}"
+    content="$(<"$repo/systemd/shell.service.in")"
+    content="${content//@REPO@/"$clone"}"
+    if [[ -f "$unit_path" && ! -L "$unit_path" && "$(<"$unit_path")" == "$content" ]]; then
+        echo "ok      $unit_path"
         return
     fi
-    echo "genero  $ruta"
-    ((mirar)) && return
-    mkdir -p "$(dirname "$ruta")"
-    if [[ -e "$ruta" || -L "$ruta" ]]; then
-        mv -f "$ruta" "$ruta.antes-de-instalar"
+    echo "write   $unit_path"
+    ((dry_run)) && return
+    mkdir -p "$(dirname "$unit_path")"
+    if [[ -e "$unit_path" || -L "$unit_path" ]]; then
+        mv -f "$unit_path" "$unit_path.antes-de-instalar"
     fi
-    printf '%s\n' "$contenido" >"$ruta"
+    printf '%s\n' "$content" >"$unit_path"
 }
 
-generar_unit "$HOME/.config/systemd/user/shell.service"
-enlazar "$HOME/.config/MangoHud/MangoHud.conf" "$repo/gamer/MangoHud.conf"
-enlazar "$HOME/.local/bin/shell-disks" "$repo/disks/shell-disks"
-enlazar "$HOME/.local/bin/shell-discos" "$repo/disks/shell-disks" # lang-check: no
-enlazar "$HOME/.local/share/applications/shell-disks.desktop" "$repo/disks/shell-disks.desktop"
+generate_unit "$HOME/.config/systemd/user/shell.service"
+link "$HOME/.config/MangoHud/MangoHud.conf" "$repo/gamer/MangoHud.conf"
+link "$HOME/.local/bin/shell-disks" "$repo/disks/shell-disks"
+link "$HOME/.local/bin/shell-discos" "$repo/disks/shell-disks" # lang-check: no
+link "$HOME/.local/share/applications/shell-disks.desktop" "$repo/disks/shell-disks.desktop"
 # lang-check: legacy-start
 if [[ -L "$HOME/.local/share/applications/shell-discos.desktop" ]]; then
-    echo "saco    $HOME/.local/share/applications/shell-discos.desktop"
-    hacer rm "$HOME/.local/share/applications/shell-discos.desktop"
+    echo "remove  $HOME/.local/share/applications/shell-discos.desktop"
+    run rm "$HOME/.local/share/applications/shell-discos.desktop"
 fi
 # lang-check: legacy-end
-enlazar "$HOME/.local/bin/viewer" "$repo/viewer/viewer"
-enlazar "$HOME/.local/bin/visor" "$repo/viewer/viewer" # lang-check: no
-enlazar "$HOME/.local/share/qs-glass" "$repo/glass"
-enlazar "$HOME/.local/share/applications/visor-ferox.desktop" "$repo/viewer/visor-ferox.desktop"
+link "$HOME/.local/bin/viewer" "$repo/viewer/viewer"
+link "$HOME/.local/bin/visor" "$repo/viewer/viewer" # lang-check: no
+link "$HOME/.local/share/qs-glass" "$repo/glass"
+link "$HOME/.local/share/applications/visor-ferox.desktop" "$repo/viewer/visor-ferox.desktop"
 
-# pantalla/ctm (luz nocturna y grises): compilado, fuera de git.
+# display/ctm (night light and grayscale): compiled, outside git.
 if [[ ! -x "$repo/display/ctm" || "$repo/display/ctm.c" -nt "$repo/display/ctm" ]]; then
-    hacer "$repo/display/build.sh"
+    run "$repo/display/build.sh"
 else
-    echo "ok      display/ctm compilado"
+    echo "ok      display/ctm built"
 fi
 
-hacer systemctl --user daemon-reload
+run systemctl --user daemon-reload
 if [[ "$(systemctl --user is-enabled shell.service 2>/dev/null)" == enabled ]]; then
-    echo "ok      shell.service habilitada"
+    echo "ok      shell.service enabled"
 else
-    echo "habilito shell.service"
-    hacer systemctl --user enable shell.service
+    echo "enable  shell.service"
+    run systemctl --user enable shell.service
 fi
 if systemctl --user is-active --quiet shell.service; then
-    echo "ok      shell.service corriendo (no se reinicia)"
+    echo "ok      shell.service running (not restarted)"
 elif [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
-    echo "arranco shell.service"
-    hacer systemctl --user start shell.service
+    echo "start   shell.service"
+    run systemctl --user start shell.service
 else
-    echo "shell.service arranca al entrar a Hyprland"
+    echo "shell.service starts when entering Hyprland"
 fi
 
-# Los paquetes de la receta: solo avisa.
+# The recipe packages: it only warns.
 if command -v pacman >/dev/null && command -v python3 >/dev/null; then
-    faltan="$(python3 - "$repo/proyecto.toml" <<'EOF' | xargs -r pacman -Q 2>&1 >/dev/null | sed -n "s/.*'\(.*\)' was not found.*/\1/p" | tr '\n' ' '
+    missing="$(python3 - "$repo/proyecto.toml" <<'EOF' | xargs -r pacman -Q 2>&1 >/dev/null | sed -n "s/.*'\(.*\)' was not found.*/\1/p" | tr '\n' ' '
 import sys, tomllib
 r = tomllib.load(open(sys.argv[1], "rb")).get("instalar", {})
 print("\n".join(r.get("paquetes", []) + r.get("aur", [])))
 EOF
 )"
-    [[ -z "$faltan" ]] || echo "faltan paquetes: sudo pacman -S --needed $faltan" >&2
+    [[ -z "$missing" ]] || echo "missing packages: sudo pacman -S --needed $missing" >&2
 fi
-# Y programa por programa (dependencias.sh, la lista que revisa el shell al
-# arrancar): sirve también donde no hay pacman o el paquete se llama distinto.
+# And program by program (dependencies.sh, the list the shell checks on
+# startup): also works where there is no pacman or the package has another name.
 if ! progs="$("$repo/dependencies.sh")"; then
-    echo "faltan programas que llama el shell (programa, paquete, para qué):" >&2
+    echo "missing programs the shell calls (program, package, purpose):" >&2
     printf '%s\n' "$progs" | sed 's/^/  /' >&2
     "$repo/dependencies.sh" --pacman >&2
 else
-    echo "ok      programas que llama el shell (dependencies.sh)"
+    echo "ok      programs the shell calls (dependencies.sh)"
 fi
 
 if [[ ! -e /usr/share/sddm/themes/ferox/Main.qml ]]; then
-    echo "falta el tema de SDDM: corré sddm/install.sh y pegá los comandos que imprime" >&2
+    echo "the SDDM theme is missing: run sddm/install.sh and paste the commands it prints" >&2
 fi
 
-echo "listo. Comprobalo con: proyectos-doctor shell"
+echo "done. Check it with: proyectos-doctor shell"

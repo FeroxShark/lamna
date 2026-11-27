@@ -1,16 +1,16 @@
-# Plantilla: instalar.sh la escribe en ~/.config/systemd/user/shell.service
-# con la ruta de este clon en lugar de @REPO@.
+# Template: install.sh writes it to ~/.config/systemd/user/shell.service with
+# the path of this clone in place of @REPO@.
 [Unit]
-Description=Shell propio de Ferox (Quickshell) para Hyprland
+Description=Ferox's own Quickshell shell for Hyprland
 PartOf=graphical-session.target
 After=graphical-session.target
-# Solo en Hyprland.
+# Only on Hyprland.
 ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
 
 [Service]
-# La pastilla (maqueta A) y el fondo de pantalla dibujado por el shell. Con
-# SHELL_FONDO=1, fondo.service (el fondo provisorio) tiene que quedar
-# deshabilitada: las dos capas se taparían (run.sh).
+# The pill (bar A) and the wallpaper drawn by the shell. With
+# SHELL_WALLPAPER=1, fondo.service (the stopgap wallpaper) has to stay
+# disabled: the two layers would cover each other (run.sh).
 Environment=SHELL_BAR_VARIANT=a SHELL_WALLPAPER=1
 ExecStart="@REPO@/run.sh"
 Restart=on-failure
