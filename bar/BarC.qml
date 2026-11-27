@@ -4,25 +4,25 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Maqueta C: reloj suelto.
+// Mockup C: loose clock.
 //
-// En reposo no hay vidrio ni barra: solo la hora grande y la fecha, arriba al
-// centro, apoyadas sobre el fondo con una sombra suave para leerse. Al
-// acercar el mouse el vidrio se condensa alrededor de la hora y se estira
-// hacia abajo en una tarjeta; los controles bajan con su borde de abajo.
-// La hora no se mueve.
+// At rest there is no glass nor bar: only the big time and the date, at the
+// top center, over the wallpaper with a soft shadow to stay readable. When
+// the mouse comes close the glass condenses around the time and stretches
+// down into a card; the controls go down with its bottom edge. The time does
+// not move.
 BarWindow {
     id: root
 
     edge: Qt.TopEdge
 
-    // Relleno de la tarjeta.
+    // Card padding.
     readonly property int pad: Theme.space.lg
-    // Entre la fecha y los controles.
+    // Between the date and the controls.
     readonly property int gap: Theme.space.md
 
-    // Lo que se mide pasa por un resorte: si cambia la fuente o la fecha, la
-    // tarjeta se acomoda en vez de saltar.
+    // What is measured goes through a spring: if the font or the date
+    // changes, the card settles instead of jumping.
     Spring {
         id: clockW
         token: Motion.smooth
@@ -44,8 +44,8 @@ BarWindow {
     readonly property real openW: Math.max(clockW.value, rowW.value) + pad * 2
     readonly property real openH: clockH.value + gap + Theme.hitTarget + pad * 2
 
-    // La franja reservada llega hasta la fecha: el reloj se apoya sobre el
-    // fondo y no sobre una ventana.
+    // The reserved strip reaches the date: the clock rests on the
+    // wallpaper and not on a window.
     restExtent: pad + clockH.value
     restZone: edgeRect(restW + slack * 2, edgeGap + restH)
     openZone: edgeRect(openW + slack * 2, edgeGap + openH + slack)
@@ -53,7 +53,7 @@ BarWindow {
     implicitWidth: Math.ceil(openW + (Theme.shadowMargin + slack) * 2)
     implicitHeight: Math.ceil(edgeGap + openH + Theme.shadowMargin + slack)
 
-    // Nace del rectángulo de la hora y crece hacia abajo y a los costados.
+    // Born from the time rectangle and grows down and to the sides.
     Surface {
         id: card
 
@@ -71,21 +71,22 @@ BarWindow {
 
         fake: root.fake
         stacked: true
-        // Sin vidrio atrás, la fecha atenuada no se lee sobre un fondo claro.
+        // With no glass behind, the dimmed date is unreadable on a light
+        // wallpaper.
         dateColor: Theme.text
         width: implicitWidth
         height: implicitHeight
         x: Math.round((root.width - width) / 2)
         y: root.edgeGap + root.pad
 
-        // Sin vidrio, la sombra es lo que lo despega del fondo. Se va cuando
-        // llega el vidrio.
+        // Without glass, the shadow is what lifts it off the wallpaper. It
+        // goes away when the glass arrives.
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: Theme.shadow
             shadowBlur: 1
-            // Más cerrada que la del vidrio: tiene que recortar la letra.
+            // Tighter than the glass one: it has to outline the letters.
             blurMax: Theme.shadowMargin
             shadowVerticalOffset: 0
             shadowHorizontalOffset: 0
@@ -93,8 +94,8 @@ BarWindow {
         }
     }
 
-    // Los controles van pegados al borde de abajo de la tarjeta: bajan con
-    // él desde abajo de la hora. Lo que todavía no entra en la tarjeta no se ve.
+    // The controls stick to the bottom edge of the card: they go down with it
+    // from below the time. What does not fit in the card yet is not visible.
     Item {
         x: card.x
         y: card.y

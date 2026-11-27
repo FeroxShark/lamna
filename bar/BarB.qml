@@ -3,25 +3,25 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Maqueta B: cápsulas abajo.
+// Mockup B: capsules at the bottom.
 //
-// En reposo, una píldora de vidrio fino con la hora y la fecha, flotando
-// abajo al centro. Al pasar el mouse se espesa y de atrás suyo salen dos
-// cápsulas, una de cada costado: workspaces y apps a la izquierda, volumen y
-// apagado a la derecha. No hay una barra: son tres piezas con aire entre
-// ellas. La hora no se mueve.
+// At rest, a thin glass pill with the time and date, floating at the bottom
+// center. On mouse over it thickens and two capsules come out from behind
+// it, one on each side: workspaces and apps on the left, volume and power on
+// the right. There is no bar: it is three pieces with air between them. The
+// time does not move.
 BarWindow {
     id: root
 
     edge: Qt.BottomEdge
 
-    // Relleno de cada cápsula alrededor de sus controles.
+    // Padding of each capsule around its controls.
     readonly property int pad: Theme.space.xs
-    // Aire entre la píldora de la hora y cada cápsula.
+    // Air between the time pill and each capsule.
     readonly property int gap: Theme.space.sm
 
-    // Lo que se mide pasa por un resorte: si cambia la fuente o la fecha, las
-    // piezas se acomodan en vez de saltar.
+    // What is measured goes through a spring: if the font or the date
+    // changes, the pieces settle instead of jumping.
     Spring {
         id: clockW
         token: Motion.smooth
@@ -42,7 +42,7 @@ BarWindow {
     readonly property real pillW: clockW.value + Theme.space.lg * 2
     readonly property real leftCapW: leftW.value + pad * 2
     readonly property real rightCapW: rightW.value + pad * 2
-    // Lo que ocupa todo abierto, simétrico alrededor del centro.
+    // What everything takes when open, symmetric around the center.
     readonly property real openW: pillW + (Math.max(leftCapW, rightCapW) + gap) * 2
     readonly property real center: width / 2
 
@@ -53,15 +53,15 @@ BarWindow {
     implicitWidth: Math.ceil(openW + (Theme.shadowMargin + slack) * 2)
     implicitHeight: Math.ceil(edgeGap + capH + Theme.shadowMargin + slack)
 
-    // Cada cápsula nace del costado de la píldora que le toca: arranca un
-    // poco más chica y corrida hacia ella. No pasan por detrás de la píldora
-    // porque dos vidrios encimados se oscurecen.
+    // Each capsule is born from the side of the pill facing it: it starts a
+    // bit smaller and shifted towards it. They do not pass behind the pill
+    // because two stacked glasses get darker.
     Capsule {
         id: leftCap
 
         width: root.leftCapW
         x: root.px(root.center - root.pillW / 2 - root.gap - width + Motion.offsetAt(root.progress))
-        // El lado que da a la píldora.
+        // The side facing the pill.
         innerX: width
 
         LeftControls {
@@ -112,7 +112,7 @@ BarWindow {
     component Capsule: Surface {
         id: capsule
 
-        // x (en la cápsula) del extremo que da a la píldora: de ahí crece.
+        // x (in the capsule) of the end facing the pill: it grows from there.
         property real innerX: 0
 
         height: root.capH

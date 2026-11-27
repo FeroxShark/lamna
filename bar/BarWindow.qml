@@ -6,104 +6,108 @@ import qs.theme
 import qs.ui as Ui
 import qs.services as Services
 
-// Ventana de una maqueta del elemento siempre visible (CLAUDE.md §6, Fase 3).
-// Las tres variantes heredan de acá: la ventana, la zona que recibe el mouse,
-// la ruedita del volumen y los dos resortes (reveal y presencia).
+// Window of a mockup of the always visible element (CLAUDE.md §6, Phase 3).
+// The three variants inherit from here: the window, the area that receives
+// the mouse, the volume wheel and the two springs (reveal and presence).
 //
-// Las tres están instanciadas y mapeadas desde el arranque. La que no está
-// elegida es transparente, con máscara de input vacía y sin zona exclusiva:
-// cambiar de variante y revelar son solo resortes, nada se crea al hover.
+// The three are instantiated and mapped from startup. The one not chosen is
+// transparent, with an empty input mask and no exclusive zone: switching
+// variant and revealing are only springs, nothing is created on hover.
 //
-// La variante pone su contenido como hijos y define `restZone` y `openZone`:
-// el rectángulo (en coordenadas de la ventana) que recibe el mouse en reposo
-// y revelada. La zona en reposo tiene que llegar hasta el borde de la
-// pantalla, así que tirar el mouse contra el borde también revela.
+// The variant puts its content as children and defines `restZone` and
+// `openZone`: the rectangle (in window coordinates) that receives the mouse
+// at rest and revealed. The rest zone has to reach the screen edge, so
+// throwing the mouse against the edge also reveals.
 PanelWindow {
     id: root
 
     required property FakeData fake
-    // Es la variante elegida.
+    // It is the chosen variant.
     property bool shown: false
-    // Revelada aunque el mouse no esté: para probar por IPC.
+    // Revealed even without the mouse: to test by IPC.
     property bool pinned: false
-    // Revelada como con el mouse encima, sin mouse: Super apretada
-    // (Barra.peeking). Es el mismo estado que el hover, no uno aparte.
+    // Revealed as with the mouse over it, without a mouse: Super held
+    // (Bar.peeking). It is the same state as hover, not a separate
+    // one.
     property bool peeked: false
-    // Reserva la franja del elemento en reposo para que las ventanas no lo tapen.
+    // Reserves the strip of the element at rest so windows do not cover it.
     property bool reserve: true
-    // Lo mismo, pero dicho por la variante: false = este elemento no reserva
-    // aunque `reserve` esté (la pastilla flotante de Barra).
+    // The same, but said by the variant: false = this element does not
+    // reserve even if `reserve` is on (the floating pill of Bar).
     property bool reservable: true
-    // Descontar los gaps_out de Hyprland de la reserva (ver `reservation`).
-    // false = reservar exactamente edgeGap + alto + windowGap (la muesca).
+    // Discount Hyprland's gaps_out from the reservation (see
+    // `reservation`). false = reserve exactly edgeGap + height + windowGap
+    // (the notch).
     property bool subtractGaps: true
-    // false = no se revela con el mouse: queda en reposo (los monitores
-    // laterales de la A).
+    // false = not revealed by the mouse: stays at rest (the side
+    // monitors of A).
     property bool expands: true
-    // Borde de la pantalla donde vive: Qt.TopEdge o Qt.BottomEdge.
+    // Screen edge where it lives: Qt.TopEdge or Qt.BottomEdge.
     property int edge: Qt.TopEdge
-    // Lo que ocupa el elemento en reposo y revelado, medido desde su borde
-    // de la ventana (de edgeGap hacia adentro).
+    // What the element takes at rest and revealed, measured from its edge
+    // of the window (from edgeGap inwards).
     property real restExtent: 0
     property real openExtent: restExtent
     property rect restZone
     property rect openZone
-    // Otra cosa tomó el elemento (el launcher creció desde la pastilla): no
-    // se revela con el mouse, la zona de input es `heldZone` y la ventana
-    // pide el teclado a demanda (OnDemand; el foco se lo da el
-    // HyprlandFocusGrab de la variante). Vuelve a None al soltar, así
-    // cerrado no roba el foco.
+    // Something else took the element (the launcher grew out of the pill):
+    // not revealed by the mouse, the input zone is `heldZone` and the window
+    // asks for the keyboard on demand (OnDemand; the focus is given by the
+    // variant's HyprlandFocusGrab). It goes back to None on release, so
+    // closed it steals no focus.
     //
-    // No es Exclusive a propósito: Hyprland 0.56 trata a una capa exclusiva
-    // como si estuviera debajo del puntero en toda la pantalla (InputManager
-    // mouseMoveUnified, "forced above all": si el cursor no está sobre su
-    // región de input, foundSurface pasa a ser la capa igual), así que un
-    // grab de foco nunca ve un click "afuera" y no se limpia. Además, pasar
-    // a Exclusive limpia el grab que hubiera (LayerSurface, "if now
-    // exclusive and not previously": setGrab(nullptr)).
+    // It is not Exclusive on purpose: Hyprland 0.56 treats an exclusive
+    // layer as if it were under the pointer across the whole screen
+    // (InputManager mouseMoveUnified, "forced above all": if the cursor is
+    // not over its input region, foundSurface becomes the layer anyway), so
+    // a focus grab never sees an "outside" click and does not clear.
+    // Besides, switching to Exclusive clears any existing grab
+    // (LayerSurface, "if now exclusive and not previously":
+    // setGrab(nullptr)).
     property bool held: false
     property rect heldZone
-    // El elemento está replegado (la pastilla flotante, cuando una ventana la
-    // cruza): no se revela con el mouse hasta que entra en `collapsedZone`,
-    // que es chica para no taparle los clicks al resto del borde.
+    // The element is collapsed (the floating pill, when a window crosses it):
+    // not revealed by the mouse until it enters `collapsedZone`, which is
+    // small so as not to cover clicks along the rest of the edge.
     property bool collapsed: false
     property rect collapsedZone
-    // Un popup nacido de la pastilla revelada está abierto (el selector de
-    // salida): sigue revelada aunque el mouse se vaya al popup, la zona de
-    // input es la pastilla (`openZone`) más `pickZone` (el rect del popup,
-    // solo) y la ventana pide el teclado a demanda, como con `held`. Son dos
-    // rectángulos, no su caja envolvente: lo transparente que queda entre el
-    // popup y el resto de la pastilla no es de esta ventana, así que un click
-    // ahí cae en lo que haya debajo y el HyprlandFocusGrab lo ve como "click
-    // afuera" (Ferox, 2026-10-07). Un click en la pastilla misma fuera del
-    // popup, sobre algo que no lo toma (el reloj, el vidrio), sale por
-    // `pressedOutsidePick`: la variante cierra el popup.
+    // A popup born from the revealed pill is open (the output picker): it
+    // stays revealed even if the mouse goes to the popup, the input zone is
+    // the pill (`openZone`) plus `pickZone` (the popup rect, alone) and the
+    // window asks for the keyboard on demand, as with `held`. They are two
+    // rectangles, not their bounding box: the transparent area between the
+    // popup and the rest of the pill does not belong to this window, so a
+    // click there falls on whatever is below and the HyprlandFocusGrab sees
+    // it as "click outside" (Ferox, 2026-10-07). A click on the pill itself
+    // outside the popup, on something that does not take it (the clock, the
+    // glass), comes out through `pressedOutsidePick`: the variant closes the
+    // popup.
     property bool picking: false
     property rect pickZone
-    // Más rectángulos del popup (hasta tres, sueltos: los submenús del menú
-    // de la bandeja), que cuentan igual que `pickZone`.
+    // More popup rectangles (up to three, loose: the tray menu submenus),
+    // which count the same as `pickZone`.
     property var pickExtra: []
-    // Un popup que se abre solo con el mouse encima (el slider del volumen):
-    // suma su rect a la máscara mientras `hoverZoneOn`, sin pedir teclado ni
-    // grab (no es `picking`).
+    // A popup that opens just with the mouse over it (the volume slider):
+    // adds its rect to the mask while `hoverZoneOn`, without asking for
+    // keyboard or grab (it is not `picking`).
     property bool hoverZoneOn: false
     property rect hoverZone
 
-    // Modo cafeína (Services.Cafeina): además de frenar el apagado y el
-    // bloqueo del shell, un inhibidor de idle de Wayland (esta ventana está
-    // siempre mapeada) para lo externo que lo respeta, como hypridle.
+    // Caffeine mode (Services.Caffeine): besides holding back the shell's
+    // screen off and lock, a Wayland idle inhibitor (this window is always
+    // mapped) for external things that respect it, like hypridle.
     IdleInhibitor {
         enabled: root.shown && Services.Caffeine.active
         window: root
     }
     signal pressedOutsidePick()
-    // El mouse se fue de la pastilla y del popup hace Motion.lingerMs (la
-    // gracia para cruzar el hueco entre los dos): la variante lo cierra.
-    // Solo cuenta si el mouse estuvo adentro desde que se abrió (abierto por
-    // IPC con el mouse en otro lado, no se cierra solo). Se mira la posición
-    // y no solo `hovered`: con el HyprlandFocusGrab activo la ventana tiene
-    // el foco del puntero y `hovered` puede quedar en true con el cursor
-    // lejos (ver Tray en MaquetaA).
+    // The mouse left the pill and the popup Motion.lingerMs ago (the grace
+    // to cross the gap between the two): the variant closes it. Only counts
+    // if the mouse was inside since it opened (opened by IPC with the mouse
+    // elsewhere, it does not close by itself). The position is checked and
+    // not only `hovered`: with the HyprlandFocusGrab active the window has
+    // the pointer focus and `hovered` can stay true with the cursor far away
+    // (see Tray in BarA).
     signal pickLeft()
     readonly property bool pointerInPick: picking && hover.hovered && (inRect(hover.point.position, openZone) || inPick(hover.point.position))
     property bool _pickArmed: false
@@ -112,71 +116,72 @@ PanelWindow {
         if (pointerInPick)
             _pickArmed = true;
     }
-    // Resortes propios de la variante que también cuentan como animación
-    // (para alinear al píxel solo cuando todo está quieto).
+    // Springs of the variant that also count as animation (to snap to
+    // pixels only when everything is still).
     property bool extraAnimating: false
 
-    // El mouse está en la zona, o se fue hace menos de Motion.lingerMs.
+    // The mouse is in the zone, or left less than Motion.lingerMs ago.
     property bool linger: false
-    // El reveal también espera el linger (la variante lo pide cuando, al
-    // irse el mouse, además se va a replegar: la pastilla flotante cubierta).
-    // Así el cierre y el repliegue salen en el mismo tick y son un solo
-    // movimiento, como la apertura, y no "se achica y después se mete" en
-    // dos fases (Ferox, 2026-10-07). Si no se va a replegar, cierra apenas
-    // se va el mouse, como siempre.
+    // The reveal also waits for the linger (the variant asks for it when, as
+    // the mouse leaves, it is also going to collapse: the covered floating
+    // pill). So closing and collapsing start on the same tick and are a
+    // single motion, like the opening, and not "shrinks and then goes in" in
+    // two phases (Ferox, 2026-10-07). If it is not going to collapse, it
+    // closes as soon as the mouse leaves, as usual.
     property bool lingers: false
-    // El mouse encima la revela (Ajustes.hoverReveal: la variante lo apaga
-    // en el principal). Apagado, solo Super, un popup o un pin.
+    // Mouse over reveals it (Settings.hoverReveal: the variant turns it
+    // off on the main one). Off, only Super, a popup or a pin.
     property bool hoverReveals: true
     readonly property bool revealed: shown && expands && !held && ((hoverReveals && (hover.hovered || (lingers && linger))) || pinned || picking || peeked)
-    // 0 = reposo, 1 = revelada. Puede pasarse un poco de 1 por el rebote.
+    // 0 = rest, 1 = revealed. It may overshoot 1 a bit because of the bounce.
     readonly property real progress: reveal.value
-    // El mismo progreso para opacidades y colores. Con reducedMotion lo que
-    // se mueve salta y esto hace un fade corto.
+    // The same progress for opacities and colors. With reducedMotion what
+    // moves jumps and this does a short fade.
     readonly property real fadeProgress: Math.max(0, Math.min(1, Motion.reducedMotion ? revealFade.value : progress))
-    // Lo revelado que no es vidrio (controles) aparece cuando el vidrio ya
-    // les hizo lugar: el cuadrado del progreso tarda en arrancar.
+    // Revealed things that are not glass (controls) appear once the glass
+    // has made room for them: the square of the progress is slow to start.
     readonly property real contentFade: fadeProgress * fadeProgress
-    // 0 = variante no elegida, 1 = a la vista.
+    // 0 = variant not chosen, 1 = visible.
     readonly property real presence: presenceSpring.value
     readonly property bool animating: reveal.running || revealFade.running || presenceSpring.running || extraAnimating
-    // Veces que el mouse real entró en la zona: si queda en 0, el input no llega.
+    // Times the real mouse entered the zone: if it stays 0, input is not
+    // arriving.
     property int hovers: 0
-    // El mouse está en la zona.
+    // The mouse is in the zone.
     readonly property alias hovered: hover.hovered
 
     readonly property bool top: edge === Qt.TopEdge
-    // Separación del elemento con el borde de la pantalla. Chica: cada píxel
-    // que el elemento no usa lo ganan las ventanas en alto. La variante puede
-    // cambiarla (la muesca va a Theme.notchGap).
+    // Gap between the element and the screen edge. Small: every pixel the
+    // element does not use is gained by windows in height. The variant may
+    // change it (the notch uses Theme.notchGap).
     property int edgeGap: Theme.space.xs
-    // Separación del elemento con las ventanas: la misma que con el borde,
-    // así el elemento queda centrado en su franja (Ferox, 2026-10-06).
+    // Gap between the element and the windows: the same as with the edge,
+    // so the element is centered in its strip (Ferox, 2026-10-06).
     property int windowGap: edgeGap
-    // Lo que la zona revelada se estira alrededor del vidrio, para que salir
-    // por un pelo no la cierre.
+    // How much the revealed zone stretches around the glass, so that leaving
+    // by a hair does not close it.
     readonly property int slack: Theme.space.lg
 
     default property alias content: stage.data
 
-    // y de algo de alto `h` que está a `d` del borde.
+    // y of something of height `h` that is `d` away from the edge.
     function fromEdge(d: real, h: real): real {
         return top ? d : height - d - h;
     }
-    // Zona de ancho `w` centrada, que va desde el borde de la pantalla hasta
-    // `depth` hacia adentro.
+    // Zone of width `w` centered, going from the screen edge to `depth`
+    // inwards.
     function edgeRect(w: real, depth: real): rect {
         return edgeRectAt((width - w) / 2, w, depth);
     }
-    // La misma zona, con el borde izquierdo en `x` (para una que no está
-    // centrada: la pastilla que se revela hacia un solo lado).
+    // The same zone, with the left edge at `x` (for one that is not
+    // centered: the pill that reveals to one side only).
     function edgeRectAt(x: real, w: real, depth: real): rect {
         return Qt.rect(Math.round(x), top ? 0 : height - depth, Math.round(w), Math.ceil(depth));
     }
     function inRect(p: point, r: rect): bool {
         return p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
     }
-    // Dentro del popup: `pickZone` o alguno de `pickExtra`.
+    // Inside the popup: `pickZone` or any of `pickExtra`.
     function inPick(p: point): bool {
         if (inRect(p, pickZone))
             return true;
@@ -193,20 +198,20 @@ PanelWindow {
         const k = Math.max(0, Math.min(1, t));
         return Qt.rgba(lerp(a.r, b.r, k), lerp(a.g, b.g, k), lerp(a.b, b.b, k), lerp(a.a, b.a, k));
     }
-    // Para las capturas (`ipc call barra capturar RUTA`): lo que dibuja la
-    // ventana, con fondo transparente.
+    // For captures (`ipc call bar capture PATH`): what the window draws,
+    // with a transparent background.
     function capture(path: string) {
         stage.grabToImage(r => r.saveToFile(path));
     }
-    // Alineado al píxel solo cuando está quieto (SMOOTHNESS §5).
+    // Pixel aligned only when still (SMOOTHNESS §5).
     function px(v: real): real {
         return animating ? v : Math.round(v);
     }
 
-    // Hyprland suma sus gaps_out a lo reservado, así que se descuentan. Si
-    // gaps_out ya es más grande que edgeGap + alto + windowGap, la zona
-    // exclusiva no puede ser negativa: queda en 0 y el hueco de abajo lo
-    // decide Hyprland (sale más grande que windowGap).
+    // Hyprland adds its gaps_out to what is reserved, so they are
+    // discounted. If gaps_out is already bigger than edgeGap + height +
+    // windowGap, the exclusive zone cannot be negative: it stays 0 and the
+    // gap below is decided by Hyprland (comes out bigger than windowGap).
     readonly property int reservation: Math.max(0, Math.ceil(edgeGap + restExtent + windowGap - (subtractGaps ? HyprlandGaps.at(edge) : 0)))
 
     color: "transparent"
@@ -261,9 +266,10 @@ PanelWindow {
 
         anchors.fill: parent
 
-        // La máscara deja entrar el mouse solo en la zona, así que esto es
-        // "el mouse está en la zona". La zona crece apenas se revela y se
-        // achica apenas se cierra: no depende de cómo va la animación.
+        // The mask lets the mouse in only in the zone, so this is "the
+        // mouse is in the zone". The zone grows as soon as it reveals and
+        // shrinks as soon as it closes: it does not depend on how the
+        // animation goes.
         HoverHandler {
             id: hover
             onHoveredChanged: {
@@ -281,9 +287,9 @@ PanelWindow {
             interval: Motion.lingerMs
             onTriggered: root.linger = false
         }
-        // El gesto firma: la ruedita sobre el shell mueve el volumen (se
-        // apaga en la Configuración, Ajustes.wheelVolume). Un paso por muesca
-        // aunque llegue en pedacitos (ui/WheelNotches).
+        // The signature gesture: the wheel over the shell moves the volume
+        // (turned off in Settings, Settings.wheelVolume). One step per notch
+        // even if it arrives in little pieces (ui/WheelNotches).
         WheelHandler {
             enabled: !root.held && Services.Settings.wheelVolume
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -307,7 +313,7 @@ PanelWindow {
             width: r.width
             height: r.height
         }
-        // El popup abierto, sumado a la máscara mientras `picking`.
+        // The open popup, added to the mask while `picking`.
         Item {
             id: pickItem
 
@@ -336,8 +342,8 @@ PanelWindow {
             id: pickExtra2
             index: 2
         }
-        // Debajo de todo el contenido: un press que ningún control tomó
-        // (reloj, vidrio) con el popup abierto. Dentro del popup no cuenta.
+        // Below all content: a press no control took (clock, glass) with
+        // the popup open. Inside the popup it does not count.
         MouseArea {
             anchors.fill: parent
             enabled: root.picking
@@ -356,7 +362,7 @@ PanelWindow {
             onTriggered: root.pickLeft()
         }
 
-        // Al elegirla entra desde su borde; al dejarla vuelve a él.
+        // When chosen it enters from its edge; when left it returns to it.
         Item {
             id: stage
 
@@ -369,7 +375,7 @@ PanelWindow {
         }
     }
 
-    // Uno de `pickExtra`, para la máscara.
+    // One of `pickExtra`, for the mask.
     component PickRect: Item {
         property int index
         readonly property rect r: root.pickExtra[index] ?? Qt.rect(0, 0, 0, 0)

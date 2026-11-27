@@ -6,69 +6,65 @@ import Quickshell.Hyprland
 import qs.motion
 import qs.services as Services
 
-// Cómo convive la pastilla con las ventanas (pedido de Ferox, 2026-10-06).
-// Cada perfil (el principal y los laterales, Ferox 2026-10-09) tiene su modo
-// y su repliegue en la Configuración (Barra; Services.Ajustes), y en vivo:
+// How the pill coexists with windows (Ferox's request, 2026-10-06). Each
+// profile (main and side, Ferox 2026-10-09) has its mode and its collapse in
+// Settings (Bar; Services.Settings), and live:
 //
-//     ./run.sh ipc call barra modo flotante   sin zona exclusiva: las ventanas
-//                                             suben hasta arriba y la pastilla
-//                                             se repliega cuando una la cruza
-//     ./run.sh ipc call barra modo reservada  siempre a la vista, reserva su
-//                                             franja con la mitad de gaps_out
-//                                             arriba y abajo (los laterales,
-//                                             por defecto)
-//     ./run.sh ipc call barra modo muesca     pegada arriba a 1 px, con menos
-//                                             aire, y reserva su alto + 1 px
-//     ./run.sh ipc call barra repliegue rayita     flotante: cubierta, queda
-//                                             la rayita (por defecto)
-//     ./run.sh ipc call barra repliegue compacta   flotante: cubierta, queda
-//                                             la pastilla compacta
-//     ./run.sh ipc call barra repliegue nada  flotante: cubierta, no queda
-//                                             nada (la zona de la rayita
-//                                             la sigue revelando)
-//     ./run.sh ipc call barra perfil laterales modo flotante   lo mismo para
-//                                             otro perfil (modo, repliegue o
-//                                             reiniciar)
-//     ./run.sh ipc call barra perfil laterales copiar principal   piezas y
-//                                             orden del principal (la forma
-//                                             queda)
-//     ./run.sh ipc call barra pieza laterales bandeja false   una pieza de
-//                                             un perfil
-//     ./run.sh ipc call barra mover principal bandeja -1      la corre un
-//                                             lugar (la hora no se mueve)
-//     ./run.sh ipc call barra principal DP-1  el monitor principal ("-" =
-//                                             el de SHELL_MAIN_OUTPUT)
-//     ./run.sh ipc call barra cubierta si     fuerza "una ventana la cruza" (o
-//                                             no, o auto): para probar el
-//                                             repliegue y la rayita sin mover
-//                                             ventanas
-//     ./run.sh ipc call barra volumen         muestra el aviso de volumen como
-//                                             si el volumen hubiera cambiado
-//     ./run.sh ipc call barra mic             el aviso de micrófono, sin tocar
-//                                             el mute
-//     ./run.sh ipc call barra asomar true     como Super apretada (y false:
-//                                             soltada): las barras se asoman
-//     ./run.sh ipc call barra status          el modo actual y el estado
+//     ./run.sh ipc call bar mode floating     no exclusive zone: windows go up
+//                                             to the top and the pill collapses
+//                                             when one crosses it
+//     ./run.sh ipc call bar mode reserved     always visible, reserves its
+//                                             strip with half of gaps_out above
+//                                             and below (side ones, by default)
+//     ./run.sh ipc call bar mode notch        stuck to the top at 1 px, with
+//                                             less air, reserves height + 1 px
+//     ./run.sh ipc call bar collapse line     floating: covered, the line
+//                                             remains (default)
+//     ./run.sh ipc call bar collapse compact  floating: covered, the compact
+//                                             pill remains
+//     ./run.sh ipc call bar collapse none     floating: covered, nothing
+//                                             remains (the line zone still
+//                                             reveals it)
+//     ./run.sh ipc call bar profile side mode floating   the same for another
+//                                             profile (mode, collapse or reset)
+//     ./run.sh ipc call bar profile side copy main   pieces and order of the
+//                                             main one (the shape stays)
+//     ./run.sh ipc call bar piece side tray false    one piece of a profile
+//     ./run.sh ipc call bar move main tray -1        moves it one place (the
+//                                             time does not move)
+//     ./run.sh ipc call bar main DP-1         the main monitor ("-" = that of
+//                                             SHELL_MAIN_OUTPUT)
+//     ./run.sh ipc call bar covered yes       forces "a window crosses it" (or
+//                                             no, or auto): to test the collapse
+//                                             and the line without moving
+//                                             windows
+//     ./run.sh ipc call bar volume            shows the volume OSD as if the
+//                                             volume had changed
+//     ./run.sh ipc call bar mic               the microphone OSD, without
+//                                             touching mute
+//     ./run.sh ipc call bar peek true         like Super held (and false:
+//                                             released): the bars peek out
+//     ./run.sh ipc call bar status            current mode and state
 //
-// `modo` y `repliegue` sin perfil son los del principal. Por defecto, el
-// principal flotante con la rayita y los laterales reservando (Ferox,
-// 2026-10-07). El estado (`covered`, `collapsed`...) lo escribe la pastilla
-// del principal (MaquetaA con main: true) para `status`.
+// `mode` and `collapse` without a profile are those of the main one. By
+// default, the main one floats with the line and the side ones reserve (Ferox,
+// 2026-10-07). The state (`covered`, `collapsed`...) is written by the main
+// pill (BarA with main: true) for `status`.
 //
-// En flotante, lo que queda cuando una ventana cruza la pastilla es el
-// repliegue (decidido 2026-10-07): `rayita` (por defecto), el mismo
-// vidrio de la pastilla hecho una línea, con su contorno suave, centrada
-// entre el borde y las ventanas; `compacta`, una pastilla chica del mismo
-// vidrio con los workspaces, la hora y la fecha corta ("05:08  mié 7"); o
-// `nada` (2026-10-09): la rayita que se apaga. SHELL_BARRA y
-// SHELL_BARRA_REPLIEGUE son el valor de siempre del principal.
+// When floating, what remains when a window crosses the pill is the collapse
+// (decided 2026-10-07): `line` (default), the same glass of the pill turned
+// into a line, with its soft outline, centered between the edge and the
+// windows; `compact`, a small pill of the same glass with the workspaces, the
+// time and the short date ("05:08  Wed 7"); or `none` (2026-10-09): the line
+// that switches off. SHELL_BAR_MODE and SHELL_BAR_COLLAPSE are the usual value
+// of the main one.
 Singleton {
     id: root
 
-    // El modo y el repliegue del principal viven en la Configuración
-    // (Services.Ajustes, perfil "principal"; SHELL_BARRA y
-    // SHELL_BARRA_REPLIEGUE son el valor de siempre): `set` y
-    // `setCollapse` los escriben ahí. Los laterales tienen los suyos.
+    // The mode and collapse of the main one live in Settings
+    // (Services.Settings, "main" profile; SHELL_BAR_MODE and
+    // SHELL_BAR_COLLAPSE are the usual value): `set` and
+    // `setCollapse` write them there. The side ones have their own.
     readonly property var modes: Services.Settings.barModes
     readonly property string mode: Services.Settings.barMode("main")
     readonly property bool floating: mode === "floating"
@@ -79,13 +75,13 @@ Singleton {
     readonly property bool collapsesToCompact: collapseMode === "compact"
     readonly property bool line: collapseMode === "line"
 
-    // La forma de la pastilla (Ferox 2026-11-19, variante A de la pastilla
-    // dividida): tres pastillas con aire entre ellas (izquierda: baterías y
-    // workspaces; centro: hora, campana y clima; derecha: volumen, subtítulos,
-    // cafeína, ajustes y apagado) o la pastilla única de siempre. Por defecto
-    // la dividida; SHELL_PASTILLA=unica o `ipc call barra forma unica` vuelven
-    // a la anterior. Datos de mentira fijos para sacar capturas:
-    // SHELL_PASTILLA_DEMO=1 (nunca en el shell real).
+    // The pill shape (Ferox 2026-11-19, variant A of the split pill): three
+    // pills with air between them (left: batteries and workspaces; center:
+    // time, bell and weather; right: volume, captions, caffeine, settings and
+    // power) or the usual single pill. By default the split one;
+    // SHELL_PILL=single or `ipc call bar shape single` go back to the previous
+    // one. Fixed fake data for screenshots: SHELL_PILL_DEMO=1 (never in the
+    // real shell).
     readonly property list<string> shapes: ["split", "single"]
     // lang-check: legacy-start
     readonly property string _pillEnv: Quickshell.env("SHELL_PILL") || Quickshell.env("SHELL_PASTILLA") || ""
@@ -96,23 +92,22 @@ Singleton {
     readonly property string _pillDemoEnv: Quickshell.env("SHELL_PILL_DEMO") || Quickshell.env("SHELL_PASTILLA_DEMO") || "" // lang-check: no
     property bool demo: _pillDemoEnv === "1"
 
-    // Flotante: alguna ventana del workspace activo cruza la pastilla.
+    // Floating: some window of the active workspace crosses the pill.
     property bool covered: false
-    // Flotante: la pastilla está (o va) replegada (compacta o rayita).
+    // Floating: the pill is (or is going) collapsed (compact or line).
     property bool collapsed: false
-    // 0 = pastilla, 1 = replegada.
+    // 0 = pill, 1 = collapsed.
     property real collapse: 0
-    // El mouse está sobre la pastilla o se fue hace menos de Motion.lingerMs.
+    // The mouse is over the pill or left less than Motion.lingerMs ago.
     property bool linger: false
-    // Lo que la ventana reserva ahora (0 en flotante).
+    // What the window reserves now (0 when floating).
     property int exclusive: 0
-    // La pastilla en reposo, en coordenadas del monitor.
+    // The pill at rest, in monitor coordinates.
     property rect pill
-    // { monitor: y }: dónde termina el vidrio de la pastilla en reposo de cada
-    // monitor, desde el borde de arriba, o -1 si no hay. La publica MaquetaA;
-    // de ahí se despegan las notificaciones (notifs/NotifsWindow). Un solo
-    // objeto que se rehace entero, así un binding sobre `restBottomOf` se
-    // entera.
+    // { monitor: y }: where the glass of the resting pill of each monitor
+    // ends, from the top edge, or -1 if there is none. BarA publishes it; the
+    // notifications detach from there (notifs/NotifsWindow). A single object
+    // rebuilt whole, so a binding on `restBottomOf` notices.
     property var restBottoms: ({})
     function setRestBottom(name: string, y: real) {
         if ((restBottoms[name] ?? -1) === y)
@@ -124,39 +119,38 @@ Singleton {
     function restBottomOf(name: string): real {
         return restBottoms[name] ?? -1;
     }
-    // La pastilla compacta (el destino del repliegue `compacta`), en
-    // coordenadas del monitor.
+    // The compact pill (the target of the `compact` collapse), in
+    // monitor coordinates.
     property rect compact
-    // Veces que se replegó.
+    // Times it collapsed.
     property int collapses: 0
-    // Forzar `covered` por IPC: -1 = lo real (Services.Clients), 0 = no,
-    // 1 = sí.
+    // Force `covered` by IPC: -1 = the real thing (Services.Clients), 0
+    // = no, 1 = yes.
     property int coveredOverride: -1
-    // Flotante: la rayita, descripta por StripTone (color, luminancia
-    // medida, muestras). Vacío desde que la rayita es vidrio (2026-10-07):
-    // StripTone queda sin usar.
+    // Floating: the line, described by StripTone (color, measured
+    // luminance, samples). Empty since the line is glass (2026-10-07):
+    // StripTone remains unused.
     property string strip: ""
 
-    // El aviso de volumen (pedido de Ferox 2026-10-07): cada cambio del
-    // volumen o el mute de la salida por defecto (Services.Audio.adjusted)
-    // lo muestra en las pastillas de los tres monitores a la vez, en el
-    // lugar que ya tienen (ver VolumeOsd y MaquetaA), hasta
-    // Motion.osdHoldMs después del último cambio.
-    // También lo usa el aviso de micrófono (`micShown`): es el mismo aviso,
-    // con otro contenido.
+    // The volume OSD (Ferox's request 2026-10-07): each change of volume or
+    // mute of the default output (Services.Audio.adjusted) shows it in the
+    // pills of all three monitors at once, in the place they already have
+    // (see VolumeOsd and BarA), until Motion.osdHoldMs after the last
+    // change. The microphone OSD (`micShown`) also uses it: it is the same
+    // OSD, with other content.
     property bool volumeShown: false
-    // El aviso muestra el mute del micrófono en vez del volumen (pedido de
-    // Ferox 2026-10-07, Services.Audio.micAdjusted): el último que cambió
-    // manda.
+    // The OSD shows the microphone mute instead of the volume (Ferox's
+    // request 2026-10-07, Services.Audio.micAdjusted): the last one that
+    // changed wins.
     property bool micShown: false
-    // Veces que apareció (una racha de cambios cuenta una).
+    // Times it appeared (a burst of changes counts as one).
     property int volumeShows: 0
 
-    // El vistazo de la pastilla del principal (MaquetaA.glancing, lo
-    // escribe ella): con la rayita, cambiar de workspace, recibir el foco
-    // del monitor o el aviso de volumen la sacan del repliegue un rato.
+    // The glance of the main pill (BarA.glancing, which writes it): with
+    // the line, switching workspace, the monitor gaining focus or the
+    // volume OSD bring it out of the collapse for a while.
     property bool glancing: false
-    // Veces que salió por workspace o foco (el aviso de volumen no cuenta).
+    // Times it came out by workspace or focus (the volume OSD does not count).
     property int glances: 0
 
     function showVolume() {
@@ -181,8 +175,8 @@ Singleton {
     Connections {
         target: Services.Audio
 
-        // Con el aviso apagado en la Configuración (Ajustes.volumeOsd), el
-        // cambio no lo saca; el IPC (`barra volumen`) sí, para probar.
+        // With the OSD off in Settings (Settings.volumeOsd), the change
+        // does not bring it out; the IPC (`bar volume`) does, for testing.
         function onAdjusted() {
             if (Services.Settings.volumeOsd)
                 root.showVolume();
@@ -193,27 +187,26 @@ Singleton {
         }
     }
 
-    // Super apretada = las barras se asoman (decidido 2026-10-07): en los
-    // tres monitores la pastilla queda exactamente como con el mouse encima
-    // (el mismo `revealed` del hover, MaquetaWindow.peeked; Ferox,
-    // 2026-10-07), saliendo de la rayita si hacía falta; al soltar vuelve. Sin
-    // espera (Ferox, 2026-10-07): asoma apenas se aprieta; el toque de Super
-    // (F19, el launcher) puede hacer un destello de la pastilla, y está bien.
-    // Llega por el atajo global `shell:asomar` (abajo) o por IPC (`barra
-    // asomar`).
+    // Super held = the bars peek out (decided 2026-10-07): on all three
+    // monitors the pill looks exactly as with the mouse over it (the same
+    // `revealed` of hover, BarWindow.peeked; Ferox, 2026-10-07), coming out of
+    // the line if needed; on release it goes back. No delay (Ferox,
+    // 2026-10-07): it peeks as soon as it is pressed; tapping Super (F19, the
+    // launcher) may flash the pill, and that is fine. It arrives through the
+    // global shortcut `shell:asomar` (below) or by IPC (`bar peek`).
     //
-    // El atajo global y no dos `exec_cmd` (press y release): cada uno sería
-    // un proceso `qs ipc` aparte y en un toque rápido el del release puede
-    // llegar antes que el del press y dejarlas asomadas. El global viaja
-    // por Wayland, en orden, y Hyprland manda el release aunque en el medio
-    // se haya usado Super+tecla (un global no se "sombrea").
+    // The global shortcut and not two `exec_cmd` (press and release): each
+    // would be a separate `qs ipc` process and on a quick tap the release one
+    // may arrive before the press one and leave them peeking. The global one
+    // travels over Wayland, in order, and Hyprland sends the release even if
+    // Super+key was used in between (a global is not "shadowed").
     //
-    // Se puede apagar en la Configuración (Barra, "Mantener Super despliega
-    // la pastilla"; Services.Ajustes.superPeek, Ferox 2026-10-09): apagado,
-    // Super sigue llegando (peekHeld) pero no asoma nada.
+    // It can be turned off in Settings (Bar, "Holding Super unfolds the pill";
+    // Services.Settings.superPeek, Ferox 2026-10-09): off, Super still arrives
+    // (peekHeld) but nothing peeks.
     property bool peekHeld: false
     readonly property bool peeking: peekHeld && Services.Settings.superPeek
-    // Veces que se asomaron.
+    // Times they peeked.
     property int peeks: 0
 
     function peek(on: bool) {
@@ -221,8 +214,9 @@ Singleton {
             peeks += 1;
         peekHeld = on;
     }
-    // Un appid:nombre solo lo puede registrar un cliente (el segundo es un
-    // error de protocolo): la instancia de prueba va con SHELL_ATAJOS=0.
+    // An appid:name can only be registered by one client (the second is a
+    // protocol error): the test instance runs with
+    // SHELL_GLOBAL_SHORTCUTS=0.
     readonly property string _globalShortcutsEnv: Quickshell.env("SHELL_GLOBAL_SHORTCUTS") || Quickshell.env("SHELL_ATAJOS") || "" // lang-check: no
     LazyLoader {
         active: root._globalShortcutsEnv !== "0"
