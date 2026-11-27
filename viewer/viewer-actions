@@ -37,7 +37,7 @@ def wl_copy(data, mime):
     subprocess.run(["wl-copy", "--type", mime], input=data, check=True)
 
 
-def copiar_imagen(path):
+def copy_image(path):
     if mime_of(path) == "image/png":
         with open(path, "rb") as f:
             data = f.read()
@@ -117,15 +117,15 @@ def apps(path):
         print("\t".join(x.replace("\t", " ") for x in r))
 
 
-def abrir(app_id, path):
+def open_with(app_id, path):
     p = desktop_path(app_id)
     if not p:
-        sys.exit(f"no existe {app_id}")
+        sys.exit(f"{app_id} not found")
     subprocess.Popen(["gio", "launch", p, path], start_new_session=True,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def carpeta(path):
+def show_folder(path):
     r = subprocess.run(["dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.FileManager1",
                         "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems",
                         f"array:string:{uri(path)}", "string:"], capture_output=True)
@@ -140,20 +140,20 @@ def main():
     cmd, args = sys.argv[1], sys.argv[2:]
     path = os.path.realpath(args[-1])
     if not os.path.exists(path):
-        sys.exit(f"no existe: {path}")
-    if cmd == "copiar-imagen":
-        copiar_imagen(path)
-    elif cmd == "copiar-archivo":
+        sys.exit(f"not found: {path}")
+    if cmd == "copy-image":
+        copy_image(path)
+    elif cmd == "copy-file":
         wl_copy((uri(path) + "\r\n").encode(), "text/uri-list")
-    elif cmd == "copiar-ruta":
+    elif cmd == "copy-path":
         wl_copy(path.encode(), "text/plain;charset=utf-8")
-    elif cmd == "carpeta":
-        carpeta(path)
+    elif cmd == "show-folder":
+        show_folder(path)
     elif cmd == "apps":
         apps(path)
-    elif cmd == "abrir" and len(args) == 2:
-        abrir(args[0], path)
-    elif cmd == "papelera":
+    elif cmd == "open" and len(args) == 2:
+        open_with(args[0], path)
+    elif cmd == "trash":
         subprocess.run(["gio", "trash", path], check=True)
     else:
         sys.exit(__doc__)
@@ -163,4 +163,4 @@ if __name__ == "__main__":
     try:
         main()
     except subprocess.CalledProcessError as e:
-        sys.exit(f"falló {e.cmd[0]}")
+        sys.exit(f"{e.cmd[0]} failed")

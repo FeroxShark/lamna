@@ -32,14 +32,14 @@ FocusScope {
     // edge, where the buttons are (Ferox 2026-11-10).
     property bool stashed: false
     readonly property real wakeBand: Theme.hitTarget + Theme.space.xl
-    property bool lupaMouse: false
-    property bool lupaKey: false
-    property bool lupaIpc: false
+    property bool magnifierMouse: false
+    property bool magnifierKey: false
+    property bool magnifierIpc: false
     property real cursorX: width * 0.5
     property real cursorY: height * 0.5
-    readonly property bool lupaReady: onPhoto && wantedSlot.ready && !wantedSlot.failed && !menu.open
-    readonly property bool lupaOpen: lupaReady && (lupaMouse || lupaKey || lupaIpc)
-    readonly property bool cursorHidden: (!hot && !controls.hovered && !menu.open) || lupaOpen
+    readonly property bool magnifierReady: onPhoto && wantedSlot.ready && !wantedSlot.failed && !menu.open
+    readonly property bool magnifierOpen: magnifierReady && (magnifierMouse || magnifierKey || magnifierIpc)
+    readonly property bool cursorHidden: (!hot && !controls.hovered && !menu.open) || magnifierOpen
 
     // Changes the volume by `delta` and shows the indicator.
     function nudgeVolume(delta: real) {
@@ -51,7 +51,7 @@ FocusScope {
         osdTimer.restart();
     }
     // Stops the videos and ends the process: otherwise the audio keeps playing.
-    function salir() {
+    function shutdownAndQuit() {
         slotA.viewer?.shutdown?.();
         slotB.viewer?.shutdown?.();
         // Safety net: if the normal shutdown hangs (ffmpeg threads), this same
@@ -60,15 +60,15 @@ FocusScope {
         Qt.quit();
     }
     // A short toast at the top center (copied, an action failed).
-    function avisar(texto: string, icono: string, malo: bool) {
-        aviso.text = texto;
-        aviso.icon = icono;
-        aviso.bad = malo;
-        aviso.show = true;
-        avisoTimer.restart();
+    function showToast(message: string, iconName: string, isError: bool) {
+        toast.text = message;
+        toast.icon = iconName;
+        toast.bad = isError;
+        toast.show = true;
+        toastTimer.restart();
     }
-    function onAccion(accion: string, extra: string) {
-        Viewer.action(accion, wantedSlot.path, extra);
+    function runAction(action: string, extra: string) {
+        Viewer.action(action, wantedSlot.path, extra);
     }
     function poke() {
         if (stashed)
@@ -99,20 +99,20 @@ FocusScope {
     function openMenu(x: real, y: real) {
         if (wantedSlot.path === "")
             return;
-        closeLupa();
+        closeMagnifierView();
         menu.show(x, y, wantedSlot.path, wantedSlot.isVideo);
         wake();
     }
-    function closeLupa() {
+    function closeMagnifierView() {
         rightHoldTimer.stop();
         drag.rightPending = false;
-        lupaMouse = false;
-        lupaKey = false;
-        lupaIpc = false;
+        magnifierMouse = false;
+        magnifierKey = false;
+        magnifierIpc = false;
     }
     onOnPhotoChanged: {
         if (!onPhoto)
-            closeLupa();
+            closeMagnifierView();
     }
     // Dragging outwards drags out a copy (without zoom; zoomed in, dragging
     // moves the photo). What gets dragged is the file (text/uri-list).
@@ -139,8 +139,8 @@ FocusScope {
     Window.onActiveChanged: {
         if (Window.active)
             forceActiveFocus();
-        else if (lupaKey)
-            lupaKey = false;
+        else if (magnifierKey)
+            magnifierKey = false;
     }
     onActiveFocusChanged: {
         if (!activeFocus && Window.active)
@@ -152,7 +152,7 @@ FocusScope {
 
         interval: Motion.viewerHoldMs
         onTriggered: {
-            if (controls.hovered || controls.busy || drag.pressed || menu.open || root.lupaOpen)
+            if (controls.hovered || controls.busy || drag.pressed || menu.open || root.magnifierOpen)
                 restart();
             else
                 root.hot = false;
@@ -164,9 +164,9 @@ FocusScope {
 
         interval: Motion.submenuDelayMs
         onTriggered: {
-            if (drag.rightPending && root.lupaReady) {
+            if (drag.rightPending && root.magnifierReady) {
                 drag.rightPending = false;
-                root.lupaMouse = true;
+                root.magnifierMouse = true;
             }
         }
     }
@@ -179,29 +179,29 @@ FocusScope {
     }
 
     Timer {
-        id: avisoTimer
+        id: toastTimer
 
         interval: Motion.osdHoldMs
-        onTriggered: aviso.show = false
+        onTriggered: toast.show = false
     }
 
     Connections {
         target: Viewer
 
-        function onActed(accion: string, ok: bool, detalle: string) {
+        function onActed(action: string, ok: bool, detail: string) {
             if (!ok) {
-                root.avisar(detalle !== "" ? I18n.tr("Failed: {detail}", { detail: detalle }) : I18n.tr("Failed"), "error", true);
+                root.showToast(detail !== "" ? I18n.tr("Failed: {detail}", { detail: detail }) : I18n.tr("Failed"), "error", true);
                 return;
             }
-            const textos = {
-                "copiar-imagen": I18n.tr("Image copied"),
-                "copiar-archivo": I18n.tr("File copied"),
-                "copiar-ruta": I18n.tr("Path copied"),
-                "papelera": I18n.tr("Moved to trash")
+            const messages = {
+                "copy-image": I18n.tr("Image copied"),
+                "copy-file": I18n.tr("File copied"),
+                "copy-path": I18n.tr("Path copied"),
+                "trash": I18n.tr("Moved to trash")
             };
-            if (textos[accion])
-                root.avisar(textos[accion], accion === "papelera" ? "delete" : "check", false);
-            if (accion === "papelera" && Viewer.total === 0)
+            if (messages[action])
+                root.showToast(messages[action], action === "trash" ? "delete" : "check", false);
+            if (action === "trash" && Viewer.total === 0)
                 root.closeRequested();
         }
     }
@@ -241,8 +241,8 @@ FocusScope {
         function wheel(notches: int): void {
             // Same as the mouse wheel (up = positive): magnification if the magnifier
             // is open, volume on a video, zoom to center on a photo.
-            if (root.lupaOpen)
-                lupa.nudgeZoom(notches * 120);
+            if (root.magnifierOpen)
+                magnifier.nudgeZoom(notches * 120);
             else if (root.onVideo)
                 root.nudgeVolume(notches * 0.05);
             else if (root.onPhoto)
@@ -253,15 +253,15 @@ FocusScope {
                 return "no-photo"; // i18n: no
             root.cursorX = x;
             root.cursorY = y;
-            root.lupaIpc = true;
-            return `magnifier=1 x=${Math.round(x)} y=${Math.round(y)} magnification=${lupa.zoom.toFixed(2)}`; // i18n: no
+            root.magnifierIpc = true;
+            return `magnifier=1 x=${Math.round(x)} y=${Math.round(y)} magnification=${magnifier.zoom.toFixed(2)}`; // i18n: no
         }
         function closeMagnifier(): void {
-            root.closeLupa();
+            root.closeMagnifierView();
         }
         function magnifierZoom(factor: real): string {
-            lupa.setZoom(factor);
-            return `magnification=${lupa.zoom.toFixed(2)}`; // i18n: no
+            magnifier.setZoom(factor);
+            return `magnification=${magnifier.zoom.toFixed(2)}`; // i18n: no
         }
         function close(): void {
             root.closeRequested();
@@ -276,15 +276,15 @@ FocusScope {
         }
         function menuKey(name: string): string {
             // lang-check: legacy-start
-            const internal = { up: "arriba", down: "abajo", right: "derecha", left: "izquierda" };
+            const legacy = { arriba: "up", abajo: "down", derecha: "right", izquierda: "left" };
             // lang-check: legacy-end
-            menu.key(internal[name] ?? name);
+            menu.key(legacy[name] ?? name);
             return menu.describe();
         }
         function status(): string {
             const v = root.onVideo ? ` pos=${root.viewer.position} dur=${root.viewer.duration} playing=${root.viewer.playing}` : ""; // i18n: no
             const z = root.onPhoto ? ` zoom=${root.viewer.zoom.toFixed(2)}` : "";
-            const l = root.lupaOpen ? ` magnifier=${lupa.zoom.toFixed(2)}` : ""; // i18n: no
+            const l = root.magnifierOpen ? ` magnifier=${magnifier.zoom.toFixed(2)}` : ""; // i18n: no
             const f = ` focus=${root.activeFocus} focusRequested=${root.focus} windowActive=${root.Window.active} vol=${Viewer.volume.toFixed(2)}`; // i18n: no
             return `${Viewer.index + 1}/${Viewer.total} ${Viewer.name} fullscreen=${root.fullscreen}${f}${v}${z}${l}`; // i18n: no
         }
@@ -379,7 +379,7 @@ FocusScope {
             root.cursorX = mouse.x;
             root.cursorY = mouse.y;
             if (mouse.button === Qt.RightButton) {
-                if (!root.lupaReady) {
+                if (!root.magnifierReady) {
                     root.openMenu(mouse.x, mouse.y);
                 } else {
                     rightStartX = mouse.x;
@@ -399,10 +399,10 @@ FocusScope {
             if (rightPending && (pressedButtons & Qt.RightButton) && Math.hypot(mouse.x - rightStartX, mouse.y - rightStartY) >= Qt.styleHints.startDragDistance) {
                 rightHoldTimer.stop();
                 rightPending = false;
-                if (root.lupaReady)
-                    root.lupaMouse = true;
+                if (root.magnifierReady)
+                    root.magnifierMouse = true;
             }
-            if (root.lupaOpen)
+            if (root.magnifierOpen)
                 return;
             if (root.stashed && !pressed && (mouse.x < root.wakeBand || mouse.y < root.wakeBand || mouse.x > width - root.wakeBand || mouse.y > height - root.wakeBand))
                 root.wake();
@@ -421,8 +421,8 @@ FocusScope {
             if (mouse.button !== Qt.RightButton)
                 return;
             rightHoldTimer.stop();
-            if (root.lupaMouse) {
-                root.lupaMouse = false;
+            if (root.magnifierMouse) {
+                root.magnifierMouse = false;
             } else if (rightPending) {
                 rightPending = false;
                 root.openMenu(mouse.x, mouse.y);
@@ -431,7 +431,7 @@ FocusScope {
         onCanceled: {
             rightHoldTimer.stop();
             rightPending = false;
-            root.lupaMouse = false;
+            root.magnifierMouse = false;
         }
         // A click on empty space (without dragging) hides the controls until another
         // click or until going to an edge. The second click of a double click does not
@@ -453,8 +453,8 @@ FocusScope {
         // without Ctrl); on a video, volume (notches, not events). It lives here and not
         // in a WheelHandler: with the real wheel the MouseArea keeps the event.
         onWheel: wheel => {
-            if (root.lupaOpen) {
-                lupa.nudgeZoom(wheel.angleDelta.y);
+            if (root.magnifierOpen) {
+                magnifier.nudgeZoom(wheel.angleDelta.y);
                 return;
             }
             root.poke();
@@ -504,7 +504,7 @@ FocusScope {
     }
 
     TextToast {
-        id: aviso
+        id: toast
     }
 
     Controls {
@@ -512,7 +512,7 @@ FocusScope {
 
         anchors.fill: parent
         video: root.onVideo ? root.viewer : null
-        show: root.hot && !root.lupaOpen
+        show: root.hot && !root.magnifierOpen
         fullscreen: root.fullscreen
         onToggleFullscreen: root.toggleFullscreen()
         onPrevious: root.go(-1)
@@ -520,11 +520,11 @@ FocusScope {
     }
 
     Magnifier {
-        id: lupa
+        id: magnifier
 
         anchors.fill: parent
         stage: stage
-        open: root.lupaOpen
+        open: root.magnifierOpen
         cursorX: root.cursorX
         cursorY: root.cursorY
     }
@@ -533,17 +533,17 @@ FocusScope {
         id: menu
 
         anchors.fill: parent
-        onTriggered: (accion, extra) => root.onAccion(accion, extra)
+        onTriggered: (action, extra) => root.runAction(action, extra)
     }
 
     focus: true
     Keys.onPressed: event => {
         if (menu.open) {
             const names = {
-                [Qt.Key_Up]: "arriba",
-                [Qt.Key_Down]: "abajo",
-                [Qt.Key_Left]: "izquierda",
-                [Qt.Key_Right]: "derecha",
+                [Qt.Key_Up]: "up",
+                [Qt.Key_Down]: "down",
+                [Qt.Key_Left]: "left",
+                [Qt.Key_Right]: "right",
                 [Qt.Key_Return]: "enter",
                 [Qt.Key_Enter]: "enter",
                 [Qt.Key_Space]: "enter",
@@ -557,17 +557,17 @@ FocusScope {
         const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
         switch (event.key) {
         case Qt.Key_Escape:
-            if (root.lupaOpen)
-                root.closeLupa();
+            if (root.magnifierOpen)
+                root.closeMagnifierView();
             else if (root.fullscreen)
                 root.toggleFullscreen();
             else
                 root.closeRequested();
             break;
         case Qt.Key_Z:
-            if (!ctrl && !(event.modifiers & Qt.AltModifier) && root.lupaReady) {
+            if (!ctrl && !(event.modifiers & Qt.AltModifier) && root.magnifierReady) {
                 if (!event.isAutoRepeat)
-                    root.lupaKey = true;
+                    root.magnifierKey = true;
             } else {
                 return;
             }
@@ -639,7 +639,7 @@ FocusScope {
             break;
         case Qt.Key_C:
             if (ctrl)
-                root.onAccion(root.onPhoto ? "copiar-imagen" : "copiar-archivo", "");
+                root.runAction(root.onPhoto ? "copy-image" : "copy-file", "");
             else
                 return;
             break;
@@ -655,8 +655,8 @@ FocusScope {
         event.accepted = true;
     }
     Keys.onReleased: event => {
-        if (event.key === Qt.Key_Z && !event.isAutoRepeat && root.lupaKey) {
-            root.lupaKey = false;
+        if (event.key === Qt.Key_Z && !event.isAutoRepeat && root.magnifierKey) {
+            root.magnifierKey = false;
             event.accepted = true;
         }
     }

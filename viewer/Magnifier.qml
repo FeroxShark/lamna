@@ -26,7 +26,7 @@ Item {
     readonly property real diameter: Math.min(Theme.space.xxl * 12, Math.floor(Math.min(width, height) * 0.8))
     readonly property real margin: Theme.shadowBlur
 
-    objectName: "lupaVisor"
+    objectName: "viewerMagnifier"
 
     function setZoom(v: real) {
         zoom = Math.max(minZoom, Math.min(maxZoom, v));
@@ -59,14 +59,14 @@ Item {
 
     Spring {
         id: vis
-        objectName: "lupa.vis"
+        objectName: "magnifier.vis"
         token: root.open ? Motion.smooth : Motion.smoothExit
         to: root.open ? 1 : 0
         fade: true
     }
     Spring {
         id: zoomS
-        objectName: "lupa.zoom"
+        objectName: "magnifier.zoom"
         token: Motion.snappy
         to: root.zoom
     }

@@ -96,16 +96,16 @@ Singleton {
     property string appsFor: ""
     readonly property bool appsLoading: _apps.running
     // The last thing that happened (for the toast and IPC): `ok` and the text.
-    signal acted(string action, bool ok, string detalle)
+    signal acted(string action, bool ok, string detail)
 
-    function action(nombre: string, p: string, extra: string) {
+    function action(verb: string, p: string, extra: string) {
         if (p === "")
             return;
-        const cmd = [Quickshell.shellPath("viewer-actions"), nombre];
+        const cmd = [Quickshell.shellPath("viewer-actions"), verb];
         if (extra !== "")
             cmd.push(extra);
         cmd.push(p);
-        _accionC.createObject(root, { nombre: nombre, archivo: p, command: cmd, running: true });
+        _actionC.createObject(root, { verb: verb, filePath: p, command: cmd, running: true });
     }
     function loadApps(p: string) {
         if (p === appsFor)
@@ -127,14 +127,14 @@ Singleton {
         index = 0;
         _batch = false;
         _sync();
-        _listar.running = false;
-        _listar.command = ["python3", Quickshell.shellPath("viewer-list"), p];
-        _listar.running = true;
+        _list.running = false;
+        _list.command = ["python3", Quickshell.shellPath("viewer-list"), p];
+        _list.running = true;
     }
 
     // Drops from the list a file that is gone (trashed) and shows the one
     // that took its place.
-    function quitar(p: string) {
+    function drop(p: string) {
         const at = files.indexOf(p);
         if (at < 0)
             return;
@@ -148,22 +148,22 @@ Singleton {
     }
 
     Component {
-        id: _accionC
+        id: _actionC
 
         Process {
-            property string nombre
-            property string archivo
+            property string verb
+            property string filePath
 
             stderr: StdioCollector {
                 id: _err
             }
             onExited: code => {
                 const ok = code === 0;
-                if (ok && nombre === "papelera")
-                    root.quitar(archivo);
+                if (ok && verb === "trash")
+                    root.drop(filePath);
                 if (!ok)
-                    console.warn("viewer-actions", nombre, "falló:", _err.text.trim());
-                root.acted(nombre, ok, ok ? "" : _err.text.trim());
+                    console.warn("viewer-actions", verb, "failed:", _err.text.trim());
+                root.acted(verb, ok, ok ? "" : _err.text.trim());
                 destroy();
             }
         }
@@ -182,7 +182,7 @@ Singleton {
     }
 
     Process {
-        id: _listar
+        id: _list
 
         Component.onCompleted: {
             if (root.start === "")
@@ -208,7 +208,7 @@ Singleton {
         }
         onExited: code => {
             if (code !== 0)
-                console.warn("viewer-list falló, código", code);
+                console.warn("viewer-list failed, exit code", code);
         }
     }
 

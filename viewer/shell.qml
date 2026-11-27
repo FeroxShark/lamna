@@ -15,12 +15,12 @@ ShellRoot {
     property bool _legacySettingsTried: false
     function _applySettings(text: string) {
         try {
-            const ajustes = JSON.parse(text);
-            if (ajustes.accent)
-                Theme.accent = ajustes.accent;
+            const settings = JSON.parse(text);
+            if (settings.accent)
+                Theme.accent = settings.accent;
             // lang-check: legacy-start
             const langEnv = Quickshell.env("SHELL_LANGUAGE") || Quickshell.env("SHELL_IDIOMA");
-            const langVal = ajustes.language ?? ajustes.idioma;
+            const langVal = settings.language ?? settings.idioma;
             // lang-check: legacy-end
             if (!langEnv && I18n.languages.indexOf(langVal) >= 0)
                 I18n.lang = langVal;

@@ -18,15 +18,15 @@ FloatingWindow {
     // videos are stopped first and, if something hangs, it is killed after 1.5 s.
     onVisibleChanged: {
         if (!visible)
-            escena.salir();
+            scene.shutdownAndQuit();
     }
 
     Scene {
-        id: escena
+        id: scene
 
         anchors.fill: parent
         fullscreen: win.fullscreen
         onToggleFullscreen: win.fullscreen = !win.fullscreen
-        onCloseRequested: escena.salir()
+        onCloseRequested: scene.shutdownAndQuit()
     }
 }

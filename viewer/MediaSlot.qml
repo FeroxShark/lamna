@@ -79,11 +79,11 @@ Item {
 
         anchors.fill: parent
         active: slot.source != ""
-        sourceComponent: slot.isVideo ? videoC : fotoC
+        sourceComponent: slot.isVideo ? videoC : photoC
     }
 
     Component {
-        id: fotoC
+        id: photoC
 
         Photo {
             source: slot.source

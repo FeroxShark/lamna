@@ -14,7 +14,7 @@ dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 
 if [[ "${1:-}" == "--list" || "${1:-}" == "--listar" ]]; then # lang-check: no
     shift
-    exec python3 "$dir/viewer-list" "${1:?falta el archivo}"
+    exec python3 "$dir/viewer-list" "${1:?missing file}"
 fi
 
 arg="${1:-$PWD}"
@@ -22,7 +22,7 @@ arg="${1:-$PWD}"
 if [[ "$arg" == file://* ]]; then
     arg="$(python3 -c 'import sys, urllib.parse as u; print(u.unquote(u.urlparse(sys.argv[1]).path))' "$arg")"
 fi
-[[ -e "$arg" ]] || { echo "visor: no existe: $arg" >&2; exit 1; }
+[[ -e "$arg" ]] || { echo "viewer: not found: $arg" >&2; exit 1; }
 
 export VIEWER_FILE="$(readlink -f "$arg")"
 export VISOR_ARCHIVO="$VIEWER_FILE" # lang-check: no

@@ -34,9 +34,9 @@ Item {
     // Where the click happened.
     property point at
 
-    signal triggered(string accion, string extra)
+    signal triggered(string action, string extra)
 
-    objectName: "menuVisor"
+    objectName: "viewerMenu"
 
     readonly property real margin: Theme.space.sm
     readonly property real padding: Theme.space.xs
@@ -50,18 +50,18 @@ Item {
     function _mainRows(): var {
         const r = [];
         if (!video)
-            r.push({ id: "copiar-imagen", label: I18n.tr("Copy image"), icon: "content_copy" });
-        r.push({ id: "copiar-archivo", label: I18n.tr("Copy file"), icon: "file_copy" });
-        r.push({ id: "copiar-ruta", label: I18n.tr("Copy path"), icon: "link" });
-        r.push({ id: "carpeta", label: I18n.tr("Show in folder"), icon: "folder_open" });
-        r.push({ id: "abrir-con", label: I18n.tr("Open with…"), icon: "open_in_new", more: true });
-        r.push(confirmTrash ? { id: "papelera", label: I18n.tr("Confirm: move to trash"), icon: "delete", danger: true } : { id: "papelera?", label: I18n.tr("Move to trash"), icon: "delete" });
+            r.push({ id: "copy-image", label: I18n.tr("Copy image"), icon: "content_copy" });
+        r.push({ id: "copy-file", label: I18n.tr("Copy file"), icon: "file_copy" });
+        r.push({ id: "copy-path", label: I18n.tr("Copy path"), icon: "link" });
+        r.push({ id: "show-folder", label: I18n.tr("Show in folder"), icon: "folder_open" });
+        r.push({ id: "open-with", label: I18n.tr("Open with…"), icon: "open_in_new", more: true });
+        r.push(confirmTrash ? { id: "trash", label: I18n.tr("Confirm: move to trash"), icon: "delete", danger: true } : { id: "trash?", label: I18n.tr("Move to trash"), icon: "delete" });
         return r;
     }
     function _appRows(): var {
-        const r = [{ id: "volver", label: I18n.tr("Back"), icon: "arrow_back" }];
+        const r = [{ id: "back", label: I18n.tr("Back"), icon: "arrow_back" }];
         for (const a of Viewer.apps)
-            r.push({ id: "abrir", extra: a.id, label: a.name, appIcon: a.icon });
+            r.push({ id: "open", extra: a.id, label: a.name, appIcon: a.icon });
         if (Viewer.apps.length === 0)
             r.push({ id: "none", label: Viewer.appsLoading ? I18n.tr("Looking for apps…") : I18n.tr("No other apps"), icon: "hourglass_empty", inert: true });
         return r;
@@ -110,13 +110,13 @@ Item {
         if (!open || !e || e.inert)
             return;
         switch (e.id) {
-        case "abrir-con":
+        case "open-with":
             goPage("apps");
             return;
-        case "volver":
+        case "back":
             goPage("main");
             return;
-        case "papelera?":
+        case "trash?":
             confirmTrash = true;
             return;
         }
@@ -130,19 +130,19 @@ Item {
             return false;
         const n = entries.length;
         switch (name) {
-        case "arriba":
-        case "abajo":
+        case "up":
+        case "down":
             {
-                const step = name === "abajo" ? 1 : -1;
+                const step = name === "down" ? 1 : -1;
                 const from = current >= 0 ? current : (step > 0 ? -1 : 0);
                 current = (((from + step) % n) + n) % n;
                 return true;
             }
-        case "derecha":
+        case "right":
             if (current >= 0 && entries[current].more)
                 activate(current);
             return true;
-        case "izquierda":
+        case "left":
             if (page === "apps")
                 goPage("main");
             return true;
@@ -375,7 +375,7 @@ Item {
     // For IPC: the state in one line.
     function describe(): string {
         if (!open)
-            return "cerrado";
-        return `${page} ${targetW}x${targetH} en ${targetX},${targetY} [${current >= 0 ? entries[current].label : "-"}] ${entries.map(e => e.label).join(" | ")}`; // i18n: no
+            return "closed";
+        return `${page} ${targetW}x${targetH} at ${targetX},${targetY} [${current >= 0 ? entries[current].label : "-"}] ${entries.map(e => e.label).join(" | ")}`; // i18n: no
     }
 }

@@ -11,26 +11,26 @@ import os
 import re
 import sys
 
-FOTOS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".bmp", ".svg", ".tif", ".tiff"}
+PHOTOS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".bmp", ".svg", ".tif", ".tiff"}
 VIDEOS = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi"}
 
 
-def natural(nombre: str):
-    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", nombre.casefold())]
+def natural(name: str):
+    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", name.casefold())]
 
 
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    ruta = os.path.realpath(sys.argv[1])
-    carpeta = ruta if os.path.isdir(ruta) else os.path.dirname(ruta)
+    target = os.path.realpath(sys.argv[1])
+    folder = target if os.path.isdir(target) else os.path.dirname(target)
     items = []
-    with os.scandir(carpeta) as it:
+    with os.scandir(folder) as it:
         for e in it:
             if e.name.startswith(".") or not e.is_file():
                 continue
-            if os.path.splitext(e.name)[1].lower() not in FOTOS | VIDEOS:
+            if os.path.splitext(e.name)[1].lower() not in PHOTOS | VIDEOS:
                 continue
             items.append((-e.stat().st_mtime_ns, natural(e.name), e.path))
     items.sort(key=lambda t: (t[0], t[1]))
