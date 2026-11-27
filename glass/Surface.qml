@@ -2,88 +2,88 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 
-// Vidrio (SMOOTHNESS §6.1 del shell): tinte parejo del material, borde
-// interno de luz (más claro arriba, más tenue abajo) y sombra grande y
-// difusa. Sin grano: el esmerilado lo pone el blur de Hyprland.
+// Glass (the shell's SMOOTHNESS §6.1): even tint of the material, inner edge
+// of light (brighter at the top, fainter at the bottom) and a large, diffuse
+// shadow. No grain: Hyprland's blur does the frosting.
 //
-//     import qs.vidrio
+//     import qs.glass
 //
 //     Surface {
-//         material: Vidrio.material.thick
-//         radius: Vidrio.radius
-//         outline: Vidrio.outline; sheen: Vidrio.sheen     // como la pastilla
+//         material: Glass.material.thick
+//         radius: Glass.radius
+//         outline: Glass.outline; sheen: Glass.sheen       // like the pill
 //         Text { ... }
 //     }
 //
-// El blur no se hace acá: lo pone Hyprland por layerrule del namespace de la
-// ventana. Encima va lo líquido (docs/vidrio-liquido.md del shell): en una
-// PanelWindow, si no hay una ventana debajo, refracta el fondo de pantalla
-// (Vidrio.wallOf) como una lente; si hay una, funde al vidrio de siempre.
-// En una capa que maneja HyprGlass (`compositorGlass`) con un material
-// translúcido, lente, canto y sombra los pone el compositor y acá queda solo
-// un relleno NEGRO leve (Vidrio.compositorFill, alfa >= 0,06 por el umbral de
-// la máscara del plugin) y, si Vidrio.compositorSheen > 0, un brillo blanco
-// tenue de arriba (hoy apagado en 0): sin borde, sin luz del cursor, sin
-// sombra ni shader. El brillo del borde sigue al cursor encima, si no a una luz fija
-// de la pantalla (se corre al moverse o crecer la forma). Nada corre en
-// loop: la posición en pantalla se relee solo en los frames que la ventana
-// ya dibuja (afterAnimating). La sombra sobresale Vidrio.shadowMargin del item, así
-// que la ventana tiene que dejarle ese lugar.
+// The blur is not done here: Hyprland does it through a layerrule on the
+// window's namespace. On top goes the liquid part (the shell's
+// docs/vidrio-liquido.md): in a PanelWindow, if there is no window underneath,
+// it refracts the wallpaper (Glass.wallOf) like a lens; if there is one, it
+// fades to the usual glass. On a layer handled by HyprGlass
+// (`compositorGlass`) with a translucent material, the compositor does lens,
+// rim and shadow, and all that is left here is a faint BLACK fill
+// (Glass.compositorFill, alpha >= 0.06 because of the plugin's mask
+// threshold) and, if Glass.compositorSheen > 0, a faint white sheen at the top
+// (currently off at 0): no edge, no cursor light, no shadow or shader. The edge
+// highlight follows the cursor when over it, otherwise a fixed screen light
+// (it shifts as the shape moves or grows). Nothing runs in a loop: the on
+// screen position is re-read only on frames the window already draws
+// (afterAnimating). The shadow sticks out Glass.shadowMargin from the item, so
+// the window has to leave room for it.
 Item {
     id: root
 
-    // Uno de Vidrio.material: thin, regular, thick u opaque.
+    // One of Glass.material: thin, regular, thick or opaque.
     property color material: Glass.material.regular
     property real radius: Glass.radius
-    // false para un vidrio apoyado sobre otro: sin sombra.
+    // false for glass resting on other glass: no shadow.
     property bool elevated: true
-    // Cuánto de la sombra se ve (0..1): para apagarla de a poco antes de
-    // sacarla con `elevated`.
+    // How much of the shadow shows (0..1): to fade it out gradually before
+    // removing it with `elevated`.
     property real shadowStrength: 1
-    // Contorno del tono contrario al tinte y brillo de arriba (la barra y su
-    // aviso de volumen: Vidrio.outline, Vidrio.sheen). Transparentes = el
-    // vidrio de siempre.
+    // Outline in the tone opposite to the tint, and top sheen (the bar and its
+    // volume popup: Glass.outline, Glass.sheen). Transparent = the usual
+    // glass.
     property color outline: "transparent"
     property color sheen: "transparent"
-    // Cuánto del sólido (0..1; el modo gamer del shell): sin blur el vidrio
-    // no se lee, así que el tinte pasa a `solidColor`, opaco, con
-    // `solidOutline` de contorno y sin brillo ni sombra. 0 = el vidrio de
-    // siempre.
+    // How much of the solid (0..1; the shell's gamer mode): without blur the
+    // glass is unreadable, so the tint turns into `solidColor`, opaque, with
+    // `solidOutline` as outline and no sheen or shadow. 0 = the usual glass.
     property real solid: 0
     property color solidColor: Glass.solidColor
     property color solidOutline: Glass.outline
-    // Piso del sólido (0..1) que pone quien embebe el módulo para apagar
-    // TODO el vidrio de una (el shell: Gamer.solid): `solid` nunca baja de
-    // acá, así que ninguna Surface del proceso conserva shader, textura del
-    // fondo ni HoverHandler mientras vale 1.
+    // Floor of the solid (0..1) set by whoever embeds the module to turn off
+    // ALL the glass at once (the shell: Gamer.solid): `solid` never goes below
+    // it, so no Surface in the process keeps a shader, wallpaper texture or
+    // HoverHandler while it is 1.
     property real solidFloor: 0
 
-    // false = sin refracción (el brillo queda).
+    // false = no refraction (the highlight stays).
     property bool refraction: true
-    // La lente la pone el compositor (HyprGlass, Vidrio.compositor): sin
-    // refracción propia y con el tinte en Vidrio.compositorTint. Por
-    // defecto, en las capas de Vidrio.compositorLayers.
+    // The compositor does the lens (HyprGlass, Glass.compositor): no own
+    // refraction and the tint at Glass.compositorTint. By default, on the
+    // layers in Glass.compositorLayers.
     property bool compositorGlass: Glass.compositor && !!_win?.WlrLayershell && Glass.compositorLayers.indexOf(_win.WlrLayershell.namespace) >= 0
-    // El fundido de la refracción y de la luz del cursor (resorte: segundos
-    // de una oscilación y amortiguación; los de Motion.smooth del shell).
+    // The fade of the refraction and the cursor light (spring: seconds per
+    // oscillation and damping; those of the shell's Motion.smooth).
     property real fadeResponse: 0.35
     property real fadeDamping: 0.88
     property real fadeExitFactor: 0.7
-    // Solo para pruebas: un cursor falso encima (px del vidrio), sin mover
-    // el mouse. NaN = el de verdad.
+    // Tests only: a fake cursor over it (glass px), without moving the mouse.
+    // NaN = the real one.
     property point testCursor: Qt.point(NaN, NaN)
 
     readonly property real _solid: Math.max(0, Math.min(1, Math.max(solid, solidFloor)))
-    // Modo compositor con vidrio translúcido: solo relleno + brillo, planos.
+    // Compositor mode with translucent glass: only fill + sheen, flat.
     readonly property bool _plain: compositorGlass && _solid <= 0 && root.material.a < Glass.liquid.opaqueAbove
 
-    // --- Vidrio líquido ---------------------------------------------------
+    // --- Liquid glass -----------------------------------------------------
 
     readonly property var _win: QsWindow.window
     readonly property var _screen: _win?.screen ?? null
-    // La ventana en coordenadas del monitor. Solo las PanelWindow (capas):
-    // de una ventana normal o una superficie de bloqueo no se sabe dónde
-    // está, y ahí no se refracta.
+    // The window in monitor coordinates. Only PanelWindows (layers): for a
+    // normal window or a lock surface the position is unknown, and nothing is
+    // refracted there.
     readonly property point _winOrigin: {
         const w = _win, sc = _screen;
         if (!w || !sc || w.anchors === undefined || w.margins === undefined)
@@ -94,8 +94,8 @@ Item {
         return Qt.point(x, y);
     }
     readonly property string _wallUrl: _solid < 1 && refraction && !compositorGlass && _screen && !isNaN(_winOrigin.x) && root.material.a < Glass.liquid.opaqueAbove ? Glass.wallOf(_screen.name) : ""
-    // El vidrio en la ventana: lo escribe _track() (mapToItem no avisa
-    // cuando se mueve un ancestro).
+    // The glass within the window: written by _track() (mapToItem does not
+    // notify when an ancestor moves).
     property point _inWindow: Qt.point(0, 0)
     property real _scale: 1
     function _track() {
@@ -123,9 +123,9 @@ Item {
             root._track();
         }
     }
-    // El vidrio en el monitor.
+    // The glass on the monitor.
     readonly property rect _onScreen: Qt.rect(_winOrigin.x + _inWindow.x, _winOrigin.y + _inWindow.y, width * _scale, height * _scale)
-    // Hay una ventana debajo: lo de atrás no es el fondo.
+    // There is a window underneath: what is behind is not the wallpaper.
     readonly property bool _moving: _wallUrl !== "" && Glass.movingOn(_screen.name)
     readonly property bool _covered: _wallUrl !== "" && !Glass.forced && Glass.covers(_screen.name, _onScreen)
 
@@ -135,8 +135,9 @@ Item {
         dampingRatio: root.fadeDamping
         to: wallImage.status === Image.Ready && !root._covered ? 1 : 0
     }
-    // Cursor encima: la luz pasa de la fija al cursor. El HoverHandler solo
-    // existe con el vidrio a la vista: en el sólido (modo gamer) no se carga.
+    // Cursor over it: the light moves from the fixed one to the cursor. The
+    // HoverHandler only exists with the glass in view: in the solid (gamer
+    // mode) it is not loaded.
     Loader {
         id: hoverLoader
 
@@ -164,10 +165,10 @@ Item {
 
         visible: false
         source: root._wallUrl
-        // Al tamaño del monitor (Vidrio.liquid.resolution 1) es la misma
-        // entrada de la caché de Qt que usa FondoWindow del shell: no se decodifica de
-        // nuevo; la textura (~8 MB más mipmaps) es de cada ventana y solo
-        // existe mientras el vidrio se ve. Más chica, el centro sale borroso.
+        // At monitor size (Glass.liquid.resolution 1) it is the same Qt cache
+        // entry the shell's WallpaperWindow uses: not decoded again; the
+        // texture (~8 MB plus mipmaps) belongs to each window and only exists
+        // while the glass is visible. Smaller, the center comes out blurry.
         sourceSize: root._screen ? Qt.size(Math.round(root._screen.width * Glass.liquid.resolution), Math.round(root._screen.height * Glass.liquid.resolution)) : Qt.size(1, 1)
         asynchronous: true
         cache: true
@@ -179,9 +180,10 @@ Item {
 
     default property alias content: holder.data
 
-    // Con el sólido completo (modo gamer) no hay shader: dos rectángulos
-    // planos (el sólido y su contorno) y nada más (docs/modo-gamer.md). El
-    // ShaderEffect solo existe mientras hay vidrio o una transición.
+    // With the full solid (gamer mode) there is no shader: two flat
+    // rectangles (the solid and its outline) and nothing else
+    // (docs/modo-gamer.md). The ShaderEffect only exists while there is glass
+    // or a transition.
     Loader {
         sourceComponent: root._solid >= 1 ? solidComp : root._plain ? plainComp : glassComp
     }
@@ -207,8 +209,9 @@ Item {
             }
         }
     }
-    // Modo compositor: relleno negro leve (compositorFill) y brillo blanco de
-    // arriba si compositorSheen > 0 (hoy 0, apagado), recortados a la forma. Nada fuera de ella (la sombra y el canto los pone HyprGlass).
+    // Compositor mode: faint black fill (compositorFill) and white top sheen
+    // if compositorSheen > 0 (currently 0, off), clipped to the shape. Nothing
+    // outside it (HyprGlass does the shadow and the rim).
     Component {
         id: plainComp
 
@@ -222,7 +225,7 @@ Item {
                 color: Qt.rgba(0, 0, 0, Glass.compositorFill)
             }
             Rectangle {
-                // Brillo de arriba: apagado con compositorSheen 0 (el blanco aclara el vidrio).
+                // Top sheen: off with compositorSheen 0 (white lightens the glass).
                 visible: Glass.compositorSheen > 0
                 width: root.width
                 height: root.height
@@ -250,8 +253,8 @@ Item {
             readonly property real edgeWidth: Glass.edgeWidth
             readonly property real shadowBlur: Glass.shadowBlur
             readonly property real shadowOffset: Glass.shadowOffset
-            // Con HyprGlass el tinte baja a compositorTint (salvo un material
-            // opaco): más alto, tapa la lente del compositor.
+            // With HyprGlass the tint drops to compositorTint (except for an
+            // opaque material): any higher hides the compositor's lens.
             readonly property color _glass: root.compositorGlass && root.material.a < Glass.liquid.opaqueAbove ? Glass.alpha(root.material, Math.min(root.material.a, Glass.compositorTint)) : root.material
             readonly property color tint: root._solid > 0 ? Glass.mix(_glass, root.solidColor, root._solid) : _glass
             readonly property color edgeTop: Glass.edgeTop
@@ -263,9 +266,9 @@ Item {
 
             readonly property real lensMix: refractSpring.value * (1 - root._solid)
             readonly property real rimOnly: root._moving ? 1 : 0
-            // La curva crece con el vidrio (una fracción del lado corto) hasta el
-            // token; el corrimiento nunca pasa de una parte de la curva: más
-            // comprimido, el detalle del fondo se vuelve ruido.
+            // The curve grows with the glass (a fraction of the short side) up
+            // to the token; the shift never exceeds a part of the curve: any
+            // more compressed and the background detail turns into noise.
             readonly property real bezel: Math.min(Glass.liquid.bezel, Glass.liquid.bezelRatio * Math.min(root.width, root.height))
             readonly property real lensRefraction: Math.min(Glass.liquid.refraction, bezel * Glass.liquid.refractionRatio)
             readonly property real aberration: Glass.liquid.aberration
@@ -279,7 +282,7 @@ Item {
             readonly property size screenSize: root._screen ? Qt.size(root._screen.width, root._screen.height) : Qt.size(1, 1)
             readonly property size wallSize: wallImage.implicitWidth > 0 ? Qt.size(wallImage.implicitWidth, wallImage.implicitHeight) : Qt.size(1, 1)
             readonly property var wall: wallImage
-            // La luz fija de la pantalla y el cursor, en px del quad.
+            // The screen's fixed light and the cursor, in quad px.
             readonly property point _fixed: {
                 const sc = root._screen;
                 if (!sc || isNaN(root._winOrigin.x))

@@ -4,35 +4,34 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 
-// Las ventanas de Hyprland que están a la vista en cada monitor: las del
-// workspace activo, con su rectángulo en coordenadas del monitor. Datos
-// reales por eventos de socket2 (Quickshell.Hyprland), sin polling: cada
-// evento que puede mover o cambiar de tamaño una ventana (abrir, cerrar,
-// mover de workspace, flotar, pantalla completa, grupos, recarga de config)
-// vuelve a pedir `clients` una sola vez por ráfaga. El vidrio líquido lo usa
-// para saber si lo de atrás es el fondo (Vidrio.covers); el shell lo expone
-// como services/Clients.
+// The Hyprland windows in view on each monitor: those of the active
+// workspace, with their rectangle in monitor coordinates. Real data through
+// socket2 events (Quickshell.Hyprland), no polling: every event that can move
+// or resize a window (open, close, workspace move, float, fullscreen, groups,
+// config reload) asks for `clients` again, once per burst. Liquid glass uses
+// it to know whether what is behind is the wallpaper (Glass.covers); the shell
+// exposes it as services/Clients.
 //
-// Lo que Hyprland no avisa no se ve: arrastrar o cambiar de tamaño una
-// flotante con el mouse no emite evento, así que esa geometría se actualiza
-// recién con el siguiente evento.
+// What Hyprland does not report is not seen: dragging or resizing a floating
+// window with the mouse emits no event, so that geometry only updates with the
+// next event.
 //
-//     Visibles.of("DP-1")                [{ x, y, w, h, floating, fullscreen, address, cls, title }]
-//     Visibles.covers("DP-1", rect)      alguna de esas se cruza con rect
+//     VisibleWindows.of("DP-1")             [{ x, y, w, h, floating, fullscreen, address, cls, title }]
+//     VisibleWindows.covers("DP-1", rect)   one of those intersects rect
 Singleton {
     id: root
 
-    // Eventos que pueden cambiar la geometría de alguna ventana.
+    // Events that can change some window's geometry.
     readonly property list<string> geometryEvents: ["openwindow", "closewindow", "movewindow", "movewindowv2", "changefloatingmode", "fullscreen", "pin", "togglegroup", "moveintogroup", "moveoutofgroup", "configreloaded", "monitoradded", "monitorremoved", "moveworkspace"]
 
-    // { salida: id del workspace activo } para cuando Quickshell todavía no
-    // lo sabe (sin foco queda en null hasta un evento). El shell pone acá el
-    // de hyprctl monitors (Workspaces.monitorsActive).
+    // { output: id of the active workspace } for when Quickshell does not know
+    // it yet (without focus it stays null until an event). The shell puts here
+    // the one from hyprctl monitors (Workspaces.monitorsActive).
     property var activeFallback: ({})
 
-    // { salida: [rectángulos del workspace activo de ese monitor] }. Se
-    // rehace entero con cada cambio (ventanas, geometría, workspace activo,
-    // monitores): nunca pasa de unas decenas de ventanas.
+    // { output: [rectangles of that monitor's active workspace] }. Rebuilt
+    // whole on every change (windows, geometry, active workspace, monitors):
+    // never more than a few dozen windows.
     readonly property var byMonitor: {
         const out = {};
         const active = {};
@@ -60,7 +59,7 @@ Singleton {
                 w: info.size[0],
                 h: info.size[1],
                 floating: !!info.floating,
-                fullscreen: info.fullscreen || 0, // 0 ninguno, 1 maximizada, 2 pantalla completa
+                fullscreen: info.fullscreen || 0, // 0 none, 1 maximized, 2 fullscreen
                 address: tl.address,
                 cls: info.class || "",
                 title: info.title || ""
@@ -71,7 +70,7 @@ Singleton {
 
     readonly property var empty: []
 
-    // Las de un monitor, nunca undefined.
+    // One monitor's, never undefined.
     function of(output: string): var {
         return byMonitor[output] ?? empty;
     }

@@ -6,149 +6,149 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
-// El material del vidrio y lo que el vidrio líquido necesita saber del
-// sistema (docs/vidrio-liquido.md), sin nada del shell: lo usa el shell
-// (theme/Theme toma de acá material, borde, sombra y `liquid`) y cualquier
-// otra config de Quickshell que enlace esta carpeta como `vidrio/` en su
-// raíz (`import qs.vidrio`; ver CLAUDE.md del shell).
+// The glass material and what liquid glass needs to know about the system
+// (docs/vidrio-liquido.md), with nothing from the shell: the shell uses it
+// (theme/Theme takes material, edge, shadow and `liquid` from here), and so
+// can any other Quickshell config that links this folder as `glass/` in its
+// root (`import qs.glass`; see the shell's CLAUDE.md).
 //
-//     Vidrio.material.regular            el tinte (thin, regular, thick, opaque)
-//     Vidrio.outline, Vidrio.sheen       contorno y brillo de arriba, como la pastilla
-//     Vidrio.wallOf("DP-2")              "file:///…jpg" a refractar, o ""
-//     Vidrio.movingOn("DP-2")            el fondo es un video (solo el borde)
-//     Vidrio.covers("DP-2", rect)        una ventana a la vista se cruza con rect
+//     Glass.material.regular             the tint (thin, regular, thick, opaque)
+//     Glass.outline, Glass.sheen         outline and top sheen, like the pill
+//     Glass.wallOf("DP-2")               "file:///…jpg" to refract, or ""
+//     Glass.movingOn("DP-2")             the wallpaper is a video (rim only)
+//     Glass.covers("DP-2", rect)         a window in view intersects rect
 //
-// El fondo de cada monitor sale de ~/.config/fondo/<salida> o, si no está,
-// de ~/.config/fondo/todos (una línea con la ruta, el formato de
-// fondo-poner y de fondo/ del shell). El shell pone en `fondo` su
-// fondo/Fondo para que el vidrio siga también los previews del selector;
-// mientras tanto (y en las otras configs) se leen los archivos acá.
+// Each monitor's wallpaper comes from ~/.config/fondo/<output> or, if that is
+// missing, ~/.config/fondo/todos (one line with the path, the format of
+// fondo-poner and of the shell's wallpaper/). The shell puts its
+// wallpaper/Wallpaper in `wallpaper` so the glass also follows the picker's
+// previews; meanwhile (and in other configs) the files are read here.
 //
-// Los valores ajustables viven en tokens.json, al lado; se recarga solo al
-// guardarlo.
+// The tunable values live in tokens.json, next to this file; it reloads by
+// itself on save.
 Singleton {
     id: root
 
-    // tokens.json ya se leyó.
+    // tokens.json has been read.
     readonly property bool ready: tokensFile.loaded
 
     // --- Material ---------------------------------------------------------
 
-    // Tinte del vidrio.
+    // Glass tint.
     readonly property color surface: "#101217"
-    // Más opacidad = más separación del fondo. El blur lo pone Hyprland (una
-    // layerrule por namespace de la capa).
+    // More opacity = more separation from the background. Hyprland does the
+    // blur (one layerrule per layer namespace).
     readonly property QtObject material: QtObject {
         readonly property color thin: root.alpha(root.surface, root.tuning.material.thin)
         readonly property color regular: root.alpha(root.surface, root.tuning.material.regular)
         readonly property color thick: root.alpha(root.surface, root.tuning.material.thick)
-        // Para legibilidad crítica.
+        // For critical legibility.
         readonly property color opaque: root.alpha(root.surface, root.tuning.material.opaque)
     }
-    // El radio de siempre (Theme.radius.lg del shell).
+    // The usual radius (the shell's Theme.radius.lg).
     readonly property int radius: 20
 
-    // Borde interno de luz: más claro arriba, más tenue abajo.
+    // Inner edge of light: brighter at the top, fainter at the bottom.
     readonly property color edgeTop: alpha("#ffffff", tuning.edge.top)
     readonly property color edgeBottom: alpha("#ffffff", tuning.edge.bottom)
     readonly property int edgeWidth: 1
-    // Contorno fino del tono contrario al tinte y brillo de arriba (los de
-    // la pastilla con el acento neutro; el shell usa los suyos, con el
-    // acento elegido). Surface los deja transparentes si no se le pasan.
+    // Thin outline in the tone opposite to the tint, and top sheen (the pill's
+    // with the neutral accent; the shell uses its own, with the chosen
+    // accent). Surface leaves them transparent if none are passed.
     readonly property color outline: alpha(mix("#f4f5f7", "#d3d7de", 0.75), 0.3)
     readonly property int outlineWidth: 1
     readonly property color sheen: alpha("#f4f5f7", 0.07)
 
-    // Sombra: grande, suave y hacia abajo. Su alfa máximo fuera del vidrio
-    // es la mitad de `tuning.shadow`, justo en el borde de abajo.
+    // Shadow: large, soft and downward. Its peak alpha outside the glass is
+    // half of `tuning.shadow`, right at the bottom edge.
     readonly property color shadow: alpha("#000000", tuning.shadow)
     readonly property int shadowBlur: 32
     readonly property int shadowOffset: 8
-    // Lo que la sombra sobresale del vidrio: la ventana tiene que dejar este
-    // margen libre alrededor de cada Surface elevada.
+    // How far the shadow sticks out of the glass: the window has to leave this
+    // margin free around each elevated Surface.
     readonly property int shadowMargin: shadowBlur / 2
 
-    // El sólido opaco de Surface.solid (el modo gamer del shell).
+    // The opaque solid of Surface.solid (the shell's gamer mode).
     readonly property color solidColor: "#07080b"
 
-    // Vidrio líquido: el vidrio refracta el fondo de pantalla como una lente
-    // (fuerte en el borde, nada en el centro), separa un poco los colores en
-    // el borde y lleva un brillo que sigue a una luz (el cursor encima, si no
-    // una luz fija arriba a la izquierda de la pantalla).
+    // Liquid glass: the glass refracts the wallpaper like a lens (strong at
+    // the edge, nothing in the center), splits the colors a little at the edge
+    // and carries a highlight that follows a light (the cursor over it,
+    // otherwise a fixed light at the top left of the screen).
     readonly property QtObject liquid: QtObject {
-        // Cuántos px se corre el fondo justo en el borde.
+        // How many px the background shifts right at the edge.
         readonly property real refraction: root.tuning.liquid.refraction
-        // Ancho de la curva de la lente desde el borde hacia adentro (px):
-        // más adentro el fondo se ve derecho.
+        // Width of the lens curve from the edge inward (px): further in, the
+        // background looks straight.
         readonly property real bezel: root.tuning.liquid.bezel
-        // Separación de R y B respecto de G en el borde (fracción del corrimiento).
+        // Separation of R and B from G at the edge (fraction of the shift).
         readonly property real aberration: root.tuning.liquid.aberration
-        // Intensidad del brillo especular del borde (0..1).
+        // Intensity of the edge specular highlight (0..1).
         readonly property real specular: root.tuning.liquid.specular
-        // Esmerilado del fondo refractado (sesgo de mipmap: 0 = nítido).
+        // Frosting of the refracted background (mipmap bias: 0 = sharp).
         readonly property real frost: root.tuning.liquid.frost
-        // La curva como fracción del lado corto del vidrio (tope: bezel).
+        // The curve as a fraction of the glass's short side (cap: bezel).
         readonly property real bezelRatio: 0.22
-        // El corrimiento como fracción de la curva (tope: refraction).
+        // The shift as a fraction of the curve (cap: refraction).
         readonly property real refractionRatio: 0.6
-        // Aumento del centro, como una lupa (1 = nada).
+        // Center magnification, like a magnifying glass (1 = none).
         readonly property real zoom: root.tuning.liquid.zoom
-        // Resolución de la textura del fondo respecto del monitor.
+        // Resolution of the background texture relative to the monitor.
         readonly property real resolution: root.tuning.liquid.resolution
-        // La luz fija, en fracción del monitor (puede caer fuera).
+        // The fixed light, as a fraction of the monitor (may fall outside).
         readonly property point light: Qt.point(-0.1, -0.6)
-        // Exponente del brillo: más alto, más angosto.
+        // Highlight exponent: higher is narrower.
         readonly property real shininess: 3
-        // Ancho de la línea de brillo pegada al borde (px).
+        // Width of the highlight line hugging the edge (px).
         readonly property real specularWidth: 2.5
-        // Con el material más opaco que esto no hay nada que refractar.
+        // With a material more opaque than this there is nothing to refract.
         readonly property real opaqueAbove: 0.9
     }
 
     function alpha(c: color, a: real): color {
         return Qt.rgba(c.r, c.g, c.b, a);
     }
-    // De `a` a `b` (t de 0 a 1), canal por canal.
+    // From `a` to `b` (t from 0 to 1), channel by channel.
     function mix(a: color, b: color, t: real): color {
         const k = Math.max(0, Math.min(1, t));
         return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, a.a + (b.a - a.a) * k);
     }
 
-    // --- Lo de atrás --------------------------------------------------------
+    // --- What is behind -----------------------------------------------------
 
-    // SHELL_LIQUID=0 apaga la refracción (el brillo queda);
-    // SHELL_LIQUID=force refracta aunque haya una ventana debajo (solo para
-    // capturas y pruebas).
+    // SHELL_LIQUID=0 turns refraction off (the highlight stays);
+    // SHELL_LIQUID=force refracts even with a window underneath (only for
+    // screenshots and tests).
     readonly property string _liquidEnv: Quickshell.env("SHELL_LIQUID") || Quickshell.env("SHELL_LIQUIDO") || "" // lang-check: no
     readonly property bool enabled: _liquidEnv !== "0"
     readonly property bool forced: _liquidEnv === "force" || _liquidEnv === "forzar" // lang-check: no
 
-    // --- Vidrio del compositor (HyprGlass) ----------------------------------
+    // --- Compositor glass (HyprGlass) ---------------------------------------
 
-    // Con el plugin HyprGlass activo, Hyprland refracta de verdad lo que hay
-    // detrás de las capas que tiene registradas (hg.layer(namespace) en
-    // ~/.config/hypr/hyprland.lua) y reemplaza ahí el blur. En esas capas
-    // Surface no dibuja su lente ni su borde ni su sombra: solo el relleno
-    // `compositorFill`, el brillo `compositorSheen` y el contenido (ver abajo). Se mira al
-    // arrancar y con cada recarga de la config de Hyprland
-    // (`hyprctl -j hyprglass status`: active y layers.active).
-    // GLASS_COMPOSITOR=1 o 0 lo fija a mano.
+    // With the HyprGlass plugin active, Hyprland really refracts what is
+    // behind the layers it has registered (hg.layer(namespace) in
+    // ~/.config/hypr/hyprland.lua) and replaces the blur there. On those
+    // layers Surface draws neither its lens nor its edge nor its shadow: only
+    // the `compositorFill` fill, the `compositorSheen` highlight and the
+    // content (see below). Checked at startup and on every reload of the
+    // Hyprland config (`hyprctl -j hyprglass status`: active and
+    // layers.active). GLASS_COMPOSITOR=1 or 0 forces it by hand.
     readonly property string _compositorEnv: Quickshell.env("GLASS_COMPOSITOR") || Quickshell.env("VIDRIO_COMPOSITOR") || "" // lang-check: no
     readonly property bool compositor: _compositorEnv === "1" ? true : _compositorEnv === "0" ? false : _hyprglass
-    // Las capas que HyprGlass maneja (copia de la lista de hyprland.lua; el
-    // plugin no la expone). Una config con su capa registrada allá y no acá
-    // pone `compositorGlass: Vidrio.compositor` en su Surface.
+    // The layers HyprGlass handles (copy of the list in hyprland.lua; the
+    // plugin does not expose it). A config whose layer is registered there and
+    // not here sets `compositorGlass: Glass.compositor` on its Surface.
     readonly property list<string> compositorLayers: ["shell-maqueta", "shell-notifs", "shell-overview", "shell-configuracion", "shell-fondos", "portapapeles-shell", "atajos-shell"]
-    // En modo compositor (HyprGlass dibuja lente, canto y sombra) una Surface
-    // translúcida pinta solo un relleno NEGRO muy leve (alfa `compositorFill`)
-    // y, si `compositorSheen` > 0, un brillo blanco tenue de arriba. Sin borde,
-    // sin luz del cursor y sin sombra. Ojo: el alfa del relleno no puede bajar
-    // de 0,06, porque el plugin recorta la forma con mask_threshold 0,03 y una
-    // sombra o relleno más leve se volvería vidrio. El brillo blanco va en 0
-    // (apagado) porque aclara el vidrio y se ve gris sobre fondo oscuro.
+    // In compositor mode (HyprGlass draws lens, rim and shadow) a translucent
+    // Surface paints only a very faint BLACK fill (alpha `compositorFill`)
+    // and, if `compositorSheen` > 0, a faint white sheen at the top. No edge,
+    // no cursor light and no shadow. Careful: the fill alpha cannot go below
+    // 0.06, because the plugin cuts the shape with mask_threshold 0.03 and a
+    // fainter shadow or fill would turn into glass. The white sheen is 0 (off)
+    // because it lightens the glass and looks gray on a dark background.
     readonly property real compositorFill: 0.06
     readonly property real compositorSheen: 0.0
-    // Solo lo usa el vidrio del compositor en modo no plano (material opaco).
+    // Only used by compositor glass in non-plain mode (opaque material).
     readonly property real compositorTint: 0.18
 
     property bool _hyprglass: false
@@ -164,7 +164,7 @@ Singleton {
                     const s = JSON.parse(text);
                     on = !!s.active && !!s.features?.layers?.active;
                 } catch (e) {
-                    // Sin el plugin hyprctl contesta texto, no JSON.
+                    // Without the plugin hyprctl answers with text, not JSON.
                 }
                 root._hyprglass = on;
             }
@@ -179,16 +179,16 @@ Singleton {
         }
     }
 
-    // Quien sabe qué fondo hay en cada monitor: un objeto con
-    // pathOf(salida), imageOf(ruta) e isVideo(ruta) (el fondo/Fondo del
-    // shell). null = leer los archivos acá.
+    // Whoever knows which wallpaper each monitor has: an object with
+    // pathOf(output), imageOf(path) and isVideo(path) (the shell's
+    // wallpaper/Wallpaper). null = read the files here.
     property var wallpaper: null
 
     readonly property string home: Quickshell.env("HOME")
-    // SHELL_WALLPAPER_CONFIG: otro directorio (instancias de prueba), como fondo/.
-    readonly property string _fondoDirEnv: Quickshell.env("SHELL_WALLPAPER_CONFIG") || Quickshell.env("SHELL_FONDO_CONFIG") || "" // lang-check: no
-    readonly property string fondoDir: _fondoDirEnv || (home + "/.config/fondo/")
-    // Donde fondo/miniaturas.sh del shell deja el frame fijo de cada video.
+    // SHELL_WALLPAPER_CONFIG: another directory (test instances), like wallpaper/.
+    readonly property string _wallpaperDirEnv: Quickshell.env("SHELL_WALLPAPER_CONFIG") || Quickshell.env("SHELL_FONDO_CONFIG") || "" // lang-check: no
+    readonly property string wallpaperDir: _wallpaperDirEnv || (home + "/.config/fondo/")
+    // Where the shell's wallpaper/thumbnails.sh leaves each video's still frame.
     readonly property string videoFrames: (Quickshell.env("XDG_CACHE_HOME") || (home + "/.cache")) + "/shell/fondos/videos/"
     readonly property list<string> videoExts: ["mp4", "webm", "mkv", "mov", "m4v"]
 
@@ -215,9 +215,9 @@ Singleton {
         const path = pathOf(output);
         return path ? "file://" + imageOf(path) : "";
     }
-    // El fondo se mueve (video): la imagen es un frame fijo, así que solo se
-    // refracta el borde (donde el esmerilado y la curva tapan la diferencia)
-    // y el centro queda con el blur de Hyprland, que sí ve el video.
+    // The wallpaper moves (video): the image is a still frame, so only the
+    // rim is refracted (where frosting and curve hide the difference) and the
+    // center keeps Hyprland's blur, which does see the video.
     function movingOn(output: string): bool {
         if (!output)
             return false;
@@ -225,13 +225,13 @@ Singleton {
         return !!path && isVideo(path);
     }
 
-    // Alguna ventana a la vista en `output` se cruza con `r` (coordenadas
-    // del monitor): lo de atrás no es el fondo.
+    // Some window in view on `output` intersects `r` (monitor coordinates):
+    // what is behind is not the wallpaper.
     function covers(output: string, r: rect): bool {
         return VisibleWindows.covers(output, r);
     }
 
-    // Lo que dicen los archivos: { todos: ruta, <salida>: ruta }.
+    // What the files say: { todos: path, <output>: path }. // lang-check: no
     property var _files: ({})
     function _setFile(name: string, path: string) {
         if ((_files[name] || "") === path)
@@ -250,7 +250,7 @@ Singleton {
 
             required property string modelData
 
-            path: root.fondoDir + modelData
+            path: root.wallpaperDir + modelData
             watchChanges: true
             printErrors: false
             onFileChanged: reload()
@@ -261,7 +261,7 @@ Singleton {
 
     // --- tokens.json --------------------------------------------------------
 
-    // Los de acá abajo son solo el respaldo si tokens.json falta o está roto.
+    // The ones below are only the fallback if tokens.json is missing or broken.
     readonly property JsonAdapter tuning: JsonAdapter {
         property JsonObject material: JsonObject {
             property real thin: 0.26
@@ -292,6 +292,6 @@ Singleton {
         adapter: root.tuning
         watchChanges: true
         onFileChanged: reload()
-        onLoadFailed: error => console.warn("Vidrio: could not read tokens.json:", FileViewError.toString(error)) // i18n: no
+        onLoadFailed: error => console.warn("Glass: could not read tokens.json:", FileViewError.toString(error)) // i18n: no
     }
 }

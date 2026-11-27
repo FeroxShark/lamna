@@ -1,13 +1,13 @@
 import QtQuick
 
-// Resorte mínimo para Surface (el de motion/Spring del shell, sin sus
-// singletons): sigue a `to` y publica `value`, con la solución exacta del
-// oscilador amortiguado en cada frame, así que no depende del frame rate.
-// Solo corre mientras se mueve.
+// Minimal spring for Surface (the shell's motion/Spring, without its
+// singletons): it follows `to` and publishes `value`, using the exact solution
+// of the damped oscillator on each frame, so it does not depend on the frame
+// rate. It only runs while moving.
 QtObject {
     id: root
 
-    // Segundos de una oscilación y amortiguación (Motion.smooth del shell).
+    // Seconds per oscillation and damping (the shell's Motion.smooth).
     property real response: 0.35
     property real dampingRatio: 0.88
     property real to: 0
