@@ -56,5 +56,23 @@ var strings = {
 
     "Timer": "Temporizador",
     "{time} elapsed.": "Pasaron {time}.",
-    "A program the shell needs is missing": ["Falta un programa del shell", "Faltan {n} programas del shell"]
+    "A program the shell needs is missing": ["Falta un programa del shell", "Faltan {n} programas del shell"],
+
+    "encrypted": "cifrado",
+    "swap": "intercambio",
+    "no formatted partitions": "sin particiones con formato",
+    "no partition table": "sin tabla de particiones",
+    "lsblk answered something unreadable": "lsblk contestó algo que no se entiende",
+    "lsblk did not run": "lsblk no corrió",
+    "lsblk failed": "lsblk falló",
+    "ssh did not run": "ssh no corrió",
+    "no answer": "no contesta",
+    "no network": "no hay red",
+    "that name cannot be found": "no se encuentra ese nombre",
+    "it refused the connection": "rechazó la conexión",
+    "it did not allow a login without password": "no dejó entrar sin contraseña",
+    "its key changed and ssh does not trust it": "cambió su clave y ssh no confía",
+    "could not connect": "no se pudo conectar",
+    "it could not list its disks": "no pudo listar sus discos",
+    "the answer could not be read": "no se entendió la respuesta"
 };

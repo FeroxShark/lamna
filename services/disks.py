@@ -11,8 +11,9 @@
 Read only: `lsblk --json` (here or via `ssh -o BatchMode=yes`), it never
 mounts, unmounts or writes, and nothing asks for sudo.
 
-Each line is `{"ok": true, "disks": [...]}` or `{"ok": false, "error": "…"}`,
-with one physical disk per entry (no zram, loop or CD drives), removable
+Each line is `{"ok": true, "disks": [...]}` or `{"ok": false, "error": "…"}`
+(`error`, `detail`, a partition's "encrypted" and "swap" are fixed English texts:
+services/Disks.qml translates them; `cause`, if any, is the raw exception), with one physical disk per entry (no zram, loop or CD drives), removable
 ones first:
 
     {"id": "sdc", "name": "Kingston DataTraveler 2.0", "connection": "USB",
@@ -54,7 +55,7 @@ LSBLK = ["lsblk", "--json", "--bytes", "--output", COLUMNS]
 # What is not a physical disk even if lsblk lists it as `disk`.
 VIRTUAL = ("zram", "loop", "ram", "nbd", "dm-", "md")
 # Containers: what matters is what they hold, if they are open.
-CONTAINERS = {"crypto_LUKS": "cifrado", "LVM2_member": "LVM", "linux_raid_member": "RAID"}
+CONTAINERS = {"crypto_LUKS": "encrypted", "LVM2_member": "LVM", "linux_raid_member": "RAID"}
 # The vendor that says nothing (every SATA disk is "ATA").
 NO_VENDOR = {"", "ata", "nvme", "generic", "usb"}
 LINKS = {"usb": "USB", "sata": "SATA", "ata": "SATA", "nvme": "NVMe", "mmc": "Card", "sas": "SAS"}
@@ -96,7 +97,7 @@ def filesystems(node: dict, out: list) -> None:
             "label": (node.get("label") or "").strip(),
             "filesystem": CONTAINERS.get(fstype, fstype),
             "size": max(0, number(node.get("size"))),
-            "mount": mounts[0] if mounts else ("intercambio" if swap else ""),
+            "mount": mounts[0] if mounts else ("swap" if swap else ""),
             "others": max(0, len(mounts) - 1),
             "used": used if mounts and total > 0 else -1,
             "total": total if mounts and total > 0 else -1,
@@ -122,7 +123,7 @@ def disks(tree: dict) -> list:
             state = "unresponsive"
         elif not parts:
             state = "empty"
-            detail = "sin particiones con formato" if dev.get("pttype") or dev.get("children") else "sin tabla de particiones"
+            detail = "no formatted partitions" if dev.get("pttype") or dev.get("children") else "no partition table"
         out.append({
             "id": name,
             "name": name_of(dev),
@@ -159,29 +160,29 @@ def parse(stdout: str) -> dict:
     try:
         return {"ok": True, "disks": disks(json.loads(stdout))}
     except (ValueError, TypeError, AttributeError) as e:
-        return {"ok": False, "error": f"lsblk contestó algo que no se entiende ({e})"}
+        return {"ok": False, "error": "lsblk answered something unreadable", "cause": str(e)}
 
 
 def local() -> dict:
     try:
         r = subprocess.run(LSBLK, capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError) as e:
-        return {"ok": False, "error": f"lsblk no corrió ({e})"}
+        return {"ok": False, "error": "lsblk did not run", "cause": str(e)}
     if r.returncode != 0:
-        return {"ok": False, "error": "lsblk falló"}
+        return {"ok": False, "error": "lsblk failed"}
     return parse(r.stdout)
 
 
 # What ssh says → why it does not answer, in one sentence.
 SSH_WHY = (
-    ("timed out", "no contesta"),
-    ("no route to host", "no contesta"),
-    ("network is unreachable", "no hay red"),
-    ("could not resolve", "no se encuentra ese nombre"),
-    ("name or service not known", "no se encuentra ese nombre"),
-    ("connection refused", "rechazó la conexión"),
-    ("permission denied", "no dejó entrar sin contraseña"),
-    ("host key verification failed", "cambió su clave y ssh no confía"),
+    ("timed out", "no answer"),
+    ("no route to host", "no answer"),
+    ("network is unreachable", "no network"),
+    ("could not resolve", "that name cannot be found"),
+    ("name or service not known", "that name cannot be found"),
+    ("connection refused", "it refused the connection"),
+    ("permission denied", "it did not allow a login without password"),
+    ("host key verification failed", "its key changed and ssh does not trust it"),
 )
 
 
@@ -190,9 +191,9 @@ def remote(host: str) -> dict:
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=SSH_TOTAL_S, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
-        return {"ok": False, "error": "no contesta"}
+        return {"ok": False, "error": "no answer"}
     except OSError as e:
-        return {"ok": False, "error": f"ssh no corrió ({e})"}
+        return {"ok": False, "error": "ssh did not run", "cause": str(e)}
     if r.returncode == 0:
         return parse(r.stdout)
     err = r.stderr.strip().lower()
@@ -200,7 +201,7 @@ def remote(host: str) -> dict:
         if needle in err:
             return {"ok": False, "error": why}
     # 255 is ssh; any other, the remote lsblk.
-    return {"ok": False, "error": "no se pudo conectar" if r.returncode == 255 else "no pudo listar sus discos"}
+    return {"ok": False, "error": "could not connect" if r.returncode == 255 else "it could not list its disks"}
 
 
 def emit(payload: dict) -> None:

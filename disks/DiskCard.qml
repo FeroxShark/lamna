@@ -125,7 +125,7 @@ Rectangle {
             x: noteIcon.width + Theme.space.xs
             width: parent.width - x
             elide: Text.ElideRight
-            text: note.dead ? I18n.tr("Not responding: plugged in but unreadable") : I18n.tr("Empty: {detail}", { detail: card.disk.detail })
+            text: note.dead ? I18n.tr("Not responding: plugged in but unreadable") : I18n.tr("Empty: {detail}", { detail: Services.Disks.textOf(card.disk.detail) })
             font: Theme.type.label
             color: note.tone
             renderType: Theme.textRenderType
@@ -152,7 +152,8 @@ Rectangle {
                     return I18n.tr("with {what}", { what: info.shared });
                 if (info.mount === "")
                     return I18n.tr("not mounted");
-                return info.others > 0 ? `${info.mount}  +${info.others}` : info.mount;
+                const at = info.mount === "swap" ? Services.Disks.textOf(info.mount) : info.mount;
+                return info.others > 0 ? `${at}  +${info.others}` : at;
             }
 
             x: card.textX
@@ -189,7 +190,7 @@ Rectangle {
                 x: label.width + Theme.space.sm
                 height: parent.height / 2
                 verticalAlignment: Text.AlignVCenter
-                text: part.info === null ? "" : `${part.info.filesystem} · ${part.info.id}`
+                text: part.info === null ? "" : `${Services.Disks.textOf(part.info.filesystem)} · ${part.info.id}`
                 font: Theme.type.caption
                 color: Theme.textMuted
                 renderType: Theme.textRenderType

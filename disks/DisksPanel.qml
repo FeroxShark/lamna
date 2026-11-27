@@ -80,7 +80,7 @@ Item {
             height: Disks.titleH
             message: {
                 if (Services.Disks.localError !== "")
-                    return I18n.tr("Could not read the disks: {error}", { error: Services.Disks.localError });
+                    return I18n.tr("Could not read the disks: {error}", { error: Services.Disks.errorText(Services.Disks.localError, Services.Disks.localCause) });
                 return Services.Disks.localLoaded && root.local.length === 0 ? I18n.tr("No disks") : "";
             }
         }
@@ -135,7 +135,7 @@ Item {
             height: Disks.titleH
             message: {
                 if (Services.Disks.remoteError !== "")
-                    return I18n.tr("Could not read the server: {error}", { error: Services.Disks.remoteError });
+                    return I18n.tr("Could not read the server: {error}", { error: Services.Disks.errorText(Services.Disks.remoteError, Services.Disks.remoteCause) });
                 return Services.Disks.remoteLoaded && root.remote.length === 0 ? I18n.tr("The server has no disks") : "";
             }
         }

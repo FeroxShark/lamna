@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.i18n
 
 // The connected disks, for the Disks window (disks/; Ferox request
 // 2026-10-11: tell which one is a USB stick and whether it is plugged in).
@@ -37,8 +38,32 @@ Singleton {
     property string host: _serverEnv
     readonly property bool hasRemote: host !== ""
 
+    // The fixed texts disks.py emits (English); the views translate them with
+    // textOf() and errorText().
+    readonly property var _scriptTexts: [
+        I18n.mark("encrypted"), I18n.mark("swap"),
+        I18n.mark("no formatted partitions"), I18n.mark("no partition table"),
+        I18n.mark("lsblk answered something unreadable"), I18n.mark("lsblk did not run"),
+        I18n.mark("lsblk failed"), I18n.mark("ssh did not run"),
+        I18n.mark("no answer"), I18n.mark("no network"),
+        I18n.mark("that name cannot be found"), I18n.mark("it refused the connection"),
+        I18n.mark("it did not allow a login without password"),
+        I18n.mark("its key changed and ssh does not trust it"),
+        I18n.mark("could not connect"), I18n.mark("it could not list its disks"),
+        I18n.mark("the answer could not be read")
+    ]
+
+    function textOf(text: string): string {
+        return _scriptTexts.includes(text) ? I18n.tr(text) : text;
+    }
+    // An error line in the interface language, with the raw cause if there is one.
+    function errorText(error: string, cause: string): string {
+        return cause !== "" ? `${textOf(error)} (${cause})` : textOf(error);
+    }
+
     property var local: []
     property string localError: ""
+    property string localCause: ""
     property int localReads: 0
     // The first read has arrived.
     property bool localLoaded: false
@@ -46,6 +71,7 @@ Singleton {
     property var remote: []
     // Why it did not answer, in one sentence ("" if it answered).
     property string remoteError: ""
+    property string remoteCause: ""
     // It answered at some point, well or badly.
     property bool remoteLoaded: false
     // A requested read is in progress (automatic ones are not announced).
@@ -137,17 +163,19 @@ Singleton {
                 try {
                     const data = JSON.parse(line);
                     root.localError = data.ok ? "" : data.error;
+                    root.localCause = data.ok ? "" : (data.cause ?? "");
                     root.local = data.ok ? data.disks : [];
                 } catch (e) {
-                    root.localError = `discos.py: ${e}`; // i18n: no
+                    root.localError = `disks.py: ${e}`; // i18n: no
+                    root.localCause = "";
                 }
                 root.localLoaded = true;
                 if (root.localError !== "")
-                    console.warn("Discos:", root.localError);
+                    console.warn("Disks:", root.localError, root.localCause);
             }
         }
         stderr: SplitParser {
-            onRead: line => console.warn("discos.py:", line)
+            onRead: line => console.warn("disks.py:", line)
         }
         onExited: {
             console.warn("Disks: disks.py exited, retrying in 5 s");
@@ -207,11 +235,12 @@ Singleton {
                     try {
                         data = JSON.parse(text);
                     } catch (e) {
-                        data = { ok: false, error: "no se entendió la respuesta" }; // i18n: no
+                        data = { ok: false, error: "the answer could not be read" }; // i18n: no
                     }
                     // Without a response the previous disks are not kept: there is no way to
                     // know if they are still there.
                     root.remoteError = data.ok ? "" : data.error;
+                    root.remoteCause = data.ok ? "" : (data.cause ?? "");
                     root.remote = data.ok ? data.disks : [];
                 }
                 if (root.remoteError === "")
@@ -222,7 +251,7 @@ Singleton {
         stderr: StdioCollector {
             onStreamFinished: {
                 if (text.trim() !== "")
-                    console.warn("discos.py (servidor):", text.trim());
+                    console.warn("disks.py (server):", text.trim());
             }
         }
         onExited: {
