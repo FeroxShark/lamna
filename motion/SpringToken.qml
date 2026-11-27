@@ -1,11 +1,11 @@
 import QtQuick
 
-// Un resorte parametrizado como SwiftUI (SMOOTHNESS §3.1), con masa 1.
-// Los valores viven en Motion; acá solo está la conversión.
+// A spring parameterized like SwiftUI's (SMOOTHNESS §3.1), with mass 1.
+// The values live in Motion; here there is only the conversion.
 QtObject {
-    // Segundos que tarda en llegar, a ojo. Más chico = más veloz.
+    // Seconds it takes to arrive, by eye. Smaller = faster.
     property real response: 0.25
-    // 1 = sin rebote. Menos de 0.7 está prohibido salvo pedido explícito.
+    // 1 = no bounce. Below 0.7 is forbidden unless explicitly asked for.
     property real dampingRatio: 1.0
 
     readonly property real omega: 2 * Math.PI / response

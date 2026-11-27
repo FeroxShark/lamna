@@ -1,49 +1,49 @@
 import QtQuick
 import qs.debug
 
-// Resorte que sigue a `to` y publica `value`. Reemplaza a SpringAnimation,
-// que integra a 62,5 Hz fijos (ver CLAUDE.md §8).
+// A spring that follows `to` and publishes `value`. Replaces
+// SpringAnimation, which integrates at a fixed 62.5 Hz (see CLAUDE.md §8).
 //
 //     Spring { id: hover; token: Motion.snappy; to: area.containsMouse ? 1 : 0 }
 //     scale: 1 + 0.04 * hover.value
 //
-// Cambiar `to` en cualquier frame redirige sin perder la velocidad. Cada frame
-// avanza con la solución exacta del oscilador amortiguado, así que el
-// resultado no depende del frame rate ni de un frame que llegue tarde.
+// Changing `to` on any frame redirects without losing the velocity. Each
+// frame advances with the exact solution of the damped oscillator, so the
+// result doesn't depend on the frame rate or on a late frame.
 QtObject {
     id: root
 
     property SpringToken token: Motion.snappy
     property real to: 0
-    // Distancia al destino a partir de la cual se considera quieto. Sirve tal
-    // cual para progreso 0..1 y para píxeles.
+    // Distance to the target below which it counts as at rest. Works as is for
+    // 0..1 progress and for pixels.
     property real precision: 0.001
-    // true si lo que maneja es opacidad o color. Con reducedMotion esos hacen
-    // un fade corto; los que mueven algo (fade: false) saltan al destino.
+    // true if what it drives is opacity or color. With reducedMotion those do
+    // a short fade; those that move something (fade: false) jump to the target.
     property bool fade: false
 
     readonly property real value: _value
-    // Unidades por segundo.
+    // Units per second.
     readonly property real velocity: _velocity
     readonly property bool running: _ticker.running
 
     signal settled()
 
-    // Pone el valor sin animar (arrastre 1:1, estado inicial).
+    // Sets the value without animating (1:1 drag, initial state).
     function jump(v: real) {
         _value = v;
         _velocity = 0;
         _wake();
     }
 
-    // Corre el valor sin tocar la velocidad ni lo que falta para llegar. Para
-    // seguir 1:1 algo que se arrastra mientras el resorte todavía viene
-    // llegando: se mueve `to` y se corre el valor lo mismo.
+    // Shifts the value without touching the velocity or the distance left. To
+    // follow 1:1 something being dragged while the spring is still arriving:
+    // move `to` and shift the value by the same amount.
     function shift(delta: real) {
         _value += delta;
     }
 
-    // Suelta con velocidad heredada de un gesto (§3.6).
+    // Releases with the velocity inherited from a gesture (§3.6).
     function fling(v: real) {
         _velocity = v;
         _wake();
@@ -88,8 +88,8 @@ QtObject {
             settled();
     }
 
-    // Con Debug.active mide cada paso, que incluye los bindings que
-    // dependen de `value`. Se loguea con el objectName del resorte.
+    // With Debug.active it measures each step, which includes the bindings
+    // that depend on `value`. Logged with the spring's objectName.
     function _step(frameTime: real) {
         if (!Debug.active) {
             _advance(frameTime);
@@ -109,7 +109,7 @@ QtObject {
         const w = tk.omega;
         const z = tk.dampingRatio;
         const t = Math.min(frameTime, Motion.maxFrameTime) * Motion.timeScale;
-        // x: desplazamiento respecto del destino.
+        // x: displacement from the target.
         const x = _value - to;
         const v = _velocity;
         let nx, nv;
