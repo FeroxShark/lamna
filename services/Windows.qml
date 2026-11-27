@@ -6,57 +6,59 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
-// Lo que se le hace a una ventana de Hyprland desde la pastilla: hoy,
-// finalizar su proceso (el menú de click derecho de los íconos de los
-// workspaces, maquetas/WindowMenu; pedido de Ferox 2026-10-11, para una app
-// colgada).
+// What can be done to a Hyprland window from the pill: today, ending its
+// process (the right click menu of the workspace icons,
+// maquetas/WindowMenu; Ferox request 2026-10-11, for a hung app).
 //
-//     Ventanas.titleOf("0x5585…")      "Mozilla Firefox" ("" si no está)
-//     Ventanas.nameOf("0x5585…")       el título o, si no tiene, la app
-//     Ventanas.finalizar("0x5585…")    SIGTERM a su pid; a los 2 s, SIGKILL
+//     Windows.titleOf("0x5585…")      "Mozilla Firefox" ("" if absent)
+//     Windows.nameOf("0x5585…")       the title or, if none, the app
+//     Windows.endTask("0x5585…")      SIGTERM to its pid; after 2 s, SIGKILL
 //
-// Finalizar corre services/finalizar.py en otro proceso (nada de esto pasa
-// en el hilo de UI): ahí se resuelve dirección -> pid con `hyprctl -j
-// clients` en el momento, se manda SIGTERM a ESE pid y, si a los 2 s sigue
-// vivo, SIGKILL. Nunca por nombre ni por patrón, nunca pid <= 1 ni el del
-// shell (el script los rechaza; el porqué de cada chequeo está ahí).
+// Ending runs services/end_task.py in another process (none of this happens
+// on the UI thread): there address -> pid is resolved with
+// `hyprctl -j clients` at that moment, SIGTERM is sent to THAT pid and, if
+// still alive after 2 s, SIGKILL. Never by name or pattern, never pid <= 1
+// or the shell's (the script refuses them; the reason for each check is
+// there).
 //
-// Ojo: se mata el proceso, no la ventana. Si la app tiene varias ventanas en
-// un solo proceso (un navegador, kitty con --single-instance), se van todas.
+// Note: the process is killed, not the window. If the app has several
+// windows in one process (a browser, kitty with --single-instance), they
+// all go.
 Singleton {
     id: root
 
     readonly property string script: Quickshell.shellPath("services/end_task.py")
-    // Segundos entre SIGTERM y SIGKILL.
+    // Seconds between SIGTERM and SIGKILL.
     readonly property real grace: 2
-    // Cuántas a la vez; las que sobran esperan su turno.
+    // How many at once; the extra ones wait their turn.
     readonly property int slots: 4
 
-    // Direcciones en curso (con SIGTERM mandado o por mandar) y en espera.
+    // Addresses in progress (SIGTERM sent or about to be) and waiting.
     property var running: []
     property var queued: []
-    // Lo último que contestó el script y cuántas se pidieron, para `status`.
+    // The last thing the script answered and how many were requested, for
+    // `status`.
     property string lastResult: ""
     property int requests: 0
 
-    // Terminó un pedido: `ok` si el proceso ya no está; `line` es lo que dijo
-    // el script (`ok term pid=N`, `ok kill pid=N` o `error: motivo`).
+    // A request finished: `ok` if the process is gone; `line` is what the script
+    // said (`ok term pid=N`, `ok kill pid=N` or `error: reason`).
     signal finished(string address, bool ok, string line)
 
     function hex(address: string): string {
         return address.startsWith("0x") ? address : "0x" + address;
     }
 
-    // El título de la ventana, leído en el momento. Es una función y no un
-    // dato del modelo a propósito: los títulos cambian todo el tiempo (una
-    // terminal, un navegador) y no tienen que rearmar los workspaces.
+    // The window title, read at the moment. It is a function and not model data
+    // on purpose: titles change all the time (a terminal, a browser) and must
+    // not rebuild the workspaces.
     function titleOf(address: string): string {
         return find(address)?.title ?? "";
     }
 
-    // Cómo se la nombra en el menú: el título o, si no tiene, el nombre de
-    // la app (el de su .desktop, o la clase). "" si no está. Desde un
-    // handler, nunca desde un binding (Applications.nameForClass).
+    // How it is named in the menu: the title or, if none, the app name (that of
+    // its .desktop, or the class). "" if absent. From a handler, never from a
+    // binding (Applications.nameForClass).
     function nameOf(address: string): string {
         const tl = find(address);
         if (!tl)
@@ -68,9 +70,9 @@ Singleton {
         return Applications.nameForClass(info.class || info.initialClass || tl.wayland?.appId || "");
     }
 
-    // La ventana propia del shell con ese título (la del mezclador, la de
-    // Discos): su dirección, o "" si Hyprland todavía no la informó. Por pid
-    // y título: las dos comparten clase, y otra app puede llamarse igual.
+    // The shell's own window with that title (the mixer one, the Disks one): its
+    // address, or "" if Hyprland has not reported it yet. By pid and title: both
+    // share the class, and another app may have the same name.
     function own(title: string): string {
         const list = Hyprland.toplevels.values;
         for (let i = 0; i < list.length; i++) {
@@ -79,10 +81,10 @@ Singleton {
         }
         return "";
     }
-    // La ventana propia con ese título está en un workspace que se está
-    // mostrando en su monitor. Mientras Hyprland no la informó, se la da por
-    // visible. Sirve en un binding: cambia sola cuando la ventana o el
-    // workspace cambian.
+    // The own window with that title is on a workspace being shown on its
+    // monitor. While Hyprland has not reported it, it is taken as visible.
+    // Works in a binding: it changes by itself when the window or the workspace
+    // change.
     function ownOnScreen(title: string): bool {
         const list = Hyprland.toplevels.values;
         for (let i = 0; i < list.length; i++) {
@@ -91,15 +93,15 @@ Singleton {
         }
         return true;
     }
-    // Una ventana propia tomó el foco: se le piden a Hyprland los datos de
-    // las ventanas. Los de una nueva (pid, clase) no vienen con ella, y sin
-    // el pid `own` no la encuentra.
+    // An own window took focus: ask Hyprland for the windows' data. A new one's
+    // (pid, class) does not come with it, and without the pid `own` cannot find
+    // it.
     function track() {
         Qt.callLater(Hyprland.refreshToplevels);
     }
 
-    // La enfoca. Sin dirección todavía, por pid: alcanza mientras haya una
-    // sola.
+    // Focuses it. Without an address yet, by pid: enough while there is only
+    // one.
     function focusOwn(title: string) {
         const address = own(title);
         if (address !== "") {
@@ -124,8 +126,8 @@ Singleton {
         return running.indexOf(address) >= 0 || queued.indexOf(address) >= 0;
     }
 
-    // Finaliza el proceso de la ventana `address`. Devuelve si lo pidió (una
-    // dirección vacía o una que ya está en curso, no).
+    // Ends the process of window `address`. Returns whether it was requested (an
+    // empty address or one already in progress, no).
     function endTask(address: string): bool {
         if (address === "")
             return false;

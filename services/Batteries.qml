@@ -6,38 +6,39 @@ import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.i18n
 
-// La batería de los periféricos inalámbricos (Ferox 2026-11-10: el mouse
-// Logitech PRO X y los auriculares HyperX), de dos fuentes:
-//   - UPower, por eventos de D-Bus, sin polling. La de una notebook no cuenta.
-//   - `services/auriculares.py` para los auriculares USB que UPower no ve:
-//     el JSON de `headsetcontrol -b -o json` más los que headsetcontrol no
-//     soporta, leídos por hidraw (HyperX Cloud Flight S, 0951:16ea). Un
-//     Process asíncrono al arrancar y cada `headsetPollMs`; un auricular
-//     apagado no aparece.
-// La pastilla revelada muestra todos (la pieza "bateria" de MaquetaA) y, al
-// bajar de `low` y de `critical`, sale una notificación por dispositivo, una
-// vez por descarga: se rearma al cargar o al pasar `rearm`.
+// The battery of the wireless peripherals (Ferox 2026-11-10: the Logitech
+// PRO X mouse and the HyperX headphones), from two sources:
+//   - UPower, by D-Bus events, no polling. A laptop's own does not count.
+//   - `services/headsets.py` for the USB headphones UPower does not see: the
+//     JSON of `headsetcontrol -b -o json` plus those headsetcontrol does not
+//     support, read via hidraw (HyperX Cloud Flight S, 0951:16ea). An
+//     asynchronous Process at startup and every `headsetPollMs`; a headset
+//     that is off does not appear.
+// The revealed pill shows all of them (the "battery" piece of MaquetaA) and,
+// on dropping below `low` and `critical`, one notification per device is
+// sent, once per discharge: it rearms on charging or on passing `rearm`.
 //
-// Además (Ferox 2026-11-11, como el widget de pilas de widgets-reactivos):
-//   - un periférico que se apaga sigue en la lista con `off: true` y su
-//     última lectura (la pastilla lo muestra atenuado). Lo último de cada
-//     uno sale de lo visto en esta sesión o, si no, de lo que guardó el
-//     widget (services/pilas.py);
-//   - `hours`: horas de uso hasta la próxima carga, la estimación del widget
-//     (services/pilas.py importa la suya; acá no se recalcula), por `kind`.
+// Also (Ferox 2026-11-11, like the batteries widget of widgets-reactivos):
+//   - a peripheral that turns off stays in the list with `off: true` and its
+//     last reading (the pill shows it dimmed). Each one's last value comes
+//     from what was seen this session or, failing that, from what the widget
+//     saved (services/widget_batteries.py);
+//   - `hours`: hours of use until the next charge, the widget's estimate
+//     (services/widget_batteries.py imports its own; nothing is recomputed
+//     here), by `kind`.
 //
-//     Bateria.devices      [{ name, kind, level (0..1), charging, key, off,
-//                          hours (o -1) }], en
-//                          orden estable: por `kind` (mouse, headset,
-//                          keyboard, gamepad, phone, other) y nombre, nunca
-//                          por nivel, para que no salten de lugar
-//     Bateria.present      hay algún periférico con batería
-//     Bateria.lowest       el de menos nivel, o null
-//     Bateria.describe()
+//     Batteries.devices    [{ name, kind, level (0..1), charging, key, off,
+//                          hours (or -1) }], in
+//                          stable order: by `kind` (mouse, headset,
+//                          keyboard, gamepad, phone, other) and name, never
+//                          by level, so they do not jump around
+//     Batteries.present    there is some peripheral with a battery
+//     Batteries.lowest     the one with the lowest level, or null
+//     Batteries.describe()
 //
-// SHELL_BATERIA_FALSA=N (run.sh) reemplaza a los reales por N dispositivos
-// falsos de distintos tipos y niveles, y apaga los avisos: es para probar la
-// pastilla.
+// SHELL_FAKE_BATTERY=N (run.sh) replaces the real ones with N fake devices
+// of different types and levels, and turns off the warnings: it is for
+// testing the pill.
 Singleton {
     id: root
 
@@ -45,16 +46,16 @@ Singleton {
     readonly property real critical: 0.05
     readonly property real rearm: 0.20
     readonly property int headsetPollMs: 60000
-    // Lo del widget (última lectura y estimación): cada minuto.
+    // The widget's data (last reading and estimate): every minute.
     readonly property int estimatePollMs: 60000
-    // El mismo corte que el widget: 40 min sin lectura = apagado.
+    // The same cutoff as the widget: 40 min without a reading = off.
     readonly property int widgetFreshS: 2400
 
     readonly property string _fakeEnv: Quickshell.env("SHELL_FAKE_BATTERY") || Quickshell.env("SHELL_BATERIA_FALSA") || "" // lang-check: no
     readonly property int fakeCount: Math.max(0, parseInt(_fakeEnv || "0", 10) || 0)
     readonly property var kindOrder: ["mouse", "headset", "keyboard", "gamepad", "phone", "other"]
 
-    // Los de headsetcontrol: { name, kind: "headset", level, charging, key }.
+    // The headsetcontrol ones: { name, kind: "headset", level, charging, key }.
     property var headsets: []
 
     function kindOf(type: int): string {
@@ -82,7 +83,7 @@ Singleton {
             const d = list[i];
             if (!d || d.isLaptopBattery || !d.isPresent || d.type === UPowerDeviceType.LinePower || d.type === UPowerDeviceType.Battery || d.type === UPowerDeviceType.Unknown)
                 continue;
-            // UPower da 0..100 en algunos dispositivos y Quickshell 0..1.
+            // UPower gives 0..100 on some devices and Quickshell 0..1.
             const level = d.percentage > 1 ? d.percentage / 100 : d.percentage;
             out.push({
                 name: d.model || I18n.tr("Device"),
@@ -127,12 +128,12 @@ Singleton {
         return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
     }
 
-    // Los prendidos ahora.
+    // The ones on right now.
     readonly property var live: {
         if (fakeCount > 0)
             return _fake(fakeCount);
         const out = _fromUPower();
-        // Un auricular que UPower ya ve no se cuenta dos veces.
+        // A headset UPower already sees is not counted twice.
         for (const h of headsets) {
             const mine = h.name.toLowerCase();
             if (!out.some(d => d.kind === "headset" && (d.name.toLowerCase().indexOf(mine) >= 0 || mine.indexOf(d.name.toLowerCase()) >= 0)))
@@ -141,7 +142,7 @@ Singleton {
         out.sort(_byKind);
         return out;
     }
-    // key -> la última lectura de cada uno visto en esta sesión.
+    // key -> the last reading of each one seen this session.
     property var seen: ({})
     function _remember() {
         const next = Object.assign({}, seen);
@@ -149,23 +150,22 @@ Singleton {
             next[d.key] = d;
         seen = next;
     }
-    // Lo que sabe el widget de pilas: { headset: { level (%), ts, hours }, ... }.
+    // What the batteries widget knows: { headset: { level (%), ts, hours }, ... }.
     property var widget: ({})
     readonly property var kindNames: ({ headset: I18n.tr("Headphones"), mouse: I18n.tr("Mouse") })
 
     readonly property var devices: {
         const out = live.map(d => Object.assign({}, d, { off: false }));
         if (fakeCount === 0) {
-            // Apagados: los vistos que ya no están y, para los tipos que no
-            // aparecen, la última lectura del widget.
+            // Off ones: the ones seen that are gone and, for types that do not appear,
+            // the widget's last reading.
             for (const key in seen)
                 if (!out.some(d => d.key === key))
                     out.push(Object.assign({}, seen[key], { off: true, charging: false }));
             for (const kind in widget) {
                 const w = widget[kind];
-                // El widget lee cada 2 min (el mouse por solaar, que UPower
-                // no ve): una lectura de hace menos de `widgetFreshS` es de
-                // un dispositivo prendido.
+                // The widget reads every 2 min (the mouse via solaar, which UPower does not
+                // see): a reading less than `widgetFreshS` old is from a device that is on.
                 const fresh = typeof w.ts === "number" && Date.now() / 1000 - w.ts < widgetFreshS;
                 if (typeof w.level === "number" && !out.some(d => d.kind === kind))
                     out.push({ name: kindNames[kind] ?? kind, kind: kind, level: Math.max(0, Math.min(1, w.level / 100)), charging: false, key: `widget:${kind}`, off: !fresh });
@@ -185,10 +185,10 @@ Singleton {
         return best;
     }
 
-    // La salida de `headsetcontrol -b -o json` (versión 4.x):
+    // The output of `headsetcontrol -b -o json` (version 4.x):
     // {"devices":[{"device","product","battery":{"status","level"}}]}.
-    // Defensivo: lo que no cierra se ignora. Un auricular apagado
-    // (BATTERY_UNAVAILABLE) no cuenta.
+    // Defensive: whatever does not fit is ignored. A headset that is off
+    // (BATTERY_UNAVAILABLE) does not count.
     function _parseHeadsets(text: string) {
         const out = [];
         try {
@@ -207,7 +207,7 @@ Singleton {
                 });
             }
         } catch (e) {
-            // Sin salida o no es JSON (sin auriculares conectados): ninguno.
+            // No output or not JSON (no headphones connected): none.
         }
         const same = out.length === headsets.length && out.every((h, i) => h.name === headsets[i].name && h.level === headsets[i].level && h.charging === headsets[i].charging);
         if (!same)
@@ -244,7 +244,7 @@ Singleton {
                     if (JSON.stringify(w) !== JSON.stringify(root.widget))
                         root.widget = w;
                 } catch (e) {
-                    // Sin widget: nada.
+                    // No widget: nothing.
                 }
             }
         }
@@ -260,7 +260,7 @@ Singleton {
         }
     }
 
-    // key → el último aviso dado ("", "low", "critical"). Solo los prendidos.
+    // key → the last warning given ("", "low", "critical"). Only the ones on.
     property var warned: ({})
     onLiveChanged: {
         _remember();

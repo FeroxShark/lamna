@@ -5,38 +5,38 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
-// Workspaces de Hyprland, por monitor. Datos reales: salen de
-// Quickshell.Hyprland, que sigue los eventos de socket2.
+// Hyprland workspaces, per monitor. Real data: it comes from
+// Quickshell.Hyprland, which follows the socket2 events.
 //
-// Hyprland solo mantiene vivo un workspace si tiene ventanas o está activo
-// en algún monitor, así que `Hyprland.workspaces` ya es "ocupados + activo".
-// Eso es lo que se muestra (`shown`, pedido de Ferox 2026-10-07: los vacíos
-// no se ven). Los bloques por monitor (1-10, 11-25, 26-40) salen de las
-// workspace rules del compositor (`hyprctl workspacerules -j`, se vuelven a
-// leer con `configreloaded`) y dan `spare`: los vacíos del bloque que no se
-// muestran, de menor a mayor. La vista los usa como equilibrador: agrega los
-// que hagan falta a la izquierda para que la hora quede centrada.
+// Hyprland only keeps a workspace alive if it has windows or is active on
+// some monitor, so `Hyprland.workspaces` is already "occupied + active".
+// That is what is shown (`shown`, Ferox request 2026-10-07: empty ones are
+// not seen). The per-monitor blocks (1-10, 11-25, 26-40) come from the
+// compositor's workspace rules (`hyprctl workspacerules -j`, re-read on
+// `configreloaded`) and give `spare`: the block's empty ones that are not
+// shown, lowest first. The view uses them as a balancer: it adds as many as
+// needed on the left so the clock stays centered.
 //
 //     Workspaces.of("DP-1")
 //         { ids: [15, 16], active: 16,
 //           shown: [{ id: 15, windows: [{ class: "kitty", address }, ...] }, { id: 16, windows: [...] }],
 //           spare: [11, 12, 13, 14, 17, 18, 19, 20] }
-//     Workspaces.goTo(16)                  cambia a ese workspace
-//     Workspaces.focused                   "0x5585…", la ventana enfocada ("" ninguna)
-//     Workspaces.focusWindow(address)      le da el foco a esa ventana
+//     Workspaces.goTo(16)                  switches to that workspace
+//     Workspaces.focused                   "0x5585…", the focused window ("" none)
+//     Workspaces.focusWindow(address)      gives that window focus
 Singleton {
     id: root
 
-    // { salida: { lo, hi } }: el bloque de workspaces de cada monitor según
-    // las workspace rules. Vacío hasta que hyprctl responde: mientras tanto
-    // no hay vacíos de reserva (`spare` queda vacío).
+    // { output: { lo, hi } }: each monitor's workspace block per the workspace
+    // rules. Empty until hyprctl answers: meanwhile there are no spare empties
+    // (`spare` stays empty).
     property var blocks: ({})
     readonly property bool blocksReady: Object.keys(blocks).length > 0
 
-    // { id de workspace: [{ class, address }] }: las ventanas de cada
-    // workspace, en todos los monitores. La clase sale del último `clients`
-    // (Services.Clients lo refresca con cada evento de geometría) o, si
-    // todavía no llegó, del app id de Wayland.
+    // { workspace id: [{ class, address }] }: the windows of each workspace, on
+    // all monitors. The class comes from the last `clients` (Services.Clients
+    // refreshes it on every geometry event) or, if not arrived yet, from the
+    // Wayland app id.
     readonly property var windows: {
         const out = {};
         const list = Hyprland.toplevels.values;
@@ -54,18 +54,18 @@ Singleton {
         return out;
     }
 
-    // { nombre de salida: { ids: [ocupados, ordenados], active: id, shown } }.
-    // Es un solo objeto que se rehace entero con cada cambio, así que un
-    // binding sobre byMonitor[nombre] se entera de todo. Nunca pasa de unas
-    // decenas de workspaces: rehacerlo cuesta nada.
+    // { output name: { ids: [occupied, sorted], active: id, shown } }. It is a
+    // single object rebuilt whole on every change, so a binding on
+    // byMonitor[name] learns of everything. Never more than a few dozen
+    // workspaces: rebuilding it costs nothing.
     readonly property var byMonitor: {
         const out = {};
         const list = Hyprland.workspaces.values;
         for (let i = 0; i < list.length; i++) {
             const ws = list[i];
-            // Los especiales (id negativo) no son del elemento. Sin monitor
-            // todavía (recién creado, Quickshell lo está consultando) no se
-            // sabe dónde va: entra en la próxima pasada.
+            // Special ones (negative id) are not part of this. Without a monitor yet
+            // (just created, Quickshell is querying it) it is unknown where it goes: it
+            // enters on the next pass.
             if (ws.id <= 0 || !ws.monitor)
                 continue;
             const name = ws.monitor.name;
@@ -90,9 +90,9 @@ Singleton {
         return out;
     }
 
-    // Los que se muestran: los ocupados y el activo, ordenados. Un ocupado
-    // de otro bloque no es de este monitor por mucho que Hyprland lo haya
-    // traído: igual se muestra, porque está acá.
+    // The shown ones: occupied and active, sorted. An occupied one from another
+    // block does not belong to this monitor however much Hyprland brought it:
+    // it is shown anyway, because it is here.
     function shownFor(ids: var, active: int): var {
         const want = new Set(ids);
         if (active > 0)
@@ -100,11 +100,11 @@ Singleton {
         return Array.from(want).sort((a, b) => a - b).map(id => ({ id: id, windows: windows[id] ?? [] }));
     }
 
-    // { salida: id }: el workspace activo de cada monitor según `hyprctl
-    // monitors`, al arrancar y con cada recarga. Quickshell 0.3.1 deja en
-    // null el `activeWorkspace` de los monitores que no tienen el foco hasta
-    // que reciben un evento (medido 2026-10-07: los laterales quedaban sin
-    // activo); mientras tanto vale esto.
+    // { output: id }: the active workspace of each monitor per
+    // `hyprctl monitors`, at startup and on every reload. Quickshell 0.3.1
+    // leaves `activeWorkspace` null on unfocused monitors until they receive an
+    // event (measured 2026-10-07: the side ones had no active one); meanwhile
+    // this counts.
     property var monitorsActive: ({})
 
     Process {
@@ -126,8 +126,8 @@ Singleton {
         }
     }
 
-    // Los vacíos del bloque de `output` que no se muestran, de menor a
-    // mayor: la reserva del equilibrador. Sin bloque conocido, ninguno.
+    // The empty ones of `output`'s block that are not shown, lowest first: the
+    // balancer's reserve. Without a known block, none.
     function spareFor(output: string, shown: var): var {
         const block = blocks[output];
         if (!block)
@@ -143,16 +143,16 @@ Singleton {
 
     readonly property var empty: ({ ids: [], active: -1, shown: [], spare: [] })
 
-    // Lo de un monitor, nunca undefined.
+    // A monitor's data, never undefined.
     function of(output: string): var {
         return byMonitor[output] ?? empty;
     }
 
-    // La dirección de la ventana enfocada, con "0x" como la da hyprctl
-    // (Quickshell la da sin), o "" si no hay ninguna. Sale del evento
-    // activewindowv2: sin polling. Quickshell 0.3.1 deja `activeToplevel` en
-    // null hasta el primer evento (medido 2026-10-08); mientras tanto vale
-    // lo que dijo `hyprctl activewindow` al arrancar.
+    // The focused window's address, with "0x" as hyprctl gives it (Quickshell
+    // gives it without), or "" if there is none. Comes from the activewindowv2
+    // event: no polling. Quickshell 0.3.1 leaves `activeToplevel` null until the
+    // first event (measured 2026-10-08); meanwhile what `hyprctl activewindow`
+    // said at startup counts.
     readonly property string focused: Hyprland.activeToplevel ? hex(Hyprland.activeToplevel.address) : focusEvented ? "" : initialFocused
     property string initialFocused: ""
     property bool focusEvented: false
@@ -165,7 +165,7 @@ Singleton {
                 try {
                     root.initialFocused = JSON.parse(text).address ?? "";
                 } catch (e) {
-                    // Sin ventana enfocada hyprctl da "{}" o nada: queda "".
+                    // Without a focused window hyprctl gives "{}" or nothing: it stays "".
                 }
             }
         }
@@ -180,14 +180,14 @@ Singleton {
             Hyprland.dispatch(`hl.dsp.focus({ window = "address:${hex(address)}" })`); // i18n: no
     }
 
-    // Hyprland 0.56 recibe los dispatchers en Lua (hl.dsp.*): "workspace N"
-    // pelado ya no vale.
+    // Hyprland 0.56 takes dispatchers in Lua (hl.dsp.*): a bare "workspace N" no
+    // longer works.
     function goTo(id: int) {
         Hyprland.dispatch(`hl.dsp.focus({ workspace = ${id} })`); // i18n: no
     }
 
-    // Las workspace rules, para armar los bloques. Solo cuentan las reglas
-    // con un número de workspace y un monitor.
+    // The workspace rules, to build the blocks. Only rules with a workspace
+    // number and a monitor count.
     Process {
         id: rules
 

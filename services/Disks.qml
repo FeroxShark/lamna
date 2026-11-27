@@ -192,7 +192,7 @@ Singleton {
         // The last response, as is: an unchanged one does not rebuild the view.
         property string last: ""
 
-        command: ["python3", root.script, "--servidor", root.host]
+        command: ["python3", root.script, "--server", root.host]
         stdout: StdioCollector {
             onStreamFinished: {
                 // disks.py always answers one line: with none, it is a cut read (the window

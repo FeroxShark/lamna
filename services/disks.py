@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Los discos conectados, en JSON, para la ventana Discos (services/Disks.qml).
+"""The connected disks, as JSON, for the Disks window (services/Disks.qml).
 
-    python3 services/disks.py                 esta PC: una línea ahora y otra
-                                               cada vez que algo cambia
-    python3 services/disks.py --servidor H    los de H por ssh: una línea y sale
-                                               (con SIGTERM corta el ssh y
-                                               sale sin decir nada)
+    python3 services/disks.py                 this PC: one line now and
+                                               another each time something
+                                               changes
+    python3 services/disks.py --server H      H's over ssh: one line and
+                                               exit (SIGTERM cuts the ssh
+                                               and exits saying nothing)
 
-Solo lee: `lsblk --json` (acá o por `ssh -o BatchMode=yes`), nunca monta,
-desmonta ni escribe, y nada pide sudo.
+Read only: `lsblk --json` (here or via `ssh -o BatchMode=yes`), it never
+mounts, unmounts or writes, and nothing asks for sudo.
 
-Cada línea es `{"ok": true, "disks": [...]}` o `{"ok": false, "error": "…"}`,
-con un disco físico por entrada (sin zram, loop ni lectoras de CD), los
-extraíbles primero:
+Each line is `{"ok": true, "disks": [...]}` or `{"ok": false, "error": "…"}`,
+with one physical disk per entry (no zram, loop or CD drives), removable
+ones first:
 
     {"id": "sdc", "name": "Kingston DataTraveler 2.0", "connection": "USB",
      "removable": true, "size": 15483273216, "state": "ok", "detail": "",
@@ -20,22 +21,23 @@ extraíbles primero:
                       "size": 15481176064, "mount": "", "others": 0,
                       "used": -1, "total": -1, "shared": ""}]}
 
-`estado` es "ok", "unresponsive" (el disco figura con tamaño 0: una lectora
-vacía o un pendrive muerto) o "vacio" (sin nada con formato; `detalle` dice
-si ni siquiera tiene tabla de particiones). Esos no se esconden: son justo
-los que hay que ver.
+`state` is "ok", "unresponsive" (the disk shows size 0: an empty drive or a
+dead USB stick) or "empty" (nothing formatted; `detail` says if it does not
+even have a partition table). Those are not hidden: they are exactly the
+ones that need to be seen.
 
-En `particiones` va lo que tiene sistema de archivos (una partición, lo que
-hay adentro de un LUKS o un LVM abierto, o el disco entero si se formateó sin
-particionar). `montaje` es dónde está montada ("" sin montar; `otros`, cuántos
-puntos más: los subvolúmenes de btrfs); `usado` y `total` valen -1 sin montar.
-`junto` es el id de la partición montada con la que comparte el sistema de
-archivos (un btrfs de varios discos): no está suelta aunque lsblk no le
-muestre punto de montaje.
+`partitions` holds what has a filesystem (a partition, what is inside an
+open LUKS or LVM, or the whole disk if it was formatted without
+partitioning). `mount` is where it is mounted ("" unmounted; `others`, how
+many more mount points: btrfs subvolumes); `used` and `total` are -1 when
+unmounted. `shared` is the id of the mounted partition it shares the
+filesystem with (a multi-disk btrfs): it is not loose even if lsblk shows
+no mount point.
 
-Sin sondeo: se entera de un enchufe por los uevents de udev (netlink, no pide
-permisos) y de un montaje porque el kernel avisa en /proc/self/mounts. Una
-línea por stdin fuerza una lectura (lo ocupado no avisa); stdin cerrado, sale.
+No polling: it learns of a plug from udev uevents (netlink, no permissions
+needed) and of a mount because the kernel reports it in /proc/self/mounts.
+A line on stdin forces a read (used space does not report); stdin closed,
+it exits.
 """
 import json
 import os
@@ -49,18 +51,18 @@ import time
 COLUMNS = "NAME,TYPE,TRAN,SIZE,MODEL,VENDOR,RM,HOTPLUG,FSTYPE,LABEL,UUID,MOUNTPOINTS,FSUSED,FSSIZE,PTTYPE"
 LSBLK = ["lsblk", "--json", "--bytes", "--output", COLUMNS]
 
-# Lo que no es un disco físico aunque lsblk lo liste como `disk`.
+# What is not a physical disk even if lsblk lists it as `disk`.
 VIRTUAL = ("zram", "loop", "ram", "nbd", "dm-", "md")
-# Contenedores: lo que importa es lo que tienen adentro, si están abiertos.
+# Containers: what matters is what they hold, if they are open.
 CONTAINERS = {"crypto_LUKS": "cifrado", "LVM2_member": "LVM", "linux_raid_member": "RAID"}
-# El vendor que no dice nada (todo disco SATA es "ATA").
+# The vendor that says nothing (every SATA disk is "ATA").
 NO_VENDOR = {"", "ata", "nvme", "generic", "usb"}
 LINKS = {"usb": "USB", "sata": "SATA", "ata": "SATA", "nvme": "NVMe", "mmc": "Card", "sas": "SAS"}
 
 SSH_CONNECT_S = 5
 SSH_TOTAL_S = 12
-# Un enchufe son varios uevents (el disco y cada partición): se lee cuando
-# pasaron QUIET_S sin ninguno, y a lo sumo a los BURST_S del primero.
+# A plug is several uevents (the disk and each partition): read when QUIET_S
+# passed without any, and at most BURST_S after the first.
 QUIET_S = 0.4
 BURST_S = 3.0
 
@@ -81,7 +83,7 @@ def name_of(dev: dict) -> str:
 
 
 def filesystems(node: dict, out: list) -> None:
-    """Lo que hay con sistema de archivos en `node` y debajo."""
+    """What has a filesystem in `node` and below."""
     children = node.get("children") or []
     fstype = node.get("fstype") or ""
     if fstype and not (fstype in CONTAINERS and children):
@@ -119,7 +121,7 @@ def disks(tree: dict) -> list:
         if size == 0:
             state = "unresponsive"
         elif not parts:
-            state = "vacio"
+            state = "empty"
             detail = "sin particiones con formato" if dev.get("pttype") or dev.get("children") else "sin tabla de particiones"
         out.append({
             "id": name,
@@ -131,8 +133,8 @@ def disks(tree: dict) -> list:
             "detail": detail,
             "partitions": parts,
         })
-    # Un sistema de archivos de varios discos (btrfs) se monta por uno solo:
-    # los demás no están sueltos.
+    # A multi-disk filesystem (btrfs) is mounted through one only: the others
+    # are not loose.
     mounted = {}
     for d in out:
         for p in d["partitions"]:
@@ -170,7 +172,7 @@ def local() -> dict:
     return parse(r.stdout)
 
 
-# Lo que dice ssh → por qué no contesta, en una frase.
+# What ssh says → why it does not answer, in one sentence.
 SSH_WHY = (
     ("timed out", "no contesta"),
     ("no route to host", "no contesta"),
@@ -197,7 +199,7 @@ def remote(host: str) -> dict:
     for needle, why in SSH_WHY:
         if needle in err:
             return {"ok": False, "error": why}
-    # 255 es ssh; cualquier otro, el lsblk de allá.
+    # 255 is ssh; any other, the remote lsblk.
     return {"ok": False, "error": "no se pudo conectar" if r.returncode == 255 else "no pudo listar sus discos"}
 
 
@@ -207,10 +209,10 @@ def emit(payload: dict) -> None:
 
 
 def uevents():
-    """El socket de los eventos de udev (ya con sus reglas aplicadas), o None."""
+    """The socket for udev events (with its rules already applied), or None."""
     try:
         s = socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM | socket.SOCK_NONBLOCK, 15)  # NETLINK_KOBJECT_UEVENT
-        s.bind((0, 2))  # grupo 2: udev; el 1 es el kernel, antes de las reglas
+        s.bind((0, 2))  # group 2: udev; 1 is the kernel, before the rules
         return s
     except OSError as e:
         print(f"disks.py: no udev events ({e}); mounts only", file=sys.stderr)
@@ -223,7 +225,7 @@ def watch() -> None:
     nl = uevents()
     if nl is not None:
         poller.register(nl, select.POLLIN)
-    # El kernel marca POLLPRI en la tabla de montajes cuando cambia.
+    # The kernel sets POLLPRI on the mount table when it changes.
     try:
         mounts = open("/proc/self/mounts", encoding="utf-8", errors="replace")
         poller.register(mounts, select.POLLPRI | select.POLLERR)
@@ -232,7 +234,7 @@ def watch() -> None:
     stdin = sys.stdin.fileno()
     poller.register(stdin, select.POLLIN | select.POLLHUP)
 
-    first = 0.0  # cuándo llegó el primer evento de la tanda (0 = ninguna)
+    first = 0.0  # when the first event of the batch arrived (0 = none)
     last = 0.0
     while True:
         timeout = None
@@ -248,7 +250,7 @@ def watch() -> None:
             hit = False
             if fd == stdin:
                 if not os.read(stdin, 4096):
-                    return  # el shell se fue
+                    return  # the shell is gone
                 emit(local())
                 first = 0.0
                 continue
@@ -259,7 +261,7 @@ def watch() -> None:
                 except BlockingIOError:
                     pass
                 except OSError:
-                    hit = True  # se perdieron eventos (buffer lleno): releer
+                    hit = True  # events were lost (buffer full): re-read
             else:
                 hit = True
             if hit:
@@ -269,9 +271,9 @@ def watch() -> None:
 
 def main() -> int:
     args = sys.argv[1:]
-    if len(args) == 2 and args[0] == "--servidor":
-        # Si el shell corta la lectura (la ventana se cerró), el ssh no queda
-        # huérfano: la excepción hace que subprocess.run lo mate antes de salir.
+    if len(args) == 2 and args[0] == "--server":
+        # If the shell cuts the read (the window closed), the ssh is not left
+        # orphaned: the exception makes subprocess.run kill it before exiting.
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
         emit(remote(args[1]))
         return 0
