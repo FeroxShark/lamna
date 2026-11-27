@@ -2,18 +2,18 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Las dos propuestas de pastilla dividida (Propuesta). Apagadas por defecto:
-// sin SHELL_PROPUESTA y sin `proposal set`, no se crea nada y la pastilla
-// real no cambia. Al prenderse una se apaga la maqueta elegida (`activada`);
-// para volver, `proposal set off` y `mockup set a`.
+// The two split pill proposals (Proposal). Off by default: without
+// SHELL_PROPOSAL and without `proposal set`, nothing is created and the real
+// pill does not change. Turning one on switches off the chosen mockup
+// (`activated`); to go back, `proposal set off` and `mockup set a`.
 //
-//     SHELL_PROPUESTA=a ./run.sh             arranca con la A (tres pastillas) o la b (una sola)
-//     SHELL_PROPUESTA_DEMO=1                 datos de mentira fijos (lluvia 21°, baterías, 3 notificaciones)
-//     ./run.sh ipc call proposal set b       a, b u off
-//     ./run.sh ipc call proposal expand      expandida fija sí / no (si no, colapsada)
-//     ./run.sh ipc call proposal demo        datos de mentira sí / no
-//     ./run.sh ipc call proposal open X      calendar, weather, notifs, power (de nuevo: lo cierra)
-//     ./run.sh ipc call proposal capture PATH.png     guarda lo que dibuja la ventana
+//     SHELL_PROPOSAL=a ./run.sh              starts with A (three pills) or b (a single one)
+//     SHELL_PROPOSAL_DEMO=1                  fixed fake data (rain 21°, batteries, 3 notifications)
+//     ./run.sh ipc call proposal set b       a, b or off
+//     ./run.sh ipc call proposal expand      pinned expanded yes / no (otherwise collapsed)
+//     ./run.sh ipc call proposal demo        fake data yes / no
+//     ./run.sh ipc call proposal open X      calendar, weather, notifs, power (again: closes it)
+//     ./run.sh ipc call proposal capture PATH.png     saves what the window draws
 //     ./run.sh ipc call proposal status
 Scope {
     id: root
@@ -28,7 +28,7 @@ Scope {
     property bool demo: _proposalDemoEnv === "1"
     property bool loaded: variant !== ""
 
-    // Se prendió una: la maqueta elegida se apaga.
+    // One was turned on: the chosen mockup switches off.
     signal activated()
 
     onVariantChanged: {

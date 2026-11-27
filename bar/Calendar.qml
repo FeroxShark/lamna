@@ -9,29 +9,29 @@ import qs.services as Services
 import qs.theme
 import qs.ui
 
-// Calendario (pedido de Ferox 2026-10-07): un popup que nace del reloj de la
-// pastilla (click) y cuelga debajo. El mes en grilla, la semana empieza el
-// lunes, nombres en español, el día de hoy lleno con el acento. Sin eventos.
+// Calendar (Ferox's request 2026-10-07): a popup born from the pill's clock
+// (click) that hangs below it. The month in a grid, the week starts on
+// Monday, names in the UI language, today filled with the accent. No events.
 //
-// Debajo del mes, un temporizador rápido (Services.Temporizador: unos
-// botones de minutos y un campo para otra duración; mientras corre muestra
-// lo que falta y se cancela con la cruz; la pastilla muestra la cuenta junto
-// a la fecha). La zona tiene alto fijo: el popup no cambia de tamaño al
-// arrancar el temporizador.
+// Below the month, a quick timer (Services.Countdown: a few minute buttons
+// and a field for another duration; while running it shows the time left and
+// is cancelled with the cross; the pill shows the countdown next to the
+// date). The area has a fixed height: the popup does not change size when
+// the timer starts.
 //
-// Las flechas de la cabecera, la ruedita sobre el popup y ← → del teclado
-// cambian de mes; click en el título vuelve al de hoy. El mes nuevo entra
-// desde el lado hacia el que se va mientras el viejo sale por el otro: dos
-// páginas que se cruzan (fade + corrimiento de Motion.offsetAt), nunca un
-// swap seco. Las 42 celdas (6 semanas) están siempre: el alto no cambia.
+// The header arrows, the wheel over the popup and ← → on the keyboard change
+// month; clicking the title goes back to the current one. The new month
+// enters from the side you are going to while the old one leaves by the
+// other: two pages crossing (fade + shift of Motion.offsetAt), never a hard
+// swap. The 42 cells (6 weeks) are always there: the height does not change.
 //
-// Cierra con Esc, con click afuera (el HyprlandFocusGrab de la pastilla,
-// igual que el selector de salida), con otro click en el reloj o al abrir
-// el launcher, el apagado o el selector. La ventana suma su rect a la
-// máscara de input mientras está abierto (`pickZone` de MaquetaWindow).
-// Irse con el mouse no lo cierra.
+// Closes with Esc, with a click outside (the pill's HyprlandFocusGrab, same
+// as the output picker), with another click on the clock or when opening the
+// launcher, the power menu or the picker. The window adds its rect to the
+// input mask while open (`pickZone` of BarWindow). Moving the mouse away
+// does not close it.
 //
-//     Calendar { origin: clock; today: datos.clock.date }
+//     Calendar { origin: clock; today: barData.clock.date }
 Popup {
     id: root
 
@@ -41,9 +41,9 @@ Popup {
     radius: Theme.radius.lg
     padding: Theme.space.sm
 
-    // Hoy (de un SystemClock: a la medianoche cambia solo).
+    // Today (from a SystemClock: at midnight it changes by itself).
     property date today: new Date()
-    // Meses desde el de hoy que se están mostrando.
+    // Months from the current one that are being shown.
     property int offset: 0
 
     readonly property int cell: Theme.hitTarget
@@ -52,9 +52,9 @@ Popup {
     readonly property int gridW: cell * 7
     readonly property int gridH: cell * 6
     readonly property int gridTop: headerH + weekdayH
-    // Temporizador: una fila de botones (o la cuenta) y una de campo (o la barra).
-    // El clima ya no está acá (Ferox 2026-11-19): vive en el chip de la
-    // pastilla y en su propio popup (ClimaPopup).
+    // Timer: a row of buttons (or the countdown) and one for the field (or the
+    // bar). The weather is no longer here (Ferox 2026-11-19): it lives in the
+    // pill chip and in its own popup (WeatherPopup).
     readonly property int sectionGap: Theme.space.lg
     readonly property int timerTop: gridTop + gridH + sectionGap
     readonly property int timerH: Theme.hitTarget * 2 + Theme.space.sm
@@ -76,9 +76,9 @@ Popup {
     readonly property bool busy: animating || pagesMoving > 0
     property int pagesMoving: 0
 
-    // Para `calendario status` y el checklist (Debug.spamTargets).
+    // For `calendar status` and the checklist (Debug.spamTargets).
     readonly property string spamName: "calendar"
-    // Anotarse en Debug.spamTargets (solo el del principal).
+    // Register in Debug.spamTargets (only that of the main one).
     property bool register: true
     property int spamLeft: 0
     property real maxStep: 0
@@ -91,7 +91,7 @@ Popup {
         return { year: d.getFullYear(), month: d.getMonth() };
     }
 
-    // Avanza (o retrocede) `delta` meses.
+    // Moves `delta` months forward (or back).
     function flip(delta: int) {
         if (delta === 0)
             return;
@@ -105,8 +105,8 @@ Popup {
         offset = 0;
         _turn(dir);
     }
-    // La página de atrás pasa a mostrar el mes nuevo y entra desde `dir`;
-    // la de adelante sale hacia el otro lado.
+    // The back page switches to showing the new month and enters from
+    // `dir`; the front one leaves to the other side.
     property bool _onB: false
     function _turn(dir: int) {
         flips += 1;
@@ -128,7 +128,7 @@ Popup {
             resetSoon.restart();
         }
     }
-    // Al cerrarse, ya invisible, vuelve al mes de hoy.
+    // When closed, already invisible, it goes back to the current month.
     Timer {
         id: resetSoon
         interval: Motion.lingerMs
@@ -139,8 +139,8 @@ Popup {
             root._syncFront();
         }
     }
-    // La página de adelante muestra el mes elegido: al arrancar, al volver
-    // a hoy cerrado y a la medianoche (cambia `today`).
+    // The front page shows the chosen month: at startup, when going back
+    // to today while closed and at midnight (`today` changes).
     function _syncFront() {
         const page = pages.itemAt(_onB ? 1 : 0);
         if (!page)
@@ -178,7 +178,8 @@ Popup {
     }
     Component.onDestruction: Debug.unregister(root)
 
-    // --- Spam test ---------------------------------------------------------------
+    // --- Spam test
+    // ---------------------------------------------------------------
 
     function spamTest(perSecond: real, seconds: real) {
         maxStep = 0;
@@ -211,7 +212,8 @@ Popup {
         return `calendar=${open ? "on" : "off"} month=${shownYear}-${String(shownMonth + 1).padStart(2, "0")} offset=${offset} today=${Qt.formatDate(today, "yyyy-MM-dd")} animating=${busy} maxStep=${maxStep.toFixed(4)} spam=${spamLeft} opens=${opens} monthFlips=${flips}`;
     }
 
-    // --- Contenido ---------------------------------------------------------------
+    // --- Content
+    // -----------------------------------------------------------------
 
     Item {
         id: content
@@ -219,14 +221,15 @@ Popup {
         width: root.gridW
         height: root.timerTop + root.timerH
 
-        // La ruedita cambia de mes (y no llega al volumen de la pastilla).
-        // Un mes por muesca, aunque llegue en pedacitos (ui/WheelNotches).
+        // The wheel changes month (and does not reach the pill volume).
+        // One month per notch, even if it arrives in little pieces
+        // (ui/WheelNotches).
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.NoButton
             onWheel: wheel => {
                 const steps = monthNotches.feed(wheel.angleDelta.y);
-                // Ruedita arriba = el mes anterior.
+                // Wheel up = the previous month.
                 if (steps !== 0)
                     root.flip(-steps);
                 wheel.accepted = true;
@@ -237,7 +240,7 @@ Popup {
             }
         }
 
-        // Cabecera: ‹ mes año ›.
+        // Header: ‹ month year ›.
         IconButton {
             x: 0
             y: 0
@@ -276,7 +279,7 @@ Popup {
             onClicked: root.flip(1)
         }
 
-        // Los días de la semana.
+        // The days of the week.
         Row {
             y: root.headerH
 
@@ -304,8 +307,9 @@ Popup {
             height: root.gridH
             clip: true
 
-            // Un mes: 6 semanas de lunes a domingo. La de adelante se ve; la
-            // otra sale hacia el lado contrario al que entró la nueva.
+            // One month: 6 weeks from Monday to Sunday. The front one is
+            // visible; the other leaves to the opposite side from where the
+            // new one entered.
             Repeater {
                 id: pages
 
@@ -319,12 +323,13 @@ Popup {
                     readonly property bool front: index === (root._onB ? 1 : 0)
                     property int year: 0
                     property int month: 0
-                    // Hacia dónde está corrida mientras no se ve del todo: -1 izquierda, 1 derecha.
+                    // Which way it is shifted while not fully visible: -1
+                    // left, 1 right.
                     property int side: 1
-                    // Días del mes anterior que completan la primera semana.
+                    // Days of the previous month that complete the first week.
                     readonly property int lead: (new Date(year, month, 1).getDay() + 6) % 7
 
-                    // Entra de cero (lo que mostraba era otro mes).
+                    // Enters from scratch (what it showed was another month).
                     function enter() {
                         presence.jump(0);
                     }
@@ -384,7 +389,8 @@ Popup {
             }
         }
 
-        // --- Temporizador --------------------------------------------------------
+        // --- Timer
+        // ---------------------------------------------------------------
 
         Rectangle {
             x: 0
@@ -410,7 +416,8 @@ Popup {
                 fade: true
             }
 
-            // Para crear uno: minutos hechos y un campo para otra duración.
+            // To create one: ready-made minutes and a field for another
+            // duration.
             Item {
                 id: creating
 
@@ -494,7 +501,8 @@ Popup {
                                 bad = true;
                             }
                         }
-                        // Esc borra lo escrito; sin nada, cierra el popup (sube a root).
+                        // Esc deletes what was typed; with nothing, closes the
+                        // popup (bubbles to root).
                         Keys.onEscapePressed: event => {
                             event.accepted = text !== "";
                             text = "";
@@ -513,7 +521,8 @@ Popup {
                 }
             }
 
-            // Corriendo: lo que falta, de cuánto era y la cruz; abajo, lo transcurrido.
+            // Running: the time left, out of how much it was, and the cross;
+            // below, the elapsed part.
             Item {
                 width: parent.width
                 height: parent.height

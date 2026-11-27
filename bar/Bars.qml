@@ -5,57 +5,56 @@ import Quickshell.Services.SystemTray
 import qs.services as Services
 import qs.launcher
 
-// Las tres maquetas del elemento siempre visible (CLAUDE.md §6, Fase 3), para
-// que Ferox elija. Solo existen si el shell arranca con SHELL_MAQUETA o si se
-// elige una por IPC; de ahí en más las tres quedan cargadas y cambiar es
-// instantáneo.
+// The three mockups of the always visible element (CLAUDE.md §6, Phase 3), for
+// Ferox to choose. They only exist if the shell starts with SHELL_MAQUETA or
+// one is chosen by IPC; from then on all three stay loaded and switching is
+// instant.
 //
-//     SHELL_MAQUETA=a ./run.sh               arranca con la A
-//     ./run.sh ipc call mockup set b        cambia en vivo (a, b, c u off)
-//     ./run.sh ipc call mockup hover        la deja revelada sin mouse (o la suelta)
-//     ./run.sh ipc call mockup spam 10 3    10 cambios de reveal por segundo, 3 s
-//     ./run.sh ipc call mockup wsspam 10 3  10 cambios de workspace (de mentira) por segundo, 3 s
-//     ./run.sh ipc call mockup tray         despliega o repliega la bandeja de la A
-//     ./run.sh ipc call mockup trayspam 10 3  10 despliegues/repliegues por segundo, 3 s
-//     ./run.sh ipc call mockup reserve      reserva la franja sí / no
+//     SHELL_MAQUETA=a ./run.sh               starts with A
+//     ./run.sh ipc call mockup set b         switches live (a, b, c or off)
+//     ./run.sh ipc call mockup hover         leaves it revealed without mouse (or releases it)
+//     ./run.sh ipc call mockup spam 10 3     10 reveal changes per second, 3 s
+//     ./run.sh ipc call mockup wsspam 10 3   10 (fake) workspace changes per second, 3 s
+//     ./run.sh ipc call mockup tray          unfolds or folds the tray of A
+//     ./run.sh ipc call mockup trayspam 10 3  10 unfolds/folds per second, 3 s
+//     ./run.sh ipc call mockup reserve       reserves the strip yes / no
 //     ./run.sh ipc call mockup status
-//     ./run.sh ipc call bar mode floating  cómo conviven las pastillas con las
-//                                            ventanas (ver Barra.qml)
-//     ./run.sh ipc call bar collapse compact  a qué se repliega la pastilla cubierta
-//                                            (compact o line)
-//     ./run.sh ipc call bar volume         el aviso de volumen, sin tocar el volumen
-//     ./run.sh ipc call bar mic            el aviso de micrófono, sin tocar el mute
+//     ./run.sh ipc call bar mode floating    how the pills coexist with windows
+//                                            (see Bar.qml)
+//     ./run.sh ipc call bar collapse compact  what the covered pill collapses to
+//                                            (compact or line)
+//     ./run.sh ipc call bar volume           the volume OSD, without touching volume
+//     ./run.sh ipc call bar mic              the microphone OSD, without touching mute
 //     ./run.sh ipc call bar status
-//     ./run.sh ipc call gamer mode on        la pastilla del modo gamer sin tocar Hyprland
-//                                            (on, off o auto = lo que diga hypr-perf-mode)
-//     ./run.sh ipc call gamer check        vuelve a detectar ya, sin esperar
+//     ./run.sh ipc call gamer mode on        the gamer mode pill without touching Hyprland
+//                                            (on, off or auto = whatever hypr-perf-mode says)
+//     ./run.sh ipc call gamer check          detects again now, without waiting
 //     ./run.sh ipc call gamer status
-//     ./run.sh ipc call audio toggle         el selector de salida de audio (OutputPicker)
-//                                            en la pastilla de la A del monitor enfocado
-//     ./run.sh ipc call audio choose NAME  hace a esa salida la de defecto (services/Audio)
+//     ./run.sh ipc call audio toggle         the audio output picker (OutputPicker)
+//                                            in the A pill of the focused monitor
+//     ./run.sh ipc call audio choose NAME    makes that output the default (services/Audio)
 //     ./run.sh ipc call audio status
 //
-// `status` trae el salto más grande de progreso entre dos frames desde el
-// último hover o spam (una interrupción con salto se vería ahí), `hovers`:
-// cuántas veces el mouse real entró en la zona de la variante, y las
-// medidas: alto en reposo y revelada, hueco con el borde, hueco con las
-// ventanas y lo que reserva (sin los gaps_out de Hyprland), `laterales`
-// (con la A: la pastilla de cada uno de los otros monitores, la misma que
-// la del principal) y los workspaces reales del monitor principal. Los frames perdidos se leen con
-// `debug stats`.
+// `status` reports the biggest progress jump between two frames since the last
+// hover or spam (an interruption with a jump would show there), `hovers`: how
+// many times the real mouse entered the variant's zone, and the measures:
+// height at rest and revealed, gap with the edge, gap with the windows and
+// what it reserves (without Hyprland's gaps_out), `sides` (with A: the pill of
+// each of the other monitors, the same as the main one) and the real
+// workspaces of the main monitor. Lost frames are read with `debug stats`.
 Scope {
     id: root
 
     required property ShellScreen screen
 
     readonly property list<string> names: ["a", "b", "c"]
-    // "" = ninguna a la vista.
+    // "" = none visible.
     readonly property string _variantEnv: Quickshell.env("SHELL_BAR_VARIANT") || Quickshell.env("SHELL_MAQUETA") || "" // lang-check: no
     property string variant: names.indexOf(_variantEnv) >= 0 ? _variantEnv : ""
     property bool pinned: false
     readonly property string _reserveEnv: Quickshell.env("SHELL_BAR_RESERVE") || Quickshell.env("SHELL_MAQUETA_RESERVE") || "" // lang-check: no
     property bool reserve: _reserveEnv !== "0"
-    // Una vez cargadas, quedan cargadas.
+    // Once loaded, they stay loaded.
     property bool loaded: variant !== ""
 
     readonly property BarWindow current: loader.item?.byName(variant) ?? null
@@ -63,10 +62,10 @@ Scope {
     property int spamLeft: 0
     property int wsSpamLeft: 0
     property int traySpamLeft: 0
-    // Workspaces de mentira para la A del monitor principal mientras corre
-    // `wsspam`; null = los reales.
+    // Fake workspaces for the A of the main monitor while `wsspam` runs;
+    // null = the real ones.
     property var wsOverride: null
-    // Con SHELL_PASTILLA_DEMO=1 (solo capturas): workspaces de mentira fijos.
+    // With SHELL_PILL_DEMO=1 (captures only): fixed fake workspaces.
     readonly property var wsDemo: ({
             ids: [1, 2, 3, 4],
             active: 1,
@@ -80,8 +79,8 @@ Scope {
         })
     property real maxStep: 0
     property real lastProgress: 0
-    // Desvío máximo del centro del vidrio respecto del centro del monitor
-    // mientras algo se movía (ver describeA).
+    // Maximum deviation of the glass center from the monitor center while
+    // something was moving (see describeA).
     property real pillDrift: 0
 
     function describe(): string {
@@ -90,16 +89,16 @@ Scope {
         return `mockup=${variant} revealed=${current.revealed} pinned=${pinned} progress=${current.progress.toFixed(3)} animating=${current.animating} maxStep=${maxStep.toFixed(4)} spam=${spamLeft} wsspam=${wsSpamLeft} trayspam=${traySpamLeft} hovers=${current.hovers} reserve=${reserve} restHeight=${current.restExtent.toFixed(1)} openHeight=${current.openExtent.toFixed(1)} edgeGap=${current.edgeGap} windowGap=${current.windowGap} reserved=${current.exclusiveZone} ${variant === "a" ? loader.item.describeA() : ""} sides=${variant === "a" ? loader.item.describeSides() : "-"} ws=${JSON.stringify(Services.Workspaces.of(screen.name).shown.map(s => `${s.id}:${s.windows.length}`))} active=${Services.Workspaces.of(screen.name).active} focused=${Services.Workspaces.focused || "-"} spare=${JSON.stringify(Services.Workspaces.of(screen.name).spare)} tray=${JSON.stringify(SystemTray.items.values.map(t => t.id))} reloads=${HyprlandGaps.reloads}`;
     }
 
-    // El calendario: el abierto, o el del principal.
+    // The calendar: the open one, or that of the main monitor.
     function describeCalendar(): string {
         return root.loaded ? loader.item.calendar().describe() : "calendar=not loaded";
     }
-    // El selector de salida: el abierto, o el del monitor enfocado.
+    // The output picker: the open one, or that of the focused monitor.
     function describeAudio(): string {
         const picker = root.loaded ? loader.item.picker().describe() : "picker=not loaded";
         return `${picker} ${Services.Audio.describe()}`;
     }
-    // El modo de la pastilla y las ventanas que la cruzan (en el principal).
+    // The pill mode and the windows crossing it (on the main one).
     function describeBar(): string {
         return `${Bar.describe()} windows=${Services.Clients.describe(screen.name)}`;
     }
@@ -140,12 +139,12 @@ Scope {
             spammer.restart();
             return root.describe();
         }
-        // Cambia los workspaces de la A del monitor principal N veces por
-        // segundo durante S segundos sin tocar Hyprland: el activo viaja
-        // entre tres, un cuarto aparece y desaparece, y las ventanas de cada
-        // uno cambian (de 0 a 5, con clases reales para que haya íconos y un
-        // "+1"). Para medir frames perdidos con `debug stats` sin cambiarle
-        // el workspace a nadie.
+        // Changes the workspaces of the A of the main monitor N times per
+        // second for S seconds without touching Hyprland: the active one
+        // travels among three, a fourth appears and disappears, and the
+        // windows of each change (0 to 5, with real classes so there are
+        // icons and a "+1"). To measure lost frames with `debug stats`
+        // without switching anybody's workspace.
         function wsspam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
                 return "usage: wsspam <changes per second> <seconds>"; // i18n: no
@@ -159,7 +158,7 @@ Scope {
             root.reserve = !root.reserve;
             return root.describe();
         }
-        // Despliega o repliega la bandeja de la A del principal.
+        // Unfolds or folds the tray of the main A.
         function tray(): string {
             if (!root.loaded)
                 return "mockup A is not loaded"; // i18n: no
@@ -167,8 +166,8 @@ Scope {
             loader.item.toggleTray();
             return root.describe();
         }
-        // Despliega y repliega la bandeja N veces por segundo durante S
-        // segundos, desde adentro (sin un proceso de IPC por cambio).
+        // Unfolds and folds the tray N times per second for S seconds,
+        // from inside (without an IPC process per change).
         function trayspam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
                 return "usage: trayspam <changes per second> <seconds>"; // i18n: no
@@ -201,18 +200,18 @@ Scope {
     }
     // lang-check: legacy-end
 
-    // El selector de salida de audio y el audio real (services/Audio).
+    // The audio output picker and the real audio (services/Audio).
     //
-    //     audio toggle | open | close   el popup, en la pastilla de la A del monitor
-    //                                   enfocado (abierto en otro, lo cierra ahí)
-    //     audio edit                    entra o sale del modo edición
-    //     audio others                  muestra o esconde las no fijadas
-    //     audio choose NAME             salida por defecto (node.name de pactl)
-    //     audio pin NAME                fija o suelta esa salida (persiste)
-    //     audio hide NAME               oculta o muestra esa salida (persiste)
-    //     audio volume 0.5 | up | down        el volumen real de la salida por defecto
-    //     audio mute                    silencia o devuelve la salida por defecto (el parlante)
-    //     audio spam 10 3               10 aperturas/cierres por segundo, 3 s
+    //     audio toggle | open | close   the popup, in the A pill of the focused
+    //                                   monitor (open on another one, closes it there)
+    //     audio edit                    enters or leaves edit mode
+    //     audio others                  shows or hides the unpinned ones
+    //     audio choose NAME             default output (node.name of pactl)
+    //     audio pin NAME                pins or unpins that output (persists)
+    //     audio hide NAME               hides or shows that output (persists)
+    //     audio volume 0.5 | up | down  the real volume of the default output
+    //     audio mute                    mutes or restores the default output (the speaker)
+    //     audio spam 10 3               10 opens/closes per second, 3 s
     //     audio status
     IpcHandler {
         target: "audio"
@@ -307,12 +306,12 @@ Scope {
         // lang-check: legacy-end
     }
 
-    // El calendario que nace del reloj (Calendar).
+    // The calendar born from the clock (Calendar).
     //
-    //     calendar toggle | open | close   en la pastilla de la A del monitor enfocado
-    //     calendar next | prev               cambia de mes (el abierto)
-    //     calendar today                     vuelve al mes de hoy
-    //     calendar spam 10 3               10 aperturas/cierres por segundo, 3 s
+    //     calendar toggle | open | close   in the A pill of the focused monitor
+    //     calendar next | prev             changes month (the open one)
+    //     calendar today                   goes back to the current month
+    //     calendar spam 10 3               10 opens/closes per second, 3 s
     //     calendar status
     IpcHandler {
         id: calendarIpc
@@ -384,18 +383,18 @@ Scope {
     }
     // lang-check: legacy-end
 
-    // El menú de la bandeja (TrayMenu), en la A del principal. Solo abre,
-    // recorre y cierra: Enter no está, así que por acá nunca se activa una
-    // entrada de una app (para probar sin tocarle nada a Ferox).
+    // The tray menu (TrayMenu), in the main A. It only opens, navigates and
+    // closes: Enter is not there, so this way an app entry is never activated
+    // (to test without touching anything of Ferox's).
     //
-    //     tray menu ID                       despliega la bandeja y abre el menú de ese ítem
-    //                                        (sin ID, lista los ítems)
-    //     tray key down                      up, down, right (abre el submenú),
-    //                                        left o esc
-    //     tray close    
-    //     tray spam    10 3                  10 aperturas/cierres por segundo, 3 s (el
-    //                                        primer ítem con menú)
-    //     tray status   
+    //     tray menu ID                       unfolds the tray and opens the menu of that item
+    //                                        (without ID, lists the items)
+    //     tray key down                      up, down, right (opens the submenu),
+    //                                        left or esc
+    //     tray close
+    //     tray spam    10 3                  10 opens/closes per second, 3 s (the
+    //                                        first item with a menu)
+    //     tray status
     IpcHandler {
         id: trayIpc
 
@@ -461,17 +460,17 @@ Scope {
     }
     // lang-check: legacy-end
 
-    // El menú de una ventana (WindowMenu, "Finalizar tarea"), en la pastilla
-    // que muestra esa ventana. Ojo: acá Enter SÍ está, y finaliza de verdad
-    // el proceso de la fila elegida: solo sobre ventanas de prueba propias.
+    // The menu of a window (WindowMenu, "End task"), in the pill showing that
+    // window. Careful: here Enter IS there, and really ends the process of the
+    // chosen row: only on your own test windows.
     //
-    //     windows menu 0x5585…             abre el menú del ícono de esa ventana
-    //                                        (sin dirección, lista las que hay)
-    //     windows key down                   up, down, enter (finaliza) o esc
-    //     windows close  
-    //     windows spam  10 3                 10 aperturas/cierres por segundo, 3 s (el
-    //                                        primer ícono del principal; no finaliza nada)
-    //     windows status 
+    //     windows menu 0x5585…               opens the menu of that window's icon
+    //                                        (without address, lists the ones there)
+    //     windows key down                   up, down, enter (ends) or esc
+    //     windows close
+    //     windows spam  10 3                 10 opens/closes per second, 3 s (the
+    //                                        first icon of the main one; ends nothing)
+    //     windows status
     IpcHandler {
         id: windowsIpc
 
@@ -537,13 +536,13 @@ Scope {
 
         target: "bar"
 
-        // Cambia el modo del principal en vivo: floating, reserved o notch.
+        // Changes the main one's mode live: floating, reserved or notch.
         function mode(name: string): string {
             if (!Bar.set(name))
                 return `usage: mode <${Bar.modes.join("|")}>  (current: ${Bar.mode})`; // i18n: no
             return root.describeBar();
         }
-        // Abre un popup de la pastilla del principal, o los cierra.
+        // Opens a popup of the main pill, or closes them.
         function open(name: string): string {
             if (!loader.item?.a)
                 return "mockup A is not loaded"; // i18n: no
@@ -555,7 +554,7 @@ Scope {
             loader.item.a.openPopup(name);
             return root.describeBar();
         }
-        // Pastilla dividida (split) o única (single).
+        // Split pill (split) or single one (single).
         function shape(name: string): string {
             // lang-check: legacy-start
             name = ({ dividida: "split", unica: "single" })[name] ?? name;
@@ -565,15 +564,15 @@ Scope {
             Bar.shape = name;
             return root.describeBar();
         }
-        // Guarda lo que dibuja la ventana de la pastilla (el principal) en un
-        // PNG, sin fondo: para las capturas de la documentación.
+        // Saves what the pill window draws (the main one) to a PNG, without
+        // wallpaper: for the documentation captures.
         function capture(path: string): string {
             if (!loader.item?.a)
                 return "mockup A is not loaded"; // i18n: no
             loader.item.a.capture(path);
             return `capturing ${path}`; // i18n: no
         }
-        // Lo mismo con la pastilla de otro monitor (un secundario).
+        // The same with the pill of another monitor (a secondary one).
         function captureoutput(path: string, output: string): string {
             const w = loader.item?.byScreen(output);
             if (!w || w.screen.name !== output)
@@ -581,16 +580,16 @@ Scope {
             w.capture(path);
             return `capturing ${output} to ${path}`; // i18n: no
         }
-        // A qué se repliega la pastilla cubierta: line, compact o none.
+        // What the covered pill collapses to: line, compact or none.
         function collapse(name: string): string {
             if (!Bar.setCollapse(name))
                 return `usage: collapse <${Bar.collapseModes.join("|")}>  (current: ${Bar.collapseMode})`; // i18n: no
             return root.describeBar();
         }
-        // Lo mismo para un perfil (main o side): `mode`, `collapse`, `reset`
-        // (vuelve a lo de siempre) o `copy` (piezas y orden del perfil
-        // `value`; el botón "Copiar del principal"). Con `reset` el valor no
-        // importa.
+        // The same for a profile (main or side): `mode`, `collapse`, `reset`
+        // (back to the usual) or `copy` (pieces and order of profile
+        // `value`; the "Copy from main" button). With `reset` the value does
+        // not matter.
         function profile(profile: string, key: string, value: string): string {
             const A = Services.Settings;
             // lang-check: legacy-start
@@ -601,25 +600,25 @@ Scope {
                 return `usage: profile <${A.barProfiles.join("|")}> <mode ${A.barModes.join("|")}|collapse ${A.barCollapses.join("|")}|reset -|copy PROFILE> -> ${A.lastError}`; // i18n: no
             return `${A.describeBars()}\n${root.describeBar()}`;
         }
-        // Prende o apaga una pieza en un perfil.
+        // Turns a piece of a profile on or off.
         function piece(profile: string, name: string, on: bool): string {
             if (!Services.Settings.setBarPiece(profile, name, on))
                 return Services.Settings.lastError;
             return Services.Settings.describeBars();
         }
-        // Mueve una pieza de un perfil (-1 a la izquierda, 1 a la derecha;
-        // la hora no se mueve).
+        // Moves a piece of a profile (-1 to the left, 1 to the right; the
+        // time does not move).
         function move(profile: string, name: string, delta: int): string {
             if (!Services.Settings.moveBarPiece(profile, name, delta))
                 return Services.Settings.lastError;
             return Services.Settings.describeBars();
         }
-        // El monitor principal ("-" = el de SHELL_MAIN_OUTPUT).
+        // The main monitor ("-" = that of SHELL_MAIN_OUTPUT).
         function main(name: string): string {
             Services.Settings.setMainOutput(name === "-" ? "" : name);
             return Services.Settings.describeBars();
         }
-        // Fuerza que "una ventana cruza la pastilla" (yes, no o auto).
+        // Forces "a window crosses the pill" (yes, no or auto).
         function covered(name: string): string {
             // lang-check: legacy-start
             name = ({ si: "yes", "sí": "yes" })[name] ?? name; // i18n: no
@@ -628,8 +627,8 @@ Scope {
                 return "usage: covered <yes|no|auto>"; // i18n: no
             return root.describeBar();
         }
-        // Como Super apretada (true) o soltada (false): las barras se
-        // asoman en los tres monitores.
+        // Like Super held (true) or released (false): the bars peek
+        // out on all three monitors.
         function peek(on: string): string {
             // lang-check: legacy-start
             const v = { "true": true, "1": true, yes: true, si: true, "sí": true, "false": false, "0": false, no: false }[on]; // i18n: no
@@ -639,18 +638,18 @@ Scope {
             Bar.peek(v);
             return root.describeBar();
         }
-        // Muestra el aviso de volumen sin tocar el volumen.
+        // Shows the volume OSD without touching the volume.
         function volume(): string {
             Bar.showVolume();
             return root.describeBar();
         }
-        // Muestra el aviso de micrófono sin tocar el mute.
+        // Shows the microphone OSD without touching mute.
         function mic(): string {
             Bar.showMic();
             return root.describeBar();
         }
-        // El vistazo de la pastilla del principal, como si hubiera cambiado
-        // el workspace, sin tocar Hyprland.
+        // The glance of the main pill, as if the workspace had changed,
+        // without touching Hyprland.
         function glance(): string {
             loader.item?.a?.glance();
             return root.describeBar();
@@ -682,8 +681,8 @@ Scope {
     }
     // lang-check: legacy-end
 
-    // El modo gamer de la pastilla (Services.Gamer): forzarlo o volver a
-    // detectarlo, sin tocar Hyprland.
+    // The gamer mode of the pill (Services.Gamer): force it or detect it
+    // again, without touching Hyprland.
     IpcHandler {
         target: "gamer"
 
@@ -692,7 +691,7 @@ Scope {
                 return "usage: mode <auto|on|off>"; // i18n: no
             return Services.Gamer.describe();
         }
-        // Vuelve a mirar ya (el archivo de hypr-perf-mode y el blur).
+        // Looks again now (the hypr-perf-mode file and the blur).
         function check(): string {
             Services.Gamer.refresh();
             return Services.Gamer.describe();
@@ -752,7 +751,8 @@ Scope {
                 const n = (step + i * 2) % 6;
                 return { id: id, windows: classes.slice(0, n).map(c => ({ class: c, address: `${id}-${c}` })) };
             });
-            // La enfocada recorre las ventanas del activo (y pasa por el "+N").
+            // The focused one walks the windows of the active one (and goes
+            // through the "+N").
             const act = shown[step % 3].windows;
             const focused = act.length > 0 ? act[step % act.length].address : "";
             root.wsOverride = { ids: ids, active: first + step % 3, shown: shown, focused: focused };
@@ -780,7 +780,8 @@ Scope {
         active: root.loaded
 
         Scope {
-            // La A del monitor principal (la que mide y escribe en Barra).
+            // The A of the main monitor (the one that measures and writes to
+            // Bar).
             readonly property BarA a: pills.instances.find(w => w.main) ?? null
 
             function byName(name: string): BarWindow {
@@ -789,26 +790,26 @@ Scope {
             function byScreen(name: string): BarA {
                 return pills.instances.find(w => w.screen.name === name) ?? a;
             }
-            // La A del principal: dónde está el centro del reloj (y el del
-            // monitor), cuántos vacíos agregó el equilibrador, la pastilla
-            // que se ve y la bandeja.
-            // `pastillaDesvio` es lo más lejos que estuvo el centro del vidrio
-            // del centro del monitor en cualquier frame animado desde el
-            // último `hover`, `spam` o `bandeja` (tiene que quedar en 0);
-            // `mitadIzq` / `mitadDer`, lo que mide el vidrio de cada lado
-            // del centro, y `horaCorrida`, cuánto se corre la hora.
+            // The A of the main one: where the clock center is (and the
+            // monitor's), how many empty ones the balancer added, the visible
+            // pill and the tray. `pillDrift` is the farthest the glass center
+            // was from the monitor center on any animated frame since the last
+            // `hover`, `spam` or `tray` (it has to stay 0); `leftHalf` /
+            // `rightHalf`, what the glass measures on each side of the center,
+            // and `clockShift`, how much the time is shifted.
             function describeA(): string {
                 return `captions=[${Services.Captions.describe()} button=${a.subsOn}] clockCenter=${a.clockCenter.toFixed(1)} center=${a.cx.toFixed(1)} clockShift=${(a.clockCenter - a.cx).toFixed(1)} pillDrift=${root.pillDrift.toFixed(2)} leftHalf=${a.pillLeftHalf.toFixed(1)} rightHalf=${a.pillRightHalf.toFixed(1)} fill=${a.fill} trayToEdge=${a.trayToEdge.toFixed(1)} wsToEdge=${a.wsToEdge.toFixed(1)} pill=${a.pillW.toFixed(1)} trayX=${a.trayX.toFixed(1)} bellX=${a.bellX.toFixed(1)} trayOpen=${a.trayOpen} trayOpens=${a.trayOpens}`;
             }
             function toggleTray() {
                 a.trayOpen = !a.trayOpen;
             }
-            // El selector abierto, si hay uno; si no, el del principal.
+            // The open picker, if there is one; otherwise that of the main
+            // one.
             function picker(): OutputPicker {
                 return (pills.instances.find(w => w.picker.open) ?? a).picker;
             }
-            // El del monitor enfocado (Launcher.focusedOutput, el mismo
-            // criterio que el launcher y el apagado).
+            // That of the focused monitor (Launcher.focusedOutput, the
+            // same criterion as the launcher and the power menu).
             function focusedPicker(): OutputPicker {
                 return byScreen(Launcher.focusedOutput()).picker;
             }
@@ -816,7 +817,8 @@ Scope {
                 for (const w of pills.instances)
                     w.picker.open = false;
             }
-            // El calendario abierto, si hay uno; si no, el del principal.
+            // The open calendar, if there is one; otherwise that of the main
+            // one.
             function calendar(): Calendar {
                 return (pills.instances.find(w => w.calendarOn) ?? a).calendar;
             }
@@ -830,8 +832,8 @@ Scope {
             function setTray(open: bool) {
                 a.trayOpen = open;
             }
-            // El menú de la bandeja abierto, si hay uno; si no, el del
-            // principal.
+            // The open tray menu, if there is one; otherwise that of
+            // the main one.
             function trayMenu(): TrayMenu {
                 return (pills.instances.find(w => w.trayMenuOn) ?? a).trayMenu;
             }
@@ -839,15 +841,15 @@ Scope {
                 for (const w of pills.instances)
                     w.trayMenu.close();
             }
-            // El menú de ventana abierto, si hay uno; si no, el del
-            // principal.
+            // The open window menu, if there is one; otherwise that
+            // of the main one.
             function windowMenu(): WindowMenu {
                 return (pills.instances.find(w => w.windowMenuOn) ?? a).windowMenu;
             }
             function mainWindowMenu(): WindowMenu {
                 return a.windowMenu;
             }
-            // La pastilla que muestra la ventana `address` (null si ninguna).
+            // The pill showing window `address` (null if none).
             function windowMenuFor(address: string): var {
                 if (address === "")
                     return null;
@@ -868,24 +870,24 @@ Scope {
                 running: a?.animating ?? false
                 onTriggered: root.pillDrift = Math.max(root.pillDrift, Math.abs(a.pillCenter - a.cx))
             }
-            // Las pastillas de los otros monitores de la A, una por monitor:
-            // lo reservado, el ancho de la pantalla, el hueco con cada
-            // borde (izquierdo, derecho y arriba), en píxeles lógicos, y si
-            // está revelada o replegada.
+            // The pills of the other monitors of A, one per monitor: what is
+            // reserved, the screen width, the gap with each edge (left,
+            // right and top), in logical pixels, and whether it is revealed
+            // or collapsed.
             function describeSides(): string {
                 return pills.instances.filter(w => !w.main).map(w => `${w.screen.name}:${w.exclusiveZone}[width=${w.width} left=${w.restRect.x.toFixed(1)} right=${(w.width - w.restRect.x - w.restRect.width).toFixed(1)} top=${w.restRect.y} pill=${w.restRect.width.toFixed(1)}x${w.restRect.height.toFixed(1)} revealed=${w.revealed} covered=${w.covered} collapsed=${w.collapsed} glance=${w.glancing} glances=${w.glances}]`).join(" ");
             }
 
-            // No se llama `fake`: adentro del delegate de Variants ese nombre
-            // sería la propiedad `fake` de la propia MaquetaA (binding loop).
+            // It is not called `fake`: inside the Variants delegate that name
+            // would be the `fake` property of BarA itself (binding loop).
             FakeData {
                 id: fakeData
             }
 
-            // La A: la misma pastilla en cada monitor (pedido de Ferox
-            // 2026-10-07). La del principal (`main`) es la que mide, la que
-            // escribe en Barra y la única que toma el pin y los workspaces de
-            // mentira de `wsspam`.
+            // The A: the same pill on each monitor (Ferox's request
+            // 2026-10-07). The one of the main (`main`) is the one that
+            // measures, writes to Bar and the only one taking the pin and the
+            // fake workspaces of `wsspam`.
             Variants {
                 id: pills
 

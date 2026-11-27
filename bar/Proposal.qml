@@ -12,25 +12,25 @@ import qs.services as Services
 import qs.theme
 import qs.ui
 
-// Propuesta de pastilla dividida (Ferox 2026-11-19): la pastilla en tres
-// partes equilibradas. No reemplaza a la MaquetaA: es otra ventana que se
-// elige con SHELL_PROPUESTA o `ipc call propuesta set a|b` (ver Propuestas).
+// Split pill proposal (Ferox 2026-11-19): the pill in three balanced parts. It
+// does not replace BarA: it is another window chosen with SHELL_PROPOSAL or
+// `ipc call proposal set a|b` (see Proposals).
 //
-//   izquierda  baterías (auriculares, mouse) y workspaces
-//   centro     hora y fecha, campana con número y el clima (click: horas)
-//   derecha    volumen compacto (ícono + valor; el slider, al pasar el
-//              mouse), subtítulos, cafeína, ajustes y apagado
+//   left    batteries (headset, mouse) and workspaces
+//   center  time and date, bell with count and the weather (click: hours)
+//   right   compact volume (icon + value; the slider, on mouse over),
+//           captions, caffeine, settings and power
 //
-// Variante "a": tres pastillas separadas con aire entre ellas.
-// Variante "b": una sola pastilla con divisiones internas sutiles.
+// Variant "a": three separate pills with air between them. Variant "b": a
+// single pill with subtle internal dividers.
 //
-// Dos estados: expandida (todo a la vista, como la pastilla revelada) y
-// colapsada (la compacta: workspaces, hora con fecha corta y clima; el
-// volumen, y subtítulos o cafeína solo si están prendidos; la campana solo con
-// no leídas). Expande el mouse encima, Super no (no está cableada), un popup
-// abierto o `pinned`. La hora queda siempre en el centro del monitor; con la
-// pastilla colapsada los costados miden lo que tienen (como la compacta de la
-// A, no es simétrica) y expandida los dos costados se igualan.
+// Two states: expanded (everything visible, like the revealed pill) and
+// collapsed (the compact one: workspaces, time with short date and weather;
+// the volume, and captions or caffeine only if on; the bell only with unread
+// ones). It is expanded by the mouse over it, not by Super (not wired), an
+// open popup or `pinned`. The time is always at the center of the monitor;
+// with the pill collapsed the sides measure what they hold (like the compact
+// one of A, not symmetric) and expanded both sides are equalized.
 PanelWindow {
     id: win
 
@@ -48,7 +48,7 @@ PanelWindow {
     readonly property bool expanded: shown && (hover.hovered || linger || pinned || anyPopup || volOpen)
     property bool linger: false
 
-    // Geometría.
+    // Geometry.
     readonly property int edgeGap: Theme.space.xs
     readonly property int sectionGap: Theme.space.sm
     readonly property real p: Math.max(0, Math.min(1, reveal.value))
@@ -58,7 +58,7 @@ PanelWindow {
     readonly property real cx: width / 2
     readonly property real btnY: edgeGap + (pillH - Theme.hitTarget) / 2
 
-    // Lo que miden los contenidos (sin el aire de atrás del último).
+    // What the contents measure (without the trailing air of the last one).
     readonly property real lNat: Math.max(0, lRow.width - Theme.space.xs)
     readonly property real cNat: Math.max(0, cRow.width - Theme.space.xs)
     readonly property real rNat: Math.max(0, rRow.width - Theme.space.xs)
@@ -90,7 +90,7 @@ PanelWindow {
         regions: [cal.region, weatherPopup.region, notif.region, pow.region, vol.region]
     }
 
-    // Para sacar capturas (Propuestas: `propuesta capturar RUTA`).
+    // To take captures (Proposals: `proposal capture PATH`).
     function capture(path: string) {
         body.grabToImage(r => r.saveToFile(path));
     }
@@ -101,7 +101,7 @@ PanelWindow {
         if (Notifs.panelOpen)
             Notifs.hidePanel();
     }
-    // Abre uno y cierra los otros (los popups no conviven).
+    // Opens one and closes the others (popups do not coexist).
     function openPopup(name: string) {
         const was = { calendar: cal.open, weather: weatherPopup.open, power: pow.open, notifs: notif.open }[name];
         closeAll();
@@ -145,8 +145,8 @@ PanelWindow {
         onCleared: win.closeAll()
     }
 
-    // Cada pieza, con su lugar en la fila: entra y sale por resorte (ancho y
-    // opacidad), así los vecinos se corren sin saltos.
+    // Each piece, with its place in the row: it enters and leaves by spring
+    // (width and opacity), so the neighbors move without jumps.
     component Slot: Item {
         id: slot
 
@@ -192,7 +192,7 @@ PanelWindow {
             }
         }
 
-        // Lo que recibe el mouse: el rectángulo de las pastillas.
+        // What receives the mouse: the rectangle of the pills.
         Item {
             id: zone
 
@@ -202,7 +202,8 @@ PanelWindow {
             height: win.edgeGap + win.pillH + Theme.space.xs
         }
 
-        // --- El vidrio ---------------------------------------------------------
+        // --- The glass
+        // ---------------------------------------------------------
         Repeater {
             model: win.threePills ? [0, 1, 2] : [0]
 
@@ -219,8 +220,8 @@ PanelWindow {
                 sheen: Theme.sheen
             }
         }
-        // Divisiones internas de la B: cortas y apenas visibles, en el borde
-        // entre una parte y la otra.
+        // Internal dividers of B: short and barely visible, at the boundary
+        // between one part and the next.
         Repeater {
             model: win.threePills ? [] : [win.lX + win.lW, win.cX + win.cW]
 
@@ -235,7 +236,8 @@ PanelWindow {
             }
         }
 
-        // --- Izquierda: baterías y workspaces -----------------------------------
+        // --- Left: batteries and workspaces
+        // -------------------------------------
         Row {
             id: lRow
 
@@ -274,7 +276,8 @@ PanelWindow {
             }
         }
 
-        // --- Centro: hora, campana, clima ----------------------------------------
+        // --- Center: time, bell, weather
+        // ------------------------------------------
         Row {
             id: cRow
 
@@ -343,7 +346,8 @@ PanelWindow {
             }
         }
 
-        // --- Derecha: volumen, subtítulos, cafeína, ajustes, apagado -------------
+        // --- Right: volume, captions, caffeine, settings, power
+        // ------------------
         Row {
             id: rRow
 
@@ -409,8 +413,9 @@ PanelWindow {
             }
         }
 
-        // --- Popups -----------------------------------------------------------------
-        // Cuelgan debajo de la pastilla: el aire de abajo del botón más `sm`.
+        // --- Popups
+        // -----------------------------------------------------------------
+        // They hang below the pill: the air below the button plus `sm`.
         Calendar {
             id: cal
 
