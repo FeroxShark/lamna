@@ -4,30 +4,29 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Lo que arranca con la sesión, para la sección "Apps de inicio" de la
-// Configuración. Lo lee services/inicio.py en un proceso aparte:
+// What starts with the session, for Settings' "Startup apps" section.
+// services/autostart.py reads it in a separate process:
 //
-//     units      units de usuario de graphical-session.target (las arranca
-//                uwsm con la sesión) y de default.target (con el usuario)
-//     hyprland   lo que corre hl.on("hyprland.start") en hyprland.lua
-//     xdg        el autostart de XDG (~/.config/autostart, /etc/xdg/autostart)
+//     units      user units of graphical-session.target (uwsm starts them with
+//                the session) and of default.target (with the user)
+//     hyprland   what hl.on("hyprland.start") runs in hyprland.lua
+//     xdg        XDG autostart (~/.config/autostart, /etc/xdg/autostart)
 //
-// Solo las units se cambian, y solo de usuario: `systemctl --user enable` o
-// `disable` (sin --now: vale para la próxima sesión, como en Windows; lo que
-// está corriendo sigue corriendo). Nada de units de sistema ni sudo. Lo de
-// Hyprland y XDG es de solo lectura.
+// Only units are changed, and only user ones: `systemctl --user enable` or
+// `disable` (without --now: it applies to the next session, like on Windows;
+// whatever is running keeps running). No system units or sudo. The Hyprland
+// and XDG ones are read only.
 //
-// El cambio es optimista: el interruptor cambia en el acto; si systemctl
-// falla, vuelve y `lastError` dice por qué. shell.service no se toca
-// (protegida): sin el shell no hay desde dónde volver a prenderlo.
+// The change is optimistic: the switch flips at once; if systemctl fails, it
+// goes back and `lastError` says why. shell.service is not touched
+// (protected): without the shell there is nowhere to turn it back on from.
 Singleton {
     id: root
 
-    // Cada una: { unit, nombre, detalle, descripcion, target, estado,
-    // habilitada, activa, protegida, also (de dónde más arranca la
-    // misma app, si arranca de dos lados) }, y en las tres: grupo (apps o
-    // sistema), icono (ruta en disco o ""), symbol (Material Symbols, el
-    // respaldo sin ícono).
+    // Each one: { unit, name, detail, description, target, state, enabled,
+    // active, protected, also (where else the same app starts from, if it starts
+    // from two places) }, and in all three: group (apps or system), icon (path on
+    // disk or ""), symbol (Material Symbols, the fallback without an icon).
     property var units: []
     property var hyprland: []
     property var xdg: []
@@ -37,7 +36,7 @@ Singleton {
     property int reads: 0
     property int toggles: 0
 
-    // Lo pedido que todavía no volvió de systemctl: unit → habilitada.
+    // What was requested and has not come back from systemctl yet: unit → enabled.
     property var pending: ({})
 
     readonly property string script: Quickshell.shellPath("services/autostart.py")
@@ -51,15 +50,14 @@ Singleton {
     }
     property bool _again: false
 
-    // Las de cada target, en el orden del script.
+    // Each target's, in the script's order.
     readonly property var sessionUnits: units.filter(u => u.target === "graphical-session.target")
     readonly property var userUnits: units.filter(u => u.target === "default.target")
 
-    // Lo mismo agrupado como lo ve Ferox: "apps" (Spotify, Vesktop, Handy…)
-    // y "sistema" (el shell, widgets, audio, daemons), según `grupo` de
-    // inicio.py. Cada entrada lleva `tipo` (unit, hyprland o xdg); primero
-    // las que se pueden apagar, después las de solo lectura, cada tanda por
-    // nombre.
+    // The same grouped the way Ferox sees it: "apps" (Spotify, Vesktop, Handy…)
+    // and "system" (the shell, widgets, audio, daemons), per autostart.py's
+    // `group`. Each entry carries `kind` (unit, hyprland or xdg); first the ones
+    // that can be turned off, then the read only ones, each batch by name.
     readonly property var apps: _group("apps")
     readonly property var system: _group("system")
     function _group(group: string): var {
@@ -78,8 +76,8 @@ Singleton {
         return find(unit)?.enabled ?? false;
     }
 
-    // Habilita o deshabilita una unit de la lista (solo esas: el nombre no
-    // sale del IPC directo a systemctl).
+    // Enables or disables a unit from the list (only those: the name does not go
+    // from the IPC straight to systemctl).
     function setEnabled(unit: string, on: bool): bool {
         const u = find(unit);
         if (!u) {
@@ -111,7 +109,7 @@ Singleton {
             lastError = `systemctl ${want ? "enable" : "disable"} ${unit}: ${err || "failed"}`; // i18n: no
             console.warn("inicio:", lastError);
         }
-        // El estado real lo dice la relectura; mientras, si falló, vuelve.
+        // The re-read says the real state; meanwhile, if it failed, it goes back.
         const next = Object.assign({}, pending);
         if (ok)
             next[unit] = want;
@@ -153,7 +151,7 @@ Singleton {
                 root.units = data.units ?? [];
                 root.hyprland = data.hyprland ?? [];
                 root.xdg = data.xdg ?? [];
-                // Lo pendiente que ya coincide con lo leído se suelta.
+                // Pending items that already match what was read are released.
                 const next = {};
                 for (const unit in root.pending) {
                     const u = root.find(unit);
@@ -197,6 +195,6 @@ Singleton {
         }
     }
 
-    // Se lee al arrancar, en otro proceso: abrir la Configuración no espera.
+    // Read at startup, in another process: opening Settings does not wait.
     Component.onCompleted: refresh()
 }

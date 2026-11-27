@@ -5,31 +5,31 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 
-// Apagado de la pantalla sin uso (Ferox 2026-11-15, Configuración → Pantalla
-// y energía), según la máquina:
+// Turning the screen off when idle (Ferox 2026-11-15, Settings → Screen and
+// power), by machine:
 //
-// - Con presencia (hay ~/.config/presencia/config: la PC) lo cumple su modo
-//   ausente: presencia llama a idle-mode, que apaga las pantallas, libera la
-//   GPU y oscurece 5 min antes (el velo del panel de modos). El ajuste es su
-//   `ausente_min` (Services.Presencia) y el shell no apaga nada.
-// - Sin presencia (la notebook) lo hace el shell, en lugar de hypridle: a
-//   `pantallaMinutos` sin input, dpms off en todas las pantallas, y el primer
-//   input las prende. Con `pantallaAtenuar`, un minuto antes (la mitad del
-//   plazo si es más corto) se oscurecen (reposo/AtenuarWindow) y cualquier
-//   input lo saca. Los IdleMonitor respetan los inhibidores: la regla
-//   inhibir-idle-fullscreen de hyprland.lua y el idle-inhibit de los
-//   reproductores. Un cambio en la Configuración vale al toque.
+// - With presence (there is ~/.config/presencia/config: the PC) its away mode
+//   does it: presence calls idle-mode, which turns off the screens, frees the
+//   GPU and dims 5 min earlier (the veil of the modes panel). The setting is
+//   its `ausente_min` (Services.Presence) and the shell turns nothing off.
+// - Without presence (the laptop) the shell does it, in place of hypridle:
+//   after `screenOffMinutes` without input, dpms off on all screens, and the
+//   first input turns them on. With `screenDim`, one minute earlier (half the
+//   timeout if shorter) they dim (idle/DimWindow) and any input removes it.
+//   The IdleMonitors respect inhibitors: the inhibir-idle-fullscreen rule of
+//   hyprland.lua and the players' idle-inhibit. A change in Settings applies
+//   at once.
 //
-// Nunca suspende ni bloquea (el bloqueo automático es aparte, bloqueo/).
-// El modo cafeína (Services.Cafeina) lo frena mientras esté prendido.
+// It never suspends or locks (autolock is separate, lock/). Caffeine mode
+// (Services.Caffeine) holds it while it is on.
 //
-//     Reposo.propio      el shell apaga la pantalla (no hay presencia)
-//     Reposo.segundos    a cuántos segundos sin uso; 0 = nunca
-//     Reposo.atenuado    el velo está puesto
-//     Reposo.apagada     el shell apagó las pantallas
-//     Reposo.describe()
+//     Idle.own           the shell turns the screen off (no presence)
+//     Idle.seconds       after how many idle seconds; 0 = never
+//     Idle.dimmed        the veil is on
+//     Idle.screenOff     the shell turned the screens off
+//     Idle.describe()
 //
-// SHELL_REPOSO, SHELL_REPOSO_SEG y SHELL_REPOSO_DRY: en run.sh.
+// SHELL_IDLE, SHELL_IDLE_SEC and SHELL_IDLE_DRY: in run.sh.
 Singleton {
     id: root
 
@@ -47,9 +47,9 @@ Singleton {
         return sec > 0 ? sec : Settings.setting("screenOffMinutes") * 60;
     }
     readonly property bool dimOn: Settings.setting("screenDim") === true
-    // Cuánto antes de apagar se oscurece: un minuto, o la mitad del plazo.
+    // How long before turning off it dims: one minute, or half the timeout.
     readonly property int lead: Math.min(60, Math.floor(seconds / 2))
-    // Con el modo cafeína prendido (Services.Cafeina) no cuenta.
+    // With caffeine mode on (Services.Caffeine) it does not count.
     readonly property bool active: own && seconds > 0 && !Caffeine.active
 
     readonly property bool dimmed: active && dimOn && dimMonitor.isIdle && !screenOff
@@ -75,7 +75,7 @@ Singleton {
             else if (!isIdle && root.screenOff)
                 root._dpms(true);
         }
-        // Si se apaga el ajuste con la pantalla apagada, que vuelva.
+        // If the setting is turned off with the screen off, bring it back.
         onEnabledChanged: if (!enabled && root.screenOff) root._dpms(true)
     }
 
@@ -83,8 +83,8 @@ Singleton {
         screenOff = !on;
         if (!on)
             offCount += 1;
-        // Con hyprland.lua, `hyprctl dispatch` evalúa Lua: `dispatch dpms
-        // off` (la sintaxis vieja) falla.
+        // With hyprland.lua, `hyprctl dispatch` evaluates Lua: `dispatch dpms
+        // off` (the old syntax) fails.
         const arg = `hl.dsp.dpms({ action = "${on ? "on" : "off"}" })`; // i18n: no
         console.log(`idle: turning screens ${on ? "on" : "off"}${dry ? " (SHELL_IDLE_DRY, not run)" : ""}`);
         if (!dry)

@@ -4,35 +4,34 @@ import QtQuick
 import Quickshell
 import qs.i18n
 
-// Modo cafeína (Ferox 2026-11-19): pausa a mano, por un rato, el apagado de la
-// pantalla sin uso (Services.Reposo) y el bloqueo automático (Bloqueo). Nunca
-// suspende nada: no hay suspensión en el shell, y esto solo frena dos
-// temporizadores.
+// Caffeine mode (Ferox 2026-11-19): manually pauses, for a while, turning the
+// screen off when idle (Services.Idle) and autolock (Lock). It never suspends
+// anything: there is no suspend in the shell, and this only holds two timers.
 //
-//     Cafeina.activa       está prendido
-//     Cafeina.restante     segundos que faltan; -1 = hasta apagarlo
-//     Cafeina.duracion     los minutos de "prender" (0 = hasta apagarlo)
-//     Cafeina.activar(min) prende por `min` minutos (0 = hasta apagarlo); si ya
-//                          estaba, cambia el plazo
-//     Cafeina.apagar()
-//     Cafeina.alternar()   prende con `duracion` o apaga
-//     Cafeina.etiqueta()   "47 min", "1 h 20" o "∞" (el chip de la pastilla)
+//     Caffeine.active        it is on
+//     Caffeine.remaining     seconds left; -1 = until turned off
+//     Caffeine.duration      the minutes of "turn on" (0 = until turned off)
+//     Caffeine.activate(min) on for `min` minutes (0 = until turned off); if it
+//                            already was, changes the term
+//     Caffeine.stop()
+//     Caffeine.toggle()      on with `duration`, or off
+//     Caffeine.label()       "47 min", "1 h 20" or "∞" (the pill's chip)
 //
-// No se guarda: al reiniciar el shell vuelve apagado (un modo "despierto"
-// olvidado a la mañana siguiente no es lo que se quiere). Al vencer se apaga
-// solo y los IdleMonitor de Reposo y Bloqueo vuelven a contar desde cero.
-// Además de frenar esos dos, un IdleInhibitor de Wayland (maquetas/
-// MaquetaWindow) cubre a lo externo que respeta el protocolo (hypridle).
-// IPC: ipc call cafeina on <min>|off|toggle|status.
+// It is not saved: on restarting the shell it comes back off (an "awake" mode
+// forgotten until the next morning is not wanted). On expiry it turns itself
+// off and the Idle and Lock IdleMonitors count from zero again. Besides
+// holding those two, a Wayland IdleInhibitor (maquetas/MaquetaWindow) covers
+// external things that respect the protocol (hypridle).
+// IPC: ipc call caffeine on <min>|off|toggle|status.
 Singleton {
     id: root
 
     readonly property var steps: [30, 60, 120, 0]
-    // Los minutos con que prende `alternar()`: la última elección.
+    // The minutes `toggle()` turns it on with: the last choice.
     property int duration: 60
 
     property bool active: false
-    // Cuándo vence (ms de Date.now()); 0 = hasta apagarlo.
+    // When it expires (Date.now() ms); 0 = until turned off.
     property double until: 0
     property double now: Date.now()
     readonly property int remaining: !active ? 0 : until <= 0 ? -1 : Math.max(0, Math.ceil((until - now) / 1000))
@@ -66,22 +65,21 @@ Singleton {
             start(duration);
     }
 
-    // "47 min", "1 h 20", "∞"; menos de un minuto, en segundos.
-    // El siguiente tiempo de `steps` después de `duracion` (30 min, 1 h, 2 h,
-    // hasta apagarlo, y vuelta): lo prende así (click derecho del botón de la
-    // pastilla). Uno libre, de Configuración o `ipc call cafeina on N`, cae
-    // en el primero.
+    // "47 min", "1 h 20", "∞"; under a minute, in seconds.
+    // The next time in `steps` after `duration` (30 min, 1 h, 2 h, until turned
+    // off, and around): turns it on like that (right click on the pill's button).
+    // A free one, from Settings or `ipc call caffeine on N`, falls on the first.
     function next() {
         const i = steps.indexOf(duration);
         start(steps[(i + 1) % steps.length]);
     }
-    // "30 min", "1 h", "2 h" o "hasta apagarlo".
+    // "30 min", "1 h", "2 h" or "until turned off".
     function durationText(): string {
         if (duration <= 0)
             return I18n.tr("until turned off");
         return duration % 60 === 0 ? `${duration / 60} h` : `${duration} min`;
     }
-    // Lo que dice el cartel del botón de la pastilla.
+    // What the tooltip of the pill's button says.
     function notice(): string {
         if (!active)
             return duration <= 0
@@ -107,7 +105,7 @@ Singleton {
         return `${s} s`;
     }
 
-    // "30", "90m", "2h", "1.5h" → minutos (null si no se entiende).
+    // "30", "90m", "2h", "1.5h" → minutes (null if not understood).
     function parse(text: string): var {
         const m = /^\s*(\d+(?:[.,]\d+)?)\s*(m|min|h|hs)?\s*$/i.exec(text);
         if (!m)

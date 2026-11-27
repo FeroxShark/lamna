@@ -6,24 +6,24 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.theme
 
-// El cruce del cursor de un monitor a otro, para el efecto de cursorfx/
+// The cursor crossing from one monitor to another, for the cursorfx/ effect
 // (Ferox 2026-10-21).
 //
-//     CursorFx.enabled        el modo no es Apagado y el modo gamer no está prendido
-//     CursorFx.crossed(...)   señal: entró a `enters` viniendo de `leaves`, por
-//                             el borde `edge` (0 izquierda, 1 derecha, 2 arriba,
-//                             3 abajo) de `enters`, a la altura (o a lo ancho)
-//                             `along`, en coordenadas del layout
-//     CursorFx.test(name)     el mismo evento sin mover el mouse (el botón
-//                             Probar y `ipc call cursorfx probar`)
+//     CursorFx.enabled        the mode is not Off and gamer mode is not on
+//     CursorFx.crossed(...)   signal: it entered `enters` coming from `leaves`,
+//                             through edge `edge` (0 left, 1 right, 2 top,
+//                             3 bottom) of `enters`, at the height (or width)
+//                             `along`, in layout coordinates
+//     CursorFx.test(name)     the same event without moving the mouse (the
+//                             Test button and `ipc call cursorfx test`)
 //
-// Sin sondeo: nada corre hasta que Hyprland avisa que cambió el monitor
-// enfocado. Entonces se le pide la posición del cursor a `hyprctl cursorpos`
-// (un proceso corto, asíncrono) y solo cuenta como cruce si está pegado al
-// borde que comparte con otro monitor (a menos de `Theme.cursorFxReach`): un
-// cambio de foco por atajo de teclado deja el cursor en el centro del otro
-// monitor y no dispara. Qué borde y a qué altura salen de la geometría de los
-// monitores, así que sirve también con monitores arriba y abajo.
+// No polling: nothing runs until Hyprland reports that the focused monitor
+// changed. Then `hyprctl cursorpos` is asked for the cursor position (a short,
+// asynchronous process) and it only counts as a crossing if it is against the
+// edge shared with another monitor (within `Theme.cursorFxReach`): a focus
+// change by keyboard shortcut leaves the cursor in the center of the other
+// monitor and does not fire. Which edge and at what height come from the
+// monitor geometry, so it also works with monitors above and below.
 Singleton {
     id: root
 
@@ -31,10 +31,10 @@ Singleton {
 
     signal crossed(string enters, string leaves, int edge, real along)
 
-    // De 0 a 100 de la Configuración a lo que usa el efecto.
+    // From Settings' 0 to 100 to what the effect uses.
     readonly property real sizeFactor: Theme.cursorFxSizeMin + (1 - Theme.cursorFxSizeMin) * 2 * Settings.cursorSize / 100
     readonly property real alphaFactor: Theme.cursorFxAlphaMin + (1 - Theme.cursorFxAlphaMin) * Settings.cursorIntensity / 100
-    // La duración en % a un factor sobre el `response` de los resortes.
+    // The duration in % to a factor on the springs' `response`.
     readonly property real durationFactor: Settings.cursorDuration / 100
     readonly property real glowFactor: 0.5 + Settings.cursorIntensity / 100
     readonly property color color: Settings.cursorColor === "white" ? "#ffffff" : Settings.cursorColor === "accent" ? Theme.accent : Settings.cursorColor
@@ -42,12 +42,12 @@ Singleton {
     property int crossings: 0
     property string lastEvent: "-"
 
-    // El monitor enfocado antes del cambio, y a cuál se pasó.
+    // The focused monitor before the change, and which one it moved to.
     property string _from: ""
     property string _to: ""
 
-    // El monitor enfocado ahora (donde está el cursor, salvo que se enfocara
-    // con el teclado).
+    // The monitor focused now (where the cursor is, unless it was focused with
+    // the keyboard).
     function focusedName(): string {
         return Hyprland.focusedMonitor?.name ?? Settings.mainScreenName;
     }
@@ -56,9 +56,9 @@ Singleton {
         return Quickshell.screens.find(s => s.name === name) ?? null;
     }
 
-    // Si `n` y `s` se tocan por un borde y el cursor (cx, cy) está sobre el
-    // tramo que comparten, a menos de `reach` de ese borde de `n`: cuál borde
-    // y a qué distancia. null si no.
+    // If `n` and `s` touch along an edge and the cursor (cx, cy) is on the shared
+    // span, less than `reach` from that edge of `n`: which edge and how far. null
+    // otherwise.
     function _edgeBetween(n: var, s: var, cx: real, cy: real, reach: real): var {
         const tol = 2;
         const inY = cy >= Math.max(n.y, s.y) && cy < Math.min(n.y + n.height, s.y + s.height);
@@ -105,7 +105,7 @@ Singleton {
             if (s.name === n.name)
                 continue;
             const e = _edgeBetween(n, s, cx, cy, Theme.cursorFxReach);
-            // Con empate, el monitor del que venía.
+            // On a tie, the monitor it came from.
             if (e && (!best || e.dist < best.e.dist || (e.dist === best.e.dist && s.name === _from)))
                 best = { e: e, leaves: s.name };
         }
@@ -116,9 +116,9 @@ Singleton {
         crossed(n.name, best.leaves, best.e.edge, best.e.along);
     }
 
-    // El mismo evento sin mover el mouse: en el monitor `name`, por el borde
-    // que comparte con otro (el primero que encuentre) y a 40 % del tramo
-    // compartido. Sin vecinos, por la izquierda y sin eco.
+    // The same event without moving the mouse: on monitor `name`, through the
+    // edge shared with another (the first one found) and at 40 % of the shared
+    // span. Without neighbors, from the left and without an echo.
     function test(name: string): bool {
         if (!enabled)
             return false;

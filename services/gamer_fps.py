@@ -1,37 +1,39 @@
 #!/usr/bin/env python3
-"""Los fps del juego para la pastilla en modo gamer (services/Gamer.qml).
+"""The game's fps for the pill in gamer mode (services/Gamer.qml).
 
-Los fps solo se miden desde adentro del juego: los mide MangoHud, con el HUD
-vacío (gamer/MangoHud.conf), y los deja en su log, un renglón por segundo en
-un CSV de la carpeta que se le pasa (tmpfs: no toca el disco). Esto mira el
-CSV más nuevo y saca el primer campo (`fps`) del último renglón.
+Fps can only be measured from inside the game: MangoHud measures them, with
+an empty HUD (gamer/MangoHud.conf), and leaves them in its log, one line per
+second in a CSV of the folder passed in (tmpfs: does not touch the disk).
+This looks at the newest CSV and takes the first field (`fps`) of the last
+line.
 
-    gamer_fps.py <carpeta> <segundos entre lecturas>
+    gamer_fps.py <folder> <seconds between reads>
 
-Imprime un entero por renglón, solo cuando cambia; -1 = no hay ningún juego
-bajo MangoHud (no hay log, o hace más de STALE segundos que nadie escribe).
-Lo lanza Gamer.qml mientras alguna pastilla muestra los datos y lo mata al
-dejar de mostrarlos: cada lectura es listar una carpeta y leer el final de un
-archivo. No borra los logs viejos: son de MangoHud y se van con /tmp.
+Prints one integer per line, only when it changes; -1 = no game under
+MangoHud (no log, or nobody has written for more than STALE seconds).
+Gamer.qml launches it while some pill shows the data and kills it when it
+stops showing them: each read is listing a folder and reading the end of a
+file. It does not delete old logs: they are MangoHud's and go with /tmp.
+
 """
 import os
 import sys
 import time
 
-# MangoHud escribe una vez por segundo (log_interval=1000): pasado esto sin
-# un renglón nuevo, el juego se cerró.
+# MangoHud writes once per second (log_interval=1000): past this without a
+# new line, the game closed.
 STALE = 3.5
-# Lo que se lee del final del archivo: sobra para un renglón (unos 100 bytes).
+# What is read from the end of the file: plenty for a line (about 100 bytes).
 TAIL = 1024
 
 
 def newest(folder):
-    """El log más nuevo de la carpeta y cuándo se escribió."""
+    """The newest log in the folder and when it was written."""
     best, best_mtime = None, 0.0
     try:
         with os.scandir(folder) as entries:
             for entry in entries:
-                # El resumen que MangoHud deja al cerrar no trae los fps.
+                # The summary MangoHud leaves on closing does not carry the fps.
                 if not entry.name.endswith(".csv") or entry.name.endswith("_summary.csv"):
                     continue
                 try:
@@ -46,7 +48,7 @@ def newest(folder):
 
 
 def last_fps(path):
-    """Los fps del último renglón entero, o -1."""
+    """The fps of the last complete line, or -1."""
     try:
         with open(path, "rb") as log:
             log.seek(0, os.SEEK_END)
@@ -54,14 +56,14 @@ def last_fps(path):
             tail = log.read()
     except OSError:
         return -1
-    # Lo que queda después del último salto de línea está a medio escribir.
+    # What is after the last newline is half written.
     lines = tail.split(b"\n")[:-1]
     if not lines:
         return -1
     try:
         return round(float(lines[-1].split(b",", 1)[0]))
     except ValueError:
-        # Todavía no hay datos: es el encabezado.
+        # No data yet: it is the header.
         return -1
 
 
@@ -72,7 +74,7 @@ def main():
     interval = max(0.5, float(sys.argv[2]))
     parent = os.getppid()
     shown = None
-    # Si el shell muere sin matarlo, no queda dando vueltas.
+    # If the shell dies without killing it, it does not stay spinning.
     while os.getppid() == parent:
         path, mtime = newest(folder)
         fps = last_fps(path) if path and time.time() - mtime <= STALE else -1

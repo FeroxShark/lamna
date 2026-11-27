@@ -4,25 +4,25 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Los subtítulos en vivo (el proyecto asistente-voz/subtitulos): lo que la
-// pastilla necesita para mostrar el botón y su estado. El shell no los
-// maneja: los prende y apaga el script de Alt+T y los sirve una unit de
-// usuario (`subtitulos.service`, sin [Install]: parada no queda ningún
-// proceso), así que acá solo se mira y se llama al script.
+// The live captions (the asistente-voz/subtitulos project): what the pill
+// needs to show the button and its state. The shell does not manage them:
+// the Alt+T script turns them on and off and a user unit serves them
+// (`subtitulos.service`, no [Install]: stopped, no process remains), so here
+// we only watch and call the script.
 //
-//     Subtitulos.present   el script existe y se puede correr (laptop: no
-//                          está instalado y el botón no aparece)
-//     Subtitulos.on        la unit está activa
-//     Subtitulos.toggle()  corre el script (lo mismo que Alt+T)
+//     Captions.present     the script exists and can run (laptop: it is not
+//                          installed and the button does not appear)
+//     Captions.on          the unit is active
+//     Captions.toggle()    runs the script (same as Alt+T)
 //
-// Estado por eventos, no por polling: mientras el script esté, un
-// `dbus-monitor` mira los cambios de esa unit y cada uno dispara una sola
-// lectura de `systemctl --user is-active` (con un respiro de `settleMs`: el
-// cambio llega en ráfagas). Que el script aparezca después (se instala con
-// el shell andando) se nota en el próximo `refresh()`, que la pastilla
-// llama al revelarse, a lo sumo cada `recheckMs`.
-// SHELL_SUBTITULOS_TOGGLE y SHELL_SUBTITULOS_UNIT cambian el script y la
-// unit (una instancia de prueba no toca los subtítulos de verdad).
+// State by events, not polling: while the script exists, a `dbus-monitor`
+// watches that unit's changes and each one fires a single
+// `systemctl --user is-active` read (with a `settleMs` breather: the change
+// arrives in bursts). The script appearing later (it is installed with the
+// shell running) is noticed on the next `refresh()`, which the pill calls on
+// reveal, at most every `recheckMs`.
+// SHELL_CAPTIONS_TOGGLE and SHELL_CAPTIONS_UNIT change the script and the
+// unit (a test instance does not touch the real captions).
 Singleton {
     id: root
 
@@ -36,7 +36,7 @@ Singleton {
     property bool present: false
     property bool on: false
 
-    // El path de la unit en D-Bus: el punto y el guion se escapan como en systemd.
+    // The unit's D-Bus path: the dot and hyphen are escaped as in systemd.
     readonly property string unitPath: "/org/freedesktop/systemd1/unit/" + unit.replace(/[^A-Za-z0-9]/g, c => "_" + c.charCodeAt(0).toString(16))
 
     function toggle() {
@@ -44,8 +44,8 @@ Singleton {
             return;
         Quickshell.execDetached([script]);
     }
-    // Mirar ya, sin esperar un evento. Sin script no hace nada más que ver
-    // si apareció; `force` se salta el respiro.
+    // Look now, without waiting for an event. Without a script it does nothing
+    // but check whether it appeared; `force` skips the breather.
     property double _last: 0
     function refresh(force: bool) {
         const now = Date.now();
@@ -60,7 +60,7 @@ Singleton {
 
     Component.onCompleted: refresh(true)
 
-    // "falta" (sin script), o lo que diga systemctl.
+    // "missing" (no script), or whatever systemctl says.
     Process {
         id: probe
 

@@ -4,26 +4,25 @@ import QtQuick
 import Quickshell
 import qs.glass
 
-// Las ventanas de Hyprland que están a la vista en cada monitor: las del
-// workspace activo, con su rectángulo en coordenadas del monitor. Datos
-// reales por eventos de socket2 (Quickshell.Hyprland), sin polling: cada
-// evento que puede mover o cambiar de tamaño una ventana (abrir, cerrar,
-// mover de workspace, flotar, pantalla completa, grupos, recarga de config)
-// vuelve a pedir `clients` una sola vez por ráfaga.
+// The Hyprland windows visible on each monitor: those of the active
+// workspace, with their rectangle in monitor coordinates. Real data by
+// socket2 events (Quickshell.Hyprland), no polling: every event that can move
+// or resize a window (open, close, move workspace, float, fullscreen, groups,
+// config reload) asks for `clients` again just once per burst.
 //
-// Lo que Hyprland no avisa no se ve: arrastrar o cambiar de tamaño una
-// flotante con el mouse no emite evento, así que esa geometría se actualiza
-// recién con el siguiente evento.
+// What Hyprland does not report is not seen: dragging or resizing a floating
+// window with the mouse emits no event, so that geometry only updates with
+// the next event.
 //
 //     Clients.of("DP-1")                 [{ x, y, w, h, floating, fullscreen, address, cls, title }]
-//     Clients.covers("DP-1", rect)       alguna de esas se cruza con rect
+//     Clients.covers("DP-1", rect)       some of those intersects rect
 Singleton {
     id: root
 
-    // { salida: [rectángulos del workspace activo de ese monitor] }: los
-    // calcula qs.vidrio/Visibles (el vidrio líquido los usa para saber si lo
-    // de atrás es el fondo), con el workspace activo de hyprctl monitors como
-    // respaldo mientras Quickshell no lo sabe (sin foco queda en null).
+    // { output: [rectangles of that monitor's active workspace] }: computed by
+    // qs.vidrio/Visibles (the liquid glass uses them to know whether what is
+    // behind is the wallpaper), with hyprctl monitors' active workspace as a
+    // fallback while Quickshell does not know it (unfocused it stays null).
     readonly property var byMonitor: VisibleWindows.byMonitor
     Binding {
         target: VisibleWindows
@@ -33,13 +32,12 @@ Singleton {
 
     readonly property var empty: []
 
-    // Las de un monitor, nunca undefined.
+    // A monitor's, never undefined.
     function of(output: string): var {
         return byMonitor[output] ?? empty;
     }
 
-    // Alguna ventana a la vista en `output` se cruza con `r` (coordenadas
-    // del monitor).
+    // Some visible window on `output` intersects `r` (monitor coordinates).
     function covers(output: string, r: rect): bool {
         const list = of(output);
         for (let i = 0; i < list.length; i++) {
@@ -50,10 +48,10 @@ Singleton {
         return false;
     }
 
-    // Hay una ventana en pantalla completa (no maximizada) en `output`. Las
-    // capas overlay del shell se desmapean ahí: mapeadas, aunque sean
-    // transparentes, Hyprland no hace direct scanout ni tearing
-    // (`solitaryBlockedBy: OVERLAYS`) y el juego pierde rendimiento.
+    // There is a fullscreen window (not maximized) on `output`. The shell's
+    // overlay layers unmap there: mapped, even transparent, Hyprland does not do
+    // direct scanout or tearing (`solitaryBlockedBy: OVERLAYS`) and the game
+    // loses performance.
     function fullscreenOn(output: string): bool {
         const list = of(output);
         for (let i = 0; i < list.length; i++)
