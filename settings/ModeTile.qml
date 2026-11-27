@@ -6,11 +6,11 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// Una baldosa de modo del efecto del cursor (TarjetaCursor): el dibujo del
-// efecto y su nombre. La elegida se llena del acento, como una opción de
-// Opciones; el dibujo y el texto cruzan a accentText con ella.
+// A cursor effect mode tile (CursorCard): the effect's drawing and its name.
+// The chosen one fills with the accent, like an Options option; drawing and
+// text crossfade to accentText with it.
 //
-//     BaldosaModo { mode: "costura" }
+//     ModeTile { mode: "seam" }
 Pressable {
     id: tile
 
@@ -52,7 +52,7 @@ Pressable {
             width: tile.art
             height: tile.art
 
-            // Costura: una línea de luz que se apaga en las puntas, con su resplandor.
+            // Seam: a line of light fading at the ends, with its glow.
             Rectangle {
                 visible: tile.mode === "seam" || tile.mode === "mixed"
                 anchors.centerIn: parent
@@ -79,7 +79,7 @@ Pressable {
                     GradientStop { position: 1; color: Qt.alpha(tile.ink, 0) }
                 }
             }
-            // Membrana: el borde curvado como una tela.
+            // Membrane: the edge bent like a fabric.
             Shape {
                 visible: tile.mode === "membrane" || tile.mode === "mixed"
                 anchors.fill: parent
@@ -101,7 +101,7 @@ Pressable {
                     }
                 }
             }
-            // Onda: dos anillos desde el punto de entrada.
+            // Ripple: two rings from the entry point.
             Rectangle {
                 visible: tile.mode === "ripple"
                 anchors.centerIn: parent
@@ -122,7 +122,7 @@ Pressable {
                 border.width: Theme.focusWidth
                 border.color: tile.ink
             }
-            // Apagado: sin efecto.
+            // Off: no effect.
             SymbolIcon {
                 visible: tile.mode === "off"
                 anchors.centerIn: parent

@@ -4,10 +4,10 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Una elección entre pocas opciones: la elegida, llena del acento (se
-// cruza con `snappy`). En la Barra y en Comportamiento.
+// A choice among a few options: the chosen one, filled with the accent
+// (crossfades with `snappy`). Used in Bar and Behavior.
 //
-//     Opciones { options: ["", "DP-1"]; labels: ({ "": "Automático" }); current: …; onPicked: name => … }
+//     Options { options: ["", "DP-1"]; labels: ({ "": "Automatic" }); current: …; onPicked: name => … }
 Row {
     id: op
 

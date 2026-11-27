@@ -10,25 +10,24 @@ import qs.ui
 import qs.bar
 import qs.services as Services
 
-// La Configuración en un monitor: una capa centrada (namespace
-// shell-configuracion, vidrio con blur por la regla ^shell-.*$), mapeada
-// desde el arranque, transparente y sin input hasta que Configuracion se
-// abre acá (Configuracion.screenName). Es una capa y no una ventana normal:
-// el shell tiene un solo app id (shell-mixer, el del mixer) y una segunda
-// toplevel caería en sus reglas.
+// Settings on one monitor: a centered layer (namespace shell-configuracion,
+// blurred glass via the ^shell-.*$ rule), mapped from startup, transparent and
+// without input until SettingsPanel opens here (SettingsPanel.screenName). It
+// is a layer and not a normal window: the shell has a single app id
+// (shell-mixer, the mixer's) and a second toplevel would fall under its rules.
 //
-// Entra desde el centro con `smooth` (escala Motion.enterScale + fade +
-// Motion.enterOffset hacia arriba) y sale con `smoothExit`, sin rebote.
-// Interrumpida a mitad, el resorte sigue desde donde está.
+// Enters from the center with `smooth` (Motion.enterScale scale + fade +
+// Motion.enterOffset upwards) and leaves with `smoothExit`, no bounce.
+// Interrupted halfway, the spring continues from where it is.
 //
-// A la izquierda las secciones (Configuracion.sections), con una selección
-// que viaja con `snappy`; a la derecha la elegida. Todas las secciones
-// están instanciadas desde el arranque y se cruzan con un fade `snappy`:
-// cambiar de sección no crea nada.
+// On the left the sections (SettingsPanel.sections), with a selection that
+// travels with `snappy`; on the right the chosen one. All sections are
+// instantiated from startup and crossfade with `snappy`: switching section
+// creates nothing.
 //
-// Teclado (OnDemand solo abierta; el foco lo da el HyprlandFocusGrab):
-// Esc cierra, flechas arriba y abajo (o Ctrl+Tab) cambian de sección, Tab
-// recorre los controles. Click afuera cierra.
+// Keyboard (OnDemand only while open; focus comes from the HyprlandFocusGrab):
+// Esc closes, up and down arrows (or Ctrl+Tab) switch section, Tab walks the
+// controls. Click outside closes.
 PanelWindow {
     id: win
 
@@ -49,8 +48,8 @@ PanelWindow {
         objectName: "configuracion.reveal"
         token: win.on ? Motion.smooth : Motion.smoothExit
         to: win.on ? 1 : 0
-        // Ya abierta, se relee lo que arranca con la sesión y la ficha del
-        // equipo (en otro proceso): nada de trabajo en la entrada.
+        // Once open, what starts with the session and the computer's info sheet are
+        // reread (in another process): no work during the entrance.
         onSettled: {
             if (win.on) {
                 Services.Autostart.refresh();
@@ -71,7 +70,7 @@ PanelWindow {
         }
     }
 
-    // La selección de la izquierda, en píxeles.
+    // The left selection, in pixels.
     Spring {
         id: navY
         token: Motion.snappy
@@ -162,7 +161,7 @@ PanelWindow {
             }
         }
 
-        // --- Secciones ----------------------------------------------------
+        // --- Sections -----------------------------------------------------
 
         Item {
             id: side
@@ -172,8 +171,8 @@ PanelWindow {
             width: win.sideW
             height: parent.height - win.pad * 2
 
-            // Quién: la inicial en un círculo del acento, el usuario y el
-            // equipo (Services.Sistema).
+            // Who: the initial in an accent circle, the user and the computer
+            // (Services.System).
             Row {
                 id: who
 
@@ -220,8 +219,8 @@ PanelWindow {
                 width: parent.width
                 height: SettingsPanel.sections.length * (win.navH + win.navGap)
 
-                // La selección: el acento translúcido y una rayita llena a
-                // la izquierda, que viajan juntas con `snappy`.
+                // The selection: the translucent accent and a full line on the left, which
+                // travel together with `snappy`.
                 Item {
                     y: navY.running ? navY.value : Math.round(navY.value)
                     width: parent.width
@@ -283,8 +282,8 @@ PanelWindow {
                 }
             }
 
-            // El pie: los atajos y el "Acerca de" (la atribución que pide
-            // LICENSE, en dos renglones porque la columna es angosta).
+            // The footer: shortcuts and "About" (the attribution LICENSE asks for, in two
+            // lines because the column is narrow).
             Column {
                 x: Theme.space.sm
                 width: parent.width - x
@@ -308,7 +307,7 @@ PanelWindow {
             }
         }
 
-        // Entre la barra lateral y la sección.
+        // Between the sidebar and the section.
         Rectangle {
             x: side.x + side.width + win.pad
             y: win.pad
@@ -317,7 +316,7 @@ PanelWindow {
             color: Theme.divider
         }
 
-        // --- La sección elegida -------------------------------------------
+        // --- The chosen section -------------------------------------------
 
         Item {
             id: content
@@ -378,8 +377,8 @@ PanelWindow {
         }
     }
 
-    // Una sección con su título: siempre instanciada, se cruza con un fade
-    // `snappy` (el título también: nada cambia de golpe).
+    // A section with its title: always instantiated, crossfades with `snappy` (the
+    // title too: nothing changes abruptly).
     component Pagina: Item {
         id: page
 
@@ -387,8 +386,8 @@ PanelWindow {
         readonly property var info: SettingsPanel.sections.find(s => s.id === section) ?? null
         readonly property bool active: SettingsPanel.section === section
         default property alias body: slot.data
-        // La sección, si es una lista que scrollea (todas menos las que
-        // entran enteras): la ruedita la maneja WheelScroll, acá abajo.
+        // The section, if it is a scrolling list (all but those that fit whole): the
+        // wheel is handled by SmoothScroll, below.
         readonly property Flickable flick: {
             const c = slot.children[0] ?? null;
             return c && c.flickableDirection !== undefined ? c : null;
@@ -406,8 +405,8 @@ PanelWindow {
             fade: true
         }
 
-        // El encabezado: el símbolo de la sección en una baldosa del
-        // acento, el título y qué hay acá.
+        // The header: the section's symbol in an accent tile, the title and what is
+        // here.
         Rectangle {
             id: badge
 
@@ -454,10 +453,9 @@ PanelWindow {
             height: parent.height - y
         }
 
-        // La ruedita en toda la página (el encabezado incluido): ui/ScrollSuave,
-        // con inercia, bordes que se desvanecen, sin barra y el teclado por
-        // el mismo objetivo. El Flickable la deja pasar (sin `interactive`:
-        // con el mouse no se arrastra).
+        // The wheel on the whole page (header included): ui/SmoothScroll, with inertia,
+        // fading edges, no bar and the keyboard through the same target. The Flickable
+        // lets it pass (not `interactive`: it can't be dragged with the mouse).
         Binding {
             target: page.flick
             property: "interactive"

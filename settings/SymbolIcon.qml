@@ -2,13 +2,13 @@ import QtQuick
 import qs.motion
 import qs.theme
 
-// Un ícono de Material Symbols (Theme.symbolFamily) por nombre de ligadura:
+// A Material Symbols icon (Theme.symbolFamily) by ligature name:
 //
-//     Simbolo { name: "palette"; size: 20; filled: true }
+//     SymbolIcon { name: "palette"; size: 20; filled: true }
 //
-// `filled` cruza el trazo con el relleno con un fade `snappy` (la sección
-// elegida se rellena), así no hay swap seco. Son dos textos fijos y no el
-// eje FILL animado: cada valor del eje sería una fuente nueva por frame.
+// `filled` crossfades the outline with the fill with a `snappy` fade (the chosen
+// section fills in), so there is no hard swap. Two fixed texts and not the
+// animated FILL axis: each axis value would be a new font per frame.
 Item {
     id: root
 

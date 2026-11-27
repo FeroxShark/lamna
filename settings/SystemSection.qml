@@ -5,18 +5,18 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// "Sistema": la ficha del equipo, como el "Acerca de" de Windows
-// (Services.Sistema, que la lee en otro proceso al abrir la Configuración).
-// Solo lectura. Arriba el equipo con el SO y el tiempo encendido; después
-// el hardware en baldosas (CPU, GPU, memoria con su barra), los discos con
-// su uso, los monitores y el software. Las barras se llenan con `smooth`
-// desde donde estaban: releer no las hace saltar.
+// "System": the computer's info sheet, like Windows' "About" (Services.System,
+// which reads it in another process when Settings opens).
+// Read only. On top the computer with the OS and uptime; then the hardware in
+// tiles (CPU, GPU, memory with its bar), the disks with their usage, the
+// monitors and the software. Bars fill with `smooth` from where they were:
+// rereading doesn't make them jump.
 Flickable {
     id: root
 
     readonly property var info: Services.System.info
-    // De `info` y no de Services.Sistema.loaded: el orden en que se
-    // actualizan dos bindings no está garantizado.
+    // From `info` and not Services.System.loaded: the order in which two bindings
+    // update isn't guaranteed.
     readonly property bool loaded: info.software !== undefined
     readonly property var gpu0: (info.gpu ?? [])[0] ?? null
     readonly property int tileGap: Theme.space.md
@@ -32,7 +32,7 @@ Flickable {
         width: root.width
         spacing: Theme.space.xl
 
-        // --- El equipo --------------------------------------------------
+        // --- The computer -----------------------------------------------
 
         Rectangle {
             width: column.width
@@ -121,7 +121,7 @@ Flickable {
             }
         }
 
-        // --- Discos -----------------------------------------------------
+        // --- Disks ------------------------------------------------------
 
         Card {
             width: column.width
@@ -152,7 +152,7 @@ Flickable {
             }
         }
 
-        // --- Monitores --------------------------------------------------
+        // --- Monitors ---------------------------------------------------
 
         Card {
             width: column.width
@@ -219,8 +219,8 @@ Flickable {
         renderType: Theme.textRenderType
     }
 
-    // Una baldosa de hardware: símbolo, qué es, el modelo y un detalle;
-    // con `level` (0..1), una barra de uso abajo.
+    // A hardware tile: symbol, what it is, the model and a detail; with `level`
+    // (0..1), a usage bar below.
     component Baldosa: Rectangle {
         id: tile
 
@@ -294,9 +294,9 @@ Flickable {
         }
     }
 
-    // Una barra de uso: el riel y lo usado con el acento (con Theme.warning
-    // pasando el 90 %). Se llena con un resorte `smooth` (fuera de todo
-    // Layout: el ancho de un Rectangle suelto no relayoutea nada).
+    // A usage bar: the track and what is used with the accent (Theme.warning past
+    // 90 %). Fills with a `smooth` spring (outside any Layout: the width of a loose
+    // Rectangle relayouts nothing).
     component Bar: Item {
         id: bar
 

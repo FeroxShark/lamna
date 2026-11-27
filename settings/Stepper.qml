@@ -3,20 +3,20 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Un número que se elige de a pasos: − el valor con su unidad +. No guarda
-// el valor: avisa con `stepped(dir)` y el dueño lo escribe (los pasos los
-// conoce el servicio, Services.Ajustes.stepSetting).
+// A number chosen by steps: − the value with its unit +. It doesn't store the
+// value: it emits `stepped(dir)` and the owner writes it (the service knows the
+// steps, Services.Settings.stepSetting).
 //
-//     Stepper { value: 30; unit: "min"; zeroText: "Nunca"; onStepped: d => ... }
+//     Stepper { value: 30; unit: "min"; zeroText: "Never"; onStepped: d => ... }
 //
-// El texto tiene ancho fijo (dígitos tabulares): cambiar el número no
-// empuja a nadie. El número nuevo entra con un fundido `snappy` corto.
+// The text has a fixed width (tabular digits): changing the number pushes
+// nobody. The new number enters with a short `snappy` fade.
 Row {
     id: root
 
     property int value: 0
     property string unit
-    // Lo que se lee en 0 en vez de "0 unidad" (el bloqueo: "Nunca").
+    // What reads at 0 instead of "0 unit" (locking: "Never").
     property string zeroText
     property bool atMin: false
     property bool atMax: false

@@ -4,16 +4,16 @@ import qs.i18n
 import qs.theme
 import qs.services as Services
 
-// "Apps de inicio", en dos tarjetas como las ve Ferox (Services.Inicio):
-// Aplicaciones (Spotify, Vesktop, Handy…) y Sistema (el shell, widgets,
-// audio, daemons). Cada fila con el ícono de la app (o un símbolo).
+// "Startup apps", in two cards as Ferox sees them (Services.Autostart):
+// Applications (Spotify, Vesktop, Handy…) and System (the shell, widgets, audio,
+// daemons). Each row with the app icon (or a symbol).
 //
-// Las units de usuario llevan su interruptor (systemctl --user enable|
-// disable, sin --now: apagada no arranca la próxima sesión, pero lo que
-// corre sigue corriendo) y toda la fila es la zona de click. Lo de
-// hyprland.lua y el autostart de XDG es de solo lectura: dice de dónde
-// sale. Las filas son por índice (el Repeater solo se rehace si cambia
-// cuántas hay): releer la lista actualiza los textos, no crea filas.
+// User units carry their toggle (systemctl --user enable|disable, without
+// --now: turned off it won't start next session, but what runs keeps running)
+// and the whole row is the click area. What comes from hyprland.lua and XDG
+// autostart is read only: it says where it comes from. Rows are by index (the
+// Repeater only rebuilds if the count changes): rereading the list updates the
+// texts, it doesn't create rows.
 Flickable {
     id: root
 
@@ -84,8 +84,8 @@ Flickable {
         symbol: entry?.simbolo ?? ""
         running: entry?.active ?? false
         detail: {
-            // Una app con unit que además arranca desde hyprland.lua o XDG
-            // (inicio.py, `tambien`): apagar la unit no la saca de ahí.
+            // An app with a unit that also starts from hyprland.lua or XDG (autostart.py,
+            // its list of extra sources): turning off the unit doesn't remove it from there.
             if (kind === "unit")
                 return [entry?.detail ?? "", unit, ...(entry?.tambien ?? []).map(w => I18n.tr("also in {where}", { where: w }))].filter(t => t !== "").join(" · ");
             if (kind === "hyprland")

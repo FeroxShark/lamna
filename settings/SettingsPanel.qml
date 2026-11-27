@@ -8,28 +8,27 @@ import qs.debug
 import qs.colorpicker
 import qs.services as Services
 
-// La Configuración del shell (Super+I, como Win+I). La vista es
-// ConfiguracionWindow (una capa por monitor, mapeada desde el arranque, que
-// se abre en el enfocado); el IPC, ConfiguracionIpc.
+// The shell's Settings (Super+I, like Win+I). The view is SettingsWindow (one
+// layer per monitor, mapped from startup, which opens on the focused one); the
+// IPC is SettingsIpc.
 //
-//     Configuracion.toggle("")        abre en el monitor enfocado o cierra
-//     Configuracion.go("colores")     cambia de sección
-//     Configuracion.pickAccent()      cierra, elige el acento de la pantalla
-//                                     (hyprpicker) y vuelve a abrir
+//     SettingsPanel.toggle("")        opens on the focused monitor, or closes
+//     SettingsPanel.go("colors")      switches section
+//     SettingsPanel.pickAccent()      closes, picks the accent from the screen
+//                                     (hyprpicker) and reopens
 //
-// Las secciones están en `sections` (`icon`: un nombre de Material
-// Symbols): una nueva es una entrada acá y su vista en ConfiguracionWindow. Lo que se elige lo guardan los servicios
-// (Services.Ajustes, Services.Inicio): la vista no corre comandos.
+// Sections are in `sections` (`icon`: a Material Symbols name): a new one is an
+// entry here and its view in SettingsWindow. What gets chosen is saved by the
+// services (Services.Settings, Services.Autostart): the view runs no commands.
 Singleton {
     id: root
 
     property bool open: false
-    // Monitor donde está (o estuvo) abierta; se conserva al cerrar para que
-    // la salida se vea ahí.
+    // Monitor where it is (or was) open; kept on close so the exit shows there.
     property string screenName: ""
     property string section: sections[0].id
-    // La pastilla que se edita en Barra ("principal" o "laterales"): una
-    // para todas las ventanas, así abrir en otro monitor sigue en la misma.
+    // The pill edited in Bar ("main" or "side"): one for all windows, so opening on
+    // another monitor stays on the same one.
     property string barProfile: "main"
 
     readonly property var sections: [
@@ -73,7 +72,7 @@ Singleton {
     readonly property int sectionIndex: Math.max(0, sections.findIndex(s => s.id === section))
     readonly property var current: sections[sectionIndex]
 
-    // Para `status` y el checklist (Debug.spamTargets).
+    // For `status` and the checklist (Debug.spamTargets).
     readonly property string spamName: "configuracion"
     property int opens: 0
     property int outsideClicks: 0
@@ -92,7 +91,7 @@ Singleton {
     }
     onOpenChanged: shown = open
 
-    // Esperando el acento de hyprpicker para volver a abrir.
+    // Waiting for the hyprpicker accent to reopen.
     property bool pickingAccent: false
 
     function focusedOutput(): string {
@@ -103,7 +102,7 @@ Singleton {
         if (open)
             return;
         screenName = screen || focusedOutput();
-        // Un error de la vez anterior no queda colgado al volver.
+        // An error from last time doesn't stay hanging on return.
         Services.Autostart.lastError = "";
         opens += 1;
         open = true;
@@ -132,10 +131,10 @@ Singleton {
         section = sections[(sectionIndex + delta + n) % n].id;
     }
 
-    // Un campo de texto que suelta el teclado (el código de la rueda, con
-    // Enter o Esc) se lo devuelve a la ventana: ↑ ↓ y Esc vuelven a andar.
+    // A text field that releases the keyboard (the wheel's code, with Enter or Esc)
+    // gives it back to the window: ↑ ↓ and Esc work again.
     signal keysBack()
-    // Una rueda de prueba (ipc `rueda`): px de delta (positivo = baja) a la lista de la sección activa, por el mismo camino que la rueda.
+    // A test wheel (ipc `wheel`): delta px (positive = down) to the active section's list, through the same path as the wheel.
     signal wheelRequested(real delta)
     property real scrollObjetivo: -1
 

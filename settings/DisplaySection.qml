@@ -4,19 +4,17 @@ import qs.i18n
 import qs.theme
 import qs.services as Services
 
-// "Pantalla y energía" (Ferox 2026-11-15), según la máquina:
-// - Apagado: en la notebook (sin presencia) lo cumple el shell
-//   (Services.Reposo): minutos sin uso y "Atenuar antes de apagar". En la PC
-//   manda el modo ausente de presencia (Services.Presencia, su propio
-//   archivo): sus minutos, con el aviso si apaga antes del bloqueo
-//   automático.
-// - Energía: el perfil de power-profiles-daemon, solo con batería propia
-//   (Services.BateriaPropia; el mismo que cambia el click en el chip).
-// - Modo cafeína (Ferox 2026-11-19, Services.Cafeina): pausa el apagado de la
-//   pantalla y el bloqueo automático por un rato (30 min, 1 h, 2 h, hasta
-//   apagarlo, o un valor libre).
-// - Color: luz nocturna y grises (Services.Pantalla), que estaban en
-//   Comportamiento.
+// "Display and power" (Ferox 2026-11-15), depending on the machine:
+// - Screen off: on the laptop (no presence) the shell does it (Services.Idle):
+//   idle minutes and "Dim before turning off". On the PC the presence away
+//   mode rules (Services.Presence, its own file): its minutes, with the warning
+//   if it turns off before auto-lock.
+// - Power: the power-profiles-daemon profile, only with an own battery
+//   (Services.LaptopBattery; the same one the chip click changes).
+// - Caffeine mode (Ferox 2026-11-19, Services.Caffeine): pauses screen off and
+//   auto-lock for a while (30 min, 1 h, 2 h, until turned off, or a free
+//   value).
+// - Color: night light and grayscale (Services.Display), formerly in Behavior.
 Flickable {
     id: root
 
@@ -66,7 +64,7 @@ Flickable {
                             "0": I18n.tr("Until turned off")
                         })
                     current: String(Services.Caffeine.duration)
-                    // Prendido, cambiar el plazo lo reinicia; apagado, solo lo elige.
+                    // When on, changing the duration restarts it; when off, it only picks it.
                     onPicked: name => Services.Caffeine.active ? Services.Caffeine.start(parseInt(name)) : Services.Caffeine.duration = parseInt(name)
                 }
             }
@@ -80,7 +78,7 @@ Flickable {
             width: column.width
             title: I18n.tr("Screen off")
 
-            // La notebook: lo hace el shell.
+            // The laptop: the shell does it.
             SettingRow {
                 visible: Services.Idle.own
                 width: column.width
@@ -97,8 +95,8 @@ Flickable {
                 symbol: "brightness_low"
             }
 
-            // La PC: el modo ausente de presencia (Ferox 2026-10-09). Por
-            // debajo del bloqueo automático se avisa, pero se deja.
+            // The PC: presence's away mode (Ferox 2026-10-09). Below auto-lock it warns,
+            // but allows it.
             ListRow {
                 readonly property int autolock: Services.Settings.autolockMinutes
                 readonly property bool early: autolock > 0 && Services.Presence.awayMin < autolock

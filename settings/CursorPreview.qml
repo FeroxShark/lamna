@@ -5,32 +5,31 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// La vista previa de "Cursor entre monitores": el borde compartido de dos
-// monitores y un cursor que lo cruza, con el efecto de verdad
-// (cursorfx/Efecto.qml, el mismo de la pantalla real) a escala. Cada panel es
-// una ventana a la pantalla de `screenW` × `screenH` px, reducida por `zoom`
-// y pegada a su borde interno: la costura, la onda y la membrana guardan sus
-// proporciones y se ven (una pantalla entera a escala 1:16 dejaría la línea
-// en menos de un píxel). Con modo, color, intensidad y tamaño vivos:
-// `replay()` cruza otra vez (de ida y de vuelta, así el cursor nunca se
-// teletransporta).
+// The preview of "Cursor between displays": the shared edge of two monitors and
+// a cursor crossing it, with the real effect (cursorfx/EdgeEffect.qml, the same
+// as on the real screen) scaled. Each panel is a window onto the `screenW` ×
+// `screenH` px screen, reduced by `zoom` and glued to its inner edge: seam,
+// ripple and membrane keep their proportions and are visible (a whole screen at
+// 1:16 would leave the line under a pixel). With mode, color, intensity and
+// size live: `replay()` crosses again (back and forth, so the cursor never
+// teleports).
 //
-//     VistaCursor { width: parent.width; screenW: 1920; screenH: 1080 }
+//     CursorPreview { width: parent.width; screenW: 1920; screenH: 1080 }
 Rectangle {
     id: root
 
     property real screenW: 1920
     property real screenH: 1080
-    // A qué monitor va el próximo cruce.
+    // Which monitor the next crossing goes to.
     property bool toRight: false
 
     readonly property bool off: Services.Settings.cursorMode === "off"
     readonly property real gap: Theme.space.sm
     readonly property real monW: Math.floor((width - Theme.space.md * 2 - gap) / 2)
-    // Escala del efecto (pantalla real → vista) y alto de cada panel.
+    // Effect scale (real screen → view) and height of each panel.
     readonly property real zoom: 0.6
     readonly property real monH: Math.round(monW * 0.65)
-    // A qué altura de la pantalla cruza el cursor (como `Services.CursorFx.test`).
+    // At what screen height the cursor crosses (like `Services.CursorFx.test`).
     readonly property real along: 0.4
     readonly property real startX: Theme.space.md + monW * 0.55
     readonly property real endX: Theme.space.md + monW + gap + monW * 0.45
@@ -108,7 +107,7 @@ Rectangle {
         }
     }
 
-    // El cursor.
+    // The cursor.
     Rectangle {
         x: root.startX + (root.endX - root.startX) * travel.value - width / 2
         y: Theme.space.md + root.monH / 2 - height / 2
@@ -119,12 +118,12 @@ Rectangle {
         opacity: dim.value
     }
 
-    // Un monitor: un marco con la pantalla adentro, a escala. Lo que se
-    // declara adentro (el Efecto) vive en coordenadas de la pantalla real.
+    // A monitor: a frame with the screen inside, scaled. What is declared inside
+    // (the EdgeEffect) lives in real screen coordinates.
     component Monitor: Rectangle {
         default property alias screen: host.data
-        // Dónde queda la esquina de la pantalla real dentro del panel; el
-        // cruce (`along`) cae a media altura.
+        // Where the real screen's corner falls inside the panel; the crossing (`along`)
+        // lands at mid height.
         property real hostX
 
         width: root.monW

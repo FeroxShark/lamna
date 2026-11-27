@@ -7,16 +7,16 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// La tarjeta I18n.tr("Cursor between displays") de Comportamiento (Ferox 2026-10-21):
-// el efecto del cursor al pasar de un monitor a otro (cursorfx/). Arriba, la
-// vista previa en vivo (VistaCursor: dos monitores en miniatura con el efecto
-// de verdad) y Probar, que lo dispara también en la pantalla real; debajo, el
-// modo en baldosas con su dibujo, el color en muestras y la intensidad, el
-// tamaño y la duración en sliders. Todo se guarda en "cursor" de ajustes.json
-// (Services.Ajustes) y se aplica en vivo. Los sliders guardan al soltar: el
-// archivo se recarga al guardar y un guardado por paso podría volver el
-// slider atrás en pleno arrastre. La vista previa vuelve a cruzar cada vez
-// que cambia un ajuste y al abrir la sección.
+// The I18n.tr("Cursor between displays") card in Behavior (Ferox 2026-10-21):
+// the cursor effect when going from one monitor to another (cursorfx/). On
+// top, the live preview (CursorPreview: two miniature monitors with the real
+// effect) and Try, which also fires it on the real screen; below, the mode in
+// tiles with its drawing, the color in swatches and intensity, size and
+// duration in sliders. Everything is saved under "cursor" in settings.json
+// (Services.Settings) and applied live. Sliders save on release: the file is
+// reloaded on save and a save per step could send the slider back mid-drag.
+// The preview crosses again every time a setting changes and when the section
+// opens.
 Card {
     id: card
 
@@ -27,8 +27,8 @@ Card {
             ripple: I18n.tr("Two small rings from the entry point"),
             off: I18n.tr("No effect")
         })
-    // Blanco, el acento del shell y el resto de las muestras (la primera de
-    // `accentSwatches` es el neutro, que ya es I18n.tr("White")).
+    // White, the shell accent and the rest of the swatches (the first of
+    // `accentSwatches` is the neutral, which already is I18n.tr("White")).
     readonly property var colorChoices: {
         const rest = Theme.accentSwatches.slice(1).map(c => ({
                     value: String(c),
@@ -84,7 +84,7 @@ Card {
         }
     }
 
-    // --- Vista previa y Probar -------------------------------------------
+    // --- Preview and Try -------------------------------------------------
 
     Item {
         width: parent.width
@@ -134,7 +134,7 @@ Card {
         }
     }
 
-    // --- El modo, en baldosas ---------------------------------------------
+    // --- The mode, in tiles -----------------------------------------------
 
     Item {
         width: parent.width
@@ -158,7 +158,7 @@ Card {
         }
     }
 
-    // --- Color, intensidad y tamaño ---------------------------------------
+    // --- Color, intensity and size ----------------------------------------
 
     Campo {
         name: I18n.tr("Color")
@@ -227,15 +227,15 @@ Card {
         }
     }
 
-    // La duración (% de lo de hoy) en lo que se ve: ms hasta el segundo, y
-    // de ahí en segundos con coma.
+    // The duration (% of today's) as what you see: ms up to one second, and from
+    // there in seconds with a decimal.
     function durationText(percent: real): string {
         const ms = Math.round(Motion.cursorFxMs * percent / 100 / 10) * 10;
         return ms < 1000 ? `${ms} ms` : `${I18n.number(ms / 1000, 1)} s`;
     }
 
-    // Un campo: su línea de arriba, el nombre con su detalle a la izquierda
-    // y el control en la columna de la derecha (alineada en toda la tarjeta).
+    // A field: its top line, the name with its detail on the left and the control
+    // in the right column (aligned across the whole card).
     component Campo: Item {
         id: campo
 
@@ -286,9 +286,9 @@ Card {
         }
     }
 
-    // Un slider (0 a 100 en %, o lo que pida `from`/`to`) con su número a la
-    // derecha. Mientras se arrastra muestra el borrador; guarda al soltar (o
-    // de una, con el teclado).
+    // A slider (0 to 100 in %, or whatever `from`/`to` ask) with its number on the
+    // right. While dragging it shows the draft; saves on release (or right away,
+    // with the keyboard).
     component Medida: Item {
         id: med
 
@@ -324,8 +324,8 @@ Card {
             step: med.step
             decimals: 0
             value: slider.pressed || med.dirty ? med.draft : med.current
-            // El primer `moved` de un click llega antes de que `pressed` se
-            // prenda: se guarda recién cuando el evento terminó.
+            // The first `moved` of a click arrives before `pressed` turns on: save only
+            // once the event is done.
             onMoved: v => {
                 med.draft = v;
                 med.dirty = true;
@@ -347,8 +347,8 @@ Card {
         }
     }
 
-    // Una muestra de color redonda, con un anillo si es la elegida. La que
-    // sigue al acento del shell lleva una chispa.
+    // A round color swatch, with a ring if chosen. The one that follows the shell
+    // accent carries a spark.
     component Muestra: Pressable {
         id: sw
 

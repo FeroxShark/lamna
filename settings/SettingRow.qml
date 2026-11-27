@@ -2,18 +2,17 @@ import QtQuick
 import qs.i18n
 import qs.services as Services
 
-// Una fila de un ajuste de Services.Ajustes.generalSpec: los de sí o no van
-// con un Interruptor (toda la fila es la zona de click); los números, con un
-// Stepper por los `steps` del ajuste (I18n.tr("Never") en el 0). Se aplica en vivo y
-// se guarda en "comportamiento" de ajustes.json. En Comportamiento y en
-// Pantalla y energía.
+// A row for one setting of Services.Settings.generalSpec: yes/no ones get a
+// Toggle (the whole row is the click area); numbers get a Stepper over the
+// setting's `steps` (I18n.tr("Never") at 0). Applied live and saved under
+// "general" in settings.json. Used in Behavior and in Display and power.
 //
-//     FilaAjuste { setting: "glance"; symbol: "visibility"; divider: true }
+//     SettingRow { setting: "glance"; symbol: "visibility"; divider: true }
 ListRow {
     id: row
 
     required property string setting
-    // Prefijo del objectName del control (las pruebas lo buscan).
+    // Prefix of the control's objectName (tests look it up).
     property string prefix: "behavior"
     readonly property var spec: Services.Settings.spec(setting)
     readonly property bool isBool: spec?.kind === "bool"

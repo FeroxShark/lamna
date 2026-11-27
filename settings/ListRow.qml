@@ -2,33 +2,32 @@ import QtQuick
 import qs.motion
 import qs.theme
 
-// Una fila de la Configuración, dentro de una Tarjeta: ícono, nombre,
-// detalle debajo y, a la derecha, lo que se toca (un Interruptor) o un
-// texto de estado.
+// A Settings row, inside a Card: icon, name, detail below and, on the right,
+// what you touch (a Toggle) or a status text.
 //
-//     Fila { name: "Handy"; detail: "dictado por voz"; icon: "/usr/…/handy.png"
-//            symbol: "graphic_eq"; running: true; Interruptor { ... } }
+//     ListRow { name: "Handy"; detail: "voice dictation"; icon: "/usr/…/handy.png"
+//               symbol: "graphic_eq"; running: true; Toggle { ... } }
 //
-// El ícono es la imagen de `icon` (ruta en disco, ya resuelta en otro
-// proceso: buscarla acá cuesta milisegundos por ícono) o, sin imagen o si
-// no carga, `symbol` en una baldosa. `interactive`: el hover tiñe la fila
-// (`snappy`) y el click en cualquier parte dispara `activated` (el dueño
-// la usa para el interruptor: toda la fila es la zona de click).
+// The icon is the `icon` image (path on disk, already resolved in another
+// process: looking it up here costs milliseconds per icon) or, with no image or
+// if it doesn't load, `symbol` in a tile. `interactive`: hover tints the row
+// (`snappy`) and a click anywhere fires `activated` (the owner uses it for the
+// toggle: the whole row is the click area).
 Item {
     id: root
 
     property string name
     property string detail
-    // Theme.warning para una advertencia en el detalle.
+    // Theme.warning for a warning in the detail.
     property color detailColor: Theme.textMuted
-    // Texto a la derecha cuando no hay control (solo lectura).
+    // Text on the right when there is no control (read only).
     property string status
     property string icon
     property string symbol
-    // Un punto de Theme.success junto al nombre: está corriendo ahora.
+    // A Theme.success dot next to the name: it is running now.
     property bool running: false
     property bool interactive: false
-    // Línea arriba: toda fila menos la primera de su tarjeta.
+    // Line on top: every row but the first of its card.
     property bool divider: false
     default property alias trailing: trailingBox.data
 
@@ -74,7 +73,7 @@ Item {
         visible: root.divider
     }
 
-    // --- El ícono -------------------------------------------------------
+    // --- The icon -------------------------------------------------------
 
     Item {
         id: leading
@@ -114,7 +113,7 @@ Item {
             mipmap: true
             opacity: loaded.value
         }
-        // La imagen carga en otro hilo: entra con un fade, sin pop-in.
+        // The image loads on another thread: it enters with a fade, no pop-in.
         Spring {
             id: loaded
             token: Motion.snappy
@@ -123,7 +122,7 @@ Item {
         }
     }
 
-    // --- Los textos -----------------------------------------------------
+    // --- The texts ------------------------------------------------------
 
     Column {
         anchors.left: root.hasIcon ? leading.right : parent.left

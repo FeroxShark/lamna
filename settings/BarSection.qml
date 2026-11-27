@@ -7,17 +7,17 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// "Barra": arriba qué pastilla se edita, en dos pestañas con sus monitores
-// (la del principal o las de los laterales, Ferox 2026-10-09: cada una con
-// lo suyo; Configuracion.barProfile) y el botón de copiar las piezas y el
-// orden del principal a las laterales; después la vista previa de esa
-// pastilla, con la hora en el centro y cada pieza en su lugar (al prenderla,
-// apagarla o moverla, se corre con `snappy`; la fila con el mouse encima se
-// marca en el esquema). Debajo las piezas en su orden, de izquierda a
-// derecha, con flechas para moverlas (la hora no se mueve: es el ancla, va
-// en el centro del monitor) y su interruptor; la forma (modo y repliegue);
-// el monitor principal; y el comportamiento (mantener Super la despliega).
-// Todo vive en Services.Ajustes. Toda la fila es la zona de click.
+// "Bar": on top, which pill is being edited, in two tabs with their monitors
+// (the main one's or the side ones', Ferox 2026-10-09: each with its own;
+// SettingsPanel.barProfile) and the button that copies pieces and order from
+// main to side; then the preview of that pill, with the clock in the middle and
+// each piece in its place (turning it on, off or moving it slides with
+// `snappy`; the row under the mouse is marked in the sketch). Below, the pieces
+// in their order, left to right, with arrows to move them (the clock doesn't
+// move: it's the anchor, in the middle of the monitor) and their toggle; the
+// shape (mode and collapse); the main monitor; and the behavior (holding Super
+// unfolds it).
+// Everything lives in Services.Settings. The whole row is the click area.
 Flickable {
     id: root
 
@@ -58,18 +58,18 @@ Flickable {
             none: I18n.tr("Hides; the mouse at the top brings it back")
         })
 
-    // La pastilla que se edita (la misma en todas las ventanas).
+    // The pill being edited (the same in every window).
     readonly property string profile: SettingsPanel.barProfile
     readonly property bool lateral: profile === "side"
     readonly property var laterals: Services.Settings.lateralScreenNames
-    // Los monitores de cada perfil, para las pestañas y la vista previa.
+    // The monitors of each profile, for the tabs and the preview.
     function screensOf(p: string): string {
         if (p === "main")
             return Services.Settings.mainScreenName;
         return laterals.length > 0 ? laterals.join(" · ") : I18n.tr("None connected");
     }
     readonly property var order: Services.Settings.barOrder(profile)
-    // La fila con el mouse encima: su pieza se marca en el esquema.
+    // The row under the mouse: its piece is marked in the sketch.
     property string hoveredPiece: ""
 
     contentWidth: width
@@ -77,7 +77,7 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
-    // --- El esquema: dónde va cada pieza, desde el centro de la hora ------
+    // --- The sketch: where each piece goes, from the clock's center -------
 
     readonly property int tileW: Theme.space.lg + Theme.space.xs
     readonly property int sketchGap: Theme.space.xs
@@ -87,8 +87,8 @@ Flickable {
     function shownIn(n: string): bool {
         return Services.Settings.barPiece(profile, n);
     }
-    // nombre → borde izquierdo, medido desde el centro de la hora; y los
-    // dos extremos de lo que se ve.
+    // name → left edge, measured from the clock's center; and the two ends of what
+    // is shown.
     readonly property var sketch: {
         const at = {};
         const clockAt = Math.max(0, order.indexOf("clock"));
@@ -122,7 +122,7 @@ Flickable {
         width: root.width
         spacing: Theme.space.xl
 
-        // --- Qué pastilla ------------------------------------------------
+        // --- Which pill --------------------------------------------------
 
         Card {
             width: column.width
@@ -150,7 +150,7 @@ Flickable {
             }
         }
 
-        // --- El esquema -------------------------------------------------
+        // --- The sketch -------------------------------------------------
 
         Card {
             width: column.width
@@ -167,8 +167,8 @@ Flickable {
                 width: parent.width
                 height: Theme.hitTarget * 2 + Theme.space.lg
 
-                // La pastilla va centrada (Ferox 2026-10-09): la hora se corre
-                // la mitad de lo que un lado le saca al otro.
+                // The pill is centered (Ferox 2026-10-09): the clock shifts by half of what
+                // one side exceeds the other.
                 Spring {
                     id: pillShift
                     token: Motion.snappy
@@ -217,7 +217,7 @@ Flickable {
             }
         }
 
-        // --- Piezas -----------------------------------------------------
+        // --- Pieces -----------------------------------------------------
 
         Card {
             width: column.width
@@ -294,7 +294,7 @@ Flickable {
             }
         }
 
-        // --- Forma ------------------------------------------------------
+        // --- Shape ------------------------------------------------------
 
         Card {
             width: column.width
@@ -349,7 +349,7 @@ Flickable {
             }
         }
 
-        // --- Monitor principal --------------------------------------------
+        // --- Main monitor -------------------------------------------------
 
         Card {
             width: column.width
@@ -374,7 +374,7 @@ Flickable {
             }
         }
 
-        // --- Comportamiento ---------------------------------------------
+        // --- Behavior ---------------------------------------------------
 
         Card {
             width: column.width
@@ -407,7 +407,7 @@ Flickable {
         }
     }
 
-    // Para medir el reloj del esquema.
+    // To measure the sketch's clock.
     Text {
         id: sketchClock
 
@@ -416,9 +416,9 @@ Flickable {
         font: Theme.type.label
     }
 
-    // Una pieza del esquema, en su lugar (desde el centro de la hora): al
-    // apagarla su ancho se cierra y al moverla viaja, con `snappy`. Las que
-    // solo salen al pasar el mouse van atenuadas.
+    // A sketch piece, in its place (from the clock's center): turning it off
+    // closes its width and moving it makes it travel, with `snappy`. Those that only
+    // show on hover are dimmed.
     component Pieza: Item {
         id: pz
 
@@ -444,8 +444,8 @@ Flickable {
             fade: true
         }
 
-        // Del lado izquierdo de la hora, lo que se cierra es el borde de
-        // afuera: el de adentro queda junto a la vecina.
+        // On the left side of the clock, what closes is the outer edge: the inner one
+        // stays next to its neighbor.
         readonly property bool leftSide: root.order.indexOf(pz.piece) < root.order.indexOf("clock")
         x: stage.cx + stage.shift + slot.value + (leftSide ? pz.natural * (1 - shown.value) : 0)
         width: Math.max(0, pz.natural * shown.value)
@@ -501,8 +501,8 @@ Flickable {
         }
     }
 
-    // Las pestañas de los perfiles: el nombre y sus monitores; la elegida,
-    // llena del acento, que viaja de una a otra con `snappy`.
+    // The profile tabs: the name and its monitors; the chosen one, filled with the
+    // accent, which travels from one to the other with `snappy`.
     component Pestanas: Item {
         id: tabs
 
@@ -583,7 +583,7 @@ Flickable {
         }
     }
 
-    // Una flecha chica para mover una pieza.
+    // A small arrow to move a piece.
     component Flecha: Pressable {
         id: fl
 

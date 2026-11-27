@@ -2,10 +2,10 @@ import QtQuick
 import qs.theme
 import qs.ui
 
-// Un botón de texto, con un símbolo opcional adelante (Material Symbols).
-// `primary`: lleno con el acento (la acción principal de una tarjeta).
+// A text button, with an optional symbol in front (Material Symbols).
+// `primary`: filled with the accent (a card's main action).
 //
-//     BotonTexto { symbol: "colorize"; label: "Elegir de la pantalla"; onClicked: ... }
+//     TextButton { symbol: "colorize"; label: "Pick from the screen"; onClicked: ... }
 Pressable {
     id: root
 

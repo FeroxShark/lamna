@@ -5,14 +5,14 @@ import qs.motion
 import qs.theme
 import qs.services as Services
 
-// La rueda de colores de Colores: cualquier acento, no solo las muestras.
-// A la izquierda la rueda (tono por ángulo, saturación por radio:
-// ui/shaders/hsvwheel.frag); a la derecha el brillo, el código y una
-// muestra. Arrastrar la perilla o el brillo sigue al mouse 1:1 y se ve en
-// todo el shell en vivo (Services.Ajustes.preview, sin guardar); soltar lo
-// guarda. El código se escribe y Enter lo aplica; Esc lo deja como estaba.
-// Si el acento cambia por otro lado (una muestra, el gotero), la perilla
-// viaja hasta él con `snappy`.
+// The color wheel in Colors: any accent, not just the swatches.
+// On the left the wheel (hue by angle, saturation by radius:
+// ui/shaders/hsvwheel.frag); on the right brightness, the code and a sample.
+// Dragging the knob or the brightness follows the mouse 1:1 and shows live
+// across the whole shell (Services.Settings.preview, not saved); releasing
+// saves it. The code is typed and Enter applies it; Esc leaves it as it was.
+// If the accent changes elsewhere (a swatch, the eyedropper), the knob travels
+// to it with `snappy`.
 Row {
     id: root
 
@@ -26,8 +26,8 @@ Row {
 
     spacing: Theme.space.xl
 
-    // Lo que guarda el servicio ("" = el neutro), en h, s y v. Un gris no
-    // tiene tono: se queda el que había.
+    // What the service stores ("" = neutral), in h, s and v. A gray has no hue:
+    // the previous one stays.
     property color _probe
     function load(hex: string) {
         if (Qt.colorEqual(hex, root.hex))
@@ -50,7 +50,7 @@ Row {
         Services.Settings.commitPreview();
     }
 
-    // --- La rueda ---------------------------------------------------------
+    // --- The wheel --------------------------------------------------------
 
     Item {
         id: wheelBox
@@ -65,8 +65,8 @@ Row {
             fragmentShader: Qt.resolvedUrl("../ui/shaders/hsvwheel.frag.qsb")
         }
 
-        // La perilla: del color elegido, con un aro claro y otro oscuro
-        // para que se vea sobre cualquier tono.
+        // The knob: of the chosen color, with a light ring and a dark one so it shows
+        // on any hue.
         Spring {
             id: kx
             token: Motion.snappy
@@ -125,7 +125,7 @@ Row {
         }
     }
 
-    // --- Brillo, código y muestra -----------------------------------------
+    // --- Brightness, code and sample --------------------------------------
 
     Column {
         width: root.width - root.wheel - root.spacing
@@ -220,7 +220,7 @@ Row {
                 border.width: Theme.outlineWidth
                 border.color: Theme.divider
             }
-            // El código: muestra el de la rueda mientras no se escribe.
+            // The code: shows the wheel's one while not typing.
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.hitTarget * 4

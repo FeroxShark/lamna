@@ -3,13 +3,13 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Un interruptor de sí o no. No guarda el estado: avisa con `toggled` y el
-// dueño lo escribe (el cambio es optimista en el servicio).
+// A yes/no toggle. It doesn't keep the state: it emits `toggled` and the owner
+// writes it (the change is optimistic in the service).
 //
-//     Interruptor { checked: algo.on; onToggled: on => algo.set(on) }
+//     Toggle { checked: thing.on; onToggled: on => thing.set(on) }
 //
-// La perilla viaja con `snappy` y el riel se llena con el acento en un
-// cruce: interrumpido a mitad, vuelve desde donde está.
+// The knob travels with `snappy` and the track fills with the accent in a
+// crossfade: interrupted halfway, it comes back from where it is.
 Pressable {
     id: root
 
@@ -43,8 +43,8 @@ Pressable {
         color: Theme.accent
         opacity: Math.max(0, Math.min(1, on.value))
     }
-    // La perilla: blanca sobre el riel apagado, del color del texto sobre
-    // el acento prendida; los dos colores se cruzan.
+    // The knob: white on the off track, the text color on the on accent; the two
+    // colors crossfade.
     Item {
         x: Theme.space.xs + (root.trackW - root.knob - Theme.space.xs * 2) * on.value
         y: Theme.space.xs

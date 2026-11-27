@@ -6,15 +6,14 @@ import qs.theme
 import qs.ui
 import qs.services as Services
 
-// "Colores": el acento. Arriba una vista previa (una pastilla de muestra
-// con su contorno, el workspace activo y un interruptor, todo con el acento
-// de verdad: es Theme.accent, el mismo que ve la barra); debajo las
-// muestras (Theme.accentSwatches), el gotero (hyprpicker,
-// Configuracion.pickAccent) y volver al de siempre. Uno sacado de la
-// pantalla que no es muestra aparece como una muestra más, al final. El
-// elegido lleva un anillo que viaja con `snappy`; el cambio de color se
-// cruza en todo el shell (Services.Ajustes). Más abajo, la rueda
-// (RuedaColor) para cualquier color, con brillo y código.
+// "Colors": the accent. On top a preview (a sample pill with its outline, the
+// active workspace and a toggle, all with the real accent: it's Theme.accent,
+// the same the bar sees); below, the swatches (Theme.accentSwatches), the
+// eyedropper (hyprpicker, SettingsPanel.pickAccent) and going back to the
+// default. One picked from the screen that isn't a swatch shows as one more
+// swatch, at the end. The chosen one has a ring that travels with `snappy`; the
+// color change crossfades across the whole shell (Services.Settings). Further
+// down, the wheel (ColorWheel) for any color, with brightness and code.
 Flickable {
     id: root
 
@@ -24,7 +23,7 @@ Flickable {
     readonly property int customIndex: Theme.accentSwatches.length
     readonly property bool custom: current !== "" && !Theme.accentSwatches.some(c => Qt.colorEqual(c, current))
     readonly property int currentIndex: {
-        // Siguiendo al fondo no hay muestra elegida: el anillo se va.
+        // Following the wallpaper there is no chosen swatch: the ring leaves.
         if (Services.Settings.followsWall)
             return -1;
         if (custom)
@@ -47,7 +46,7 @@ Flickable {
         width: root.width
         spacing: Theme.space.xl
 
-        // --- Vista previa ---------------------------------------------------
+        // --- Preview --------------------------------------------------------
 
         Card {
             width: root.width
@@ -58,8 +57,8 @@ Flickable {
                 width: parent.width
                 height: Theme.hitTarget * 2
 
-                // Una pastilla de muestra: el vidrio, el contorno con el acento
-                // (Theme.outline), el workspace activo y la hora.
+                // A sample pill: the glass, the outline with the accent (Theme.outline), the
+                // active workspace and the time.
                 Rectangle {
                     id: pill
 
@@ -117,7 +116,7 @@ Flickable {
                     enabled: false
                 }
 
-                // El color elegido y su código.
+                // The chosen color and its code.
                 Row {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
@@ -155,7 +154,7 @@ Flickable {
             }
         }
 
-        // --- Muestras -------------------------------------------------------
+        // --- Swatches -------------------------------------------------------
 
         Card {
             width: root.width
@@ -167,8 +166,8 @@ Flickable {
                 width: parent.width
                 spacing: Theme.space.lg
 
-                // Seguir al fondo (Ferox 2026-11-10): el color dominante del
-                // fondo del principal (fondo/Acento), con fundido al cambiar.
+                // Follow the wallpaper (Ferox 2026-11-10): the dominant color of the main
+                // monitor's wallpaper (wallpaper/Accent), fading on change.
                 ListRow {
                     width: parent.width
                     symbol: "wallpaper"
@@ -188,7 +187,7 @@ Flickable {
                     width: parent.width
                     height: root.swatch
 
-                    // El anillo del elegido: viaja de muestra en muestra.
+                    // The chosen one's ring: travels from swatch to swatch.
                     Spring {
                         id: ringX
                         token: Motion.snappy
@@ -224,7 +223,7 @@ Flickable {
                             onClicked: Services.Settings.setAccent(index === 0 ? "" : String(modelData))
                         }
                     }
-                    // El de la pantalla, si no es una muestra.
+                    // The screen's one, if it isn't a swatch.
                     Muestra {
                         x: root.customIndex * (root.swatch + root.swatchGap)
                         tone: root.custom ? root.current : "transparent"
@@ -262,7 +261,7 @@ Flickable {
             }
         }
 
-        // --- Rueda --------------------------------------------------------
+        // --- Wheel ----------------------------------------------------------
 
         Card {
             width: root.width

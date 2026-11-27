@@ -3,32 +3,32 @@ import Quickshell
 import Quickshell.Io
 import qs.services as Services
 
-// IPC de la Configuración. Lo llama el bind de Super+I:
+// Settings IPC. Called by the Super+I bind:
 //
-//     qs -p /ruta/a/este/repo ipc call settings toggle    en el monitor enfocado
+//     qs -p /path/to/this/repo ipc call settings toggle   on the focused monitor
 //     ./run.sh ipc call settings open | close
-//     ./run.sh ipc call settings at DP-2                  abre en ese monitor
+//     ./run.sh ipc call settings at DP-2                  opens on that monitor
 //     ./run.sh ipc call settings section colors           startup | colors | bar | behavior | display | system
-//     ./run.sh ipc call settings profile side          la pastilla que se edita en Barra
+//     ./run.sh ipc call settings profile side             the pill edited in Bar
 //     ./run.sh ipc call settings status
 //
-// Lo mismo que los clicks, para probar sin mouse:
+// The same as the clicks, to test without a mouse:
 //
-//     ./run.sh ipc call settings startup                  la lista, con su estado
-//     ./run.sh ipc call settings unit prueba.service false
-//     ./run.sh ipc call settings accent "#8fb5f0"         "" = el por defecto
+//     ./run.sh ipc call settings startup                  the list, with its state
+//     ./run.sh ipc call settings unit test.service false
+//     ./run.sh ipc call settings accent "#8fb5f0"         "" = the default
 //     ./run.sh ipc call settings pill tray false
 //     ./run.sh ipc call settings behavior superPeek false
-//     ./run.sh ipc call settings setting glance false      los de la sección Comportamiento
+//     ./run.sh ipc call settings setting glance false     those of the Behavior section
 //     ./run.sh ipc call settings setting autolockMinutes 15
-//     ./run.sh ipc call settings away 60               el modo ausente de presencia (5 a 240)
+//     ./run.sh ipc call settings away 60                  presence's away mode (5 to 240)
 //     ./run.sh ipc call settings settings
-//     ./run.sh ipc call settings system                  la ficha del equipo
-//     ./run.sh ipc call settings display                 luz nocturna y grises (setting nightLight true, nightIntensity 60, grayscale…)
-//     ./run.sh ipc call settings spam 10 3                10 toggles por segundo, 3 s
+//     ./run.sh ipc call settings system                   the computer's info sheet
+//     ./run.sh ipc call settings display                  night light and grayscale (setting nightLight true, nightIntensity 60, grayscale…)
+//     ./run.sh ipc call settings spam 10 3                10 toggles per second, 3 s
 Scope {
-    // La luz nocturna y los grises tienen que aplicarse al arrancar, aunque
-    // nadie abra la Configuración (services/Pantalla).
+    // Night light and grayscale have to apply at startup, even if nobody opens
+    // Settings (services/Display).
     Component.onCompleted: Services.Display.describe()
 
     IpcHandler {
@@ -63,7 +63,7 @@ Scope {
                 return `no section ${name} (${SettingsPanel.sections.map(s => oldNames[s.id] ?? s.id).join(", ")})`;
             return SettingsPanel.describe();
         }
-        // La pastilla que se edita en Barra: main o side.
+        // The pill edited in Bar: main or side.
         function profile(name: string): string {
             name = Services.Settings.normProfile(name);
             if (Services.Settings.barProfiles.indexOf(name) < 0)
@@ -71,7 +71,7 @@ Scope {
             SettingsPanel.barProfile = name;
             return SettingsPanel.describe();
         }
-        // Para probar sin mouse: baja (o sube, con negativo) `delta` px la lista de la sección activa por el objetivo de ScrollSuave.
+        // To test without a mouse: moves the active section's list down (up if negative) by `delta` px through the SmoothScroll target.
         function wheel(delta: real): string {
             SettingsPanel.wheelRequested(delta);
             return `wheel ${delta}`;
@@ -102,7 +102,7 @@ Scope {
             Services.Settings.setBehavior(name, on);
             return Services.Settings.describe();
         }
-        // `value`: true | false o un entero, según el ajuste.
+        // `value`: true | false or an integer, depending on the setting.
         function setting(name: string, value: string): string {
             const v = value === "true" ? true : value === "false" ? false : /^-?\d+$/.test(value) ? parseInt(value) : value;
             Services.Settings.setSetting(name, v);
@@ -113,7 +113,7 @@ Scope {
                 return `error: ${Services.Presence.lastError}`;
             return `awayMin=${Services.Presence.awayMin} file=${Services.Presence.path}`;
         }
-        // El idioma de la interfaz: en | es.
+        // The interface language: en | es.
         function language(code: string): string {
             Services.Settings.setLanguage(code);
             return Services.Settings.describe();
@@ -124,7 +124,7 @@ Scope {
         function system(): string {
             return Services.System.describe();
         }
-        // Luz nocturna y escala de grises (services/Pantalla).
+        // Night light and grayscale (services/Display).
         function display(): string {
             return Services.Display.describe();
         }
@@ -136,7 +136,7 @@ Scope {
         }
     }
     // lang-check: legacy-start
-    // Nombres de antes del renombre.
+    // Names from before the rename.
     IpcHandler {
         target: "configuracion"
 

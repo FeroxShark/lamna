@@ -3,15 +3,15 @@ import qs.i18n
 import qs.theme
 import qs.services as Services
 
-// I18n.tr("Other duration") del modo cafeína (Services.Cafeina): un número libre, en
-// minutos o en horas (de 1 min a 24 h), y el botón que lo prende. Enter en el
-// campo hace lo mismo que el botón.
+// I18n.tr("Other duration") of caffeine mode (Services.Caffeine): a free
+// number, in minutes or hours (1 min to 24 h), and the button that turns it on.
+// Enter in the field does the same as the button.
 //
-//     FilaCafeinaLibre { width: column.width; divider: true }
+//     CaffeineCustomRow { width: column.width; divider: true }
 ListRow {
     id: row
 
-    // El número escrito, en minutos según la unidad elegida; null si no sirve.
+    // The typed number, in minutes according to the chosen unit; null if invalid.
     readonly property var minutos: {
         const n = Services.Caffeine.parse(field.text + (hours ? "h" : "m"));
         return n !== null && n >= 1 && n <= 24 * 60 ? n : null;

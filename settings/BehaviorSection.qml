@@ -5,12 +5,12 @@ import qs.i18n
 import qs.theme
 import qs.services as Services
 
-// "Comportamiento": el idioma y lo que el shell hace solo
-// (Services.Ajustes.generalSpec), en tres tarjetas: la barra, las notificaciones y el bloqueo, cada ajuste
-// en una FilaAjuste. En las notificaciones, además, en qué monitor salen
-// (Ajustes.notifOutput, aparte del principal). La pantalla (apagado, modo
-// ausente, luz nocturna y grises) pasó a su sección, Pantalla y energía
-// (Ferox 2026-11-15).
+// "Behavior": the language and what the shell does on its own
+// (Services.Settings.generalSpec), in three cards: the bar, notifications and
+// locking, each setting in a SettingRow. Notifications also pick which monitor
+// they show on (Settings.notifOutput, apart from the main one). The screen
+// (power off, away mode, night light and grayscale) moved to its own section,
+// Display and power (Ferox 2026-11-15).
 Flickable {
     id: root
 
@@ -53,8 +53,8 @@ Flickable {
         width: root.width
         spacing: Theme.space.xl
 
-        // El idioma de la interfaz (qs.i18n; Ajustes.language): primero,
-        // porque es lo que busca quien no entiende el que está puesto.
+        // The interface language (qs.i18n; Settings.language): first, because it's
+        // what someone who doesn't understand the current one looks for.
         Card {
             width: column.width
             title: I18n.tr("Language")
@@ -75,8 +75,8 @@ Flickable {
             }
         }
 
-        // Ferox 2026-10-21: el efecto del cursor al cruzar de monitor.
-        // Va primera: al final quedaba bajo el pliegue y no se veía.
+        // Ferox 2026-10-21: the cursor effect when crossing monitors.
+        // It goes first: at the end it sat below the fold and was never seen.
         CursorCard {
             width: column.width
         }
@@ -106,8 +106,8 @@ Flickable {
                     }
                 }
 
-                // En qué monitor salen (Ferox 2026-10-09: aparte del
-                // principal de la Barra); de entrada, siguen al principal.
+                // Which monitor they show on (Ferox 2026-10-09: apart from the Bar's main
+                // one); by default they follow the main one.
                 ListRow {
                     readonly property string chosen: Services.Settings.notifOutput
                     readonly property bool connected: Quickshell.screens.some(s => s.name === chosen)

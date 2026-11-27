@@ -1,17 +1,17 @@
 import QtQuick
 import qs.theme
 
-// Un grupo de la Configuración: título arriba (con una nota a la derecha,
-// un conteo por ejemplo) y las filas sobre una tarjeta (Theme.card, radio
-// md), separadas por Theme.divider (la Fila con `divider`).
+// A Settings group: title on top (with a note on the right, a count for
+// instance) and the rows on a card (Theme.card, md radius), separated by
+// Theme.divider (the ListRow with `divider`).
 //
-//     Tarjeta { title: "Aplicaciones"; note: "5"; Fila { ... } Fila { divider: true; ... } }
+//     Card { title: "Applications"; note: "5"; ListRow { ... } ListRow { divider: true; ... } }
 Column {
     id: root
 
     property string title
     property string note
-    // Margen de adentro de la tarjeta (las filas lo usan de sangría).
+    // The card's inner margin (rows use it as indent).
     property int inset: 0
     default property alias rows: list.data
 
