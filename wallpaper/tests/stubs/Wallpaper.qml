@@ -4,7 +4,7 @@ QtObject {
     property bool enabled: true
     property string dir: "/tmp/fp/cfg/"
     property var drawn: ({})
-    signal applied(string path, string salida)
+    signal applied(string path, string output)
     function pathOf(output): string { return "/tmp/fp/video.mp4"; }
     function isVideo(path): bool { return path.endsWith(".mp4"); }
 }

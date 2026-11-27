@@ -1,12 +1,13 @@
 pragma Singleton
 import QtQml
-// El «lanzador falso»: cuenta los mpvpaper que el código lanza y mata, sin
-// lanzar nada de verdad, y contesta lo que se le diga a hyprctl y al archivo.
+// The "fake launcher": counts the mpvpapers the code launches and kills,
+// without launching anything for real, and answers whatever it is told to
+// hyprctl and the file.
 QtObject {
-    // Entorno que ve el código (esperas en ms: corta, ocultar, leer, reintento).
-    property var envs: ({ XDG_RUNTIME_DIR: "/tmp/fp/run", SHELL_FONDO_AUSENCIA_MS: "300,300,40,200" })
+    // Environment the code sees (delays in ms: cut, hide, read, retry).
+    property var envs: ({ XDG_RUNTIME_DIR: "/tmp/fp/run", SHELL_WALLPAPER_ABSENCE_MS: "300,300,40,200" })
     property var files: ({})
-    property string capasText: ""
+    property string layersText: ""
     property var starts: []
     property int alive: 0
     property int maxAlive: 0
@@ -20,7 +21,7 @@ QtObject {
     function layers(n: int): string {
         return Array(n).fill('{"namespace": "mpvpaper", "pid": -1}').join("\n"); // i18n: no
     }
-    // El primer cuadro del mpvpaper vivo (mpv imprime «V: …»).
+    // The first frame of the live mpvpaper (mpv prints "V: …").
     function frame() {
         for (const p of procs) {
             if (p.running && p.command[0] === "setpriv")

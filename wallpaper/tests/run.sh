@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Prueba de la ausencia de Ferox en FondoVideo, SIN compositor ni mpvpaper ni la
-# sesión real: carga el FondoVideo.qml de verdad en qmltestrunner (offscreen)
-# con stubs de Quickshell y un «lanzador falso» que cuenta los mpvpaper que se
-# lanzan y se matan (stubs/Quickshell/Fake.qml). No toca nada fuera de /tmp.
-# Uso: fondo/pruebas/correr.sh
+# Test of Ferox's absence in WallpaperVideo, WITHOUT compositor, mpvpaper or the
+# real session: loads the real WallpaperVideo.qml in qmltestrunner (offscreen)
+# with Quickshell stubs and a "fake launcher" that counts the mpvpapers launched
+# and killed (stubs/Quickshell/Fake.qml). Touches nothing outside /tmp.
+# Usage: wallpaper/tests/run.sh
 set -euo pipefail
-aqui="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-fondo="$(dirname "$aqui")"
-t=/tmp/fondo-prueba
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+wallpaper="$(dirname "$here")"
+t=/tmp/wallpaper-test
 [[ -d "$t" ]] && rm -r "$t"
 mkdir -p "$t/qtest/app"
-for d in Quickshell qs; do ln -sfn "$aqui/stubs/$d" "$t/qtest/$d"; done
-ln -sfn "$fondo/WallpaperVideo.qml" "$t/qtest/app/WallpaperVideo.qml"
-ln -sfn "$aqui/stubs/Wallpaper.qml" "$t/qtest/app/Wallpaper.qml"
-ln -sfn "$aqui/tst_absence.qml" "$t/qtest/app/tst_absence.qml"
+for d in Quickshell qs; do ln -sfn "$here/stubs/$d" "$t/qtest/$d"; done
+ln -sfn "$wallpaper/WallpaperVideo.qml" "$t/qtest/app/WallpaperVideo.qml"
+ln -sfn "$here/stubs/Wallpaper.qml" "$t/qtest/app/Wallpaper.qml"
+ln -sfn "$here/tst_absence.qml" "$t/qtest/app/tst_absence.qml"
 cat > "$t/qtest/app/qmldir" <<'Q'
 singleton WallpaperVideo 1.0 WallpaperVideo.qml
 singleton Wallpaper 1.0 Wallpaper.qml

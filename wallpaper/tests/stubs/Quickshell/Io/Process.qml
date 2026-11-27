@@ -1,9 +1,9 @@
 import QtQml
 import Quickshell
-// Un proceso falso: ni lanza ni mata nada. Un mpvpaper («setpriv …») queda
-// vivo hasta que el código pide running=false; entonces «muere» a los 30 ms,
-// y `running` sigue en true hasta ahí (como el Process de Quickshell).
-// `hyprctl` contesta Fake.capasText a los 10 ms.
+// A fake process: launches and kills nothing. An mpvpaper ("setpriv …") stays
+// alive until the code asks running=false; then it "dies" after 30 ms, and
+// `running` stays true until then (like Quickshell's Process).
+// `hyprctl` answers Fake.layersText after 10 ms.
 QtObject {
     id: p
     property bool running: false
@@ -21,7 +21,7 @@ QtObject {
         interval: 10
         onTriggered: {
             if (p.stdout)
-                p.stdout.text = Fake.capasText;
+                p.stdout.text = Fake.layersText;
             if (p.stdout)
                 p.stdout.streamFinished();
             p.finish();
@@ -50,7 +50,7 @@ QtObject {
                 askTimer.start();
             }
         } else if (!running && live && c === "setpriv") {
-            running = true; // pidió matarlo: sigue «vivo» hasta que muere
+            running = true; // asked to kill it: stays "alive" until it dies
             killTimer.start();
         }
     }

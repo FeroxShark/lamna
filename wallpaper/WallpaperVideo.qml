@@ -7,215 +7,217 @@ import Quickshell.Io
 import qs.lock
 import qs.services as Services
 
-// Los fondos de video: cuando el fondo de un monitor es un .mp4 (Fondo.poner
-// con la ruta del video; el selector lo hace solo), corre un mpvpaper en
-// ese monitor, en loop y sin audio, con decodificación por hardware
-// (hwdec=nvdec en NVIDIA, vaapi en otra GPU: SHELL_FONDO_HWDEC). Una
-// instancia por monitor; al pasar a una imagen se mata.
-// Solo con SHELL_FONDO=1 (y SHELL_FONDO_VIDEO distinto de 0).
+// Video wallpapers: when a monitor's wallpaper is an .mp4 (Wallpaper.set with
+// the video path; the picker does it by itself), an mpvpaper runs on that
+// monitor, looping and without audio, with hardware decoding (hwdec=nvdec on
+// NVIDIA, vaapi on other GPUs: SHELL_WALLPAPER_HWDEC). One instance per
+// monitor; switching to an image kills it.
+// Only with SHELL_WALLPAPER=1 (and SHELL_WALLPAPER_VIDEO other than 0).
 //
-//     FondoVideo.readyPath("DP-1")   el video que ya mueve ese monitor, o ""
+//     WallpaperVideo.readyPath("DP-1")   the video already moving there, or ""
 //
-// Capas: mpvpaper vive en la capa background y la ventana del fondo
-// (FondoWindow, fondo-shell) en bottom, encima. Mientras el video no tiene su
-// primer cuadro, la ventana muestra el frame fijo del video (Fondo.imageOf);
-// cuando lo tiene (`readyPath`), esa ranura se desvanece y deja ver el video.
-// Una imagen o un video que llega se cruza sobre el video viejo, y recién
-// cuando la ranura nueva lo tapa del todo se mata o reemplaza el proceso (una
-// instancia por monitor: no hay dos mpvpaper a la vez).
+// Layers: mpvpaper lives in the background layer and the wallpaper window
+// (WallpaperWindow, fondo-shell) in bottom, above it. Until the video has its
+// first frame, the window shows the video's still frame (Wallpaper.imageOf);
+// once it does (`readyPath`), that slot fades out and lets the video show.
+// An incoming image or video crossfades over the old video, and only when the
+// new slot covers it completely is the process killed or replaced (one
+// instance per monitor: never two mpvpaper at once).
 //
-// Video → video no reinicia mpvpaper: cuando la ranura nueva ya tapa, un
-// `loadfile` por el socket de mpv cambia el archivo (~150 ms hasta su primer
-// cuadro, `playback-restart`); matar y arrancar de nuevo eran ~3 s con los tres
-// monitores. Solo la primera vez (o desde una imagen) se arranca un proceso.
+// Video → video does not restart mpvpaper: once the new slot covers, a
+// `loadfile` through the mpv socket swaps the file (~150 ms to its first
+// frame, `playback-restart`); killing and starting again took ~3 s with the
+// three monitors. Only the first time (or from an image) is a process started.
 //
-// Pausa (mpv por su socket, `set_property pause`; mpvpaper -p/-s no: su
-// auto-stop hace execv de un holder y es lo que dejó superficies huérfanas
-// en la 3090, ver ~/Proyectos/mpvpaper-guard): el monitor está tapado por
-// ventanas (la unión de las del workspace activo cubre `coverMin` del monitor,
-// flotantes incluidas; o hay una en pantalla completa), el modo gamer está
-// activo o la sesión está bloqueada. Se despausa solo al revés. Los widgets
-// transparentes de DP-1 (clock-panel, wave-panel…) son flotantes y dejan ver
-// el fondo: no cuentan. Se reconocen por clase o título contra una lista de
-// expresiones regulares (`ignorar`), una por línea, en
-// `~/.config/fondo/widgets-transparentes` (`Fondo.dir`; `#` comenta; si el
-// archivo no existe rige `ignorarDefecto`).
+// Pause (mpv through its socket, `set_property pause`; not mpvpaper -p/-s: its
+// auto-stop execv's a holder and that is what left orphan surfaces on the 3090,
+// see ~/Proyectos/mpvpaper-guard): the monitor is covered by windows (the union
+// of those in the active workspace covers `coverMin` of the monitor, floating
+// ones included; or there is a fullscreen one), gamer mode is on or the session
+// is locked. It unpauses by itself the other way round. The transparent widgets
+// on DP-1 (clock-panel, wave-panel…) are floating and let the wallpaper show:
+// they do not count. They are recognized by class or title against a list of
+// regular expressions (`ignore`), one per line, in
+// `~/.config/fondo/widgets-transparentes` (`Wallpaper.dir`; `#` comments; if
+// the file does not exist `defaultIgnore` applies).
 //
-// Ausencia (2026-11-23, para que el modelo local de nightloop entre en la GPU):
-// mientras exista `$XDG_RUNTIME_DIR/idle-mode/activo` (idle-mode, con Ferox
-// ausente) mpvpaper se TERMINA, no solo se pausa: un mpv pausado conserva su
-// contexto nvdec y su VRAM. El archivo se mira cada 2 s (FileView + Timer, como
-// Gamer) y el corte espera 4 s de ausencia sostenida (un parpadeo del archivo no
-// toca nada). El fondo estático es el frame fijo del video que ya dibuja
-// FondoWindow: antes de matar se oculta el video (`readyPath` vuelve a "") y se
-// espera ~0,8 s a que el frame lo tape, así no hay un salto a negro. Se mata el
-// proceso propio (`proc.running = false`: SIGTERM a su PID), nunca por patrón.
-// Al desaparecer el archivo el video vuelve solo, una vez, desde el principio
-// (mismo video, una instancia nueva), pero antes se cuentan las superficies
-// `mpvpaper` de `hyprctl layers -j`: con 15 o más (el límite de
-// ~/Proyectos/mpvpaper-guard) hay un episodio de superficies huérfanas en
-// curso y relanzar EMPEORA, así que se espera (reintento cada 30 s, el frame
-// fijo mientras tanto). El guard no relanza durante la ausencia porque sale
-// antes si no hay mpvpaper (`pgrep -x mpvpaper`). Pruebas: fondo/pruebas/correr.sh.
+// Absence (2026-11-23, so that nightloop's local model fits on the GPU): while
+// `$XDG_RUNTIME_DIR/idle-mode/activo` exists (idle-mode, with Ferox away)
+// mpvpaper is TERMINATED, not just paused: a paused mpv keeps its nvdec
+// context and its VRAM. The file is checked every 2 s (FileView + Timer, like
+// Gamer) and the cut waits for 4 s of sustained absence (a blink of the file
+// touches nothing). The static wallpaper is the video's still frame that
+// WallpaperWindow already draws: before killing, the video is hidden
+// (`readyPath` goes back to "") and ~0.8 s pass for the frame to cover it, so
+// there is no jump to black. Our own process is killed (`proc.running = false`:
+// SIGTERM to its PID), never by pattern.
+// When the file disappears the video comes back by itself, once, from the start
+// (same video, a new instance), but first the `mpvpaper` surfaces of
+// `hyprctl layers -j` are counted: with 15 or more (the limit of
+// ~/Proyectos/mpvpaper-guard) there is an orphan-surface episode in progress
+// and relaunching makes it WORSE, so it waits (retry every 30 s, the still
+// frame meanwhile). The guard does not relaunch during the absence because it
+// exits early if there is no mpvpaper (`pgrep -x mpvpaper`). Tests:
+// wallpaper/tests/run.sh.
 //
-// Trampa: si mpvpaper muere solo no se relanza (un bucle de arranques fue
-// justo lo que fugó superficies): el frame fijo queda y `status` lo dice.
-// Se reintenta una vez cuando se elige un fondo para ese monitor (aunque sea
-// el mismo video: Fondo.puesto) o cuando Dependencias ve que mpvpaper ya está
-// (Ferox 2026-11-15: lo instaló con el shell andando y el video seguía quieto
-// hasta reiniciar). setpriv busca el binario en el PATH en cada arranque, así
-// que uno recién instalado se encuentra sin reiniciar el shell.
+// Trap: if mpvpaper dies by itself it is not relaunched (a startup loop was
+// exactly what leaked surfaces): the still frame stays and `status` says so.
+// It is retried once when a wallpaper is chosen for that monitor (even the same
+// video: Wallpaper.applied) or when Dependencies sees that mpvpaper is now
+// there (Ferox 2026-11-15: installed it with the shell running and the video
+// stayed still until a restart). setpriv looks the binary up in PATH on every
+// start, so a freshly installed one is found without restarting the shell.
 Singleton {
     id: root
 
     readonly property string _videoEnv: Quickshell.env("SHELL_WALLPAPER_VIDEO") || Quickshell.env("SHELL_FONDO_VIDEO") || "" // lang-check: no
     readonly property bool enabled: Wallpaper.enabled && _videoEnv !== "0"
-    // SHELL_MPVPAPER: otra ruta del binario (una instancia de prueba).
+    // SHELL_MPVPAPER: another path to the binary (a test instance).
     readonly property string bin: Quickshell.env("SHELL_MPVPAPER") || "mpvpaper"
     readonly property string runDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
-    // hwdec=nvdec a propósito (no auto): auto elige nvidia-vaapi y mpvpaper
-    // aborta dentro de cuCtxCreate (ver ~/Proyectos/fondo-video).
-    // gpu-hwdec-interop=cuda: libmpv prueba TODAS las interops al arrancar
-    // (vaapi abre el driver nvdec de VA-API: ~430 ms, y después cuda, vdpau,
-    // drmprime...) y el arranque pasa de ~820 ms a ~530 ms con solo la de cuda.
-    // Fuera de NVIDIA (SHELL_WALLPAPER_HWDEC, lo elige run.sh) la interop es la
-    // que mpv elija para ese hwdec.
+    // hwdec=nvdec on purpose (not auto): auto picks nvidia-vaapi and mpvpaper
+    // aborts inside cuCtxCreate (see ~/Proyectos/fondo-video).
+    // gpu-hwdec-interop=cuda: libmpv tries ALL the interops on startup (vaapi
+    // opens the nvdec VA-API driver: ~430 ms, then cuda, vdpau, drmprime...) and
+    // startup goes from ~820 ms to ~530 ms with only the cuda one.
+    // Outside NVIDIA (SHELL_WALLPAPER_HWDEC, chosen by run.sh) the interop is
+    // whatever mpv picks for that hwdec.
     readonly property string _hwdecEnv: Quickshell.env("SHELL_WALLPAPER_HWDEC") || Quickshell.env("SHELL_FONDO_HWDEC") || "" // lang-check: no
     readonly property string hwdec: _hwdecEnv || "nvdec"
     readonly property string mpvOptions: "no-audio loop hwdec=" + hwdec + (hwdec === "nvdec" ? " gpu-hwdec-interop=cuda" : "") + " scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no" // i18n: no
-    // Fracción del monitor tapada por ventanas a partir de la cual se pausa.
-    // Dos ventanas pegadas dejan los gaps de Hyprland (10 px afuera, 5 entre
-    // ellas): ~96% para una maximizada.
+    // Fraction of the monitor covered by windows from which it pauses. Two
+    // adjacent windows leave Hyprland's gaps (10 px outside, 5 between them):
+    // ~96% for a maximized one.
     readonly property real coverMin: 0.9
 
-    // --- Ausencia de Ferox ---------------------------------------------------
-    // El archivo que crea idle-mode. SHELL_WALLPAPER_ABSENT_FILE: otra ruta (pruebas).
+    // --- Ferox's absence -----------------------------------------------------
+    // The file idle-mode creates. SHELL_WALLPAPER_ABSENT_FILE: another path (tests).
     readonly property string _absentEnv: Quickshell.env("SHELL_WALLPAPER_ABSENT_FILE") || Quickshell.env("SHELL_FONDO_AUSENTE") || "" // lang-check: no
-    readonly property string ausenteFile: _absentEnv || runDir + "/idle-mode/activo"
-    // Esperas en ms: ausencia sostenida antes de cortar, ocultar el video antes
-    // de matarlo, lectura del archivo, reintento con episodio en curso.
-    // SHELL_WALLPAPER_ABSENCE_MS="a,b,c,d" las cambia (las pruebas las acortan).
+    readonly property string absentFile: _absentEnv || runDir + "/idle-mode/activo"
+    // Delays in ms: sustained absence before cutting, hiding the video before
+    // killing it, reading the file, retry with an episode in progress.
+    // SHELL_WALLPAPER_ABSENCE_MS="a,b,c,d" changes them (tests shorten them).
     readonly property string _absenceMsEnv: Quickshell.env("SHELL_WALLPAPER_ABSENCE_MS") || Quickshell.env("SHELL_FONDO_AUSENCIA_MS") || "" // lang-check: no
-    readonly property var esperas: {
+    readonly property var delays: {
         const d = [4000, 800, 2000, 30000];
         const e = _absenceMsEnv.split(",").map(x => parseInt(x));
         return d.map((v, i) => e.length === 4 && e[i] >= 0 ? e[i] : v);
     }
-    // Superficies de mpvpaper a partir de las cuales hay un episodio (el LIMITE
-    // de mpvpaper-guard; lo normal es una por monitor).
-    readonly property int limiteSuperficies: 15
-    // El archivo existe ahora / existe hace `esperas[0]` ms: mpvpaper abajo.
-    property bool ausente: false
+    // mpvpaper surfaces from which there is an episode (mpvpaper-guard's LIMITE;
+    // normally there is one per monitor).
+    readonly property int surfaceLimit: 15
+    // The file exists now / has existed for `delays[0]` ms: mpvpaper down.
+    property bool absent: false
     property bool cut: false
-    // Superficies de mpvpaper vistas al volver (-1: sin saber todavía).
-    property int capasN: -1
+    // mpvpaper surfaces seen on return (-1: not known yet).
+    property int layerCount: -1
 
-    function _setAusente(on: bool) {
-        if (on === ausente)
+    function _setAbsent(on: bool) {
+        if (on === absent)
             return;
-        ausente = on;
+        absent = on;
         if (on) {
-            corta.restart();
+            absenceDelay.restart();
         } else {
-            corta.stop();
+            absenceDelay.stop();
             if (cut) {
                 cut = false;
-                capasN = -1;
-                consultarCapas();
+                layerCount = -1;
+                checkLayers();
             }
         }
     }
     Timer {
-        id: corta
-        interval: root.esperas[0]
+        id: absenceDelay
+        interval: root.delays[0]
         onTriggered: {
-            if (root.ausente) {
-                root.capasN = -1;
+            if (root.absent) {
+                root.layerCount = -1;
                 root.cut = true;
             }
         }
     }
     FileView {
-        id: ausenteView
-        path: root.enabled ? root.ausenteFile : ""
+        id: absentView
+        path: root.enabled ? root.absentFile : ""
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root._setAusente(true)
-        onLoadFailed: root._setAusente(false)
+        onLoaded: root._setAbsent(true)
+        onLoadFailed: root._setAbsent(false)
     }
     Timer {
-        interval: root.esperas[2]
+        interval: root.delays[2]
         repeat: true
         running: root.enabled
-        onTriggered: ausenteView.reload()
+        onTriggered: absentView.reload()
     }
 
-    // ¿Hay un episodio de superficies huérfanas? Se pregunta a Hyprland al
-    // volver; si hyprctl no contesta se sigue adelante (no se deja el fondo
-    // quieto para siempre por eso).
-    function consultarCapas() {
-        if (!capas.running)
-            capas.running = true;
+    // Is there an orphan-surface episode? Hyprland is asked on return; if hyprctl
+    // does not answer we carry on (the wallpaper is not left still forever over
+    // that).
+    function checkLayers() {
+        if (!layersProc.running)
+            layersProc.running = true;
     }
-    function _capasListas(texto: string) {
-        const m = texto.match(/"namespace":\s*"mpvpaper"/g);
+    function _layersReady(text: string) {
+        const m = text.match(/"namespace":\s*"mpvpaper"/g);
         const n = m ? m.length : 0;
-        if (n >= limiteSuperficies) {
-            console.warn(`FondoVideo: ${n} superficies de mpvpaper (límite ${limiteSuperficies}): episodio en curso, no se relanza el fondo todavía`);
-            reintento.restart();
+        if (n >= surfaceLimit) {
+            console.warn(`WallpaperVideo: ${n} mpvpaper surfaces (limit ${surfaceLimit}): episode in progress, not relaunching the wallpaper yet`);
+            retryTimer.restart();
         }
-        capasN = n;
+        layerCount = n;
     }
     Process {
-        id: capas
+        id: layersProc
         command: ["hyprctl", "layers", "-j"]
         stdout: StdioCollector {
-            onStreamFinished: root._capasListas(text)
+            onStreamFinished: root._layersReady(text)
         }
     }
     Timer {
-        id: reintento
-        interval: root.esperas[3]
+        id: retryTimer
+        interval: root.delays[3]
         onTriggered: {
-            root.capasN = -1;
-            root.consultarCapas();
+            root.layerCount = -1;
+            root.checkLayers();
         }
     }
 
-    // Qué ventanas no tapan el fondo (widgets transparentes): expresiones
-    // regulares contra la clase o el título. Por defecto, los `*-panel` de
-    // widgets-reactivos (gif-panel, clock-panel, org.quickshell/audio-panel…).
-    readonly property var ignorarDefecto: ["-panel$"]
-    property var ignorar: compilar(ignorarDefecto)
-    function compilar(lineas: var): var {
+    // Which windows do not cover the wallpaper (transparent widgets): regular
+    // expressions against the class or the title. By default, the `*-panel` ones
+    // from widgets-reactivos (gif-panel, clock-panel, org.quickshell/audio-panel…).
+    readonly property var defaultIgnore: ["-panel$"]
+    property var ignore: compile(defaultIgnore)
+    function compile(lines: var): var {
         const out = [];
-        for (const l of lineas) {
+        for (const l of lines) {
             try {
                 out.push(new RegExp(l));
             } catch (e) {
-                console.warn(`FondoVideo: expresión inválida en widgets-transparentes: ${l}`);
+                console.warn(`WallpaperVideo: invalid expression in widgets-transparentes: ${l}`);
             }
         }
         return out;
     }
-    function esWidget(c: var): bool {
-        return ignorar.some(re => re.test(c.cls) || re.test(c.title));
+    function isWidget(c: var): bool {
+        return ignore.some(re => re.test(c.cls) || re.test(c.title));
     }
     FileView {
         path: root.enabled ? Wallpaper.dir + "widgets-transparentes" : ""
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.ignorar = root.compilar(text().split("\n").map(l => l.trim()).filter(l => l !== "" && !l.startsWith("#")))
+        onLoaded: root.ignore = root.compile(text().split("\n").map(l => l.trim()).filter(l => l !== "" && !l.startsWith("#")))
         onLoadFailed: error => {
-            root.ignorar = root.compilar(root.ignorarDefecto);
+            root.ignore = root.compile(root.defaultIgnore);
             if (error !== FileViewError.FileNotFound)
-                console.warn("FondoVideo: no se pudo leer widgets-transparentes:", FileViewError.toString(error));
+                console.warn("WallpaperVideo: could not read widgets-transparentes:", FileViewError.toString(error));
         }
     }
 
-    // salida → ruta del video que corre con su primer cuadro hecho.
+    // output → path of the video running with its first frame done.
     property var ready: ({})
     function readyPath(output: string): string {
         return ready[output] ?? "";
@@ -228,7 +230,7 @@ Singleton {
         ready = r;
     }
 
-    // Para `status`: salida → texto.
+    // For `status`: output → text.
     property var info: ({})
     function _setInfo(output: string, text: string) {
         if (info[output] === text)
@@ -244,9 +246,9 @@ Singleton {
         return outs.map(o => `${o}[${info[o]}]`).join(" ") || "-";
     }
 
-    // Qué fracción (0..1) de w×h tapa la unión de los rectángulos. Se
-    // comprimen las coordenadas y se suman las celdas cubiertas: unas
-    // decenas de ventanas, solo cuando cambia alguna.
+    // Which fraction (0..1) of w×h the union of the rectangles covers.
+    // Coordinates are compressed and the covered cells added up: a few dozen
+    // windows, only when one changes.
     function coverage(rects: var, w: real, h: real): real {
         if (w <= 0 || h <= 0 || !rects || rects.length === 0)
             return 0;
@@ -286,32 +288,32 @@ Singleton {
         required property ShellScreen modelData
         readonly property string output: modelData.name
 
-        // El video que el monitor tiene que mostrar ("" si es una imagen).
+        // The video the monitor has to show ("" if it is an image).
         readonly property string wanted: Wallpaper.pathOf(output)
         readonly property string target: Wallpaper.isVideo(wanted) ? wanted : ""
-        // Lo que FondoWindow dibuja de verdad, y qué es lo que tapa del todo.
+        // What WallpaperWindow really draws, and what is what covers completely.
         readonly property var drawn: Wallpaper.drawn[output]
         readonly property string settledOn: drawn && !drawn.animating && drawn.pending === "" ? drawn.showing : ""
 
-        // Lo que corre (o arranca) y si ya hizo su primer cuadro.
+        // What is running (or starting) and whether it made its first frame.
         property string playing: ""
         property bool up: false
         property bool stopping: false
         property string failedFor: ""
-        // Ausencia: el video ya está oculto detrás del frame fijo (la muerte no
-        // se ve) y falta matarlo; y: paré por la ausencia, así que antes de
-        // volver a lanzar hace falta el visto bueno de `root` (sin episodio).
-        property bool ocultando: false
-        property bool volviendo: false
-        function puedeVolver(): bool {
-            return !volviendo || (!root.cut && root.capasN >= 0 && root.capasN < root.limiteSuperficies);
+        // Absence: the video is already hidden behind the still frame (the death is
+        // not visible) and it remains to kill it; and: I stopped because of the
+        // absence, so before launching again `root`'s go-ahead is needed (no episode).
+        property bool hiding: false
+        property bool returning: false
+        function canReturn(): bool {
+            return !returning || (!root.cut && root.layerCount >= 0 && root.layerCount < root.surfaceLimit);
         }
 
-        // Qué debería correr. Un video nuevo arranca de una si no había
-        // ninguno; si había uno (o una imagen está entrando sobre él), espera
-        // a que la ranura nueva lo tape. Así el viejo no desaparece de golpe.
+        // What should be running. A new video starts right away if there was none; if
+        // there was one (or an image is coming in over it), it waits for the new slot
+        // to cover it. That way the old one does not vanish abruptly.
         function wantNow(): string {
-            if (root.cut || !puedeVolver())
+            if (root.cut || !canReturn())
                 return "";
             if (target !== "")
                 return (playing === "" || settledOn === target) ? target : playing;
@@ -322,7 +324,7 @@ Singleton {
             function onCutChanged() {
                 p.reconcile();
             }
-            function onCapasNChanged() {
+            function onLayerCountChanged() {
                 p.reconcile();
             }
         }
@@ -330,7 +332,7 @@ Singleton {
         onSettledOnChanged: reconcile()
         Component.onCompleted: reconcile()
 
-        // Reintento: el que falló se olvida y se vuelve a intentar.
+        // Retry: the one that failed is forgotten and tried again.
         function retry() {
             if (failedFor === "")
                 return;
@@ -339,9 +341,9 @@ Singleton {
         }
         Connections {
             target: Wallpaper
-            // Solo si es justo el que falló: otro video no lo frena failedFor.
-            function onApplied(path: string, salida: string) {
-                if ((salida === "todos" || salida === p.output) && path === p.failedFor)
+            // Only if it is exactly the one that failed: failedFor does not hold back another video.
+            function onApplied(path: string, dest: string) {
+                if ((dest === "todos" || dest === p.output) && path === p.failedFor)
                     p.retry();
             }
         }
@@ -353,34 +355,34 @@ Singleton {
             }
         }
 
-        // Termina el proceso de este monitor (su PID: Process.running = false).
-        // Por la ausencia, antes se esconde el video detrás del frame fijo.
-        function detener() {
+        // Ends this monitor's process (its PID: Process.running = false).
+        // Because of the absence, the video is first hidden behind the still frame.
+        function halt() {
             stopping = true;
             if (root.cut && up) {
-                ocultando = true;
+                hiding = true;
                 root._setReady(output, "");
-                soltar.restart();
+                killDelay.restart();
             } else {
-                volviendo = root.cut;
+                returning = root.cut;
                 proc.running = false;
             }
         }
         Timer {
-            id: soltar
-            interval: root.esperas[1]
+            id: killDelay
+            interval: root.delays[1]
             onTriggered: {
-                p.volviendo = true;
+                p.returning = true;
                 proc.running = false;
             }
         }
 
         function reconcile() {
             const want = wantNow();
-            // La ausencia terminó antes de matarlo: sigue el mismo proceso.
-            if (ocultando && soltar.running && !root.cut) {
-                soltar.stop();
-                ocultando = false;
+            // The absence ended before killing it: the same process goes on.
+            if (hiding && killDelay.running && !root.cut) {
+                killDelay.stop();
+                hiding = false;
                 stopping = false;
                 root._setReady(output, up ? playing : "");
                 publish();
@@ -391,11 +393,11 @@ Singleton {
                     if (want !== "" && ipc.running) {
                         load(want);
                     } else {
-                        detener();
+                        halt();
                     }
                 }
             } else if (want !== "" && failedFor !== want) {
-                volviendo = false;
+                returning = false;
                 playing = want;
                 up = false;
                 stopping = false;
@@ -405,11 +407,11 @@ Singleton {
             publish();
         }
 
-        // Video → video sin reiniciar mpvpaper: arrancarlo cuesta ~530 ms solo
-        // (mucho más con los tres monitores a la vez) y matarlo ~500 ms; un
-        // `loadfile` por el socket de mpv tarda ~100 ms. `loading`: 1 esperando
-        // `file-loaded`, 2 esperando `playback-restart` (su primer cuadro). Un
-        // restart sin carga en curso es la vuelta del loop: se ignora.
+        // Video → video without restarting mpvpaper: starting it costs ~530 ms alone
+        // (much more with the three monitors at once) and killing it ~500 ms; a
+        // `loadfile` through the mpv socket takes ~100 ms. `loading`: 1 waiting for
+        // `file-loaded`, 2 waiting for `playback-restart` (its first frame). A restart
+        // with no load in progress is the loop coming round: ignored.
         property int loading: 0
         function load(path: string) {
             playing = path;
@@ -427,12 +429,12 @@ Singleton {
             }
         }
 
-        // ¿Hay algo que tape el monitor? Se pausa si sí.
-        // Las flotantes grandes cuentan; los widgets transparentes de DP-1
-        // (root.ignorar) no: el fondo se ve por entre ellos.
-        readonly property var rects: Services.Clients.of(output).filter(c => c.fullscreen > 0 || !root.esWidget(c))
+        // Is something covering the monitor? Pauses if so.
+        // Large floating ones count; the transparent widgets on DP-1 (root.ignore)
+        // do not: the wallpaper shows through them.
+        readonly property var rects: Services.Clients.of(output).filter(c => c.fullscreen > 0 || !root.isWidget(c))
         readonly property real covered: root.coverage(rects, modelData?.width ?? 0, modelData?.height ?? 0) ?? 0
-        readonly property string pauseReason: Services.Gamer.active ? "gamer" : Lock.locked ? "bloqueo" : covered >= root.coverMin ? "tapado" : ""
+        readonly property string pauseReason: Services.Gamer.active ? "gamer" : Lock.locked ? "lock" : covered >= root.coverMin ? "covered" : ""
         readonly property bool paused: pauseReason !== ""
         onPausedChanged: sendPause()
         onUpChanged: {
@@ -441,7 +443,7 @@ Singleton {
                     ipc.running = true;
                 sendPause();
             }
-            root._setReady(output, up && !ocultando ? playing : "");
+            root._setReady(output, up && !hiding ? playing : "");
             publish();
         }
 
@@ -451,16 +453,16 @@ Singleton {
         }
 
         function publish() {
-            let t = target !== "" ? "video" : "imagen";
+            let t = target !== "" ? "video" : "image";
             if (root.cut)
-                t += " AUSENTE";
-            else if (volviendo)
-                t += " VOLVIENDO";
+                t += " ABSENT";
+            else if (returning)
+                t += " RETURNING";
             if (playing !== "")
-                t += ` mpvpaper=${playing.substring(playing.lastIndexOf("/") + 1)}${up ? " andando" : " arrancando"}${pauseReason !== "" ? " PAUSA:" + pauseReason : ""}`; // i18n: no
-            t += ` tapa=${Math.round(covered * 100)}%`;
+                t += ` mpvpaper=${playing.substring(playing.lastIndexOf("/") + 1)}${up ? " playing" : " starting"}${pauseReason !== "" ? " PAUSE:" + pauseReason : ""}`; // i18n: no
+            t += ` covered=${Math.round(covered * 100)}%`;
             if (failedFor !== "")
-                t += " FALLO";
+                t += " FAILED";
             root._setInfo(output, t);
         }
         onPauseReasonChanged: publish()
@@ -470,8 +472,8 @@ Singleton {
             id: proc
             stdout: SplitParser {
                 onRead: line => {
-                    // El primer cuadro: mpv empieza a imprimir "V: 00:00:00".
-                    // (Con un loadfile en curso el viejo sigue imprimiendo: no cuenta.)
+                    // The first frame: mpv starts printing "V: 00:00:00".
+                    // (With a loadfile in progress the old one keeps printing: does not count.)
                     if (!p.up && p.loading === 0 && /^(\(Paused\) )?(AV|V): /.test(line))
                         p.up = true;
                 }
@@ -479,19 +481,19 @@ Singleton {
             stderr: StdioCollector {
                 onStreamFinished: {
                     if (text.trim() && !p.stopping)
-                        console.warn(`FondoVideo ${p.output}: ${text.trim().split("\n").slice(-2).join(" | ")}`);
+                        console.warn(`WallpaperVideo ${p.output}: ${text.trim().split("\n").slice(-2).join(" | ")}`);
                 }
             }
             onExited: (code, status) => {
                 if (!p.stopping && root.cut) {
-                    // Murió durante la ausencia (el guard, otro): no es un fallo.
-                    p.volviendo = true;
+                    // Died during the absence (the guard, someone else): not a failure.
+                    p.returning = true;
                 } else if (!p.stopping) {
-                    console.warn(`FondoVideo ${p.output}: mpvpaper terminó solo (${code}); no se relanza`);
+                    console.warn(`WallpaperVideo ${p.output}: mpvpaper exited by itself (${code}); not relaunching`);
                     p.failedFor = p.playing;
                 }
-                soltar.stop();
-                p.ocultando = false;
+                killDelay.stop();
+                p.hiding = false;
                 p.stopping = false;
                 p.playing = "";
                 p.loading = 0;
@@ -501,11 +503,10 @@ Singleton {
             }
         }
 
-        // El socket de mpv (input-ipc-server) con un socat que queda abierto
-        // desde el primer cuadro: por ahí van la pausa, el `loadfile` y llegan
-        // los eventos de la carga. (Quickshell.Io.Socket funciona, pero avisa
-        // PeerClosedError en el log cada vez que muere mpvpaper; el socat
-        // simplemente termina.)
+        // The mpv socket (input-ipc-server) with a socat that stays open from the
+        // first frame: pause and `loadfile` go through it and the load events come
+        // back. (Quickshell.Io.Socket works, but logs PeerClosedError every time
+        // mpvpaper dies; socat just ends.)
         readonly property string sockPath: root.runDir + "/shell-fondo-" + output + ".sock"
         function send(cmd: var) {
             if (ipc.running)
@@ -521,7 +522,7 @@ Singleton {
             stderr: StdioCollector {
                 onStreamFinished: {
                     if (text.trim() && p.up && !p.stopping)
-                        console.warn(`FondoVideo ${p.output}: socket de mpv: ${text.trim()}`);
+                        console.warn(`WallpaperVideo ${p.output}: mpv socket: ${text.trim()}`);
                 }
             }
         }
