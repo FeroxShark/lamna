@@ -1,31 +1,34 @@
-# Lo de cada usuario (ubicación del clima, servidor, monitores...) vive fuera
-# del repo, en ~/.config/shell/entorno (SHELL_ENTORNO lo cambia). Ejemplo:
-# ejemplos/entorno. Se carga con `source`.
+# Each user's own settings (weather location, server, monitors...) live outside
+# the repo, in ~/.config/shell/env (SHELL_ENV_FILE changes it). Example:
+# examples/env. Loaded with `source`.
 #
-# Son líneas VARIABLE=valor (SHELL_* o SDDM_*, comillas opcionales): se leen
-# como texto, no se ejecutan, y lo que ya viene en el entorno gana.
-cargar_entorno() {
+# They are VARIABLE=value lines (SHELL_* or SDDM_*, quotes optional): read as
+# text, not executed, and what already comes in the environment wins.
+load_env() {
     # lang-check: legacy-start
-    local archivo="${SHELL_ENV_FILE:-${SHELL_ENTORNO:-}}"
-    if [[ -z "$archivo" ]]; then
+    local env_file="${SHELL_ENV_FILE:-${SHELL_ENTORNO:-}}"
+    if [[ -z "$env_file" ]]; then
         local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/shell"
         if [[ -r "$cfg/env" ]]; then
-            archivo="$cfg/env"
+            env_file="$cfg/env"
         else
-            archivo="$cfg/entorno"
+            env_file="$cfg/entorno"
         fi
     fi
     # lang-check: legacy-end
-    local linea nombre valor
-    [[ -r "$archivo" ]] || return 0
-    while IFS= read -r linea || [[ -n "$linea" ]]; do
-        [[ "$linea" =~ ^[[:space:]]*((SHELL|SDDM)_[A-Z0-9_]+)=(.*)$ ]] || continue
-        nombre="${BASH_REMATCH[1]}"
-        valor="${BASH_REMATCH[3]}"
-        valor="${valor%"${valor##*[![:space:]]}"}"
-        if [[ "$valor" =~ ^\"(.*)\"$ || "$valor" =~ ^\'(.*)\'$ ]]; then
-            valor="${BASH_REMATCH[1]}"
+    local line name value
+    [[ -r "$env_file" ]] || return 0
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ "$line" =~ ^[[:space:]]*((SHELL|SDDM)_[A-Z0-9_]+)=(.*)$ ]] || continue
+        name="${BASH_REMATCH[1]}"
+        value="${BASH_REMATCH[3]}"
+        value="${value%"${value##*[![:space:]]}"}"
+        if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then
+            value="${BASH_REMATCH[1]}"
         fi
-        [[ -n "${!nombre:-}" ]] || export "$nombre=$valor"
-    done < "$archivo"
+        [[ -n "${!name:-}" ]] || export "$name=$value"
+    done < "$env_file"
 }
+
+# Old name, still called by sddm/install.sh.
+cargar_entorno() { load_env; } # lang-check: no
