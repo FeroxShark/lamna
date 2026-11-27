@@ -7,36 +7,36 @@ import qs.theme
 import qs.ui
 import qs.notifs
 
-// Panel de notificaciones (pedido de Ferox 2026-10-07): un popup que nace de
-// la campanita de la pastilla (click) y cuelga debajo, con la misma mecánica
-// que el calendario y el selector de salida (los tres no conviven).
+// Notifications panel (Ferox's request 2026-10-07): a popup born from the pill
+// bell (click) that hangs below it, with the same mechanics as the calendar
+// and the output picker (the three do not coexist).
 //
-// Muestra las no leídas (NotifEntry, la más nueva arriba): app, hora
-// relativa, título, cuerpo, botones de acción, una cruz para descartar cada
-// una y "Borrar todo". En la cabecera, el botón de historial (la flecha en
-// círculo con el reloj) pasa a mostrar todo el historial, leídas incluidas,
-// y otro click vuelve; al lado, no molestar. El cambio es una transición: lo
-// que sobra sale, lo que falta entra en su lugar y el resto se corre, todo
-// con `smooth`, y el alto del panel lo sigue por resorte. Abrir el panel no
-// marca nada como leído.
+// Shows the unread ones (NotifEntry, newest on top): app, relative time,
+// title, body, action buttons, a cross to dismiss each and "Clear all". In the
+// header, the history button (the circular arrow with the clock) switches to
+// showing the whole history, read ones included, and another click goes back;
+// next to it, do not disturb. The change is a transition: the extra ones
+// leave, the missing ones enter in place and the rest move, all with `smooth`,
+// and the panel height follows by spring. Opening the panel marks nothing as
+// read.
 //
-// Las de una misma app se juntan en una pila (las críticas no): la más nueva
-// adelante, con el chip "+N" junto al nombre de la app, y detrás asoman las
-// otras como placas. Un click en la pila la despliega (`expanded`) y "Contraer"
-// la vuelve a cerrar; todo con resortes (ver NotifEntry). Las pilas se arman
-// con lo que se ve (sin leer o historial).
+// Those of the same app are grouped in a stack (not critical ones): the newest
+// in front, with the "+N" chip next to the app name, and the others peek
+// behind as plates. A click on the stack unfolds it (`expanded`) and
+// "Collapse" closes it again; all with springs (see NotifEntry). Stacks are
+// built from what is shown (unread or history).
 //
-// Descartar en "sin leer" la deja leída (y la cierra); en el historial, la
-// saca. "Borrar todo" (sin leer) descarta las no leídas, que quedan en el
-// historial (Ferox 2026-10-09: no tiene que vaciarlo); el historial se vacía
-// solo con "Vaciar historial", en su vista y con confirmación.
+// Dismissing in "unread" leaves it read (and closes it); in the history,
+// removes it. "Clear all" (unread) dismisses the unread ones, which stay in
+// the history (Ferox 2026-10-09: it must not empty it); the history is emptied
+// only with "Clear history", in its view and with confirmation.
 //
-// Cierra con Esc, click afuera, otro click en la campanita, `notifs panel`
-// o al abrir el launcher, el apagado, el calendario o el selector. Irse con
-// el mouse no lo cierra. El estado vive en Notifs (panelOpen, panelScreen):
-// la pastilla de ese monitor lo abre.
+// Closes with Esc, click outside, another click on the bell, `notifs panel` or
+// when opening the launcher, power menu, calendar or picker. Moving the mouse
+// away does not close it. The state lives in Notifs (panelOpen, panelScreen):
+// the pill of that monitor opens it.
 //
-//     NotifPanel { origin: bell; open: Notifs.panelOpen && aca }
+//     NotifPanel { origin: bell; open: Notifs.panelOpen && here }
 Popup {
     id: root
 
@@ -46,7 +46,7 @@ Popup {
     radius: Theme.radius.lg
     padding: Theme.space.sm
 
-    // Todo el historial (true) o solo las no leídas.
+    // The whole history (true) or only the unread ones.
     property bool showAll: false
 
     readonly property int panelW: Theme.space.xxl * 13
@@ -55,20 +55,21 @@ Popup {
     readonly property int rowGap: Theme.space.xs
     readonly property int maxListH: Theme.space.xxl * 14
     readonly property int emptyH: Theme.space.xxl * 2
-    // El alto más grande que puede tener (la ventana lo deja desde el arranque).
+    // The tallest it can be (the window allows for it from startup).
     readonly property real maxHeight: padding * 2 + headerH + headerGap + maxListH
     readonly property bool busy: animating || listH.running
 
-    // Hora de referencia para las edades: se refresca mientras está abierto.
+    // Reference time for the ages: refreshed while open.
     property real now: Date.now()
 
-    // key → su lugar en la lista: { y, rank, count, stacked, first, frontH }
-    // (como NotifsWindow.slots), el alto de lo que se ve y cuántas.
+    // key → its place in the list: { y, rank, count, stacked, first, frontH
+    // } (like NotifsWindow.slots), the height of what is visible and how
+    // many.
     property var slots: ({})
     readonly property var noSlot: ({ y: 0, rank: 0, count: 1, stacked: false, first: false, frontH: 0 })
-    // Lo que asoma cada entrada de atrás por debajo de la de adelante.
+    // How much each entry behind peeks below the front one.
     readonly property int peek: Theme.space.sm
-    // Pilas desplegadas (Notifs.panelStacks): app → true.
+    // Unfolded stacks (Notifs.panelStacks): app → true.
     readonly property var expanded: Notifs.panelStacks
     property real listTarget: 0
     property int inViewCount: 0
@@ -78,8 +79,8 @@ Popup {
     }
 
     function relayout() {
-        // Las pilas, en el orden de su entrada más nueva (la lista va de la
-        // más nueva a la más vieja).
+        // The stacks, in the order of their newest entry (the list goes
+        // from newest to oldest).
         const groups = [];
         const byGroup = {};
         for (let i = 0; i < entries.count; i++) {
@@ -113,8 +114,8 @@ Popup {
             if (stacked)
                 y += frontH + Math.min(count - 1, Motion.stackPeek) * peek + rowGap;
         }
-        // Lo que sale se queda donde está; lo que no se ve, al final de la
-        // lista (si entra, entra ahí y se acomoda).
+        // What leaves stays where it is; what is not visible, at the end
+        // of the list (if it enters, it enters there and settles).
         for (let i = 0; i < entries.count; i++) {
             const e = entries.itemAt(i);
             if (!e || e.inView)
@@ -137,8 +138,8 @@ Popup {
         else
             Notifs.dismiss(key);
     }
-    // "Vaciar historial" pide confirmación (como "Vaciar todo" del
-    // portapapeles); cambiar de vista, Esc o cerrar la sueltan.
+    // "Clear history" asks for confirmation (like "Clear all" of
+    // the clipboard); switching view, Esc or closing release it.
     property bool confirmingClear: false
 
     onOpenChanged: {
@@ -150,7 +151,7 @@ Popup {
             resetSoon.restart();
         }
     }
-    // Al cerrarse, ya invisible, vuelve a las no leídas.
+    // When closed, already invisible, it goes back to the unread ones.
     Timer {
         id: resetSoon
         interval: Motion.lingerMs
@@ -207,7 +208,8 @@ Popup {
         return `panel=${open ? "on" : "off"} view=${showAll ? "history" : "unread"} entries=${inViewCount} height=${listH.value.toFixed(1)}/${listTarget.toFixed(1)} animating=${busy}`;
     }
 
-    // --- Contenido ---------------------------------------------------------------
+    // --- Content
+    // -----------------------------------------------------------------
 
     Item {
         id: content
@@ -215,8 +217,8 @@ Popup {
         width: root.panelW - root.padding * 2
         height: root.headerH + root.headerGap + listH.value
 
-        // Cabecera: el título, y a la derecha borrar todo (o vaciar el
-        // historial), historial y no molestar.
+        // Header: the title, and on the right clear all (or clear the
+        // history), history and do not disturb.
         SwapText {
             x: Theme.space.sm
             y: Math.round((root.headerH - height) / 2)
@@ -225,8 +227,8 @@ Popup {
             text: root.showAll ? I18n.tr("History") : I18n.tr("Unread")
             font: Theme.type.label
         }
-        // Los botones y la pregunta de "Vaciar historial" ocupan el mismo
-        // lugar, en crossfade.
+        // The buttons and the "Clear history" question take the same
+        // place, crossfading.
         Row {
             x: content.width - width
             height: root.headerH
@@ -235,8 +237,8 @@ Popup {
             visible: opacity > 0
             enabled: !root.confirmingClear
 
-            // "Borrar todo" (sin leer) y "Vaciar historial" (historial), en
-            // el mismo lugar: el ancho es el del más largo.
+            // "Clear all" (unread) and "Clear history" (history), in the
+            // same place: the width is that of the longest.
             Item {
                 width: Math.max(clear.width, wipe.width)
                 height: Theme.hitTarget
@@ -328,16 +330,17 @@ Popup {
             height: listH.value
             clip: true
 
-            // La ruedita no llega al volumen de la pastilla aunque la lista
-            // no tenga para dónde ir.
+            // The wheel does not reach the pill volume even if the list has
+            // nowhere to go.
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
                 onWheel: wheel => wheel.accepted = true
             }
 
-            // Estado vacío: la campana y qué falta. Sin nada en el historial
-            // (la campanita lo abre igual revelada), "Sin notificaciones".
+            // Empty state: the bell and what is missing. With nothing in the
+            // history (the bell opens it anyway when revealed), "No
+            // notifications".
             Column {
                 anchors.centerIn: parent
                 spacing: Theme.space.xs
@@ -374,7 +377,7 @@ Popup {
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.DragOverBounds
 
-                // La ruedita cruda, una muesca = unas tres filas.
+                // The raw wheel, one notch = about three rows.
                 WheelScroll {
                     flickable: listFlick
                 }
@@ -403,8 +406,8 @@ Popup {
         }
     }
 
-    // Un botón de texto: la pastilla de hover de Pressable con la etiqueta.
-    // `shown` lo cruza con otro en el mismo lugar.
+    // A text button: Pressable's hover pill with the label. `shown` crosses
+    // it with another in the same place.
     component TextChip: Pressable {
         id: chip
 

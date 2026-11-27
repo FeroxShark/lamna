@@ -5,31 +5,30 @@ import qs.theme
 import qs.ui
 import qs.notifs
 
-// Una notificación del historial en el panel (NotifPanel): el logo de la
-// app (NotifArt, como en la tarjeta: el ícono o el del sistema; grande y
-// centrado en el alto de la entrada, para saber de un vistazo de dónde
-// vino; Ferox 2026-10-08), la app con la hora relativa, el título, el
-// cuerpo, los botones de las acciones (mientras la notificación siga viva)
-// y una cruz para descartarla. Las sin leer llevan un punto del acento en
-// el margen. Es un delegate del
-// Repeater del panel sobre Notifs.history.
+// A history notification in the panel (NotifPanel): the app logo (NotifArt, as
+// on the card; big and centered in the entry height, to see at a glance where
+// it came from; Ferox 2026-10-08), the app with the relative time, the title,
+// the body, the action buttons (while the notification is alive) and a cross
+// to dismiss it. Unread ones carry an accent dot in the margin. It is a
+// delegate of the panel Repeater over Notifs.history.
 //
-// `inView` lo decide el panel (no leídas o todo el historial). Entra con
-// `smooth` (escala, corrimiento desde la derecha y fade) y sale al revés con
-// `smoothExit`; la y viaja con `smooth`, así las de abajo se corren. Lo que
-// no se ve salta a su lugar: al volver a entrar, entra ahí. Si se va del
-// historial (`gone`), al terminar de salir le pide a Notifs que la saque.
+// `inView` is decided by the panel (unread or the whole history). It enters
+// with `smooth` (scale, shift from the right and fade) and leaves reversed
+// with `smoothExit`; y travels with `smooth`, so the ones below move. What is
+// not visible jumps to its place: when it re-enters, it enters there. If it
+// leaves the history (`gone`), once it finished leaving it asks Notifs to
+// remove it.
 //
-// Click en la entrada: corre la acción "default", si la app la ofrece y la
-// notificación sigue viva.
+// Click on the entry: runs the "default" action, if the app offers it and the
+// notification is still alive.
 //
-// Pila (NotifPanel decide el `slot` de cada una): las entradas de una misma
-// app (las críticas no) se juntan; la de adelante, la más nueva, lleva el chip
-// "+N" (o "Contraer" con la pila abierta) junto al nombre de la app, y las de
-// atrás son placas sin contenido que solo asoman su borde de abajo (`peek`),
-// más chicas y más tenues, como en las tarjetas (notifs/NotifCard). Con la
-// pila cerrada, el click en la de adelante la despliega. Todo sale de un
-// resorte `depth` (0 = adelante, 1 y 2 = asoman, 3 = escondida).
+// Stack (NotifPanel decides the `slot` of each): entries of the same app (not
+// critical ones) are grouped; the front one, the newest, carries the "+N" chip
+// (or "Collapse" with the stack open) next to the app name, and the ones
+// behind are plates without content that only show their bottom edge (`peek`),
+// smaller and fainter, as on the cards (notifs/NotifCard). With the stack
+// closed, clicking the front one unfolds it. Everything comes from a `depth`
+// spring (0 = front, 1 and 2 = peeking, 3 = hidden).
 Item {
     id: entry
 
@@ -49,13 +48,13 @@ Item {
     required property bool live
     required property bool gone
 
-    // Lo decide el panel.
+    // Decided by the panel.
     property bool inView: false
     property var slot: ({ y: 0, rank: 0, count: 1, stacked: false, first: false, frontH: 0 })
     property int peek: Theme.space.sm
     readonly property real targetY: slot.y
     readonly property string group: Notifs.groupKey(appName, urgency, key)
-    // Hora de referencia para la edad (la refresca el panel).
+    // Reference time for the age (the panel refreshes it).
     property real now: 0
 
     signal discard()
@@ -66,7 +65,7 @@ Item {
     readonly property int pad: Theme.space.sm
     readonly property int art: Theme.space.xxl + Theme.space.sm
     readonly property real radius: Theme.innerRadius(Theme.radius.lg, Theme.space.sm)
-    // Se ve algo (entrando, a la vista o saliendo).
+    // Something is visible (entering, in view or leaving).
     readonly property bool showing: visual.visible
     readonly property bool animating: presence.running || presenceFade.running || ySpring.running || depthSpring.running || heightSpring.running
     readonly property real depth: depthSpring.value
@@ -75,7 +74,7 @@ Item {
     readonly property real contentOpacity: Math.max(0, Math.min(1, 1 - depth))
 
     implicitHeight: content.implicitHeight + pad * 2
-    // Las de atrás tienen el alto de la de adelante, para que asomen parejas.
+    // The ones behind have the height of the front one, so they peek evenly.
     height: heightSpring.value
     y: ySpring.value
     z: -index
@@ -113,7 +112,7 @@ Item {
         to: entry.slot.stacked ? entry.slot.frontH : entry.implicitHeight
         precision: 0.05
     }
-    // Sin verse, no viaja: salta a su lugar.
+    // Without being visible, it does not travel: it jumps to its place.
     onTargetYChanged: {
         if (presenceFade.value <= 0 && !entry.inView) {
             ySpring.jump(targetY);
@@ -142,7 +141,7 @@ Item {
             Notifs._purge(key);
     }
 
-    // Deslizar hacia la derecha la descarta (como la cruz).
+    // Swiping right dismisses it (like the cross).
     Swipe {
         id: swipe
 
@@ -163,9 +162,9 @@ Item {
             x: Motion.offsetAt(presence.value)
         }
 
-        // Las placas de una pila solo muestran su borde de abajo (`peek`):
-        // un recorte rectangular que sube con `depth` hasta tomar la entrada
-        // entera cuando está adelante.
+        // The plates of a stack only show their bottom edge (`peek`): a
+        // rectangular clip that rises with `depth` until it takes the whole
+        // entry when in front.
         Item {
             id: plate
 
@@ -178,7 +177,7 @@ Item {
             height: entry.height - cutTop
             clip: true
 
-            // En una pila, las de atrás se achican desde abajo y se aclaran.
+            // In a stack, the ones behind shrink from below and get lighter.
             Item {
                 id: face
 
@@ -197,7 +196,7 @@ Item {
                     border.color: Theme.criticalOutline
                 }
 
-                // Toda la entrada: la acción "default".
+                // The whole entry: the "default" action.
                 Pressable {
                     anchors.fill: parent
                     radius: entry.radius
@@ -205,7 +204,7 @@ Item {
                     objectName: "notifs.panel.entry"
                     enabled: entry.inView && entry.depth < 0.5 && (entry.slot.stacked && entry.slot.first || entry.live && entry.hasDefault)
                     onClicked: {
-                        // Con la pila cerrada, la de adelante la despliega.
+                        // With the stack closed, the front one unfolds it.
                         if (entry.slot.stacked && entry.slot.first)
                             entry.toggleStack(entry.group);
                         else
@@ -213,7 +212,7 @@ Item {
                     }
                 }
 
-                // Sin leer: un punto del acento en el margen izquierdo.
+                // Unread: an accent dot in the left margin.
                 Spring {
                     id: unreadDot
                     token: entry.read ? Motion.smoothExit : Motion.smooth
@@ -241,7 +240,7 @@ Item {
                     width: parent.width - entry.pad * 2
                     opacity: entry.contentOpacity
                     enabled: entry.depth < 0.5
-                    // El texto y los botones, a la derecha del ícono.
+                    // Text and buttons, right of the icon.
                     readonly property real textH: text.implicitHeight + (buttonRow.visible ? Theme.space.sm + buttonRow.height : 0)
 
                     implicitHeight: Math.max(entry.art, textH)
@@ -261,7 +260,7 @@ Item {
                         id: text
 
                         x: entry.art + entry.pad
-                        // La cruz va arriba a la derecha, fuera de la columna.
+                        // The cross goes top right, outside the column.
                         width: parent.width - x - close.width
                         spacing: Theme.space.xs
 
@@ -281,7 +280,7 @@ Item {
                                 renderType: Theme.textRenderType
                                 elide: Text.ElideRight
                             }
-                            // El chip de la pila, pegado al nombre de la app.
+                            // The stack chip, next to the app name.
                             StackChip {
                                 id: stackChip
 
@@ -337,7 +336,8 @@ Item {
                         }
                     }
 
-                    // Descartar: sin leer, queda leída; en el historial, se va.
+                    // Dismiss: unread, it becomes read; in the history, it
+                    // goes away.
                     IconButton {
                         id: close
 
@@ -348,7 +348,7 @@ Item {
                         onClicked: entry.discard()
                     }
 
-                    // Los botones de las acciones, debajo del texto y repartidos.
+                    // The action buttons, below the text and spread out.
                     Row {
                         id: buttonRow
 

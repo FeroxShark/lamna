@@ -7,69 +7,68 @@ import qs.services as Services
 import qs.theme
 import qs.ui
 
-// La bandeja del sistema, replegada (pedido de Ferox 2026-10-07): un botón
-// con una flechita (como el "^" de Windows) y, al clickearlo, los íconos de
-// las apps en segundo plano (Discord, Steam...) se despliegan a su derecha
-// por resorte; otro click (o un click afuera, que lo decide la ventana con
-// `open`) los repliega. En cada ícono, click izquierdo: si la app tiene una
-// ventana abierta, la enfoca (Services.Bandeja.windowFor); si no, activate(),
-// salvo en los AppIndicator de Ayatana (Spotify, Handy, Fatal Lyrics), que
-// no lo implementan: ahí abre el menú. Derecho, siempre el menú. El menú no
-// lo dibuja la bandeja: pide `menuRequested(celda)` y la ventana abre el
-// suyo (TrayMenu, en vidrio, debajo del ícono). Las apps hablan por D-Bus
-// (StatusNotifierItem) con Quickshell, que hace de watcher mientras el shell
-// corre.
+// The system tray, folded (Ferox's request 2026-10-07): a button with a
+// little arrow (like the Windows "^") and, on click, the icons of the
+// background apps (Discord, Steam...) unfold to its right by spring; another
+// click (or a click outside, decided by the window with `open`) folds them.
+// On each icon, left click: if the app has an open window, focuses it
+// (Services.Tray.windowFor); otherwise activate(), except on Ayatana
+// AppIndicators (Spotify, Handy, Fatal Lyrics), which do not implement it:
+// there it opens the menu. Right, always the menu. The tray does not draw the
+// menu: it asks `menuRequested(cell)` and the window opens its own (TrayMenu,
+// glass, below the icon). Apps talk over D-Bus (StatusNotifierItem) with
+// Quickshell, which acts as watcher while the shell runs.
 //
-// El ícono que no carga (un nombre que el tema no tiene, como el
-// dialog-warning de Fatal Lyrics) se reemplaza por la inicial del nombre de
-// la app: nunca un hueco. Con el mouse encima, `hint` es la celda y
-// `hintText` el nombre, para el cartelito que dibuja la ventana (MaquetaA).
+// An icon that fails to load (a name the theme lacks, like Fatal Lyrics'
+// dialog-warning) is replaced by the initial of the app name: never a hole.
+// With the mouse over it, `hint` is the cell and `hintText` the name, for the
+// tooltip the window draws (BarA).
 //
-// Sin ítems no hay botón: entra con el primero y se va con el último, por
-// resorte. Cuando un ícono llega o se va, entra o sale con un fade y los
-// vecinos se corren; el ancho total también va por resorte, así la píldora
-// que lo contiene se acomoda al mismo ritmo. La fila de un ítem que se fue
-// se queda hasta que su fade termina (con la última ruta del ícono copiada,
-// porque el objeto ya no existe).
+// Without items there is no button: it enters with the first and leaves with
+// the last, by spring. When an icon arrives or leaves, it fades in or out and
+// the neighbors move; the total width also goes by spring, so the pill
+// holding it settles at the same pace. The row of a gone item stays until its
+// fade finishes (with the last icon path copied, because the object no longer
+// exists).
 //
 //     Tray { window: root }
 Item {
     id: root
 
-    // La ventana (QsWindow) donde vive.
+    // The window (QsWindow) it lives in.
     required property var window
-    // Desplegada: los íconos a la vista.
+    // Unfolded: the icons are visible.
     property bool open: false
 
     readonly property int slot: Theme.hitTarget
     readonly property int iconSize: Theme.space.lg
-    // Ítems a la vista (los que se están yendo no cuentan).
+    // Visible items (the leaving ones do not count).
     property int alive: 0
     property real totalW: 0
-    // Sacada de la pastilla (la Configuración): no está aunque haya apps.
+    // Removed from the pill (Settings): not there even with apps.
     property bool hidden: false
-    // Hay botón: algún ítem vivo.
+    // There is a button: some live item.
     readonly property bool present: alive > 0 && !hidden
-    // Clicks recibidos (izquierdo y derecho) y veces que se desplegó, para
-    // verificar sin mirar.
+    // Clicks received (left and right) and times it unfolded, to verify
+    // without looking.
     property int activations: 0
     property int menus: 0
     property int opens: 0
-    // La celda con el mouse encima (o null) y el nombre de su app.
+    // The cell with the mouse over it (or null) and its app name.
     property Item hint: null
     property string hintText: ""
-    // Replegada por la ventana (el launcher o el menú de apagado tomaron la
-    // pastilla, o se replegó a la rayita): se cierra y no se abre.
+    // Folded by the window (the launcher or power menu took the pill, or it
+    // collapsed to the line): closes and does not open.
     property bool blocked: false
     readonly property bool animating: buttonW.running || iconsW.running
-    // Abrir (o cerrar, si es el abierto) el menú de la celda: un Pressable
-    // con `item`, el SystemTrayItem.
+    // Open (or close, if it is the open one) the menu of the cell: a
+    // Pressable with `item`, the SystemTrayItem.
     signal menuRequested(Item cell)
-    // Un click fue a la app (su ventana o activate), no a un menú: el menú
-    // abierto se cierra.
+    // A click went to the app (its window or activate), not to a menu: the
+    // open menu closes.
     signal activated()
 
-    // El ancho destino, sin resortes: el botón y, desplegada, los íconos.
+    // The target width, without springs: the button and, unfolded, the icons.
     readonly property real targetWidth: (present ? slot : 0) + (open && present ? totalW : 0)
     implicitWidth: buttonW.value + iconsW.value
     implicitHeight: slot
@@ -82,13 +81,13 @@ Item {
         if (blocked)
             open = false;
     }
-    // Sin ítems no hay nada que desplegar.
+    // With no items there is nothing to unfold.
     onPresentChanged: {
         if (!present)
             open = false;
     }
 
-    // El botón entra con el primer ítem y se va con el último.
+    // The button enters with the first item and leaves with the last.
     Spring {
         id: buttonW
         objectName: "tray.button"
@@ -101,8 +100,8 @@ Item {
         to: root.present ? 1 : 0
         fade: true
     }
-    // Los íconos se descubren al desplegar: replegarse es una salida. Un
-    // ícono que llega o se va con la bandeja abierta mueve el mismo resorte.
+    // Icons are uncovered when unfolding: folding is an exit. An icon
+    // arriving or leaving with the tray open moves the same spring.
     Spring {
         id: iconsW
         objectName: "tray.icons"
@@ -115,14 +114,14 @@ Item {
         to: root.open && root.present ? 1 : 0
         fade: true
     }
-    // La flechita gira al desplegar.
+    // The arrow turns when unfolding.
     Spring {
         id: flip
         token: root.open ? Motion.snappy : Motion.snappyExit
         to: root.open ? 1 : 0
     }
-    // Una fila por ítem, en el orden en que llegaron. `icon` es una copia de
-    // la ruta: la fila que se va la sigue dibujando sin el objeto.
+    // One row per item, in arrival order. `icon` is a copy of the path: the
+    // leaving row keeps drawing it without the object.
     ListModel {
         id: rows
     }
@@ -136,7 +135,7 @@ Item {
         return null;
     }
 
-    // La celda del ítem `id` (para el IPC), o null.
+    // The cell of item `id` (for the IPC), or null.
     function cellFor(id: string): Item {
         for (let i = 0; i < cells.count; i++) {
             const c = cells.itemAt(i);
@@ -151,14 +150,15 @@ Item {
             hint = null;
     }
 
-    // El nombre de la app: el del tooltip, el título o el id.
+    // The app name: the tooltip one, the title or the id.
     function label(it: SystemTrayItem): string {
         return it.tooltipTitle || it.title || it.id;
     }
 
-    // Si el ícono va a tener algo que dibujar. Un nombre del tema sin ruta
-    // propia (`image://icon/<nombre>` sin `?path=`) se busca en el tema:
-    // Quickshell carga uno que no existe como imagen vacía, sin error.
+    // Whether the icon will have something to draw. A theme name without
+    // its own path (`image://icon/<name>` without `?path=`) is looked up
+    // in the theme: Quickshell loads a missing one as an empty image,
+    // without error.
     function resolves(icon: string): bool {
         if (icon === "")
             return false;
@@ -209,7 +209,7 @@ Item {
         totalW = x;
     }
 
-    // Terminó el fade de salida: la fila se va de verdad.
+    // The fade out finished: the row really goes away.
     function drop(id: string) {
         for (let i = 0; i < rows.count; i++) {
             if (rows.get(i).trayId === id && !rows.get(i).alive) {
@@ -221,7 +221,8 @@ Item {
 
     Component.onCompleted: {
         sync();
-        // Que Bandeja lea el watcher ya, no recién en el primer click.
+        // Have Services.Tray read the watcher now, not only on the first
+        // click.
         Services.Tray.refresh();
     }
     Connections {
@@ -231,7 +232,7 @@ Item {
         }
     }
 
-    // El botón de desplegar.
+    // The unfold button.
     Pressable {
         id: button
 
@@ -250,13 +251,13 @@ Item {
         Icon {
             anchors.centerIn: parent
             name: "chevron"
-            // Hacia arriba replegada; hacia abajo desplegada.
+            // Upwards when folded; downwards when unfolded.
             rotation: 180 * flip.value
         }
     }
 
-    // Los íconos, a la derecha del botón, recortados a lo que el resorte ya
-    // descubrió.
+    // The icons, right of the button, clipped to what the spring has
+    // uncovered.
     Item {
         id: icons
 
@@ -284,7 +285,7 @@ Item {
                 required property real targetX
                 required property bool alive
 
-                // El objeto vivo, o null si ya se fue.
+                // The live object, or null if gone.
                 readonly property SystemTrayItem item: alive ? root.find(trayId) : null
 
                 x: px.running ? px.value : Math.round(px.value)
@@ -296,7 +297,7 @@ Item {
                 opacity: presence.value
                 scale: Motion.scaleAt(presence.value)
                 enabled: alive
-                // Sin ícono que cargue, la inicial.
+                // Without a loadable icon, the initial.
                 readonly property bool fallback: broken || image.status === Image.Error
 
                 onClicked: {
@@ -323,8 +324,9 @@ Item {
                         root.hint = cell;
                         root.hintText = name;
                     } else {
-                        // Después de que el vecino tome el mouse: pasar de
-                        // un ícono a otro no apaga el cartelito.
+                        // After the neighbor takes the mouse: going from
+                        // one icon to another does not turn off the
+                        // tooltip.
                         Qt.callLater(root.unhint, cell);
                     }
                 }
@@ -346,7 +348,7 @@ Item {
 
                 Component.onCompleted: presence.jump(0)
 
-                // El ícono cambia en vivo (estado de la app): la fila lo sigue.
+                // The icon changes live (app state): the row follows it.
                 Connections {
                     target: cell.item
                     function onIconChanged() {

@@ -9,25 +9,25 @@ import qs.ui
 import qs.services as Services
 import qs.mixer
 
-// Selector de salida de audio (audio-diseno.md §2 A): un popup que nace del
-// slider de volumen de la pastilla revelada (click derecho) y crece hacia
-// abajo. Una fila por salida: ícono, nombre podado y un tilde en la activa.
-// Click en una fila la hace la salida por defecto (services/Audio mueve lo
-// que suena); el popup sigue abierto, con el tilde en la nueva.
+// Audio output picker (audio-diseno.md §2 A): a popup born from the volume
+// slider of the revealed pill (right click) that grows downwards. One row per
+// output: icon, trimmed name and a check on the active one. Clicking a row
+// makes it the default output (services/Audio moves what is playing); the
+// popup stays open, with the check on the new one.
 //
-// Se ven solo las fijadas; abajo, "+ otras (N)" muestra las demás enchufadas.
-// El lápiz entra en modo edición: aparecen todas, y cada fila tiene un pin
-// (fijarla) y un ojo (ocultarla); se guarda en ~/.config/shell/audio.json.
-// Una fijada que no está enchufada se muestra en gris y no se puede elegir.
+// Only the pinned ones are shown; below, "+ others (N)" shows the other
+// plugged ones. The pencil enters edit mode: all appear, and each row has a
+// pin and an eye (hide); saved in ~/.config/shell/audio.json. A pinned one
+// that is not plugged shows in gray and cannot be chosen.
 //
-// Las filas son un espejo de Services.Audio.entries en un ListModel, con un
-// resorte por fila (y, presencia): aparecer, irse o cambiar de modo es un
-// fade más un corrimiento, nunca un salto. El alto va por resorte también.
+// The rows mirror Services.Audio.entries in a ListModel, with one spring per
+// row (y, presence): appearing, leaving or switching mode is a fade plus a
+// shift, never a jump. The height goes by spring too.
 //
-// Cierra con Esc, con click afuera (el HyprlandFocusGrab de la pastilla,
-// igual que el launcher) o cuando el mouse deja la pastilla y el popup por
-// más de Motion.lingerMs. La ventana suma su rect a la máscara de input
-// mientras está abierto (`pickZone` de MaquetaWindow).
+// Closes with Esc, with a click outside (the pill's HyprlandFocusGrab, same
+// as the launcher) or when the mouse leaves the pill and the popup for more
+// than Motion.lingerMs. The window adds its rect to the input mask while open
+// (`pickZone` of BarWindow).
 //
 //     OutputPicker { origin: right.slider }
 Popup {
@@ -40,9 +40,9 @@ Popup {
     padding: Theme.space.sm
     gap: Theme.space.sm
 
-    // Modo edición: todas las salidas, con pin y ojo por fila.
+    // Edit mode: all outputs, with pin and eye per row.
     property bool editing: false
-    // Las no fijadas a la vista (el "+ otras").
+    // The unpinned ones visible (the "+ others").
     property bool showOthers: false
 
     readonly property int rowH: Theme.hitTarget
@@ -50,21 +50,21 @@ Popup {
     readonly property real rowRadius: Theme.innerRadius(radius, padding)
     readonly property int pad: Theme.space.sm
     readonly property int iconSize: Theme.space.xl
-    // Filas a la vista, las "otras" (enchufadas y no fijadas) y el alto destino.
+    // Visible rows, the "others" (plugged and unpinned) and the target height.
     property int shownCount: 0
     property int othersCount: 0
     readonly property bool footer: !editing && othersCount > 0
     property real contentHeight: rowH
-    // El alto más grande que puede tener, para que la ventana le deje lugar
-    // desde el arranque (header, todas las filas y el pie).
+    // The tallest it can be, so the window leaves room from startup
+    // (header, all rows and the footer).
     readonly property real maxHeight: padding * 2 + rowH * (Services.Audio.entries.length + 3)
     readonly property bool busy: animating || heightSpring.running || rowsMoving > 0
     property int rowsMoving: 0
 
-    // Para `status` y el checklist (Debug.spamTargets).
+    // For `status` and the checklist (Debug.spamTargets).
     readonly property string spamName: "outputs"
-    // Anotarse en Debug.spamTargets (solo el del principal: los laterales
-    // tienen el suyo instanciado pero nunca abre).
+    // Register in Debug.spamTargets (only that of the main one: the side
+    // ones have theirs instantiated but never open it).
     property bool register: true
     property int spamLeft: 0
     property real maxStep: 0
@@ -80,7 +80,7 @@ Popup {
             opens += 1;
             forceActiveFocus();
         } else {
-            // Lo que se cambió de modo vuelve al cerrarse, ya invisible.
+            // What was switched in mode goes back on close, already invisible.
             resetSoon.restart();
         }
     }
@@ -102,15 +102,17 @@ Popup {
         event.accepted = true;
     }
 
-    // Elegir no cierra: Ferox suele estar probando cuál parlante es cuál
-    // (2026-10-07). El tilde viaja a la nueva y el popup sigue abierto hasta
-    // Esc, un click afuera o que el mouse se vaya (MaquetaWindow.pickLeft).
+    // Choosing does not close: Ferox is often testing which speaker is which
+    // (2026-10-07). The check travels to the new one and the popup stays
+    // open until Esc, a click outside or the mouse leaving
+    // (BarWindow.pickLeft).
     function pick(name: string) {
         picks += 1;
         Services.Audio.setDefault(name);
     }
 
-    // --- Espejo de las salidas -------------------------------------------------
+    // --- Mirror of the outputs
+    // -------------------------------------------------
 
     ListModel {
         id: rows
@@ -138,7 +140,7 @@ Popup {
                 rows.set(i, data);
                 continue;
             }
-            // Entra en su lugar del orden alfabético.
+            // Enters in its place of the alphabetical order.
             const key = keyOf(e.label, e.name);
             let pos = rows.count;
             for (let k = 0; k < rows.count; k++) {
@@ -186,10 +188,10 @@ Popup {
         }
         shownCount = n;
         othersCount = others;
-        contentHeight = y + (!editing && others > 0 ? rowH : 0) + rowH; // + la fila del mezclador
+        contentHeight = y + (!editing && others > 0 ? rowH : 0) + rowH; // + the mixer row
     }
 
-    // Terminó el fade de salida: la fila se va de verdad.
+    // The fade out finished: the row really goes away.
     function drop(name: string) {
         const i = rowIndex(name);
         if (i >= 0 && !rows.get(i).alive)
@@ -224,7 +226,8 @@ Popup {
         fade: true
     }
 
-    // --- Spam test ---------------------------------------------------------------
+    // --- Spam test
+    // ---------------------------------------------------------------
 
     function spamTest(perSecond: real, seconds: real) {
         maxStep = 0;
@@ -257,7 +260,8 @@ Popup {
         return `picker=${open ? "on" : "off"} editing=${editing} others=${othersCount} showOthers=${showOthers} rows=${shownCount} height=${contentHeight.toFixed(0)} animating=${busy} maxStep=${maxStep.toFixed(4)} spam=${spamLeft} opens=${opens} picks=${picks} outsideClicks=${outsideClicks}`;
     }
 
-    // --- Contenido ---------------------------------------------------------------
+    // --- Content
+    // -----------------------------------------------------------------
 
     Item {
         id: content
@@ -266,7 +270,7 @@ Popup {
         height: heightSpring.value
         clip: true
 
-        // Cabecera: el título y el lápiz.
+        // Header: the title and the pencil.
         Text {
             x: root.pad
             height: root.rowH
@@ -303,7 +307,7 @@ Popup {
                 required property bool shownRow
                 required property real targetY
 
-                // Elegible: enchufada y fuera del modo edición.
+                // Choosable: plugged and outside edit mode.
                 readonly property bool choosable: row.live && !root.editing
 
                 x: 0
@@ -362,8 +366,8 @@ Popup {
                     Item {
                         anchors.fill: parent
 
-                        // Los dos tonos del ícono y el texto se cruzan: gris
-                        // si no está enchufada.
+                        // The two tones of icon and text crossfade: gray if
+                        // not plugged.
                         Icon {
                             x: root.pad + Math.round((root.iconSize - width) / 2)
                             y: Math.round((parent.height - height) / 2)
@@ -401,7 +405,7 @@ Popup {
                             renderType: Theme.textRenderType
                             elide: Text.ElideRight
                         }
-                        // El tilde de la activa.
+                        // The check of the active one.
                         Icon {
                             x: parent.width - root.pad - width
                             y: Math.round((parent.height - height) / 2)
@@ -410,7 +414,7 @@ Popup {
                             opacity: check.value
                             scale: Motion.scaleAt(check.value)
                         }
-                        // Pin y ojo, solo en edición.
+                        // Pin and eye, only in edit mode.
                         Row {
                             id: tools
 
@@ -437,7 +441,8 @@ Popup {
             }
         }
 
-        // El pie: "+ otras (N)" muestra las no fijadas; de nuevo las esconde.
+        // The footer: "+ others (N)" shows the unpinned ones; again hides
+        // them.
         Pressable {
             id: footerRow
 
@@ -475,7 +480,8 @@ Popup {
             }
         }
 
-        // Última fila: abre el mezclador (`mixer/`) en el monitor que le toca y cierra el selector.
+        // Last row: opens the mixer (`mixer/`) on the monitor it belongs to
+        // and closes the picker.
         Pressable {
             id: mixerRow
 
