@@ -2,11 +2,11 @@ import QtQuick
 import Quickshell
 import qs.i18n
 
-// La pantalla de bloqueo en una ventana normal, sin tomar el lock: para ver
-// y probar la UI sin bloquear la sesión (ipc call bloqueo demo). Muestra lo
-// del monitor del campo, o la de un lateral (demolateral). La contraseña se verifica con PAM igual; si está
-// bien, la ventana se cierra. Es una toplevel: tiene la clase del proceso
-// (shell-mixer, ver shell.qml).
+// The lock screen in a normal window, without taking the lock: to see and test
+// the UI without locking the session (ipc call lock demo). It shows what the
+// field monitor shows, or a side one (demoside). The password is checked with
+// PAM all the same; if it is right, the window closes. It is a toplevel: it has
+// the process class (shell-mixer, see shell.qml).
 FloatingWindow {
     id: win
 

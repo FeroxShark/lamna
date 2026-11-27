@@ -1,4 +1,4 @@
-# Fallback deny-all: libpam 1.7.3 avisa "no default config other" en cada pam.start si falta; la config real es bloqueo/pam/bloqueo.
+# Deny-all fallback: libpam 1.7.3 warns "no default config other" on every pam.start if it is missing; the real config is lock/pam/lock.
 auth     required  pam_deny.so
 account  required  pam_deny.so
 password required  pam_deny.so

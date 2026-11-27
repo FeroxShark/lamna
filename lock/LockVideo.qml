@@ -2,20 +2,20 @@ import QtQuick
 import QtMultimedia
 import qs.motion
 
-// El video de fondo de un monitor bloqueado (Ferox 2026-11-15: en fantasma
-// el video sigue andando). mpvpaper se pausa con la sesión bloqueada
-// (fondo/FondoVideo) y la superficie del lock lo tapa, así que la vista
-// reproduce el mismo archivo, mudo y en loop, encima del póster. Entra con un
-// fade cuando llega el primer cuadro (el decodificador tarda ~1 s en
-// arrancar) y se pausa con `playing` en falso (despierta, el desenfoque va
-// sobre un cuadro quieto). La carga BloqueoVista con un Loader asíncrono, solo
-// si el fondo es un video: QtMultimedia no se toca con un fondo de imagen.
+// The wallpaper video of a locked monitor (Ferox 2026-11-15: in ghost the video
+// keeps playing). mpvpaper is paused with the session locked
+// (wallpaper/WallpaperVideo) and the lock surface covers it, so the view plays
+// the same file, muted and looping, over the poster. It enters with a fade when
+// the first frame arrives (the decoder takes ~1 s to start) and pauses with
+// `playing` false (awake, the blur goes over a still frame). LockView loads it
+// with an asynchronous Loader, only if the wallpaper is a video: QtMultimedia
+// is not touched with an image wallpaper.
 Item {
     id: root
 
     property string path
     property bool playing: true
-    // Llegó el primer cuadro.
+    // The first frame arrived.
     readonly property bool ready: video.position > 0
 
     Video {

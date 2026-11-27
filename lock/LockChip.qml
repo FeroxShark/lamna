@@ -3,13 +3,13 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Una pastilla de la info del bloqueo (BloqueoVista): vidrio del alto de la
-// pastilla de la barra (Theme.lockChipHeight), con lo que lleva adentro.
-// Entra y sale con su ancho (que incluye el aire hasta la siguiente,
-// recortado) y un fade, así en la fila las otras se corren de a poco; si
-// cambia lo de adentro, el ancho lo sigue.
+// A pill of the lock screen info (LockView): glass as tall as the bar pill
+// (Theme.lockChipHeight), with whatever it holds. It enters and leaves with its
+// width (which includes the gap to the next one, clipped) and a fade, so the
+// others in the row slide over gradually; if what is inside changes, the width
+// follows.
 //
-//     BloqueoChip { active: hayDato; Row { ... } }
+//     LockChip { active: hasData; Row { ... } }
 Item {
     id: chip
 

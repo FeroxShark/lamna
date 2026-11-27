@@ -1,11 +1,11 @@
 #%PAM-1.0
-# Pantalla de bloqueo del shell (bloqueo/Bloqueo.qml). Quickshell la lee desde
-# esta carpeta (PamContext.configDirectory): no se instala en /etc/pam.d.
+# Shell lock screen (lock/Lock.qml). Quickshell reads it from this folder
+# (PamContext.configDirectory): it is not installed in /etc/pam.d.
 #
-# Solo pam_unix, sin system-auth: pam_faillock corriendo como usuario no puede
-# escribir /run/faillock, y si pudiera, tres errores en la pantalla de bloqueo
-# trabarían también sudo y el login 10 minutos. `nodelay` saca la espera de
-# 2 s tras un error: el rechazo se ve en el frame siguiente (SMOOTHNESS §4).
-# Sin `nullok`: una contraseña vacía nunca desbloquea.
+# Only pam_unix, no system-auth: pam_faillock running as a user cannot write
+# /run/faillock, and if it could, three mistakes on the lock screen would also
+# lock out sudo and the login for 10 minutes. `nodelay` removes the 2 s wait
+# after a mistake: the rejection shows on the next frame (SMOOTHNESS §4).
+# No `nullok`: an empty password never unlocks.
 auth     required  pam_unix.so nodelay
 account  required  pam_unix.so

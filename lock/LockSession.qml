@@ -3,14 +3,14 @@ import Quickshell
 import Quickshell.Wayland
 import qs.theme
 
-// El lock de verdad (ext-session-lock-v1): mientras Bloqueo.locked, el
-// compositor pone una superficie de esto en cada monitor, encima de todo, y
-// el teclado y el mouse van solo acá. Cada una dibuja una BloqueoVista.
+// The real lock (ext-session-lock-v1): while Lock.locked, the compositor puts a
+// surface of this on every monitor, on top of everything, and keyboard and
+// mouse go only here. Each one draws a LockView.
 //
-// Soltar el lock (locked = false) es lo único que desbloquea, y solo lo hace
-// Bloqueo._finish() después de un PAM exitoso (o del autodesbloqueo de
-// SHELL_BLOQUEO_PRUEBA). Si el proceso muere bloqueado, Hyprland deja la
-// pantalla en rojo y la sesión sigue bloqueada (docs/bloqueo.md).
+// Releasing the lock (locked = false) is the only thing that unlocks, and only
+// Lock._finish() does it after a successful PAM (or the SHELL_LOCK_TEST
+// auto-unlock). If the process dies while locked, Hyprland leaves the screen red
+// and the session stays locked (docs/bloqueo.md).
 WlSessionLock {
     id: lock
 
@@ -18,7 +18,7 @@ WlSessionLock {
 
     onSecureChanged: {
         Lock.secure = secure;
-        console.log(`bloqueo: lock ${secure ? "confirmado por el compositor" : "suelto"}`);
+        console.log(`lock: ${secure ? "confirmed by the compositor" : "released"}`);
     }
 
     WlSessionLockSurface {

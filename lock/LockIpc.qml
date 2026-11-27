@@ -2,29 +2,29 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// IPC de la pantalla de bloqueo:
+// Lock screen IPC:
 //
-//     qs -p /ruta/a/este/repo ipc call lock lock     bloquea (campo en el monitor enfocado)
-//     ./run.sh ipc call lock at DP-2                      bloquea con el campo en ese monitor
-//     ./run.sh ipc call lock demo                         abre o cierra la UI en una ventana, sin lock
-//     ./run.sh ipc call lock demoside                  lo mismo, como se ve un monitor sin el campo
+//     qs -p /path/to/this/repo ipc call lock lock     locks (field on the focused monitor)
+//     ./run.sh ipc call lock at DP-2                  locks with the field on that monitor
+//     ./run.sh ipc call lock demo                     opens or closes the UI in a window, no lock
+//     ./run.sh ipc call lock demoside                 the same, as a monitor without the field looks
 //     ./run.sh ipc call lock status
-//     ./run.sh ipc call lock photo /tmp/bloqueo.png        guarda lo que dibuja la demo
-//     ./run.sh ipc call lock autolock true|false|status   reanuda, pausa o muestra el autolock
-//     ./run.sh ipc call lock wake                    como tocar una tecla: sale de fantasma
-//     ./run.sh ipc call lock sleep                       vuelve a fantasma ya (demo o SHELL_BLOQUEO_PRUEBA)
+//     ./run.sh ipc call lock photo /tmp/lock.png      saves what the demo draws
+//     ./run.sh ipc call lock autolock true|false|status   resumes, pauses or shows the autolock
+//     ./run.sh ipc call lock wake                     like pressing a key: leaves ghost
+//     ./run.sh ipc call lock sleep                    back to ghost now (demo or SHELL_LOCK_TEST)
 //
-// No hay `desbloquear`: solo desbloquea la contraseña. Para probar sin
-// teclado (el input inyectado no pasa por el foco del compositor), solo en
-// la demo o en una instancia con SHELL_BLOQUEO_PRUEBA:
+// There is no `unlock`: only the password unlocks. To test without a keyboard
+// (injected input does not go through the compositor focus), only in the demo
+// or in an instance with SHELL_LOCK_TEST:
 //
-//     ./run.sh ipc call lock attempt <password>          la escribe y la envía
+//     ./run.sh ipc call lock attempt <password>       types it and submits it
 //     ./run.sh ipc call lock type <text> | esc | enter
-//     ./run.sh ipc call lock caps true|false             finge Bloq Mayús (la próxima tecla lo corrige)
+//     ./run.sh ipc call lock caps true|false          fakes Caps Lock (the next key corrects it)
 //
-// Solo en la demo (ahí nunca se apaga nada, solo se loguea):
+// Demo only (nothing is ever powered off there, only logged):
 //
-//     ./run.sh ipc call lock power poweroff|reboot      toca ese botón: el primero lo arma, el segundo lo pide
+//     ./run.sh ipc call lock power poweroff|reboot    taps that button: the first tap arms it, the second requests it
 Scope {
     IpcHandler {
         id: mainIpc
@@ -100,11 +100,11 @@ Scope {
             const view = Lock.demoView;
             if (!Lock.demo || !view)
                 return "demo only";
-            // Lock.powerActions y LockView todavía usan los valores en español.
+            // Services.Power takes its action ids in Spanish (Lock.powerActions).
             const internal = ({ poweroff: "apagar", reboot: "reiniciar" })[action] ?? action; // lang-check: no
             if (!Lock.powerActions.includes(internal))
                 return "power poweroff|reboot";
-            view.tocarEnergia(internal); // lang-check: no
+            view.tapPower(internal);
             const armed = ({ apagar: "poweroff", reiniciar: "reboot" })[view.armed] ?? "-"; // lang-check: no
             return `armed=${armed} ${Lock.describe()}`;
         }
@@ -112,7 +112,7 @@ Scope {
             const view = Lock.demoView;
             if (!view)
                 return "no demo open";
-            view.grabToImage(r => console.log(`bloqueo: foto ${r.saveToFile(path) ? "guardada en" : "no se pudo guardar en"} ${path}`));
+            view.grabToImage(r => console.log(`lock: photo ${r.saveToFile(path) ? "saved to" : "could not be saved to"} ${path}`));
             return `photo requested: ${path}`;
         }
         function autolock(state: string): string {
