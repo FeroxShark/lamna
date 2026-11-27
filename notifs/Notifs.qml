@@ -9,88 +9,85 @@ import qs.i18n
 import qs.motion
 import qs.services as Services
 
-// Servidor de notificaciones del shell (org.freedesktop.Notifications). La
-// vista es NotifsWindow (una capa arriba a la derecha del monitor principal,
-// mapeada desde el arranque); el panel, NotifPanel (nace de la campanita de
-// la pastilla); el IPC, NotifsIpc.
+// The shell's notification server (org.freedesktop.Notifications). The view is
+// NotifsWindow (a layer at the top of the main monitor, mapped from startup);
+// the panel, NotifPanel (born from the pill's bell); the IPC, NotifsIpc.
 //
-//     Notifs.dismiss(key)        la descarta: leída y cerrada (click en la tarjeta)
-//     Notifs.remove(key)         la saca del historial (y la cierra)
-//     Notifs.invoke(key, id)     corre una acción (un botón)
-//     Notifs.expire(key)         a la tarjeta se le acabó el tiempo
-//     Notifs.setDnd(true)        no molestar: no sale nada salvo las críticas
-//     Notifs.quiet               no molestar manual (`dnd`) o automático (`autoReason`)
-//     Notifs.markRead()          todo el historial leído (apaga la campanita)
-//     Notifs.dismissUnread()     descarta las no leídas ("borrar todo" del panel)
-//     Notifs.clearHistory()      vacía el historial
-//     Notifs.showPanel(monitor)  abre el panel en la pastilla de ese monitor
-//     Notifs.toggleStack(app)    despliega o repliega la pila de una app (tarjetas)
-//     Notifs.startReply(key)     abre el campo de respuesta de una tarjeta
-//     Notifs.reply(key, texto)   manda la respuesta inline y la descarta
+//     Notifs.dismiss(key)        dismisses it: read and closed (click on the card)
+//     Notifs.remove(key)         takes it out of history (and closes it)
+//     Notifs.invoke(key, id)     runs an action (a button)
+//     Notifs.expire(key)         the card ran out of time
+//     Notifs.setDnd(true)        do not disturb: nothing shows but critical ones
+//     Notifs.quiet               manual (`dnd`) or automatic (`autoReason`) do not disturb
+//     Notifs.markRead()          all history read (turns the bell off)
+//     Notifs.dismissUnread()     dismisses the unread ones (the panel's "clear all")
+//     Notifs.clearHistory()      empties the history
+//     Notifs.showPanel(monitor)  opens the panel on that monitor's pill
+//     Notifs.toggleStack(app)    expands or collapses an app's stack (cards)
+//     Notifs.startReply(key)     opens a card's reply field
+//     Notifs.reply(key, text)    sends the inline reply and dismisses it
 //
-// Lo que se ve son las tarjetas de `popups` (ListModel: la vista la recorre
-// con un Repeater y agregar una no recrea las otras). Cada una guarda una
-// copia de lo que muestra, así la salida se dibuja igual aunque el objeto
-// Notification ya no exista. Si la app reemplaza una notificación
-// (replaces_id), Quickshell actualiza el mismo objeto sin avisar de nuevo:
-// se escuchan sus cambios, la tarjeta se actualiza y vuelve a contar (si ya
-// no estaba a la vista, vuelve a salir).
+// What you see are the `popups` cards (ListModel: the view walks it with a
+// Repeater, so adding one does not recreate the others). Each keeps a copy of
+// what it shows, so the exit draws even if the Notification object is gone.
+// If the app replaces a notification (replaces_id), Quickshell updates the
+// same object without notifying again: its changes are listened to, the card
+// updates and counts again (if it was no longer on screen, it shows again).
 //
-// El historial (`history`, otro ListModel) son copias planas, de la más
-// nueva a la más vieja, hasta `historyLimit`. Sobrevive a un reinicio del
-// shell: se guarda en ~/.local/state/shell/notifs-historial.json (ver
-// "Persistencia" abajo). Que la tarjeta se vaya sola no
-// cierra la notificación: el objeto sigue vivo (`live`) y sus botones andan
-// desde el panel hasta que se descarte, la cierre la app o se caiga del
-// historial. Una notificación queda sin leer si expiró sola o llegó con no
-// molestar; la que se clickeó, se respondió con un botón, se descartó o la
-// cerró la app, queda leída. Abrir el panel no marca nada; pedir el
-// historial por IPC lo marca leído.
+// The history (`history`, another ListModel) holds flat copies, newest to
+// oldest, up to `historyLimit`. It survives a shell restart: it is saved to
+// ~/.local/state/shell/notifs-history.json (see "Persistence" below). The card
+// leaving on its own does not close the notification: the object stays alive
+// (`live`) and its buttons work from the panel until it is dismissed, closed
+// by the app or dropped from history. A notification stays unread if it
+// expired on its own or arrived during do not disturb; one that was clicked,
+// answered with a button, dismissed or closed by the app is read. Opening the
+// panel marks nothing; asking for history over IPC marks it read.
 //
-// Las tarjetas de una misma app se apilan (la vista, NotifsWindow): la más
-// nueva adelante y detrás asoman las otras, con un "+N". `groupKey` dice a
-// qué pila va una (las críticas nunca se apilan); `expandedApps` son las
-// pilas desplegadas. Con más de `maxStack` en una pila, la más vieja expira;
-// con más de `maxPopups` pilas, expira la que tiene la más nueva más vieja.
+// Cards of the same app stack (the view, NotifsWindow): the newest in front
+// and the others peeking behind, with a "+N". `groupKey` says which stack one
+// goes to (critical ones never stack); `expandedApps` are the expanded stacks.
+// With more than `maxStack` in a stack, the oldest expires; with more than
+// `maxPopups` stacks, the one whose newest card is oldest expires.
 //
-// Responder desde la tarjeta: si la app ofrece `inline-reply` (el
-// NotificationServer lo anuncia con inlineReplySupported y la notificación
-// trae hasInlineReply), la tarjeta muestra "Responder". `replyKey` es la
-// tarjeta que se está escribiendo (0 = ninguna): la ventana pide el teclado
-// a demanda y esa tarjeta no expira.
+// Replying from the card: if the app offers `inline-reply` (the
+// NotificationServer announces it with inlineReplySupported and the
+// notification carries hasInlineReply), the card shows "Reply". `replyKey` is
+// the card being typed in (0 = none): the window asks for the keyboard on
+// demand and that card does not expire.
 //
-// Lo que sale del historial (`remove`, `clearHistory`) queda marcado `gone`
-// mientras el panel lo anima saliendo, y el panel lo saca (`_purge`); sin
-// panel (`views` en 0) sale de una.
+// What leaves history (`remove`, `clearHistory`) is marked `gone` while the
+// panel animates it out, and the panel removes it (`_purge`); without a panel
+// (`views` at 0) it goes right away.
 Singleton {
     id: root
 
-    // Pilas (apps) a la vista a la vez: con una más, se va la más vieja.
+    // Stacks (apps) on screen at once: with one more, the oldest leaves.
     readonly property int maxPopups: 4
-    // Tarjetas en una misma pila: con una más, la más vieja de la pila se va.
+    // Cards in one stack: with one more, the stack's oldest leaves.
     readonly property int maxStack: 5
     readonly property int historyLimit: 50
 
     property bool dnd: false
-    // No molestar automático (Ferox 2026-11-19): por qué rige ahora ("" =
-    // no rige). Lo escribe shell.qml desde Gamer, Clients y Grabacion: modo
-    // gamer ("gamer"), una ventana en pantalla completa en el monitor de las
-    // notificaciones ("pantalla completa") o grabando ("grabando"). Se
-    // apaga solo al terminar; el manual (`dnd`) no lo toca.
+    // Automatic do not disturb (Ferox 2026-11-19): why it applies now ("" =
+    // it does not). shell.qml writes it from Gamer, Clients and Recording:
+    // gamer mode ("gamer"), a fullscreen window on the notifications monitor
+    // ("fullscreen") or recording ("recording"). It turns off by itself when
+    // that ends; it does not touch the manual one (`dnd`).
     property string autoReason: ""
-    // No sale ninguna tarjeta (salvo las críticas): manual o automático. La
-    // pastilla lo muestra (la campanita tachada, MaquetaA).
+    // No card shows (except critical ones): manual or automatic. The pill
+    // shows it (the crossed bell, BarA).
     readonly property bool quiet: dnd || autoReason !== ""
     onQuietChanged: {
         if (quiet)
             _hideLoud();
     }
-    // Con esto en true suena un sonido del sistema al salir una tarjeta
-    // (Ajustes.notifSound, apagado de entrada; el sonido es de
-    // /usr/share/sounds/freedesktop, no uno sintetizado).
+    // With this true a system sound plays when a card shows
+    // (Settings.notifSound, off by default; the sound comes from
+    // /usr/share/sounds/freedesktop, not a synthesized one).
     readonly property bool soundOn: Services.Settings.notifSound
     property int sounds: 0
-    // Solo para probar el deslizar sin mouse (NotifsIpc `deslizarPrueba`): px.
+    // Only to test the swipe without a mouse (NotifsIpc `swipeTest`): px.
     property real swipePreview: -1
 
     // { key, appName, summary, body, image, icon, system, urgency, actions
@@ -101,38 +98,38 @@ Singleton {
     //   actions (JSON), hasDefault, read, live, gone }
     readonly property ListModel history: ListModel {}
     property int unread: 0
-    // Las sin leer por app, de la que tiene la más nueva a la más vieja:
-    // [{ app, icon, system, count }] (la pantalla de bloqueo: ícono y cuántas,
-    // nunca el contenido).
+    // Unread ones per app, from the one with the newest to the oldest:
+    // [{ app, icon, system, count }] (the lock screen: icon and how many,
+    // never the content).
     property var unreadApps: []
-    // En el historial, sin contar lo que está saliendo.
+    // In history, not counting what is leaving.
     property int kept: 0
 
-    // El panel (NotifPanel): abierto o no, y en qué monitor.
+    // The panel (NotifPanel): open or not, and on which monitor.
     property bool panelOpen: false
     property string panelScreen: ""
-    // Paneles instanciados (uno por pastilla): los que animan la salida del
-    // historial.
+    // Instantiated panels (one per pill): the ones that animate history
+    // exits.
     property int views: 0
 
-    // Pilas desplegadas: grupo (groupKey) → true.
+    // Expanded stacks: group (groupKey) → true.
     property var expandedApps: ({})
-    // Lo mismo en el panel (NotifPanel): app → true. Se vacía al cerrarlo.
+    // Same in the panel (NotifPanel): app → true. Emptied when it closes.
     property var panelStacks: ({})
-    // La tarjeta que se está respondiendo (0 = ninguna) y, para probar sin
-    // la app, lo último que se "mandó" a una simulada.
+    // The card being replied to (0 = none) and, to test without the app, the
+    // last thing "sent" to a simulated one.
     property int replyKey: 0
     property string lastReply: ""
 
-    // Para `status`.
+    // For `status`.
     property int received: 0
     property int shown: 0
     property int suppressed: 0
 
-    // key → Notification vivo (mientras no se cierre).
+    // key → live Notification (until it closes).
     property var _objects: ({})
     property int _nextKey: 1
-    // Nombre de ícono → ruta (Quickshell.iconPath recorre el tema en disco).
+    // Icon name → path (Quickshell.iconPath walks the theme on disk).
     property var _icons: ({})
 
     function showPanel(screen: string) {
@@ -149,7 +146,7 @@ Singleton {
             showPanel(screen);
     }
 
-    // A qué pila va una tarjeta: su app; una crítica va sola.
+    // Which stack a card goes to: its app; a critical one goes alone.
     function groupKey(appName: string, urgency: int, key: int): string {
         return urgency === 2 ? `!${key}` : appName;
     }
@@ -180,8 +177,8 @@ Singleton {
     function stopReply() {
         replyKey = 0;
     }
-    // Manda la respuesta (la app la recibe por inline-reply) y descarta la
-    // tarjeta, como un botón de acción. Una simulada no tiene app: queda en
+    // Sends the reply (the app gets it via inline-reply) and dismisses the
+    // card, like an action button. A simulated one has no app: it lands in
     // `lastReply`.
     function replyToCurrent(text: string) {
         reply(replyKey, text);
@@ -211,8 +208,8 @@ Singleton {
         if (on)
             _hideLoud();
     }
-    // Lo que estaba a la vista se va como si hubiera expirado (queda sin
-    // leer en el historial), menos las críticas.
+    // What was on screen leaves as if it had expired (it stays unread in
+    // history), except critical ones.
     function _hideLoud() {
         for (let i = 0; i < popups.count; i++) {
             const p = popups.get(i);
@@ -254,7 +251,7 @@ Singleton {
         for (const key of _keys(e => !e.gone))
             remove(key);
     }
-    // La tarjeta se va; la notificación sigue viva (y sin leer).
+    // The card leaves; the notification stays alive (and unread).
     function expire(key: int) {
         _leave(key);
     }
@@ -268,7 +265,7 @@ Singleton {
         }
         const resident = n.resident;
         action.invoke();
-        // Una no residente se descarta sola al invocar; por las dudas.
+        // A non-resident one dismisses itself on invoke; just in case.
         if (!resident && _objects[key])
             _objects[key].dismiss();
     }
@@ -281,13 +278,13 @@ Singleton {
         _recount();
     }
 
-    // La vista avisa que la tarjeta terminó de salir.
+    // The view reports the card has finished leaving.
     function _drop(key: int) {
         const i = _indexOf(key);
         if (i >= 0)
             popups.remove(i);
     }
-    // El panel avisa que la entrada terminó de salir del historial.
+    // The panel reports the entry has finished leaving history.
     function _purge(key: int) {
         const i = _entryIndex(key);
         if (i >= 0 && history.get(i).gone) {
@@ -296,8 +293,8 @@ Singleton {
         }
     }
 
-    // Edad de una entrada para el panel: "ahora", "hace 5 min", "hace 2 h" o
-    // la fecha.
+    // Age of an entry for the panel: "now", "5 min ago", "2 h ago" or the
+    // date.
     function ageText(time: real, now: real): string {
         const minutes = Math.floor(Math.max(0, now - time) / 60000);
         if (minutes < 1)
@@ -310,17 +307,17 @@ Singleton {
         return Qt.formatDateTime(new Date(time), "dd/MM HH:mm");
     }
 
-    // --- Persistencia ---------------------------------------------------------
+    // --- Persistence ----------------------------------------------------------
 
-    // Archivo del historial: run.sh lo define (SHELL_NOTIFS_HISTORY); la
-    // instancia de prueba lo apunta a /tmp.
+    // History file: run.sh sets it (SHELL_NOTIFS_HISTORY); a test instance
+    // points it to /tmp.
     readonly property string _historyEnv: Quickshell.env("SHELL_NOTIFS_HISTORY") || Quickshell.env("SHELL_NOTIFS_HISTORIAL") // lang-check: no
     readonly property string _stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/shell"
     readonly property string historyPath: _historyEnv || (_stateDir + "/notifs-history.json")
     readonly property string _legacyHistoryPath: _stateDir + "/notifs-historial.json" // lang-check: no
     property bool _legacyHistoryTried: false
-    // Hasta que el archivo se leyó, no se escribe: si no, un historial a
-    // medias pisaría lo guardado.
+    // Nothing is written until the file has been read: otherwise a partial
+    // history would overwrite the saved one.
     property bool _historyLoaded: false
 
     Process {
@@ -331,14 +328,14 @@ Singleton {
         id: historyFile
 
         path: root.historyPath
-        // Escribe a un temporal y lo renombra: un corte a mitad de escritura
-        // no deja el archivo a medias.
+        // Writes to a temp file and renames it: a cut mid-write does not
+        // leave the file half done.
         atomicWrites: true
         printErrors: false
         onLoaded: root._restoreHistory(text())
         onLoadFailed: error => {
-            // Ausente: historial vacío, sin ruido. Otro error (permisos, E/S):
-            // no se escribe encima de un archivo que no se pudo leer.
+            // Missing: empty history, quietly. Any other error (permissions,
+            // I/O): a file that could not be read is not written over.
             if (error === FileViewError.FileNotFound) {
                 if (root._historyEnv === "" && !root._legacyHistoryTried) {
                     root._legacyHistoryTried = true;
@@ -371,7 +368,7 @@ Singleton {
                 console.warn("Notifs: could not read legacy history:", FileViewError.toString(error)); // i18n: no
         }
     }
-    // Agrupa los cambios: se escribe 1 s después del último.
+    // Batches changes: writes 1 s after the last one.
     Timer {
         id: historySaveTimer
 
@@ -382,7 +379,7 @@ Singleton {
         if (_historyLoaded)
             historySaveTimer.restart();
     }
-    // Las entradas que se están yendo (gone) no se guardan.
+    // Entries on their way out (gone) are not saved.
     function _saveHistory() {
         const out = [];
         for (let i = 0; i < history.count; i++) {
@@ -393,9 +390,9 @@ Singleton {
         }
         historyFile.setText(JSON.stringify(out, null, 2) + "\n");
     }
-    // Carga lo guardado como copias sin objeto (live: false, sin acciones).
-    // Va al final de `history`: lo que llegó antes de leer el archivo es más
-    // nuevo. Archivo corrupto o con otra forma = historial vacío, sin aviso.
+    // Loads what was saved as copies with no object (live: false, no actions).
+    // Goes at the end of `history`: what arrived before the file was read is
+    // newer. A corrupt or differently shaped file = empty history, silently.
     function _restoreHistory(text: string) {
         _historyLoaded = true;
         let saved = [];
@@ -434,7 +431,7 @@ Singleton {
         _recount();
     }
 
-    // --- Llegada --------------------------------------------------------------
+    // --- Arrival --------------------------------------------------------------
 
     function _received(n: Notification) {
         received += 1;
@@ -457,7 +454,7 @@ Singleton {
         history.insert(0, Object.assign({ key: key, nid: n.id, time: Date.now(), read: false, live: true, gone: false }, _plain(data)));
         _trim();
         _recount();
-        // Con no molestar (manual o automático) solo pasan las críticas.
+        // Under do not disturb (manual or automatic) only critical ones pass.
         if (quiet && data.urgency !== 2) {
             suppressed += 1;
             return;
@@ -465,9 +462,9 @@ Singleton {
         _pop(key, data);
     }
 
-    // Una de mentira, sin objeto ni acciones (para probar sin el bus:
-    // `notifs simular`). Entra como cualquier otra; el ícono, el de la app
-    // por su nombre, si lo hay ("Firefox", "Telegram").
+    // A fake one, with no object or actions (to test without the bus:
+    // `notifs simulate`). Enters like any other; the icon is the app's, by its
+    // name, if there is one ("Firefox", "Telegram").
     function simulate(appName: string, summary: string, body: string, critical: bool, canReply = false) {
         received += 1;
         const key = _nextKey++;
@@ -484,14 +481,14 @@ Singleton {
 
     function _pop(key: int, data: var) {
         const group = groupKey(data.appName, data.urgency, key);
-        // Una pila que no llegó a tener dos arranca cerrada.
+        // A stack that never got to two starts closed.
         if (_liveIn(group) < 2 && expandedApps[group])
             toggleStack(group);
         popups.insert(0, Object.assign({ key: key, serial: 0, leaving: false }, data));
         shown += 1;
         _chime(data.urgency);
-        // Lo que ya no entra se va: la más vieja de una pila llena y, con
-        // más pilas que lugares, la pila entera de la más vieja.
+        // What no longer fits leaves: the oldest of a full stack and, with
+        // more stacks than slots, the whole stack of the oldest.
         const groups = [];
         const byGroup = {};
         for (let i = 0; i < popups.count; i++) {
@@ -514,7 +511,7 @@ Singleton {
                 expire(k);
         }
     }
-    // Cuántas tarjetas a la vista (sin las que se están yendo) tiene una pila.
+    // How many cards on screen (not counting the leaving ones) a stack has.
     function _liveIn(group: string): int {
         let n = 0;
         for (let i = 0; i < popups.count; i++) {
@@ -525,7 +522,7 @@ Singleton {
         return n;
     }
 
-    // Lo que se cae del historial se cierra de verdad.
+    // What falls off history is closed for real.
     function _trim() {
         while (history.count > historyLimit) {
             const key = history.get(history.count - 1).key;
@@ -548,19 +545,20 @@ Singleton {
             icon: _iconOfImage(n) || _iconOf(n),
             system: system,
             urgency: critical ? 2 : n.urgency === NotificationUrgency.Low ? 0 : 1,
-            // "default" es el click en la tarjeta, no un botón.
+            // "default" is the click on the card, not a button.
             actions: JSON.stringify(acts.filter(a => a.identifier !== "default").map(a => ({ id: a.identifier, text: a.text }))),
             hasDefault: acts.some(a => a.identifier === "default"),
             canReply: n.hasInlineReply,
             replyHint: n.inlineReplyPlaceholder || "",
-            // expireTimeout viene en ms (medido: notify-send -t 2000 da 2000);
-            // -1 o 0 = lo que diga el servidor (holdMs), también las críticas.
+            // expireTimeout comes in ms (measured: notify-send -t 2000 gives
+            // 2000); -1 or 0 = whatever the server says (holdMs), critical
+            // ones too.
             timeout: n.expireTimeout > 0 ? Math.round(n.expireTimeout) : -1
         };
     }
-    // Lo que va al historial: la miniatura solo si es un archivo (una
-    // captura), y el cuerpo sin marcado. Las
-    // acciones valen mientras el objeto viva (`live`).
+    // What goes into history: the thumbnail only if it is a file (a
+    // screenshot), and the body without markup. Actions are valid while the
+    // object lives (`live`).
     function _plain(data: var): var {
         return { appName: data.appName, summary: data.summary, body: _stripMarkup(data.body), icon: data.icon, image: data.image.startsWith("file://") ? data.image : "", system: data.system, urgency: data.urgency, actions: data.actions, hasDefault: data.hasDefault };
     }
@@ -568,7 +566,7 @@ Singleton {
         return s.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&amp;/g, "&");
     }
 
-    // Las acciones como arreglo de JS (n.actions es una lista de QML).
+    // Actions as a JS array (n.actions is a QML list).
     function _actionsOf(n: Notification): var {
         const out = [];
         for (let i = 0; i < n.actions.length; i++)
@@ -576,11 +574,11 @@ Singleton {
         return out;
     }
 
-    // La imagen de la notificación: la foto del que escribe, la miniatura de
-    // una captura (image-data o image-path con una ruta). Un `-i nombre` de
-    // notify-send llega como image-path y Quickshell lo pasa a
-    // image://icon/nombre aunque el tema no lo tenga: eso no es una imagen
-    // sino un ícono (`_iconOfImage`), así que acá da "".
+    // The notification image: the sender's photo, a screenshot thumbnail
+    // (image-data or image-path with a path). A notify-send `-i name` arrives
+    // as image-path and Quickshell turns it into image://icon/name even if the
+    // theme lacks it: that is not an image but an icon (`_iconOfImage`), so
+    // here it gives "".
     function _imageOf(n: Notification): string {
         const image = n.image || "";
         if (image.startsWith("image://icon/")) {
@@ -589,9 +587,9 @@ Singleton {
         }
         return image.startsWith("/") ? "file://" + image : image;
     }
-    // El ícono que pidió la notificación con `-i nombre`: el más específico,
-    // antes que el de la app. "" si no vino uno, si el tema no lo tiene o si
-    // es una ruta (eso es una imagen: la miniatura de una captura).
+    // The icon the notification asked for with `-i name`: the most specific
+    // one, ahead of the app's. "" if none came, the theme lacks it or it is a
+    // path (that is an image: a screenshot thumbnail).
     function _iconOfImage(n: Notification): string {
         const image = n.image || "";
         if (!image.startsWith("image://icon/"))
@@ -600,11 +598,11 @@ Singleton {
         return name.startsWith("/") ? "" : _resolve(name);
     }
 
-    // El ícono de la app: app_icon (nombre del tema, ruta o URL), el de su
-    // .desktop (el hint desktop-entry, o el que DesktopEntries le adivina al
-    // nombre de la app), el del tema con el nombre de la app normalizado
-    // (_nameVariants) y por último el de iconAliases. "" si nada se
-    // encuentra (la vista dibuja la baldosa con la inicial).
+    // The app icon: app_icon (theme name, path or URL), the one of its
+    // .desktop (the desktop-entry hint, or what DesktopEntries guesses from
+    // the app name), the theme one under the normalized app name
+    // (_nameVariants) and finally the one in iconAliases. "" if nothing is
+    // found (the view draws the tile with the initial).
     function _iconOf(n: Notification): string {
         return _appIcon(n.appIcon || "", n.desktopEntry || "", n.appName || "");
     }
@@ -629,9 +627,9 @@ Singleton {
         }
         return "";
     }
-    // El nombre de la app como nombre de ícono: en minúsculas, con guiones
-    // en vez de espacios, junto y la primera palabra ("CachyOS Update" →
-    // cachyos update, cachyos-update, cachyosupdate, cachyos).
+    // The app name as an icon name: lowercase, with hyphens instead of spaces,
+    // joined, and the first word ("CachyOS Update" → cachyos update,
+    // cachyos-update, cachyosupdate, cachyos).
     function _nameVariants(appName: string): var {
         const lower = appName.trim().toLowerCase();
         if (lower === "")
@@ -643,28 +641,35 @@ Singleton {
                 out.push(v);
         return out;
     }
-    // Apps que no mandan un ícono que el tema tenga, por nombre normalizado:
-    // nombres del tema o rutas, en orden. El aviso de reinicio de CachyOS
-    // (cachyos-hooks) llega como "CachyOS Update" con system-reboot, que
-    // Adwaita no tiene.
+    // Apps that send no icon the theme has, by normalized name: theme names or
+    // paths, in order. CachyOS's reboot notice (cachyos-hooks) arrives as
+    // "CachyOS Update" with system-reboot, which Adwaita lacks.
     readonly property var iconAliases: ({
             "cachyos": ["distributor-logo-cachyos", "/usr/share/icons/cachyos.svg", "cachyos-pi"],
             "arch": ["distributor-logo-archlinux", "archlinux-logo"],
             "archlinux": ["distributor-logo-archlinux", "archlinux-logo"]
         })
-    // Del sistema: sin app (notify-send pelado), uwsm, systemd o el propio
-    // shell. Van con el logo del sistema en vez del ícono que manden (uwsm
-    // manda applications-system).
-    readonly property var systemApps: ["", "notify-send", "uwsm", "systemd", "shell", "quickshell", "sistema", "grabacion", "captura", "colorpicker"]
+    // System ones: no app (bare notify-send), uwsm, systemd or the shell
+    // itself. They get the system logo instead of whatever icon they send
+    // (uwsm sends applications-system).
+    readonly property var systemApps: ["", "notify-send", "uwsm", "systemd", "shell", "quickshell", "recording", "capture", "colorpicker",
+        // lang-check: legacy-start
+        "sistema", "grabacion", "captura"
+        // lang-check: legacy-end
+    ]
     function _isSystem(appName: string, desktopEntry: string): bool {
         return desktopEntry === "" && systemApps.indexOf(appName.trim().toLowerCase()) >= 0;
     }
-    // El símbolo (Material Symbols) de la baldosa de una app del sistema:
-    // cada pieza del shell con el suyo; el genérico, la campana, es el último
-    // recurso (era un chip: "memory", que no decía nada).
+    // The symbol (Material Symbols) of a system app's tile: each shell piece
+    // has its own; the generic one, the bell, is the last resort (it used to
+    // be a chip: "memory", which said nothing).
     readonly property var systemSymbols: ({
+            "capture": "photo_camera",
+            "recording": "videocam",
+            // lang-check: legacy-start
             "captura": "photo_camera",
             "grabacion": "videocam",
+            // lang-check: legacy-end
             "colorpicker": "colorize",
             "uwsm": "terminal",
             "systemd": "settings"
@@ -672,28 +677,28 @@ Singleton {
     function symbolFor(appName: string): string {
         return systemSymbols[appName.trim().toLowerCase()] ?? "notifications";
     }
-    // Lo que se lee como app: "Sistema" si no dijo quién es (notify-send
-    // pelado da "notify-send").
+    // What reads as the app: "System" if it did not say who it is (bare
+    // notify-send gives "notify-send").
     function _appLabel(appName: string, system: bool): string {
         const name = appName.trim();
         return system && (name === "" || name === "notify-send") ? I18n.tr("System") : name;
     }
-    // Cuánto queda a la vista una tarjeta (Ferox 2026-11-19: "a veces mucho,
-    // a veces poco"). 0 = hasta que se descarte:
-    //   - una crítica no se va sola;
-    //   - si la app pide un tiempo (`expire_timeout`), ese;
-    //   - si no, el mínimo de la Configuración (Ajustes.notifSeconds, 4 s de
-    //     entrada) y, por cada palabra más allá de las que entran en ese
-    //     mínimo (Motion.notifFreeWords), Motion.notifPerWordMs más, hasta
-    //     Motion.notifMaxMs (o el mínimo, si es mayor); con botones de
-    //     acción, Motion.notifActionsMs más; el tiempo que pide una app, a lo
-    //     sumo Motion.notifAppMaxMs.
+    // How long a card stays on screen (Ferox 2026-11-19: "sometimes too long,
+    // sometimes too short"). 0 = until dismissed:
+    //   - a critical one never leaves on its own;
+    //   - if the app asks for a time (`expire_timeout`), that one;
+    //   - otherwise the Settings minimum (Settings.notifSeconds, 4 s by
+    //     default) plus Motion.notifPerWordMs for each word beyond those that
+    //     fit in that minimum (Motion.notifFreeWords), up to
+    //     Motion.notifMaxMs (or the minimum, if larger); with action buttons,
+    //     Motion.notifActionsMs more; the time an app asks for, at most
+    //     Motion.notifAppMaxMs.
     function holdMs(timeout: int, urgency: int, summary: string, body: string, hasActions: bool): int {
         if (urgency === 2)
             return 0;
         const base = Services.Settings.notifSeconds * 1000;
-        // Lo que pide la app, nunca menos que el mínimo de Configuración ni más
-        // que el tope (Ferox 2026-11-19: apps que piden 2-3 s pasaban sin verse).
+        // What the app asks for, never below the Settings minimum nor above the
+        // cap (Ferox 2026-11-19: apps asking for 2-3 s went by unseen).
         if (timeout > 0)
             return Math.min(Math.max(timeout, base), Math.max(base, Motion.notifMaxMs));
         const words = _stripMarkup(`${summary} ${body}`).split(/\s+/).filter(w => w !== "").length;
@@ -701,10 +706,9 @@ Singleton {
         return Math.min(base + extra, Math.max(base, Motion.notifMaxMs)) + (hasActions ? Motion.notifActionsMs : 0);
     }
 
-    // El sonido (Configuración → Comportamiento → "Sonido al llegar", apagado
-    // de entrada): uno de los del tema de sonidos de freedesktop que ya está
-    // en el sistema, con pw-play. Solo suena una que sale a la vista: con no
-    // molestar, no.
+    // The sound (Settings → Behavior → "Sound on arrival", off by default): one
+    // from the freedesktop sound theme already on the system, via pw-play.
+    // Only one that shows on screen sounds: under do not disturb, no.
     readonly property string soundDir: "/usr/share/sounds/freedesktop/stereo/"
     function _chime(urgency: int) {
         if (!soundOn)
@@ -713,7 +717,7 @@ Singleton {
         Quickshell.execDetached(["pw-play", soundDir + (urgency === 2 ? "dialog-warning.oga" : "message-new-instant.oga")]);
     }
 
-    // Un nombre del tema, una ruta o una URL, a algo que Image pueda cargar.
+    // A theme name, path or URL, into something Image can load.
     function _resolve(name: string): string {
         if (name === "")
             return "";
@@ -722,12 +726,12 @@ Singleton {
         if (name.startsWith("/"))
             return "file://" + name;
         if (_icons[name] === undefined)
-            _icons[name] = Debug.measure("notifs.icono", () => Quickshell.iconPath(name, true));
+            _icons[name] = Debug.measure("notifs.icon",() => Quickshell.iconPath(name, true));
         return _icons[name];
     }
 
-    // La app la reemplazó: al historial arriba y sin leer, y la tarjeta se
-    // actualiza o vuelve a salir.
+    // The app replaced it: to the top of history as unread, and the card
+    // updates or shows again.
     function _refresh(key: int) {
         const n = _objects[key];
         if (!n)
@@ -747,7 +751,7 @@ Singleton {
         }
         if (quiet && data.urgency !== 2)
             return;
-        // La que sale todavía está en el modelo: se va, y entra una nueva arriba.
+        // The leaving one is still in the model: it goes, and a new one enters on top.
         if (i >= 0)
             popups.setProperty(i, "key", -key);
         _pop(key, data);
@@ -761,7 +765,7 @@ Singleton {
             history.setProperty(e, "actions", "[]");
             history.setProperty(e, "hasDefault", false);
         }
-        // La cerró la app, o la descartó Ferox: vista.
+        // The app closed it, or Ferox dismissed it: seen.
         if (reason !== NotificationCloseReason.Expired)
             _markRead(key);
         _leave(key);
@@ -806,8 +810,8 @@ Singleton {
         _scheduleSave();
     }
 
-    // Las keys del historial que cumplen `test` (copiadas: el que llama
-    // puede tocar el modelo).
+    // The history keys that match `test` (copied: the caller may touch the
+    // model).
     function _keys(test: var): var {
         const out = [];
         for (let i = 0; i < history.count; i++) {
@@ -857,13 +861,13 @@ Singleton {
         const live = [];
         for (let i = 0; i < popups.count; i++) {
             const p = popups.get(i);
-            live.push(`${p.key}${p.leaving ? "(saliendo)" : ""}:${p.timeout}ms`);
+            live.push(`${p.key}${p.leaving ? "(leaving)" : ""}:${p.timeout}ms`); // i18n: no
         }
-        return `dnd=${dnd} auto=${autoReason || "-"} sonidos=${sounds} aVista=${live.join(",") || "-"} historial=${kept} sinLeer=${unread} panel=${panelOpen ? panelScreen : "off"} pilas=${Object.keys(expandedApps).join(",") || "-"} pilasPanel=${Object.keys(panelStacks).join(",") || "-"} respondiendo=${replyKey || "-"} ultimaRespuesta=${lastReply || "-"} recibidas=${received} mostradas=${shown} silenciadas=${suppressed}`;
+        return `dnd=${dnd} auto=${autoReason || "-"} sounds=${sounds} visible=${live.join(",") || "-"} history=${kept} unread=${unread} panel=${panelOpen ? panelScreen : "off"} stacks=${Object.keys(expandedApps).join(",") || "-"} panelStacks=${Object.keys(panelStacks).join(",") || "-"} replying=${replyKey || "-"} lastReply=${lastReply || "-"} received=${received} shown=${shown} suppressed=${suppressed}`; // i18n: no
     }
 
-    // SHELL_NOTIFS=0 (run.sh): sin servidor. Para una instancia de prueba
-    // cuando el shell de Ferox ya tiene el nombre en el bus.
+    // SHELL_NOTIFS=0 (run.sh): no server. For a test instance when Ferox's
+    // shell already owns the bus name.
     readonly property bool enabled: Quickshell.env("SHELL_NOTIFS") !== "0"
     Variants {
         model: root.enabled ? [0] : []
@@ -882,13 +886,13 @@ Singleton {
             imageSupported: true
             inlineReplySupported: true
 
-            onNotification: n => Debug.measure("notifs.llegada", () => root._received(n))
+            onNotification: n => Debug.measure("notifs.arrival",() => root._received(n))
         }
     }
 
-    // "Arrancar en No molestar" (Configuración, Ajustes.dndAtStart): una sola
-    // vez, cuando se terminó de leer ajustes.json. Cambiarlo después no toca
-    // el no molestar de ahora.
+    // "Start in Do not disturb" (Settings, Settings.dndAtStart): only once, when
+    // settings.json has been read. Changing it later does not touch the current
+    // do not disturb.
     property bool _dndStartApplied: false
     function _applyDndAtStart() {
         if (_dndStartApplied || !Services.Settings.ready)
@@ -897,7 +901,7 @@ Singleton {
         if (Services.Settings.dndAtStart)
             setDnd(true);
     }
-    property Connections _ajustes: Connections {
+    property Connections _settings: Connections {
         target: Services.Settings
 
         function onReadyChanged() {
