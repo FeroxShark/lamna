@@ -5,6 +5,8 @@ A desktop shell for Hyprland, written in QML on top of
 The interface is in English by default, with Spanish as an option
 (Settings → Behavior → Language).
 
+![A desktop with a rainy forest video wallpaper and the three-part pill bar at the top: workspaces, clock with weather, and volume](screenshots/desktop.png)
+
 ## What's in it
 
 - **Pill bar** on every monitor: clock, workspaces, tray, volume and power,
@@ -21,6 +23,16 @@ The interface is in English by default, with Spanish as an option
 - **Settings window**, a **Disks** window and a **photo and video viewer**.
 - A liquid glass material usable from other Quickshell configs (`glass/`),
   and an SDDM theme that matches the lock screen (`sddm/`).
+
+## Screenshots
+
+| Lock screen | Launcher |
+|---|---|
+| ![Lock screen with a very large clock and the date over the forest wallpaper, and a small weather chip at the bottom](screenshots/lock.png) | ![Launcher dropping from the top of the screen, listing the apps that match the search "fi"](screenshots/launcher.png) |
+| **Notifications** | **Settings** |
+| ![Notification panel under the expanded bar with three unread notifications](screenshots/notifications.png) | ![Settings window on the Colors section, with the accent color taken from the wallpaper](screenshots/settings.png) |
+| **Calendar and timer** | **Workspace overview** |
+| ![Calendar popup with timer presets under the expanded bar, which also shows device batteries](screenshots/calendar.png) | ![Strip of live workspace thumbnails under the bar, over two tiled terminal windows](screenshots/overview.png) |
 
 ## Requirements
 
