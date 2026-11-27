@@ -7,64 +7,63 @@ import qs.motion
 import qs.theme
 import qs.ui
 
-// Probador de fuentes (CLAUDE.md §6, Fase 2): acá Ferox pasa de una fuente
-// candidata a otra y todo el shell cambia en vivo.
+// Font tester (CLAUDE.md §6, Phase 2): here Ferox goes from one candidate font
+// to another and the whole shell changes live.
 //
-//     SHELL_FONTS=1 ./run.sh                  arranca con el probador abierto
-//     ./run.sh ipc call fonts toggle          lo abre o lo cierra
-//     ./run.sh ipc call fonts next | prev     pasa a la candidata siguiente o anterior
-//     ./run.sh ipc call fonts pick Geist      elige una por nombre
-//     ./run.sh ipc call fonts compare Inter   la que queda del lado B
-//     ./run.sh ipc call fonts spam 10 3       10 cambios de fuente por segundo, 3 s
-//     ./run.sh ipc call fonts choose | reset  guarda la actual, o vuelve a la guardada
+//     SHELL_FONTS=1 ./run.sh                  starts with the tester open
+//     ./run.sh ipc call fonts toggle          opens or closes it
+//     ./run.sh ipc call fonts next | prev     goes to the next or previous candidate
+//     ./run.sh ipc call fonts pick Geist      picks one by name
+//     ./run.sh ipc call fonts compare Inter   the one that stays on side B
+//     ./run.sh ipc call fonts spam 10 3       10 font changes per second, 3 s
+//     ./run.sh ipc call fonts choose | reset  saves the current one, or goes back to the saved one
 //     ./run.sh ipc call fonts status | list
 //
-// A es la fuente de verdad: la que tiene el Theme, o sea todo el shell. B es
-// otra candidata, solo para comparar. Elegir escribe A en theme/tokens.json.
+// A is the source of truth: the one the Theme has, meaning the whole shell. B
+// is another candidate, only to compare. Choosing writes A to theme/tokens.json.
 //
-// Las candidatas salen de fonts/candidatas/indice.json, que escribe
-// fonts/bajar.sh; Inter, la referencia, es la del sistema. Si los dígitos de
-// una son tabulares y si tiene los tres pesos se mide acá, no se le cree a la
-// ficha.
+// The candidates come from fonts/candidates/index.json, written by
+// fonts/download.sh; Inter, the reference, is the system one. Whether a font's
+// digits are tabular and whether it has the three weights is measured here, the
+// spec sheet is not trusted.
 //
-// Como el laboratorio, está siempre instanciado y con la ventana mapeada.
-// Además cada candidata tiene su tabla de ejemplos ya armada y ya dibujada
-// una vez: cambiar de fuente es un crossfade entre dos tablas que existen, sin
-// cargar nada en el click.
+// Like the lab, it is always instantiated with its window mapped. Each
+// candidate also has its sample table already built and drawn once: changing
+// font is a crossfade between two tables that exist, loading nothing on click.
 Scope {
     id: root
 
     required property ShellScreen screen
-    // Para prender y apagar el overlay de frames desde acá.
+    // To turn the frame overlay on and off from here.
     required property DebugOverlay overlay
     property bool shown: Quickshell.env("SHELL_FONTS") === "1"
 
-    // Inter no se baja: es la del sistema, y va siempre primera.
+    // Inter is not downloaded: it is the system one, and always goes first.
     readonly property var reference: ({
-        nombre: "Inter",
-        familia: "Inter",
-        archivo: "",
-        licencia: "OFL-1.1",
-        nota: "la referencia"
+        name: "Inter",
+        family: "Inter",
+        file: "",
+        license: "OFL-1.1",
+        note: "the reference"
     })
-    // De dónde salen las candidatas: la referencia más las de indice.json.
+    // Where the candidates come from: the reference plus those in index.json.
     property var entries: []
-    // Las candidatas ya cargadas y medidas.
+    // The candidates already loaded and measured.
     property var candidates: []
-    // No hay ninguna bajada: falta correr fonts/bajar.sh.
+    // None downloaded: fonts/download.sh still has to be run.
     property bool missing: false
     readonly property bool ready: candidates.length > 0 && !warming
 
-    // A: la elegida acá, que pasa al Theme. B: la de comparación. Son índices
-    // de `candidates`.
+    // A: the one picked here, which goes to the Theme. B: the comparison one. They
+    // are indices into `candidates`.
     property int picked: -1
     property int compare: 0
 
-    // Cambiarle la fuente al shell entero es rehacer todos sus textos: unos
-    // 10 ms de hilo de UI, dos frames. Por eso no va en el click: la tabla de
-    // A cambia en el momento (ya está armada) y el Theme la sigue cuando no
-    // queda nada moviéndose (SMOOTHNESS §2). Girando rápido la ruedita, el
-    // shell cambia una sola vez, al frenar.
+    // Changing the font of the whole shell means redoing all its text: some 10 ms
+    // of UI thread, two frames. So it does not happen on click: table A changes at
+    // once (it is already built) and the Theme follows when nothing is moving
+    // (SMOOTHNESS §2). Spinning the wheel fast, the shell changes only once, on
+    // stopping.
     readonly property bool pending: picked >= 0 && picked < candidates.length && candidates[picked].family !== Theme.fontFamily
     readonly property bool idle: !Motion.busy
     readonly property bool dirty: picked >= 0 && picked < candidates.length ? candidates[picked].family !== Theme.savedFont.family : Theme.fontDirty
@@ -80,20 +79,20 @@ Scope {
     property bool saveFailed: false
     property int spamLeft: 0
 
-    // --- Reloj y contador de las tablas -----------------------------------
+    // --- Clock and counter of the tables -----------------------------------
 
     readonly property date now: clock.date
-    // Décimas de segundo desde que se abrió: pasa por todos los dígitos
-    // rápido, que es donde se ve si los números bailan.
+    // Tenths of a second since it was opened: it goes through all the digits
+    // fast, which is where you see whether the numbers wobble.
     property int tenths: 0
     readonly property int tenthMs: 100
-    readonly property var spanish: Qt.locale("es_AR")
+    readonly property var english: Qt.locale("en_US")
 
     function two(n: int): string {
         return n < 10 ? "0" + n : "" + n;
     }
     function stopwatch(t: int): string {
-        return `${two(Math.floor(t / 600) % 100)}:${two(Math.floor(t / 10) % 60)},${t % 10}`;
+        return `${two(Math.floor(t / 600) % 100)}:${two(Math.floor(t / 10) % 60)}.${t % 10}`;
     }
 
     SystemClock {
@@ -108,16 +107,16 @@ Scope {
         onTriggered: root.tenths += 1
     }
 
-    // --- Candidatas ---------------------------------------------------------
+    // --- Candidates ---------------------------------------------------------
 
-    // Los estilos de la escala del Theme, con el nombre que llevan en la tabla.
+    // The styles of the Theme scale, with the name they get in the table.
     readonly property var weightNames: ({
         [Theme.weight.regular]: "Regular",
         [Theme.weight.medium]: "Medium",
         [Theme.weight.semibold]: "Semibold"
     })
     readonly property var scale: [Theme.type.caption, Theme.type.label, Theme.type.body, Theme.type.title, Theme.type.display]
-    // Diferencia de ancho, en px, que ya cuenta como "no mide lo mismo".
+    // Width difference, in px, that already counts as "not the same width".
     readonly property real widthTolerance: 0.01
 
     function styleName(font: font): string {
@@ -150,12 +149,12 @@ Scope {
     function step(by: int) {
         select(Math.max(0, Math.min(candidates.length - 1, Math.max(0, picked) + by)));
     }
-    // Guarda la de A en theme/tokens.json.
+    // Saves A in theme/tokens.json.
     function choose() {
         commit();
         Theme.saveFont();
     }
-    // Vuelve a la guardada.
+    // Goes back to the saved one.
     function reset() {
         const saved = indexOfFamily(Theme.savedFont.family);
         if (saved >= 0)
@@ -164,10 +163,10 @@ Scope {
             Theme.resetFont();
     }
 
-    // Mide de verdad, con la misma fuente que después se dibuja: los diez
-    // dígitos tienen que ocupar lo mismo en cada estilo de la escala, y una
-    // misma palabra tiene que cambiar de ancho con cada peso (si no cambia,
-    // la fuente no tiene ese peso y Qt está repitiendo otro).
+    // Measures for real, with the same font that is drawn later: the ten digits
+    // must take the same width in every style of the scale, and a given word must
+    // change width with each weight (if it does not, the font lacks that weight
+    // and Qt is repeating another).
     function measure(candidate: Candidate) {
         let tabular = true;
         for (const style of scale) {
@@ -190,19 +189,19 @@ Scope {
         candidate.weights = widths[0] !== widths[1] && widths[1] !== widths[2];
     }
 
-    // Arma las candidatas a partir del texto de indice.json. Pasa al arrancar
-    // y cada vez que bajar.sh reescribe el índice, nunca en un click.
+    // Builds the candidates from the text of index.json. Happens at startup and
+    // every time download.sh rewrites the index, never on a click.
     function load(text: string) {
         let list = [];
         try {
             list = JSON.parse(text);
         } catch (error) {
-            console.warn("FontLab: indice.json no se pudo leer:", error);
+            console.warn("FontLab: could not read the candidate index:", error);
         }
         const keep = compare >= 0 && compare < candidates.length ? candidates[compare].label : "";
 
-        // Primero se sueltan las de antes: las tablas no pueden quedar
-        // mirando una candidata que se está por destruir.
+        // The old ones are released first: the tables cannot be left looking at a
+        // candidate that is about to be destroyed.
         candidates = [];
         entries = [reference].concat(list);
         const next = [];
@@ -224,22 +223,26 @@ Scope {
         id: candidate
 
         required property var modelData
-        readonly property string label: modelData.nombre
-        readonly property string file: modelData.archivo ?? ""
-        readonly property string note: modelData.nota ?? ""
-        readonly property string license: modelData.licencia ?? ""
-        // Cargar un archivo local es inmediato: al crearse ya está lista.
+        // The second name of each key is the one an index written before the
+        // rename has.
+        // lang-check: legacy-start
+        readonly property string label: modelData.name ?? modelData.nombre
+        readonly property string file: modelData.file ?? modelData.archivo ?? ""
+        readonly property string note: modelData.note ?? modelData.nota ?? ""
+        readonly property string license: modelData.license ?? modelData.licencia ?? ""
+        // lang-check: legacy-end
+        // Loading a local file is immediate: it is ready as soon as it is created.
         readonly property FontLoader loader: FontLoader {
             source: candidate.file !== "" ? Theme.fontUrl(candidate.file) : ""
         }
         readonly property bool usable: file === "" || loader.status === FontLoader.Ready
-        readonly property string family: file === "" ? modelData.familia : loader.name
+        readonly property string family: file === "" ? modelData.family : loader.name
 
-        // Lo que dio la medición.
+        // What the measurement gave.
         property bool tabular: false
         property bool weights: false
         readonly property bool passes: tabular && weights
-        readonly property string verdict: !tabular ? "no tabular" : !weights ? "le faltan pesos" : "tabular"
+        readonly property string verdict: !tabular ? "not tabular" : !weights ? "missing weights" : "tabular"
         readonly property color verdictColor: !tabular ? Theme.critical : !weights ? Theme.warning : Theme.success
     }
 
@@ -254,27 +257,36 @@ Scope {
         id: probe
     }
 
+    // An index downloaded before the rename is still read until download.sh
+    // writes the new one.
+    property bool legacyIndex: false
+
     FileView {
-        path: `${Theme.fontDir}/indice.json`
+        path: `${Theme.fontDir}/${root.legacyIndex ? "indice.json" : "index.json"}` // lang-check: no
         watchChanges: true
-        // Que no esté es un estado normal: todavía no se corrió bajar.sh.
+        // Missing is a normal state: download.sh has not been run yet.
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.load(text())
-        onLoadFailed: root.load("[]")
+        onLoadFailed: {
+            if (root.legacyIndex)
+                root.load("[]");
+            else
+                root.legacyIndex = true;
+        }
     }
 
-    // --- Precalentado -------------------------------------------------------
+    // --- Warm-up -------------------------------------------------------------
 
-    // Qt dibuja cada letra la primera vez que la muestra, y eso en el click
-    // de una fuente nueva son varios frames perdidos. Por eso, apenas hay
-    // candidatas, todas las tablas se dibujan unos frames casi transparentes:
-    // después ya están en la caché de glifos.
+    // Qt rasterizes each letter the first time it shows it, and on the click of a
+    // new font that is several dropped frames. So as soon as there are candidates,
+    // all the tables are drawn for a few frames almost transparent: afterwards
+    // they are already in the glyph cache.
     readonly property bool warming: warmed < warmFrames
     property int warmed: 0
     readonly property int warmFrames: 4
-    // Qt no dibuja nada que tenga menos de 0,001 de opacidad; con esto dibuja,
-    // y en pantalla sigue sin verse.
+    // Qt draws nothing with less than 0.001 opacity; with this it draws, and on
+    // screen it still cannot be seen.
     readonly property real warmOpacity: 0.0015
 
     FrameAnimation {
@@ -282,14 +294,14 @@ Scope {
         onTriggered: root.warmed += 1
     }
 
-    // --- Estado e IPC -------------------------------------------------------
+    // --- State and IPC -------------------------------------------------------
 
     function nameAt(index: int): string {
-        return index >= 0 && index < candidates.length ? candidates[index].label : "ninguna";
+        return index >= 0 && index < candidates.length ? candidates[index].label : "none";
     }
 
     function describe(): string {
-        return `fuentes=${shown ? "on" : "off"} A=${nameAt(picked)} B=${nameAt(compare)} shell=${Theme.fontFamily} guardada=${Theme.savedFont.family} sinGuardar=${dirty} candidatas=${candidates.length} precalentado=${!warming} saltosDeAncho=A:${stackA.jitter()} B:${stackB.jitter()} spam=${spamLeft}`;
+        return `fonts=${shown ? "on" : "off"} A=${nameAt(picked)} B=${nameAt(compare)} shell=${Theme.fontFamily} saved=${Theme.savedFont.family} unsaved=${dirty} candidates=${candidates.length} warmed=${!warming} widthJumps=A:${stackA.jitter()} B:${stackB.jitter()} spam=${spamLeft}`;
     }
 
     onDirtyChanged: if (dirty) justSaved = false
@@ -297,8 +309,7 @@ Scope {
     Connections {
         target: Theme
 
-        // Si la fuente cambia por otro lado (tokens.json editado a mano), A
-        // la sigue.
+        // If the font changes elsewhere (tokens.json edited by hand), A follows it.
         function onFontFamilyChanged() {
             if (!root.pending)
                 root.picked = root.indexOfFamily(Theme.fontFamily);
@@ -330,20 +341,20 @@ Scope {
         function pick(name: string): string {
             const index = root.indexOfLabel(name);
             if (index < 0)
-                return `candidatas: ${root.candidates.map(c => c.label).join(", ")}`;
+                return `candidates: ${root.candidates.map(c => c.label).join(", ")}`;
             root.select(index);
             return root.describe();
         }
         function compare(name: string): string {
             const index = root.indexOfLabel(name);
             if (index < 0)
-                return `candidatas: ${root.candidates.map(c => c.label).join(", ")}`;
+                return `candidates: ${root.candidates.map(c => c.label).join(", ")}`;
             root.compare = index;
             return root.describe();
         }
         function spam(perSecond: real, seconds: real): string {
             if (perSecond <= 0 || seconds <= 0)
-                return "uso: spam <cambios por segundo> <segundos>";
+                return "usage: spam <changes per second> <seconds>";
             root.spamLeft = Math.round(perSecond * seconds);
             spammer.interval = Math.round(1000 / perSecond);
             spammer.restart();
@@ -361,11 +372,11 @@ Scope {
             return root.describe();
         }
         function list(): string {
-            return root.candidates.map(c => `${c.label}: familia="${c.family}" tabular=${c.tabular} tresPesos=${c.weights} licencia=${c.license} archivo=${c.file || "(sistema)"}`).join("\n");
+            return root.candidates.map(c => `${c.label}: family="${c.family}" tabular=${c.tabular} threeWeights=${c.weights} license=${c.license} file=${c.file || "(system)"}`).join("\n");
         }
     }
 
-    // Recorre las candidatas de ida y vuelta.
+    // Goes through the candidates back and forth.
     Timer {
         id: spammer
 
@@ -412,7 +423,7 @@ Scope {
 
         screen: root.screen
         color: "transparent"
-        // El margen de la sombra deja pasar los clicks, y cerrado no recibe nada.
+        // The shadow margin lets clicks through, and closed it receives nothing.
         mask: Region {
             item: root.shown && root.ready ? panel : null
         }
@@ -421,8 +432,8 @@ Scope {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: root.shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-        // Sin anclas: queda centrado en el monitor. El alto incluye el
-        // recorrido de la entrada.
+        // No anchors: it stays centered on the monitor. The height includes the
+        // travel of the entrance.
         implicitWidth: panel.width + Theme.shadowMargin * 2
         implicitHeight: panel.height + Theme.shadowMargin * 2 + Motion.enterOffset
 
@@ -433,11 +444,11 @@ Scope {
             readonly property int listWidth: Theme.space.xxl * 8
             readonly property int cardWidth: Theme.space.xxl * 14
             readonly property int cardPad: Theme.space.lg
-            // Cada fila de la lista y cada tabla miden siempre lo mismo: al
-            // cambiar de fuente cambian las letras, y nada se mueve de lugar.
+            // Every list row and every table always measures the same: changing font
+            // changes the letters, and nothing moves around.
             readonly property int rowHeight: Theme.space.xxl + Theme.space.lg
             readonly property int tableWidth: cardWidth - cardPad * 2
-            // La suma de los altos de las filas de Table.
+            // The sum of the heights of the Table rows.
             readonly property int tableHeight: Theme.space.xxl * 12 + Theme.space.lg * 3 + Theme.space.xl
 
             x: Theme.shadowMargin
@@ -455,9 +466,9 @@ Scope {
             Keys.onUpPressed: root.step(-1)
             Keys.onDownPressed: root.step(1)
 
-            // La ruedita, en cualquier parte del panel, pasa de fuente.
+            // The wheel, anywhere on the panel, moves between fonts.
             WheelHandler {
-                // Lo que Qt informa por cada muesca de la ruedita.
+                // What Qt reports per wheel notch.
                 readonly property int notch: 120
                 property real travel: 0
 
@@ -479,7 +490,7 @@ Scope {
                 width: panel.width - panel.pad * 2
                 spacing: Theme.space.lg
 
-                // Título.
+                // Title.
                 Item {
                     width: parent.width
                     height: heading.height
@@ -490,17 +501,17 @@ Scope {
                         spacing: Theme.space.xs
 
                         Label {
-                            text: "Probador de fuentes"
+                            text: "Font tester"
                             font: Theme.type.title
                         }
                         Label {
-                            text: "Girá la ruedita o tocá una fuente. La de A es la que usa todo el shell."
+                            text: "Spin the wheel or click a font. The one in A is what the whole shell uses."
                             color: Theme.textMuted
                         }
                     }
                     Chip {
                         anchors.right: parent.right
-                        label: "Cerrar"
+                        label: "Close"
                         onClicked: root.shown = false
                     }
                 }
@@ -508,7 +519,7 @@ Scope {
                 Row {
                     spacing: Theme.space.lg
 
-                    // Las candidatas, cada una escrita con su propia fuente.
+                    // The candidates, each written in its own font.
                     Item {
                         width: panel.listWidth
                         height: Math.max(list.height + (root.missing ? Theme.space.md + hint.height : 0), cardA.height)
@@ -538,13 +549,13 @@ Scope {
                             id: hint
 
                             y: list.height + Theme.space.md
-                            // Sin height propio: atarlo a implicitHeight con
-                            // wrapMode hace un binding loop.
+                            // No height of its own: binding it to implicitHeight with wrapMode makes a
+                            // binding loop.
                             width: parent.width
                             visible: root.missing
-                            // Ruta absoluta y con bash: se puede pegar desde
-                            // cualquier carpeta y en cualquier shell (fish incluido).
-                            text: `Faltan las candidatas. Corré bash ${Quickshell.shellPath("fonts/download.sh")} y aparecen acá.`
+                            // Absolute path and with bash: it can be pasted from any folder and in any
+                            // shell (fish included).
+                            text: `No candidates yet. Run bash ${Quickshell.shellPath("fonts/download.sh")} and they show up here.`
                             color: Theme.warning
                             wrapMode: Text.Wrap
                         }
@@ -554,8 +565,8 @@ Scope {
                         id: cardA
 
                         title: "A"
-                        caption: "la que usa el shell"
-                        copyLabel: "Copiar a B"
+                        caption: "the one the shell uses"
+                        copyLabel: "Copy to B"
                         onCopyRequested: root.compare = root.picked
 
                         Stack {
@@ -566,8 +577,8 @@ Scope {
                     }
                     Card {
                         title: "B"
-                        caption: "para comparar"
-                        copyLabel: "Copiar a A"
+                        caption: "to compare"
+                        copyLabel: "Copy to A"
                         onCopyRequested: root.select(root.compare)
 
                         Stack {
@@ -578,26 +589,26 @@ Scope {
                     }
                 }
 
-                // Guardar y restablecer.
+                // Save and reset.
                 Item {
                     width: parent.width
                     height: actions.height
 
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Hay cambios sin guardar"
+                        text: "Unsaved changes"
                         color: Theme.textMuted
                         opacity: dirtyMark.value
                     }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Guardada"
+                        text: "Saved"
                         color: Theme.success
                         opacity: savedMark.value
                     }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "No se pudo guardar"
+                        text: "Could not save"
                         color: Theme.critical
                         opacity: failedMark.value
                     }
@@ -608,16 +619,16 @@ Scope {
                         spacing: Theme.space.sm
 
                         Chip {
-                            label: "Medir frames"
+                            label: "Measure frames"
                             selected: root.overlay.shown
                             onClicked: root.overlay.shown = !root.overlay.shown
                         }
                         Chip {
-                            label: "Restablecer"
+                            label: "Reset"
                             onClicked: root.reset()
                         }
                         Chip {
-                            label: "Elegir esta fuente"
+                            label: "Use this font"
                             selected: root.dirty
                             onClicked: root.choose()
                         }
@@ -627,8 +638,8 @@ Scope {
         }
     }
 
-    // Una candidata en la lista: su nombre y su nota con su propia fuente, y
-    // a la derecha lo que dio la medición.
+    // A candidate in the list: its name and note in its own font, and on the right
+    // what the measurement gave.
     component FontRow: Pressable {
         id: row
 
@@ -678,8 +689,8 @@ Scope {
         }
     }
 
-    // Un lado de la comparación: vidrio fino con su letra y, adentro, la pila
-    // de tablas.
+    // One side of the comparison: thin glass with its letter and, inside, the
+    // stack of tables.
     component Card: Surface {
         id: card
 
@@ -737,15 +748,15 @@ Scope {
         }
     }
 
-    // Una tabla por candidata, todas en el mismo lugar. Se ve la de `current`
-    // y el cambio es un crossfade: las dos ya están armadas.
+    // One table per candidate, all in the same place. The `current` one shows and
+    // the change is a crossfade: both are already built.
     component Stack: Item {
         id: stack
 
         property int current: 0
 
-        // Veces que un número cambió de ancho al cambiar de valor, en la
-        // tabla que se ve. Con dígitos tabulares queda en 0.
+        // Times a number changed width when changing value, in the table on screen.
+        // With tabular digits it stays at 0.
         function jitter(): int {
             const table = tables.itemAt(current);
             return table ? table.jitter : 0;
@@ -779,17 +790,17 @@ Scope {
         }
     }
 
-    // La tabla de ejemplos de una candidata, toda con su fuente: reloj, fecha,
-    // labels, números y los tamaños de la escala.
+    // A candidate's sample table, all in its font: clock, date, labels, numbers
+    // and the sizes of the scale.
     component Table: Item {
         id: table
 
         required property Candidate candidate
-        // Solo la que se ve sigue al reloj; las demás quedan como estaban.
+        // Only the one on screen follows the clock; the rest stay as they were.
         property bool live: false
         property int jitter: 0
 
-        // Sin binding: se copian en follow().
+        // No binding: they are copied in follow().
         property date now
         property int tenths
 
@@ -827,7 +838,7 @@ Scope {
         Column {
             width: parent.width
 
-            // Qué fuente es y qué dio la medición.
+            // Which font it is and what the measurement gave.
             Item {
                 width: parent.width
                 height: Theme.space.xxl + Theme.space.lg
@@ -841,7 +852,7 @@ Scope {
                 Label {
                     y: name.height
                     width: parent.width
-                    text: table.candidate.tabular ? `Dígitos tabulares, medidos · ${table.candidate.weights ? "pesos 400, 500 y 600" : "no tiene los tres pesos"} · ${table.candidate.license}` : `Sus dígitos no son tabulares: los números bailan · ${table.candidate.license}`
+                    text: table.candidate.tabular ? `Tabular digits, measured · ${table.candidate.weights ? "weights 400, 500 and 600" : "lacks the three weights"} · ${table.candidate.license}` : `Its digits are not tabular: numbers wobble · ${table.candidate.license}`
                     font: table.caption
                     color: table.candidate.passes ? Theme.textMuted : table.candidate.verdictColor
                     elide: Text.ElideRight
@@ -849,7 +860,7 @@ Scope {
             }
 
             Line {
-                name: "Reloj"
+                name: "Clock"
                 nameFont: table.caption
                 height: Theme.space.xxl + Theme.space.lg
 
@@ -861,7 +872,7 @@ Scope {
                 }
             }
             Line {
-                name: "Hora chica"
+                name: "Small time"
                 nameFont: table.caption
                 height: Theme.space.xxl
 
@@ -890,7 +901,7 @@ Scope {
                 }
             }
             Line {
-                name: "Fecha"
+                name: "Date"
                 nameFont: table.caption
                 height: Theme.space.xxl
 
@@ -898,13 +909,13 @@ Scope {
                     id: longDate
 
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.spanish.toString(table.now, "dddd d 'de' MMMM")
+                    text: root.english.toString(table.now, "dddd, MMMM d")
                     font: table.title
                 }
                 Label {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.spanish.toString(table.now, "ddd d")
+                    text: root.english.toString(table.now, "ddd d")
                     font: table.label
                     color: Theme.textMuted
                 }
@@ -919,7 +930,7 @@ Scope {
                     spacing: Theme.space.lg
 
                     Repeater {
-                        model: ["Volumen", "Workspaces", "Segundo plano", "Apagar"]
+                        model: ["Volume", "Workspaces", "Background", "Power off"]
 
                         Label {
                             required property string modelData
@@ -931,16 +942,16 @@ Scope {
                 }
             }
             Line {
-                name: "Números"
+                name: "Numbers"
                 nameFont: table.caption
                 height: Theme.space.xxl * 2
 
-                // Uno abajo del otro: con dígitos tabulares quedan en columna.
+                // One below the other: with tabular digits they line up in a column.
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
 
                     Repeater {
-                        model: ["1.111.111,11", "8.888.888,88", "4.070.932,65"]
+                        model: ["1,111,111.11", "8,888,888.88", "4,070,932.65"]
 
                         Label {
                             required property string modelData
@@ -995,7 +1006,7 @@ Scope {
 
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Vidrio quieto, mundo que se mueve"
+                    text: "Still glass, moving world"
                     font: table.title
                 }
             }
@@ -1006,15 +1017,15 @@ Scope {
 
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Fantasma 0123"
+                    text: "Phantom 0123"
                     font: table.display
                 }
             }
         }
     }
 
-    // Una fila de la tabla: a la izquierda qué se muestra, a la derecha el
-    // ejemplo. El alto lo fija quien la usa.
+    // A table row: on the left what is shown, on the right the example. The height
+    // is set by whoever uses it.
     component Line: Item {
         property string name
         property font nameFont
@@ -1039,12 +1050,12 @@ Scope {
         }
     }
 
-    // Un número que cambia solo. Avisa con jumped() cuando un valor nuevo
-    // ocupa otro ancho que el anterior: eso es lo que se ve como un salto.
-    // Hay que comparar el ancho de verdad: mientras nadie lo lee, Qt emite
-    // implicitWidthChanged en cada cambio de texto, haya cambiado o no.
+    // A number that changes by itself. It signals jumped() when a new value takes
+    // a different width than the previous one: that is what shows as a jump. The
+    // real width has to be compared: while nobody reads it, Qt emits
+    // implicitWidthChanged on every text change, whether it changed or not.
     component Ticking: Label {
-        // 0 = todavía no tuvo texto.
+        // 0 = has not had text yet.
         property real lastWidth: 0
 
         signal jumped()
@@ -1057,7 +1068,7 @@ Scope {
         }
     }
 
-    // Texto corrido en dos renglones, para ver también el interlineado.
+    // Running text on two lines, to see the line spacing too.
     component Paragraph: Label {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width

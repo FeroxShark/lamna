@@ -1,92 +1,91 @@
 #!/usr/bin/env bash
-# Baja las fuentes candidatas del probador de fuentes (debug/FontLab.qml) a
-# fonts/candidates/, que no se commitea. No instala nada en el sistema: el
-# shell las carga de esa carpeta con FontLoader.
+# Downloads the candidate fonts of the font tester (debug/FontLab.qml) into
+# fonts/candidates/, which is not committed. It installs nothing system-wide:
+# the shell loads them from that folder with FontLoader.
 #
-#   ./fonts/bajar.sh
+#   ./fonts/download.sh
 #
-# Se puede correr las veces que haga falta: lo que ya está no se baja de nuevo.
-# Al final escribe candidates/indice.json, que es la lista que lee el
-# probador. Si el shell está corriendo, las toma en el momento.
+# It can be run as many times as needed: what is already there is not
+# downloaded again. At the end it writes candidates/index.json, the list the
+# tester reads. If the shell is running, it picks them up right away.
 #
-# Para sumar una candidata, agregá una línea `candidata` más abajo y corré
-# esto otra vez:
+# To add a candidate, add a `candidate` line further down and run this again:
 #
-#   candidata "Nombre" "Licencia" "cómo es, en pocas palabras" "URL del archivo"
+#   candidate "Name" "License" "what it is like, in a few words" "file URL"
 #
-# Requisitos (CLAUDE.md §6, Fase 2): dígitos tabulares, variable (un solo
-# archivo con el eje de peso), buena lectura en 1080p y licencia libre (OFL o
-# parecida; "gratis para uso personal" no sirve). La URL tiene que ser del
-# autor o de Google Fonts. Los dígitos no hace falta creerle a la ficha: el
-# probador los mide y marca la fuente si no son tabulares.
+# Requirements (CLAUDE.md §6, Phase 2): tabular digits, variable (a single file
+# with the weight axis), good reading at 1080p and a free license (OFL or
+# similar; "free for personal use" does not count). The URL has to be the
+# author's or Google Fonts'. No need to trust the spec sheet on digits: the
+# tester measures them and flags the font if they are not tabular.
 set -euo pipefail
 
-aca="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-destino="$aca/candidates"
-indice="$destino/indice.json"
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+dest="$here/candidates"
+index="$dest/index.json"
 
-# Repo oficial de Google Fonts, fijado a un commit para que siempre baje lo
-# mismo. La licencia de cada una está al lado del archivo, en OFL.txt.
+# Official Google Fonts repo, pinned to a commit so it always downloads the
+# same. Each font's license is next to the file, in OFL.txt.
 gf="https://raw.githubusercontent.com/google/fonts/7085eb89a950e85db5b166b7a58d414544b4140c/ofl"
 
-entradas=()
-fallaron=0
+entries=()
+failed=0
 
-candidata() {
-    local nombre="$1" licencia="$2" nota="$3" url="$4"
-    local archivo="${url##*/}"
+candidate() {
+    local name="$1" license="$2" note="$3" url="$4"
+    local file="${url##*/}"
 
-    if [[ "$nombre$licencia$nota$url" == *[\"\\]* ]]; then
-        echo "✗ $nombre: sin comillas ni barras invertidas en los datos" >&2
-        fallaron=1
+    if [[ "$name$license$note$url" == *[\"\\]* ]]; then
+        echo "✗ $name: no quotes or backslashes in the data" >&2
+        failed=1
         return
     fi
-    if [[ ! -s "$destino/$archivo" ]]; then
-        # --globoff: los nombres traen corchetes ([wght]) y curl los expandiría.
+    if [[ ! -s "$dest/$file" ]]; then
+        # --globoff: the names carry brackets ([wght]) and curl would expand them.
         if ! curl --fail --silent --show-error --location --globoff \
-            --output "$destino/$archivo.parcial" "$url"; then
-            rm -f "$destino/$archivo.parcial"
-            echo "✗ $nombre: no se pudo bajar $url" >&2
-            fallaron=1
+            --output "$dest/$file.part" "$url"; then
+            rm -f "$dest/$file.part"
+            echo "✗ $name: could not download $url" >&2
+            failed=1
             return
         fi
-        mv "$destino/$archivo.parcial" "$destino/$archivo"
-        echo "↓ $nombre"
+        mv "$dest/$file.part" "$dest/$file"
+        echo "↓ $name"
     else
-        echo "✓ $nombre"
+        echo "✓ $name"
     fi
-    entradas+=("  {\"nombre\": \"$nombre\", \"archivo\": \"$archivo\", \"licencia\": \"$licencia\", \"nota\": \"$nota\", \"url\": \"$url\"}")
+    entries+=("  {\"name\": \"$name\", \"file\": \"$file\", \"license\": \"$license\", \"note\": \"$note\", \"url\": \"$url\"}")
 }
 
-mkdir -p "$destino"
+mkdir -p "$dest"
 
-# Inter no está acá: es la referencia y ya está instalada en el sistema.
+# Inter is not here: it is the reference and is already installed system-wide.
 #
-# Todas pasaron la medición de dígitos tabulares (2026-10-06). Quedaron afuera
-# por no pasarla, aunque la ficha diga otra cosa: SN Pro, Albert Sans, DM Sans
-# y Wix Madefor Text.
-candidata "Geist"           "OFL-1.1" "suiza, técnica, precisa"        "$gf/geist/Geist[wght].ttf"
-candidata "Figtree"         "OFL-1.1" "geométrica y amable"            "$gf/figtree/Figtree[wght].ttf"
-candidata "Manrope"         "OFL-1.1" "moderna, ancha, con carácter"   "$gf/manrope/Manrope[wght].ttf"
-candidata "Hanken Grotesk"  "OFL-1.1" "neutra y cálida"                "$gf/hankengrotesk/HankenGrotesk[wght].ttf"
-candidata "Onest"           "OFL-1.1" "suave, de trazo abierto"        "$gf/onest/Onest[wght].ttf"
-candidata "Mona Sans"       "OFL-1.1" "grotesca con personalidad"      "$gf/monasans/MonaSans[wdth,wght].ttf"
-candidata "Instrument Sans" "OFL-1.1" "angosta y elegante"             "$gf/instrumentsans/InstrumentSans[wdth,wght].ttf"
-candidata "Reddit Sans"     "OFL-1.1" "pensada para texto chico"       "$gf/redditsans/RedditSans[wght].ttf"
-candidata "Nunito"          "OFL-1.1" "redonda de verdad"              "$gf/nunito/Nunito[wght].ttf"
+# All of them passed the tabular digit measurement (2026-10-06). Left out for
+# not passing it, whatever the spec sheet says: SN Pro, Albert Sans, DM Sans
+# and Wix Madefor Text.
+candidate "Geist"           "OFL-1.1" "swiss, technical, precise"        "$gf/geist/Geist[wght].ttf"
+candidate "Figtree"         "OFL-1.1" "geometric and friendly"            "$gf/figtree/Figtree[wght].ttf"
+candidate "Manrope"         "OFL-1.1" "modern, wide, with character"   "$gf/manrope/Manrope[wght].ttf"
+candidate "Hanken Grotesk"  "OFL-1.1" "neutral and warm"                "$gf/hankengrotesk/HankenGrotesk[wght].ttf"
+candidate "Onest"           "OFL-1.1" "soft, open strokes"        "$gf/onest/Onest[wght].ttf"
+candidate "Mona Sans"       "OFL-1.1" "grotesque with personality"      "$gf/monasans/MonaSans[wdth,wght].ttf"
+candidate "Instrument Sans" "OFL-1.1" "narrow and elegant"             "$gf/instrumentsans/InstrumentSans[wdth,wght].ttf"
+candidate "Reddit Sans"     "OFL-1.1" "made for small text"       "$gf/redditsans/RedditSans[wght].ttf"
+candidate "Nunito"          "OFL-1.1" "truly round"              "$gf/nunito/Nunito[wght].ttf"
 
 {
     echo "["
-    for i in "${!entradas[@]}"; do
-        if (( i < ${#entradas[@]} - 1 )); then
-            echo "${entradas[$i]},"
+    for i in "${!entries[@]}"; do
+        if (( i < ${#entries[@]} - 1 )); then
+            echo "${entries[$i]},"
         else
-            echo "${entradas[$i]}"
+            echo "${entries[$i]}"
         fi
     done
     echo "]"
-} > "$indice.parcial"
-mv "$indice.parcial" "$indice"
+} > "$index.part"
+mv "$index.part" "$index"
 
-echo "${#entradas[@]} candidatas en $destino"
-exit "$fallaron"
+echo "${#entries[@]} candidates in $dest"
+exit "$failed"
