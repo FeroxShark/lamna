@@ -13,5 +13,10 @@ var strings = {
     "Reading…": "Leyendo…",
     "Screenshot saved": "Captura guardada",
     "right click: copy text": "clic derecho: copiar texto",
+    "Missing tesseract languages. Install them with: {command}": "Faltan idiomas de tesseract. Se instalan con: {command}",
+    "No text found": "No se encontró texto",
+    "Text copied": "Texto copiado",
+    "Try a tighter area around the letters.": "Probá con un área más ajustada a las letras.",
+    "tesseract could not read the crop.": "tesseract no pudo leer el recorte.",
     "{file} · copied to clipboard": "{file} · copiada al portapapeles"
 };

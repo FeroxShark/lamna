@@ -21,6 +21,39 @@ import Quickshell.Io
 Singleton {
     id: root
 
+    // The "purpose" column of dependencies.sh (the "yes" rows), marked for the
+    // translation of the notice; i18n/check.py checks that none is missing.
+    readonly property var _purposes: [
+        I18n.mark("the shell"),
+        I18n.mark("windows, monitors, capture, workspaces"),
+        I18n.mark("the scripts in services/ and wallpaper/"),
+        I18n.mark("the commands of the pieces"),
+        I18n.mark("cropping captures, wallpaper and viewer thumbnails, SDDM theme"),
+        I18n.mark("freezing the screen for the capture"),
+        I18n.mark("fallback capture (~/.local/bin/captura)"),
+        I18n.mark("copying the capture, the color and search results"),
+        I18n.mark("clipboard history"),
+        I18n.mark("notifications (capture, color, battery)"),
+        I18n.mark("reading text from the screen (capture text), in Spanish and English"),
+        I18n.mark("the still frame of video wallpapers"),
+        I18n.mark("playing video wallpapers"),
+        I18n.mark("pausing and resuming video wallpapers"),
+        I18n.mark("making mpvpaper die with the shell"),
+        I18n.mark("the Disks window"),
+        I18n.mark("volume and audio outputs"),
+        I18n.mark("volume and microphone"),
+        I18n.mark("color picker"),
+        I18n.mark("screen recording"),
+        I18n.mark("the lock screen weather"),
+        I18n.mark("opening files from search and the viewer"),
+        I18n.mark("opening the finished recording"),
+        I18n.mark("the tray"),
+        I18n.mark("launching apps and logging out"),
+        I18n.mark("SDDM theme"),
+        I18n.mark("cutting out the wallpaper subject without taking CPU from anything (wallpaper/Cutout)"),
+        I18n.mark("the lock clock font, to measure how much the subject covers it")
+    ]
+
     property var missing: []
     property bool checked: false
 
@@ -70,7 +103,7 @@ Singleton {
 
     function _sendNotice(found: var) {
         const pkgs = [...new Set(found.map(f => f.pkg))].join(" ");
-        const body = found.map(f => `${f.program}: ${f.purpose}`).join("\n") + `\n\nsudo pacman -S --needed ${pkgs}`; // i18n: no
+        const body = found.map(f => `${f.program}: ${I18n.tr(f.purpose)}`).join("\n") + `\n\nsudo pacman -S --needed ${pkgs}`; // i18n: no
         Quickshell.execDetached(["notify-send", "-a", "Shell", "-u", "critical", "-i", "dialog-warning", I18n.trn("A program the shell needs is missing", "{n} programs the shell needs are missing", found.length), body]);
     }
 

@@ -13,7 +13,10 @@
 # Exits 0 with the text on stdout (empty if there was no text in that zone: it
 # notifies and does not touch the clipboard). If it could not, it exits non-zero
 # and the last line of the error says what happened in one sentence: Capture.qml
-# shows it in a notification. 3 = tesseract missing, 4 = languages missing,
+# shows it in a notification (those two own sentences are fixed English texts
+# that it translates). The titles of this script's notices come translated from
+# Capture.qml in OCR_EMPTY_TITLE, OCR_EMPTY_BODY and OCR_COPIED_TITLE.
+# 3 = tesseract missing, 4 = languages missing,
 # 127 = another program missing (bash says which).
 set -euo pipefail
 
@@ -34,7 +37,7 @@ for lang in "${langs[@]}"; do
     grep -qx "$lang" <<<"$installed" || missing+=("tesseract-data-$lang")
 done
 if ((${#missing[@]})); then
-    echo "Faltan idiomas de tesseract. Se instalan con: sudo pacman -S ${missing[*]}" >&2
+    echo "Missing tesseract languages. Install them with: sudo pacman -S ${missing[*]}" >&2
     exit 4
 fi
 
@@ -60,7 +63,7 @@ trap 'rm -f "$warnings"' EXIT
 list="$(IFS=+; echo "${langs[*]}")"
 if ! text="$(nice timeout 30 tesseract "$crop" - -l "$list" 2>"$warnings")"; then
     cat "$warnings" >&2
-    echo "tesseract no pudo leer el recorte." >&2
+    echo "tesseract could not read the crop." >&2
     exit 1
 fi
 
@@ -76,7 +79,7 @@ notify() {
 }
 
 if [[ -z $text ]]; then
-    notify "No se encontró texto" "Probá con un área más ajustada a las letras."
+    notify "${OCR_EMPTY_TITLE:-No text found}" "${OCR_EMPTY_BODY:-Try a tighter area around the letters.}"
     exit 0
 fi
 
@@ -100,6 +103,6 @@ fi
 preview="${preview//&/"&amp;"}"
 preview="${preview//</"&lt;"}"
 preview="${preview//>/"&gt;"}"
-notify "Texto copiado" "$preview"
+notify "${OCR_COPIED_TITLE:-Text copied}" "$preview"
 
 printf '%s\n' "$text"

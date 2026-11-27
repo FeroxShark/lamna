@@ -432,6 +432,11 @@ Scope {
             lastText = "";
             _readerPopup = what === "popup";
             reader.command = [Quickshell.shellPath("capture/read-text.sh"), frozenPath(m.name), geometry, tmpDir].concat(_readerPopup ? ["-q"] : []);
+            reader.environment = ({
+                    OCR_EMPTY_TITLE: I18n.tr("No text found"),
+                    OCR_EMPTY_BODY: I18n.tr("Try a tighter area around the letters."),
+                    OCR_COPIED_TITLE: I18n.tr("Text copied")
+                });
             reader.running = true;
             if (_readerPopup) {
                 textRect = Qt.rect(x0, y0, x1 - x0, y1 - y0);
@@ -598,6 +603,16 @@ Scope {
         textOpen = false;
         return describe();
     }
+    // read-text.sh says its own errors in English: translated here. Anything
+    // else (magick, wl-copy…) goes as it came.
+    function _readerError(line: string): string {
+        const langs = line.match(/^Missing tesseract languages\. Install them with: (.+)$/);
+        if (langs)
+            return I18n.tr("Missing tesseract languages. Install them with: {command}", { command: langs[1] });
+        if (/^tesseract could not read/.test(line))
+            return I18n.tr("tesseract could not read the crop.");
+        return line;
+    }
     // A process that exited with an error: to the log and to a notification, with
     // the missing program and its package if that was the cause.
     function _failed(what: string, title: string, err: string, code: int) {
@@ -605,7 +620,7 @@ Scope {
         console.warn("capture:", lastError);
         const missing = (err.match(/([\w.-]+): command not found/) || [])[1];
         const pkg = missing ? Services.Dependencies.packageOf(missing) : "";
-        const body = missing ? (pkg ? I18n.tr("Missing program {program} (package {pkg}).", { program: missing, pkg: pkg }) : I18n.tr("Missing program {program}.", { program: missing })) : (err.split("\n").pop() || lastError);
+        const body = missing ? (pkg ? I18n.tr("Missing program {program} (package {pkg}).", { program: missing, pkg: pkg }) : I18n.tr("Missing program {program}.", { program: missing })) : (_readerError(err.split("\n").pop()) || lastError);
         Quickshell.execDetached(["notify-send", "-a", "capture", "-u", "critical", "-i", "dialog-error", title, body]);
     }
 
