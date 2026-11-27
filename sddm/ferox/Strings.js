@@ -1,8 +1,8 @@
 .pragma library
-// Textos del login de SDDM: en inglés, con el español como traducción si
-// Qt.locale().name empieza con "es". El greeter no tiene Quickshell ni
-// qs.i18n, así que esta tabla es el mecanismo propio. Clave: el texto en
-// inglés. Los {marcadores} se reemplazan con los argumentos.
+// SDDM login texts: English, with Spanish as the translation if
+// Qt.locale().name starts with "es". The greeter has neither Quickshell nor
+// qs.i18n, so this table is its own mechanism. Key: the English text.
+// {placeholders} are replaced with the arguments.
 
 // i18n: off
 var es = {
@@ -17,12 +17,12 @@ var es = {
 };
 // i18n: on
 
-function esActivo() {
+function isSpanish() {
     return Qt.locale().name.indexOf("es") === 0;
 }
 
 function tr(key, args) {
-    var s = esActivo() && es[key] !== undefined ? es[key] : key;
+    var s = isSpanish() && es[key] !== undefined ? es[key] : key;
     for (var k in args || {})
         s = s.split("{" + k + "}").join(String(args[k]));
     return s;

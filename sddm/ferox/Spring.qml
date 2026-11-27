@@ -1,8 +1,8 @@
 import QtQuick
 
-// El resorte de motion/Spring.qml, sin Motion ni Debug: sigue a `to`,
-// publica `value` y conserva la velocidad al cambiar de destino. `token` es
-// { response, dampingRatio } (Tema).
+// The spring from motion/Spring.qml, without Motion or Debug: it follows `to`,
+// publishes `value` and keeps its velocity when the target changes. `token` is
+// { response, dampingRatio } (ThemeTokens).
 QtObject {
     id: root
 

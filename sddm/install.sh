@@ -1,54 +1,56 @@
 #!/usr/bin/env bash
-# Arma el tema de SDDM "ferox" (sddm/ferox/) en una carpeta de staging, con
-# lo que el greeter no puede leer solo (corre como el usuario sddm, sin
-# acceso a ~):
+# Builds the SDDM theme "ferox" (sddm/ferox/) in a staging folder, with what
+# the greeter cannot read on its own (it runs as the sddm user, with no access
+# to ~):
 #
-#   - fondo.jpg: el fondo actual del monitor principal (el mismo que muestra
-#     el bloqueo, ~/.config/fondo/), ya desenfocado. Si es un video, un frame.
-#   - avatar.png: ~/.face, ~/.face.icon o el de AccountsService.
-#   - glass.frag.qsb: el shader del vidrio (vidrio/).
-#   - theme.conf: el acento de ~/.config/shell/ajustes.json, los tokens de
-#     theme/tokens.json y los resortes de motion/tokens.json.
+#   - wallpaper.jpg: the current wallpaper of the main monitor (the same one
+#     the lock screen shows, ~/.config/fondo/), already blurred. For a video,
+#     one frame.
+#   - avatar.png: ~/.face, ~/.face.icon or the AccountsService one.
+#   - glass.frag.qsb: the glass shader (glass/).
+#   - theme.conf: the accent from ~/.config/shell/settings.json, the tokens
+#     from theme/tokens.json and the springs from motion/tokens.json.
 #
-# No usa sudo: al final imprime los comandos para instalarlo. Hay que
-# volver a correrlo (y reinstalar) si cambia el fondo, el acento o el avatar.
+# It does not use sudo: at the end it prints the commands to install it. Run it
+# again (and reinstall) if the wallpaper, the accent or the avatar change.
 #
-#   sddm/instalar.sh            arma el staging e imprime los comandos
-#   sddm/instalar.sh --probar   además abre el greeter en modo de prueba
+#   sddm/install.sh          builds the staging folder and prints the commands
+#   sddm/install.sh --test   also opens the greeter in test mode
 #
 # Variables:
-#   SHELL_FONDO_CONFIG   carpeta de config del fondo (la misma que run.sh)
-#   SHELL_AJUSTES        ajustes del shell (la misma que run.sh)
-#   SDDM_STAGING         dónde armar el tema (~/.cache/shell/sddm/ferox)
-#   SDDM_SALIDA          monitores del formulario, separados por coma (el
-#                        fondo sale del primero); vacío = el primario.
+#   SHELL_WALLPAPER_CONFIG  wallpaper config folder (same as run.sh)
+#   SHELL_SETTINGS          shell settings (same as run.sh)
+#   SDDM_STAGING            where to build the theme (~/.cache/shell/sddm/ferox)
+#   SDDM_OUTPUT             monitors for the form, comma separated (the
+#                           wallpaper comes from the first); empty = primary.
+#                           It can live in ~/.config/shell/env
 #                        Se puede dejar en ~/.config/shell/entorno
 set -euo pipefail
 
 repo="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
 source "$repo/env.sh"
 cargar_entorno
-fondo_dir="${SHELL_WALLPAPER_CONFIG:-${SHELL_FONDO_CONFIG:-$HOME/.config/fondo/}}" # lang-check: no
+wallpaper_dir="${SHELL_WALLPAPER_CONFIG:-${SHELL_FONDO_CONFIG:-$HOME/.config/fondo/}}" # lang-check: no
 # lang-check: legacy-start
-ajustes="${SHELL_SETTINGS:-${SHELL_AJUSTES:-}}"
-if [[ -z "$ajustes" ]]; then
+settings="${SHELL_SETTINGS:-${SHELL_AJUSTES:-}}"
+if [[ -z "$settings" ]]; then
     cfg_dir="${XDG_CONFIG_HOME:-$HOME/.config}/shell"
     if [[ -r "$cfg_dir/settings.json" ]]; then
-        ajustes="$cfg_dir/settings.json"
+        settings="$cfg_dir/settings.json"
     else
-        ajustes="$cfg_dir/ajustes.json"
+        settings="$cfg_dir/ajustes.json"
     fi
 fi
 # lang-check: legacy-end
 staging="${SDDM_STAGING:-${XDG_CACHE_HOME:-$HOME/.cache}/shell/sddm/ferox}"
-salidas="${SDDM_OUTPUT:-${SDDM_SALIDA:-}}" # lang-check: no
-salida="${salidas%%,*}"
-# El desenfoque del bloqueo (Theme.lockBlur × lockBlurMax, 48 px en
-# MultiEffect) hecho una vez con ImageMagick, sobre la imagen a 1080p.
+outputs="${SDDM_OUTPUT:-${SDDM_SALIDA:-}}" # lang-check: no
+output="${outputs%%,*}"
+# The lock screen blur (Theme.lockBlur x lockBlurMax, 48 px in MultiEffect)
+# done once with ImageMagick, on the image at 1080p.
 blur_sigma=24
 
 for cmd in magick ffmpeg jq; do
-    command -v "$cmd" >/dev/null || { echo "falta $cmd" >&2; exit 1; }
+    command -v "$cmd" >/dev/null || { echo "missing $cmd" >&2; exit 1; }
 done
 
 rm -rf "$staging"
@@ -56,16 +58,16 @@ mkdir -p "$staging"
 cp "$repo"/sddm/ferox/{Main.qml,ThemeTokens.qml,Spring.qml,Glass.qml,Strings.js,metadata.desktop} "$staging"/
 cp "$repo/glass/glass.frag.qsb" "$staging"/
 
-# --- Fondo -----------------------------------------------------------------
+# --- Wallpaper --------------------------------------------------------------
 
 wall=""
-for f in ${salida:+"$fondo_dir/$salida"} "$fondo_dir/todos"; do
+for f in ${output:+"$wallpaper_dir/$output"} "$wallpaper_dir/todos"; do
     if [[ -s "$f" ]]; then
         wall="$(head -n1 "$f")"
         break
     fi
 done
-fondo=""
+wallpaper=""
 if [[ -n "$wall" && -r "$wall" ]]; then
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
@@ -79,11 +81,11 @@ if [[ -n "$wall" && -r "$wall" ]]; then
         *) src="$wall[0]" ;;
     esac
     magick "$src" -resize 1920x1080^ -gravity center -extent 1920x1080 \
-        -blur 0x"$blur_sigma" -quality 92 "$staging/fondo.jpg"
-    fondo="fondo.jpg"
-    echo "fondo: $wall"
+        -blur 0x"$blur_sigma" -quality 92 "$staging/wallpaper.jpg"
+    wallpaper="wallpaper.jpg"
+    echo "wallpaper: $wall"
 else
-    echo "fondo: no encontré la imagen en $fondo_dir (queda el tinte liso)" >&2
+    echo "wallpaper: no image found in $wallpaper_dir (plain tint stays)" >&2
 fi
 
 # --- Avatar ----------------------------------------------------------------
@@ -97,13 +99,13 @@ for f in "$HOME/.face" "$HOME/.face.icon" "/var/lib/AccountsService/icons/$USER"
         break
     fi
 done
-[[ -n "$avatar" ]] || echo "avatar: no hay, queda la inicial" >&2
+[[ -n "$avatar" ]] || echo "avatar: none, the initial stays" >&2
 
 # --- theme.conf ------------------------------------------------------------
 
-acento="#d3d7de"
-if [[ -r "$ajustes" ]]; then
-    acento="$(jq -r '.accent // "#d3d7de"' "$ajustes")"
+accent="#d3d7de"
+if [[ -r "$settings" ]]; then
+    accent="$(jq -r '.accent // "#d3d7de"' "$settings")"
 fi
 theme="$repo/theme/tokens.json"
 motion="$repo/motion/tokens.json"
@@ -111,55 +113,55 @@ t() { jq -r "$1" "$theme"; }
 m() { jq -r "$1" "$motion"; }
 
 {
-    echo "# Generado por sddm/install.sh: no editar a mano."
+    echo "# Generated by sddm/install.sh: do not edit by hand."
     echo "[General]"
-    echo "fondo=$fondo"
+    echo "wallpaper=$wallpaper"
     echo "avatar=$avatar"
-    echo "usuario=$USER"
-    echo "sesion=hyprland-uwsm.desktop"
-    echo "salidas=$salidas"
-    echo "fuente=$(t '.font.family')"
-    echo "acento=$acento"
+    echo "user=$USER"
+    echo "session=hyprland-uwsm.desktop"
+    echo "outputs=$outputs"
+    echo "font=$(t '.font.family')"
+    echo "accent=$accent"
     echo "materialRegular=$(t '.material.regular')"
     echo "materialThick=$(t '.material.thick')"
-    echo "bordeArriba=$(t '.edge.top')"
-    echo "bordeAbajo=$(t '.edge.bottom')"
-    echo "sombra=$(t '.shadow')"
-    echo "textoPrimario=$(t '.text.primary')"
-    echo "textoSecundario=$(t '.text.secondary')"
-    echo "apagado=$(t '.feedback.muted')"
+    echo "edgeTop=$(t '.edge.top')"
+    echo "edgeBottom=$(t '.edge.bottom')"
+    echo "shadow=$(t '.shadow')"
+    echo "textPrimary=$(t '.text.primary')"
+    echo "textSecondary=$(t '.text.secondary')"
+    echo "muted=$(t '.feedback.muted')"
     echo "hover=$(t '.feedback.hover')"
-    echo "presion=$(t '.feedback.press')"
+    echo "press=$(t '.feedback.press')"
     for k in snappy smooth gentle bouncy; do
         echo "${k}Response=$(m ".$k.response")"
-        echo "${k}Amortiguacion=$(m ".$k.dampingRatio")"
+        echo "${k}Damping=$(m ".$k.dampingRatio")"
     done
 } >"$staging/theme.conf"
 
 chmod -R a+rX "$staging"
-echo "tema armado en $staging"
+echo "theme built in $staging"
 
-# --probar abre una copia con `prueba=1`: los botones de apagado se ven
-# aunque el greeter de prueba no los ofrezca, y no llaman a sddm. El staging
-# (lo que se instala) queda sin eso.
+# --test opens a copy with `test=1`: the power buttons show even if the test
+# greeter does not offer them, and they do not call sddm. The staging folder
+# (what gets installed) stays without it.
 if [[ "${1:-}" == "--test" || "${1:-}" == "--probar" ]]; then # lang-check: no
-    prueba="$(mktemp -d)/ferox"
-    cp -r "$staging" "$prueba"
-    echo "prueba=1" >>"$prueba/theme.conf"
-    exec sddm-greeter-qt6 --test-mode --theme "$prueba"
+    test_theme="$(mktemp -d)/ferox"
+    cp -r "$staging" "$test_theme"
+    echo "test=1" >>"$test_theme/theme.conf"
+    exec sddm-greeter-qt6 --test-mode --theme "$test_theme"
 fi
 
 cat <<EOF
 
-Para instalarlo (copiá y pegá; piden la contraseña):
+To install it (copy and paste; they ask for the password):
 
-  sudo snapper -c root create -d "antes del tema ferox de SDDM"
+  sudo snapper -c root create -d "before the ferox SDDM theme"
   sudo rm -rf /usr/share/sddm/themes/ferox
   sudo cp -r "$staging" /usr/share/sddm/themes/ferox
   sudo chmod -R a+rX /usr/share/sddm/themes/ferox
   sudo mkdir -p /etc/sddm.conf.d
   printf '[Theme]\nCurrent=ferox\n' | sudo tee /etc/sddm.conf.d/10-tema.conf
 
-Probarlo sin cerrar sesión: sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/ferox
-Volver al de antes: sudo rm /etc/sddm.conf.d/10-tema.conf
+Try it without logging out: sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/ferox
+Go back to the previous one: sudo rm /etc/sddm.conf.d/10-tema.conf
 EOF

@@ -1,6 +1,6 @@
 [SddmGreeterTheme]
 Name=ferox
-Description=La pantalla de bloqueo del shell de Ferox, como login de SDDM
+Description=The lock screen of Ferox's shell, as an SDDM login
 Author=Ferox
 Type=sddm-theme
 Version=0.1

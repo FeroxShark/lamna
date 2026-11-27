@@ -1,9 +1,9 @@
 import QtQuick
 
-// El vidrio de ui/Surface.qml con el mismo shader (glass.frag.qsb, que
-// instalar.sh copia de vidrio/): tinte, borde interno de luz, contorno,
-// brillo de arriba y sombra difusa. Acá no hay blur de Hyprland: va encima
-// del fondo que ya viene desenfocado.
+// The glass of ui/Surface.qml with the same shader (glass.frag.qsb, which
+// install.sh copies from glass/): tint, inner light edge, outline, top sheen
+// and soft shadow. There is no Hyprland blur here: it sits on top of the
+// wallpaper, which comes already blurred.
 Item {
     id: root
 

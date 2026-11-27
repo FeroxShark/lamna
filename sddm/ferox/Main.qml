@@ -2,50 +2,51 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Window
-import "Strings.js" as Textos
+import "Strings.js" as Strings
 
-// El login de SDDM con la cara de la pantalla de bloqueo del shell
-// (bloqueo/BloqueoVista.qml): fondo desenfocado con un velo, reloj grande
-// con la fecha larga y el campo de vidrio con el avatar, los puntos y la
-// línea de estado (contraseña incorrecta, verificando, Bloq Mayús). SDDM
-// carga este archivo una vez por monitor; el campo va en el principal
-// (theme.conf `salidas`, si no el primario de SDDM) y en el que tenga el
-// teclado; los otros, solo el fondo y el reloj chico. Abajo a la derecha,
-// apagar y reiniciar con la confirmación del bloqueo (ver "Apagado").
+// The SDDM login with the look of the shell's lock screen
+// (lock/LockView.qml): blurred wallpaper under a scrim, large clock with the
+// long date and the glass field with the avatar, the dots and the status line
+// (wrong password, verifying, Caps Lock). SDDM loads this file once per
+// monitor; the field goes on the main one (theme.conf `outputs`, otherwise
+// SDDM's primary) and on the one holding the keyboard; the others only get
+// the wallpaper and the small clock. Bottom right, power off and restart with
+// the lock screen's confirmation (see "Power").
 //
-// Lo que da SDDM: sddm.login, sddm.powerOff, sddm.reboot (y canPowerOff,
-// canReboot), userModel, sessionModel, keyboard.capsLock, config
-// (theme.conf), primaryScreen. Nada más: sin Quickshell ni ~.
+// What SDDM provides: sddm.login, sddm.powerOff, sddm.reboot (and
+// canPowerOff, canReboot), userModel, sessionModel, keyboard.capsLock, config
+// (theme.conf), primaryScreen. Nothing else: no Quickshell, no ~.
 //
-// Entrada como el bloqueo: el fondo llega acercándose desde el tinte
-// (`gentle`) y el resto entra con él (fade + escala + desplazamiento). Al
-// aceptar la contraseña todo sale (`smoothExit`) mientras arranca la sesión.
+// Enters like the lock screen: the wallpaper zooms in from the tint
+// (`gentle`) and the rest comes with it (fade + scale + offset). Once the
+// password is accepted everything leaves (`smoothExit`) while the session
+// starts.
 Rectangle {
     id: root
 
     width: Screen.width
     height: Screen.height
-    color: tema.surface
+    color: tokens.surface
 
     ThemeTokens {
-        id: tema
+        id: tokens
         conf: config
     }
 
     // --- Monitor ---------------------------------------------------------
 
-    // El primero de `salidas` que exista; si no hay ninguno, el primario.
+    // The first of `outputs` that exists; if there is none, the primary.
     readonly property string formOutput: {
         const names = Qt.application.screens.map(s => s.name);
-        const wanted = tema.str("salidas", "").split(",").map(s => s.trim()).filter(s => s !== "");
+        const wanted = tokens.str("outputs", "").split(",").map(s => s.trim()).filter(s => s !== "");
         return wanted.find(n => names.includes(n)) ?? "";
     }
     readonly property bool isForm: formOutput !== "" ? Screen.name === formOutput : primaryScreen
     readonly property bool withField: isForm || Window.active
 
-    // --- Usuario y sesión ------------------------------------------------
+    // --- User and session ------------------------------------------------
 
-    readonly property string user: tema.str("usuario", "") || userModel.lastUser || (users.count > 0 ? users.objectAt(0).name : "")
+    readonly property string user: tokens.str("user", "") || userModel.lastUser || (users.count > 0 ? users.objectAt(0).name : "")
     readonly property string realName: {
         for (let i = 0; i < users.count; i++) {
             const u = users.objectAt(i);
@@ -65,9 +66,9 @@ Rectangle {
         }
     }
 
-    // La sesión de theme.conf (`sesion`, la de uwsm); si no está, la última.
+    // The theme.conf session (`session`, the uwsm one); if missing, the last one.
     readonly property int sessionIndex: {
-        const want = tema.str("sesion", "hyprland-uwsm.desktop");
+        const want = tokens.str("session", "hyprland-uwsm.desktop");
         for (let i = 0; i < sessions.count; i++) {
             const file = sessions.objectAt(i)?.file ?? "";
             if (file === want || file.endsWith("/" + want))
@@ -83,7 +84,7 @@ Rectangle {
         }
     }
 
-    // --- Estado ----------------------------------------------------------
+    // --- State -----------------------------------------------------------
 
     property bool busy: false
     property bool accepted: false
@@ -107,7 +108,7 @@ Rectangle {
 
         function onLoginFailed() {
             root.busy = false;
-            root.message = Textos.tr("Incorrect password"); // i18n: no
+            root.message = Strings.tr("Incorrect password"); // i18n: no
             pw.text = "";
             root.shakeNow();
         }
@@ -117,44 +118,44 @@ Rectangle {
         }
     }
 
-    // Lo que dice debajo del campo: el error, que PAM tarda, Bloq Mayús.
+    // What the line under the field says: the error, PAM being slow, Caps Lock.
     readonly property string status: message !== "" ? "error" : busyShown ? "busy" : capsLock ? "caps" : ""
     property bool busyShown: false
     onBusyChanged: if (!busy) busyShown = false
     Timer {
-        interval: tema.lockBusyDelayMs
+        interval: tokens.lockBusyDelayMs
         running: root.busy
         onTriggered: root.busyShown = true
     }
 
-    // --- Movimiento ------------------------------------------------------
+    // --- Motion ----------------------------------------------------------
 
     readonly property bool loaded: wall.status === Image.Ready || wall.status === Image.Error || wall.status === Image.Null
     Spring {
         id: bgIn
-        token: tema.gentle
+        token: tokens.gentle
         to: root.loaded ? 1 : 0
     }
     Spring {
         id: ui
-        token: root.accepted ? tema.smoothExit : tema.gentle
+        token: root.accepted ? tokens.smoothExit : tokens.gentle
         to: root.loaded && !root.accepted ? 1 : 0
     }
     readonly property real uiShown: Math.max(0, Math.min(1, ui.value))
 
     Spring {
         id: shake
-        token: tema.snappy
+        token: tokens.snappy
     }
     Timer {
         id: shaker
         property int step: 0
-        interval: tema.shakeStepMs
+        interval: tokens.shakeStepMs
         repeat: true
         onTriggered: {
-            shake.to = tema.shakeSteps[step] * tema.shakeOffset;
+            shake.to = tokens.shakeSteps[step] * tokens.shakeOffset;
             step += 1;
-            if (step >= tema.shakeSteps.length)
+            if (step >= tokens.shakeSteps.length)
                 stop();
         }
     }
@@ -167,15 +168,15 @@ Rectangle {
     }
     Spring {
         id: errorTint
-        token: root.message !== "" ? tema.snappy : tema.smoothExit
+        token: root.message !== "" ? tokens.snappy : tokens.smoothExit
         to: root.message !== "" ? 1 : 0
     }
 
-    // --- Teclado ---------------------------------------------------------
+    // --- Keyboard --------------------------------------------------------
 
-    // La contraseña vive en un TextInput invisible: los puntos son la vista.
-    // Transparente y no `visible: false`: así entra en la vuelta de Tab (el
-    // campo, apagar, reiniciar y otra vez el campo).
+    // The password lives in an invisible TextInput: the dots are the view.
+    // Transparent rather than `visible: false`, so it stays in the Tab cycle
+    // (field, power off, restart and the field again).
     TextInput {
         id: pw
 
@@ -215,8 +216,8 @@ Rectangle {
             }
         }
     }
-    // Un click en cualquier lado devuelve el teclado al campo y desarma el
-    // botón de apagado.
+    // A click anywhere gives the keyboard back to the field and disarms the
+    // power button.
     MouseArea {
         anchors.fill: parent
         onPressed: {
@@ -224,8 +225,8 @@ Rectangle {
             pw.forceActiveFocus();
         }
     }
-    // Las teclas que no toma un botón de apagado (todas menos Espacio y
-    // Enter, y Tab, que sigue la vuelta) vuelven al campo y desarman.
+    // Keys a power button does not take (all but Space and Enter, and Tab,
+    // which keeps cycling) go back to the field and disarm.
     function fromButton(event) {
         if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)
             return;
@@ -246,18 +247,18 @@ Rectangle {
     }
     Component.onCompleted: pw.forceActiveFocus()
 
-    // --- Fondo -----------------------------------------------------------
+    // --- Wallpaper -------------------------------------------------------
 
     Item {
         anchors.fill: parent
         opacity: Math.max(0, Math.min(1, bgIn.value))
-        scale: tema.zoomAt(bgIn.value)
+        scale: tokens.zoomAt(bgIn.value)
 
         Image {
             id: wall
 
             anchors.fill: parent
-            source: tema.str("fondo", "") === "" ? "" : Qt.resolvedUrl(tema.str("fondo", ""))
+            source: tokens.str("wallpaper", "") === "" ? "" : Qt.resolvedUrl(tokens.str("wallpaper", ""))
             fillMode: Image.PreserveAspectCrop
             sourceSize: Qt.size(root.width, root.height)
             asynchronous: true
@@ -266,11 +267,11 @@ Rectangle {
     }
     Rectangle {
         anchors.fill: parent
-        color: tema.lockDim
+        color: tokens.lockDim
         opacity: root.uiShown
     }
 
-    // --- Reloj -----------------------------------------------------------
+    // --- Clock -----------------------------------------------------------
 
     property date now: new Date()
     Timer {
@@ -279,90 +280,90 @@ Rectangle {
         repeat: true
         onTriggered: root.now = new Date()
     }
-    readonly property var locale: Qt.locale(Textos.esActivo() ? "es_AR" : "en_US")
+    readonly property var locale: Qt.locale(Strings.isSpanish() ? "es_AR" : "en_US")
 
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root.withField ? Math.round(root.height / 2) - tema.space.xxl * 2 - height : Math.round((root.height - height) / 2)
-        spacing: root.withField ? tema.space.xs : 0
+        y: root.withField ? Math.round(root.height / 2) - tokens.space.xxl * 2 - height : Math.round((root.height - height) / 2)
+        spacing: root.withField ? tokens.space.xs : 0
         opacity: root.uiShown
-        scale: tema.scaleAt(root.uiShown)
+        scale: tokens.scaleAt(root.uiShown)
         transform: Translate {
-            y: -tema.offsetAt(root.uiShown)
+            y: -tokens.offsetAt(root.uiShown)
         }
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: tema.shadow
+            shadowColor: tokens.shadow
             shadowBlur: 1.0
-            shadowVerticalOffset: tema.shadowOffset / 2
+            shadowVerticalOffset: tokens.shadowOffset / 2
             autoPaddingEnabled: true
         }
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatDateTime(root.now, "HH:mm")
-            font: root.withField ? tema.hero : tema.heroSmall
-            color: tema.text
-            renderType: tema.textRenderType
+            font: root.withField ? tokens.hero : tokens.heroSmall
+            color: tokens.text
+            renderType: tokens.textRenderType
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root.locale.toString(root.now, root.withField ? Textos.tr("dddd, MMMM d") : Textos.tr("dddd d"))
-            font: root.withField ? tema.title : tema.body
-            color: tema.textMuted
-            renderType: tema.textRenderType
+            text: root.locale.toString(root.now, root.withField ? Strings.tr("dddd, MMMM d") : Strings.tr("dddd d"))
+            font: root.withField ? tokens.title : tokens.body
+            color: tokens.textMuted
+            renderType: tokens.textRenderType
         }
     }
 
-    // --- Campo -----------------------------------------------------------
+    // --- Field -----------------------------------------------------------
 
-    readonly property int fieldW: tema.lockFieldWidth
-    readonly property int fieldH: tema.hitTarget + tema.space.lg
-    readonly property int fieldPad: tema.space.xl
-    readonly property int avatarInset: tema.space.sm
+    readonly property int fieldW: tokens.lockFieldWidth
+    readonly property int fieldH: tokens.hitTarget + tokens.space.lg
+    readonly property int fieldPad: tokens.space.xl
+    readonly property int avatarInset: tokens.space.sm
     readonly property int avatarSize: fieldH - avatarInset * 2
-    readonly property int dotsLeft: avatarInset + avatarSize + tema.space.md
+    readonly property int dotsLeft: avatarInset + avatarSize + tokens.space.md
     readonly property real dotsCenter: (dotsLeft + fieldW - fieldPad) / 2
-    readonly property int maxDots: Math.floor((fieldW - fieldPad - dotsLeft + tema.lockDotGap) / (tema.lockDot + tema.lockDotGap))
+    readonly property int maxDots: Math.floor((fieldW - fieldPad - dotsLeft + tokens.lockDotGap) / (tokens.lockDot + tokens.lockDotGap))
     readonly property int dotCount: Math.min(pw.length, maxDots)
     property int _dotsOn: 0
     onDotCountChanged: {
         const n = dotCount;
         const swept = _dotsOn - n > 1;
         for (let i = Math.min(n, _dotsOn); i < Math.max(n, _dotsOn); i++)
-            dots.itemAt(i)?.show(i < n, swept ? tema.stagger(i - n) : 0);
+            dots.itemAt(i)?.show(i < n, swept ? tokens.stagger(i - n) : 0);
         _dotsOn = n;
     }
 
     Glass {
         id: field
 
-        theme: tema
+        theme: tokens
         visible: root.withField
         x: Math.round((root.width - width) / 2) + shake.value
-        y: Math.round(root.height / 2) + tema.space.xl + tema.offsetAt(root.uiShown)
+        y: Math.round(root.height / 2) + tokens.space.xl + tokens.offsetAt(root.uiShown)
         width: root.fieldW
         height: root.fieldH
         opacity: root.uiShown
-        scale: tema.scaleAt(root.uiShown)
-        material: tema.materialThick
-        outline: tema.mix(tema.outline, tema.criticalOutline, errorTint.value)
-        sheen: tema.sheen
+        scale: tokens.scaleAt(root.uiShown)
+        material: tokens.materialThick
+        outline: tokens.mix(tokens.outline, tokens.criticalOutline, errorTint.value)
+        sheen: tokens.sheen
 
         Spring {
             id: placeholder
-            token: pw.length === 0 ? tema.snappy : tema.snappyExit
+            token: pw.length === 0 ? tokens.snappy : tokens.snappyExit
             to: pw.length === 0 ? 1 : 0
         }
         Spring {
             id: verifying
-            token: tema.snappy
+            token: tokens.snappy
             to: root.busy ? 1 : 0
         }
 
-        // El avatar que instalar.sh copió; si no hay, la inicial sobre el
-        // acento.
+        // The avatar install.sh copied; if there is none, the initial on the
+        // accent.
         Rectangle {
             id: avatar
 
@@ -371,22 +372,22 @@ Rectangle {
             width: root.avatarSize
             height: root.avatarSize
             radius: width / 2
-            color: tema.accent
+            color: tokens.accent
 
             Text {
                 anchors.centerIn: parent
                 visible: face.status !== Image.Ready
                 text: root.initial
-                font: tema.title
-                color: tema.accentText
-                renderType: tema.textRenderType
+                font: tokens.title
+                color: tokens.accentText
+                renderType: tokens.textRenderType
             }
             Image {
                 id: face
 
                 anchors.fill: parent
                 visible: false
-                source: tema.str("avatar", "") === "" ? "" : Qt.resolvedUrl(tema.str("avatar", ""))
+                source: tokens.str("avatar", "") === "" ? "" : Qt.resolvedUrl(tokens.str("avatar", ""))
                 fillMode: Image.PreserveAspectCrop
                 sourceSize: Qt.size(root.avatarSize * 2, root.avatarSize * 2)
                 asynchronous: true
@@ -419,16 +420,16 @@ Rectangle {
         Text {
             x: root.dotsLeft
             anchors.verticalCenter: parent.verticalCenter
-            text: root.realName !== "" ? Textos.tr("Password for {name}", { name: root.realName }) : Textos.tr("Password") // i18n: no
-            font: tema.body
-            color: tema.textMuted
-            renderType: tema.textRenderType
+            text: root.realName !== "" ? Strings.tr("Password for {name}", { name: root.realName }) : Strings.tr("Password") // i18n: no
+            font: tokens.body
+            color: tokens.textMuted
+            renderType: tokens.textRenderType
             opacity: Math.max(0, Math.min(1, placeholder.value))
         }
 
         Spring {
             id: dotGroup
-            token: tema.smooth
+            token: tokens.smooth
             to: root.dotCount
         }
         Repeater {
@@ -450,18 +451,18 @@ Rectangle {
                     }
                 }
 
-                x: root.dotsCenter + (index - (dotGroup.value - 1) / 2) * (tema.lockDot + tema.lockDotGap) - width / 2
+                x: root.dotsCenter + (index - (dotGroup.value - 1) / 2) * (tokens.lockDot + tokens.lockDotGap) - width / 2
                 anchors.verticalCenter: parent.verticalCenter
-                width: tema.lockDot
-                height: tema.lockDot
+                width: tokens.lockDot
+                height: tokens.lockDot
                 radius: width / 2
-                color: tema.text
-                opacity: Math.max(0, Math.min(1, dotIn.value)) * (1 - verifying.value * (1 - tema.mutedOpacity))
-                scale: tema.lockDotFrom + (1 - tema.lockDotFrom) * Math.max(0, dotIn.value)
+                color: tokens.text
+                opacity: Math.max(0, Math.min(1, dotIn.value)) * (1 - verifying.value * (1 - tokens.mutedOpacity))
+                scale: tokens.lockDotFrom + (1 - tokens.lockDotFrom) * Math.max(0, dotIn.value)
 
                 Spring {
                     id: dotIn
-                    token: dot.on ? tema.bouncy : tema.snappyExit
+                    token: dot.on ? tokens.bouncy : tokens.snappyExit
                     to: dot.on ? 1 : 0
                 }
                 Timer {
@@ -472,14 +473,14 @@ Rectangle {
         }
     }
 
-    // --- Estado ----------------------------------------------------------
+    // --- Status ----------------------------------------------------------
 
     Item {
         visible: root.withField
         anchors.horizontalCenter: parent.horizontalCenter
-        y: field.y + field.height + tema.space.md
+        y: field.y + field.height + tokens.space.md
         width: root.fieldW
-        height: tema.hitTarget
+        height: tokens.hitTarget
         opacity: root.uiShown
 
         StatusRow {
@@ -488,9 +489,9 @@ Rectangle {
             kind: "error"
             symbol: "error"
             label: _message
-            tone: tema.critical
+            tone: tokens.critical
 
-            // El último mensaje: la salida lo deja quieto.
+            // The last message: it stays put while the row leaves.
             property string _message: ""
             Connections {
                 target: root
@@ -504,34 +505,34 @@ Rectangle {
         StatusRow {
             kind: "busy"
             symbol: "key"
-            label: Textos.tr("Verifying…") // i18n: no
-            tone: tema.textMuted
+            label: Strings.tr("Verifying…") // i18n: no
+            tone: tokens.textMuted
         }
         StatusRow {
             kind: "caps"
             symbol: "keyboard_capslock"
-            label: Textos.tr("Caps Lock on") // i18n: no
-            tone: tema.warning
+            label: Strings.tr("Caps Lock on") // i18n: no
+            tone: tokens.warning
         }
     }
 
-    // --- Apagado ----------------------------------------------------------
+    // --- Power -------------------------------------------------------------
 
-    // Lo del bloqueo (bloqueo/BloqueoVista.qml): abajo a la derecha, apagar
-    // y reiniciar, nunca suspender, cada uno solo si SDDM dice que se puede.
-    // El primer click (o Espacio / Enter con el foco de Tab) arma el botón:
-    // se tiñe de `critical` y la pastilla crece hacia la izquierda con "Tocá
-    // de nuevo para apagar"; el segundo llama a sddm.powerOff() o
-    // sddm.reboot(). Se desarma solo a los powerArmMs, al escribir o al
-    // tocar otra cosa. `prueba` en theme.conf (solo `instalar.sh --probar`)
-    // los muestra aunque SDDM no los ofrezca y no llama a nada.
-    readonly property bool testing: tema.str("prueba", "") === "1"
+    // Same as the lock screen (lock/LockView.qml): bottom right, power off and
+    // restart, never suspend, each only if SDDM says it can. The first click (or
+    // Space / Enter with Tab focus) arms the button: it turns `critical` and the
+    // pill grows leftwards with "Tap again to power off"; the second one calls
+    // sddm.powerOff() or sddm.reboot(). It disarms on its own after powerArmMs,
+    // on typing or on touching anything else. `test` in theme.conf (only
+    // `install.sh --test`) shows them even if SDDM does not offer them and calls
+    // nothing.
+    readonly property bool testing: tokens.str("test", "") === "1"
     readonly property bool canPowerOff: testing || sddm.canPowerOff
     readonly property bool canReboot: testing || sddm.canReboot
     property string armed: ""
-    property string _armedLast: "apagar"
+    property string _armedLast: "poweroff"
     onArmedChanged: if (armed !== "") _armedLast = armed
-    function tocarEnergia(action: string) {
+    function pressPower(action: string) {
         if (accepted)
             return;
         if (armed !== action) {
@@ -542,46 +543,46 @@ Rectangle {
         armed = "";
         disarm.stop();
         if (testing)
-            console.log(`ferox: ${action} (prueba, no se llama a sddm)`);
-        else if (action === "apagar")
+            console.log(`ferox: ${action} (test, sddm not called)`);
+        else if (action === "poweroff")
             sddm.powerOff();
-        else if (action === "reiniciar")
+        else if (action === "reboot")
             sddm.reboot();
     }
     onAcceptedChanged: armed = ""
     Timer {
         id: disarm
-        interval: tema.powerArmMs
+        interval: tokens.powerArmMs
         onTriggered: root.armed = ""
     }
     Spring {
         id: armedIn
-        token: root.armed !== "" ? tema.smooth : tema.smoothExit
+        token: root.armed !== "" ? tokens.smooth : tokens.smoothExit
         to: root.armed !== "" ? 1 : 0
     }
 
     Glass {
         id: power
 
-        readonly property int pad: tema.space.xs
+        readonly property int pad: tokens.space.xs
         readonly property real armedShown: Math.max(0, armedIn.value)
 
-        theme: tema
+        theme: tokens
         visible: root.withField && (root.canPowerOff || root.canReboot)
         anchors.right: parent.right
-        anchors.rightMargin: tema.space.xxl
-        y: root.height - tema.space.xxl - height + tema.offsetAt(root.uiShown)
-        width: powerButtons.width + pad * 2 + (armedLabel.implicitWidth + tema.space.md) * armedShown
-        height: tema.hitTarget + pad * 2
-        material: tema.materialRegular
-        outline: tema.mix(tema.outline, tema.criticalOutline, armedShown)
-        sheen: tema.sheen
+        anchors.rightMargin: tokens.space.xxl
+        y: root.height - tokens.space.xxl - height + tokens.offsetAt(root.uiShown)
+        width: powerButtons.width + pad * 2 + (armedLabel.implicitWidth + tokens.space.md) * armedShown
+        height: tokens.hitTarget + pad * 2
+        material: tokens.materialRegular
+        outline: tokens.mix(tokens.outline, tokens.criticalOutline, armedShown)
+        sheen: tokens.sheen
         opacity: root.uiShown
-        scale: tema.scaleAt(root.uiShown)
+        scale: tokens.scaleAt(root.uiShown)
 
         Item {
             anchors.left: parent.left
-            anchors.leftMargin: tema.space.md
+            anchors.leftMargin: tokens.space.md
             anchors.right: powerButtons.left
             anchors.verticalCenter: parent.verticalCenter
             height: armedLabel.implicitHeight
@@ -590,10 +591,10 @@ Rectangle {
             Text {
                 id: armedLabel
 
-                text: root._armedLast === "reiniciar" ? Textos.tr("Tap again to restart") : Textos.tr("Tap again to power off") // i18n: no
-                font: tema.body
-                color: tema.critical
-                renderType: tema.textRenderType
+                text: root._armedLast === "reboot" ? Strings.tr("Tap again to restart") : Strings.tr("Tap again to power off") // i18n: no
+                font: tokens.body
+                color: tokens.critical
+                renderType: tokens.textRenderType
                 opacity: Math.min(1, power.armedShown)
             }
         }
@@ -607,20 +608,20 @@ Rectangle {
 
             PowerButton {
                 visible: root.canPowerOff
-                action: "apagar"
+                action: "poweroff"
                 symbol: "power_settings_new"
             }
             PowerButton {
                 visible: root.canReboot
-                action: "reiniciar"
+                action: "reboot"
                 symbol: "restart_alt"
             }
         }
     }
 
-    // Un botón de apagado, como ui/Pressable: hover y press en el frame
-    // siguiente, la acción al soltar, el anillo del acento con el foco de
-    // Tab, y Espacio / Enter lo tocan como un click.
+    // A power button, like ui/Pressable: hover and press on the next frame, the
+    // action on release, the accent ring with Tab focus, and Space / Enter work
+    // like a click.
     component PowerButton: Item {
         id: button
 
@@ -630,8 +631,8 @@ Rectangle {
         readonly property bool armedHere: root.armed === action
         readonly property bool pressed: area.containsPress || keyDown
 
-        width: tema.hitTarget
-        height: tema.hitTarget
+        width: tokens.hitTarget
+        height: tokens.hitTarget
         activeFocusOnTab: true
         enabled: !root.accepted
 
@@ -652,28 +653,28 @@ Rectangle {
                 return;
             keyDown = false;
             event.accepted = true;
-            root.tocarEnergia(action);
+            root.pressPower(action);
         }
         onActiveFocusChanged: if (!activeFocus) keyDown = false
 
         Spring {
             id: hover
-            token: area.containsMouse ? tema.snappy : tema.hoverLeave
+            token: area.containsMouse ? tokens.snappy : tokens.hoverLeave
             to: area.containsMouse ? 1 : 0
         }
         Spring {
             id: press
-            token: button.pressed ? tema.snappy : tema.snappyExit
+            token: button.pressed ? tokens.snappy : tokens.snappyExit
             to: button.pressed ? 1 : 0
         }
         Spring {
             id: ring
-            token: tema.snappy
+            token: tokens.snappy
             to: button.activeFocus ? 1 : 0
         }
         Spring {
             id: armedTint
-            token: button.armedHere ? tema.snappy : tema.snappyExit
+            token: button.armedHere ? tokens.snappy : tokens.snappyExit
             to: button.armedHere ? 1 : 0
         }
 
@@ -682,14 +683,14 @@ Rectangle {
 
             anchors.fill: parent
             hoverEnabled: true
-            onClicked: root.tocarEnergia(button.action)
+            onClicked: root.pressPower(button.action)
         }
 
         Item {
             anchors.fill: parent
-            scale: tema.pressAt(Math.max(0, press.value))
+            scale: tokens.pressAt(Math.max(0, press.value))
 
-            // El relleno cruza con un fade, como Simbolo en el shell.
+            // The fill cross-fades, like SymbolIcon in the shell.
             PowerGlyph {
                 symbol: button.symbol
                 tint: armedTint.value
@@ -705,21 +706,21 @@ Rectangle {
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
-                color: tema.hoverTint
+                color: tokens.hoverTint
                 opacity: Math.max(0, Math.min(1, hover.value))
             }
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
-                color: tema.pressTint
+                color: tokens.pressTint
                 opacity: Math.max(0, Math.min(1, press.value))
             }
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
                 color: "transparent"
-                border.width: tema.focusWidth
-                border.color: tema.accent
+                border.width: tokens.focusWidth
+                border.color: tokens.accent
                 opacity: Math.max(0, Math.min(1, ring.value))
             }
         }
@@ -732,10 +733,10 @@ Rectangle {
 
         anchors.centerIn: parent
         text: symbol
-        color: tema.mix(tema.textMuted, tema.critical, tint)
+        color: tokens.mix(tokens.textMuted, tokens.critical, tint)
         renderType: Text.CurveRendering
-        font.family: tema.symbolFamily
-        font.pixelSize: tema.space.lg + tema.space.xs
+        font.family: tokens.symbolFamily
+        font.pixelSize: tokens.space.lg + tokens.space.xs
         font.variableAxes: ({ "FILL": fill, "wght": 400, "opsz": 20 })
     }
 
@@ -749,13 +750,13 @@ Rectangle {
 
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
-        spacing: tema.space.xs
+        spacing: tokens.space.xs
         opacity: Math.max(0, Math.min(1, rowIn.value))
         visible: opacity > 0
 
         Spring {
             id: rowIn
-            token: root.status === row.kind ? tema.snappy : tema.snappyExit
+            token: root.status === row.kind ? tokens.snappy : tokens.snappyExit
             to: root.status === row.kind ? 1 : 0
         }
         Text {
@@ -763,16 +764,16 @@ Rectangle {
             text: row.symbol
             color: row.tone
             renderType: Text.CurveRendering
-            font.family: tema.symbolFamily
-            font.pixelSize: tema.space.lg + tema.space.xs
+            font.family: tokens.symbolFamily
+            font.pixelSize: tokens.space.lg + tokens.space.xs
             font.variableAxes: ({ "FILL": 1, "wght": 400, "opsz": 20 })
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: row.label
-            font: tema.body
+            font: tokens.body
             color: row.tone
-            renderType: tema.textRenderType
+            renderType: tokens.textRenderType
         }
     }
 }

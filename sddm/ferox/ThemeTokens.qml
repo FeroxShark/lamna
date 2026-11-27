@@ -1,13 +1,13 @@
 import QtQuick
 
-// Los tokens del shell (theme/Theme.qml, motion/Motion.qml) que usa el login.
-// El greeter corre como el usuario sddm, sin Quickshell ni ~: los valores
-// que Ferox ajusta llegan por theme.conf (los escribe sddm/instalar.sh) y
-// acá quedan los de respaldo y los fijos, copiados del shell.
+// The shell tokens (theme/Theme.qml, motion/Motion.qml) the login uses. The
+// greeter runs as the sddm user, without Quickshell or ~: the values Ferox
+// tunes arrive through theme.conf (written by sddm/install.sh); the fallbacks
+// and the fixed ones live here, copied from the shell.
 QtObject {
     id: root
 
-    // `config` de SDDM: todo llega como texto.
+    // SDDM's `config`: everything arrives as text.
     property var conf: ({})
     function num(key: string, fallback: real): real {
         const v = parseFloat(conf[key]);
@@ -33,20 +33,20 @@ QtObject {
 
     readonly property color surface: "#101217"
     readonly property color stripLight: "#f4f5f7"
-    readonly property color text: alpha("#ffffff", num("textoPrimario", 0.95))
-    readonly property color textMuted: alpha("#ffffff", num("textoSecundario", 0.64))
-    readonly property color accent: str("acento", "#d3d7de")
+    readonly property color text: alpha("#ffffff", num("textPrimary", 0.95))
+    readonly property color textMuted: alpha("#ffffff", num("textSecondary", 0.64))
+    readonly property color accent: str("accent", "#d3d7de")
     readonly property color accentText: luma(accent) < 0.45 ? stripLight : surface
     readonly property color warning: "#f2c35a"
     readonly property color critical: "#f26d6d"
     readonly property color criticalOutline: alpha(critical, 0.6)
-    readonly property color edgeTop: alpha("#ffffff", num("bordeArriba", 0.2))
-    readonly property color edgeBottom: alpha("#ffffff", num("bordeAbajo", 0.12))
-    readonly property color shadow: alpha("#000000", num("sombra", 0.16))
-    readonly property real mutedOpacity: num("apagado", 0.4)
+    readonly property color edgeTop: alpha("#ffffff", num("edgeTop", 0.2))
+    readonly property color edgeBottom: alpha("#ffffff", num("edgeBottom", 0.12))
+    readonly property color shadow: alpha("#000000", num("shadow", 0.16))
+    readonly property real mutedOpacity: num("muted", 0.4)
     readonly property color hoverTint: alpha("#ffffff", num("hover", 0.08))
-    readonly property color pressTint: alpha("#ffffff", num("presion", 0.08))
-    // El tinte del vidrio es oscuro: el contrario es el claro.
+    readonly property color pressTint: alpha("#ffffff", num("press", 0.08))
+    // The glass tint is dark: its contrary is the light one.
     readonly property color surfaceContrary: stripLight
     readonly property color outline: alpha(mix(surfaceContrary, accent, 0.75), 0.3)
     readonly property int outlineWidth: 1
@@ -54,7 +54,7 @@ QtObject {
     readonly property color materialRegular: alpha(surface, num("materialRegular", 0.32))
     readonly property color materialThick: alpha(surface, num("materialThick", 0.4))
 
-    // --- Forma ------------------------------------------------------------
+    // --- Shape ------------------------------------------------------------
 
     readonly property QtObject space: QtObject {
         readonly property int xs: 4
@@ -71,18 +71,18 @@ QtObject {
     readonly property int shadowOffset: 8
     readonly property int shadowMargin: shadowBlur / 2
 
-    // --- Bloqueo ----------------------------------------------------------
+    // --- Lock -------------------------------------------------------------
 
-    // El fondo ya viene desenfocado de instalar.sh; el velo va acá.
+    // The wallpaper comes already blurred from install.sh; the scrim goes here.
     readonly property color lockDim: alpha("#000000", 0.3)
     readonly property int lockFieldWidth: space.xxl * 11
     readonly property int lockDot: space.sm
     readonly property int lockDotGap: space.sm
     readonly property real lockDotFrom: 0.2
 
-    // --- Tipografía -------------------------------------------------------
+    // --- Typography -------------------------------------------------------
 
-    readonly property string fontFamily: str("fuente", "Inter") // i18n: no
+    readonly property string fontFamily: str("font", "Inter") // i18n: no
     readonly property string symbolFamily: "Material Symbols Rounded" // i18n: no
     readonly property int textRenderType: Text.NativeRendering
     function font(px: int, weight: int): font {
@@ -99,10 +99,10 @@ QtObject {
     readonly property font hero: font(96, Font.Medium)
     readonly property font heroSmall: font(48, Font.Medium)
 
-    // --- Movimiento -------------------------------------------------------
+    // --- Motion -----------------------------------------------------------
 
     function token(name: string, r: real, z: real): var {
-        return { response: num(name + "Response", r), dampingRatio: num(name + "Amortiguacion", z) }; // i18n: no
+        return { response: num(name + "Response", r), dampingRatio: num(name + "Damping", z) }; // i18n: no
     }
     readonly property real exitFactor: 0.7
     readonly property var snappy: token("snappy", 0.14, 0.82)
@@ -120,7 +120,7 @@ QtObject {
     readonly property var shakeSteps: [1, -0.8, 0.5, -0.25, 0]
     readonly property int shakeStepMs: 45
     readonly property int lockBusyDelayMs: 150
-    // Lo que un botón de apagado queda armado esperando el segundo click.
+    // How long a power button stays armed waiting for the second click.
     readonly property int powerArmMs: 4000
     readonly property real pressScale: 0.97
     readonly property var hoverLeave: ({ response: smooth.response, dampingRatio: 1 })
