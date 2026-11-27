@@ -1,8 +1,9 @@
 # Lamna
 
 A desktop shell for Hyprland, written in QML on top of
-[Quickshell](https://quickshell.org). It is a personal setup published as is:
-the interface text and the code comments are in Spanish.
+[Quickshell](https://quickshell.org). It is a personal setup published as is.
+The interface is in English by default, with Spanish as an option
+(Settings → Behavior → Language).
 
 ## What's in it
 
@@ -18,7 +19,7 @@ the interface text and the code comments are in Spanish.
 - **Wallpapers**, still or video, with a picker.
 - **Workspace overview**, keyboard shortcut sheet, power menu, cursor effects.
 - **Settings window**, a **Disks** window and a **photo and video viewer**.
-- A liquid glass material usable from other Quickshell configs (`vidrio/`),
+- A liquid glass material usable from other Quickshell configs (`glass/`),
   and an SDDM theme that matches the lock screen (`sddm/`).
 
 ## Requirements
@@ -32,11 +33,11 @@ the interface text and the code comments are in Spanish.
   `gpu-screen-recorder`, `curl` and a few more.
 
 It is developed on an Arch-based system. The package list is in
-`proyecto.toml`, and `dependencias.sh` checks the programs:
+`proyecto.toml`, and `dependencies.sh` checks the programs:
 
 ```sh
-./dependencias.sh            # missing programs (program, package, what for)
-./dependencias.sh --pacman   # the command that installs them
+./dependencies.sh            # missing programs (program, package, what for)
+./dependencies.sh --pacman   # the command that installs them
 ```
 
 Optional: `nvidia-smi` and MangoHud (gaming mode), `headsetcontrol` (headset
@@ -47,16 +48,16 @@ battery), `ssh` (remote disks).
 Clone the repository where you want it to stay, then:
 
 ```sh
-./instalar.sh --mirar   # show what it would do
-./instalar.sh           # links, the systemd user unit, a small C helper
+./install.sh --dry-run # show what it would do
+./install.sh           # links, the systemd user unit, a small C helper
 ```
 
 It generates and enables `shell.service` with the path of your clone, and
-links the `shell-discos` and `visor` commands. It also links
+links the `shell-disks` and `viewer` commands. It also links
 `~/.config/MangoHud/MangoHud.conf` (an existing file is renamed, not deleted).
 Run it again if you move the clone.
 
-It does not install packages, the SDDM theme (`sddm/instalar.sh` prints the
+It does not install packages, the SDDM theme (`sddm/install.sh` prints the
 commands) or touch your Hyprland config. To try the shell without installing:
 
 ```sh
@@ -69,14 +70,14 @@ Add the ones you want to `hyprland.lua`. Each action is an IPC call:
 
 ```sh
 qs -p /path/to/lamna ipc call launcher toggle
-qs -p /path/to/lamna ipc call configuracion toggle      # settings
-qs -p /path/to/lamna ipc call portapapeles alternar     # clipboard
+qs -p /path/to/lamna ipc call settings toggle               # settings
+qs -p /path/to/lamna ipc call clipboard toggle              # clipboard
 qs -p /path/to/lamna ipc call notifs panel
-qs -p /path/to/lamna ipc call captura iniciar           # screenshot
-qs -p /path/to/lamna ipc call grabacion toggle          # recording
+qs -p /path/to/lamna ipc call capture start                 # screenshot
+qs -p /path/to/lamna ipc call recording toggle              # recording
 qs -p /path/to/lamna ipc call colorpicker pick
-qs -p /path/to/lamna ipc call fondos toggle             # wallpapers
-qs -p /path/to/lamna ipc call bloqueo bloquear          # lock
+qs -p /path/to/lamna ipc call wallpapers toggle             # wallpapers
+qs -p /path/to/lamna ipc call lock lock                     # lock
 qs -p /path/to/lamna ipc call power toggle
 ```
 
@@ -94,8 +95,8 @@ goes outside the repository, and all of it is optional:
 
 | File | Example | What for |
 |---|---|---|
-| `~/.config/shell/entorno` | `ejemplos/entorno` | Weather location, main monitor, a server for the Disks window, login screen monitor |
-| `~/.config/shell/atajos.toml` | `ejemplos/atajos.toml` | Names and icons for your own binds in the shortcut sheet |
+| `~/.config/shell/env` | `examples/env` | Weather location, main monitor, a server for the Disks window, login screen monitor |
+| `~/.config/shell/shortcuts.toml` | `examples/shortcuts.toml` | Names and icons for your own binds in the shortcut sheet |
 
 `run.sh` documents every environment variable.
 

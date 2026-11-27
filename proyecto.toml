@@ -1,12 +1,12 @@
 # Receta de instalación del shell: qué tiene que estar en la máquina para que
 # ande. La comprueba `proyectos-doctor shell`; lo que falla entra al tablero.
-# La deja instalada `./instalar.sh` (enlaces y unit), salvo lo que pide sudo.
+# La deja instalada `./install.sh` (enlaces y unit), salvo lo que pide sudo.
 
 [instalar]
 host = ["*"]
 
 # Los programas que llama el código, programa por programa, están en
-# dependencias.sh (la misma lista que revisa el shell al arrancar): un
+# dependencies.sh (la misma lista que revisa el shell al arrancar): un
 # programa nuevo va allá y su paquete acá.
 paquetes = [
   # Lo que corre el shell.
@@ -46,10 +46,10 @@ paquetes = [
   "iputils",                      # ping del modo gamer
   "mangohud",                     # fps del modo gamer
   "util-linux",                   # lsblk: la ventana Discos
-  "coreutils",                    # nice: el recorte del personaje del fondo (fondo/Recorte)
-  "fontconfig",                   # fc-match: la fuente del reloj del bloqueo (fondo/recorte.py)
+  "coreutils",                    # nice: el recorte del personaje del fondo (wallpaper/Cutout)
+  "fontconfig",                   # fc-match: la fuente del reloj del bloqueo (wallpaper/cutout.py)
   "openssh",                      # ssh: los discos del servidor en Discos
-  # Tema de SDDM (sddm/instalar.sh).
+  # Tema de SDDM (sddm/install.sh).
   "sddm",
   "jq",
   # Fuentes.
@@ -68,18 +68,18 @@ enlaces = [
   {ruta = "~/.config/MangoHud/MangoHud.conf", destino = "gamer/MangoHud.conf"},
   # La ventana Discos: el comando y su entrada en el lanzador (docs/discos.md).
   {ruta = "~/.local/bin/shell-disks", destino = "disks/shell-disks"},
-    {ruta = "~/.local/bin/shell-discos", destino = "disks/shell-disks"},
+    {ruta = "~/.local/bin/shell-discos", destino = "disks/shell-disks"},  # alias legacy
   {ruta = "~/.local/share/applications/shell-disks.desktop", destino = "disks/shell-disks.desktop"},
   # El visor de fotos y videos: el comando y su entrada (docs/visor.md).
   {ruta = "~/.local/bin/viewer", destino = "viewer/viewer"},
-    {ruta = "~/.local/bin/visor", destino = "viewer/viewer"},
+    {ruta = "~/.local/bin/visor", destino = "viewer/viewer"},  # alias legacy
   {ruta = "~/.local/share/applications/visor-ferox.desktop", destino = "viewer/visor-ferox.desktop"},
 ]
 
-# Entre ellos, el tema de SDDM instalado y elegido: lo arma sddm/instalar.sh,
+# Entre ellos, el tema de SDDM instalado y elegido: lo arma sddm/install.sh,
 # que imprime los comandos con sudo (docs/sddm.md).
 archivos = [
-  # La unit: instalar.sh la genera con la ruta del clon.
+  # La unit: install.sh la genera con la ruta del clon.
   "~/.config/systemd/user/shell.service",
   "/usr/share/sddm/themes/ferox/Main.qml",
   "/usr/share/sddm/themes/ferox/theme.conf",
@@ -87,7 +87,8 @@ archivos = [
 ]
 
 # Lo de ~/.config/hypr/hyprland.lua lo escribe Ferox, no el instalador
-# (docs/barra.md, docs/blur.md). `tecla` es el texto que tiene que estar.
+# (docs/barra.md, docs/blur.md). `tecla` es el texto que tiene que estar: los
+# `ipc call` van con los alias legacy mientras hyprland.lua los use.
 atajos = [
   {tecla = "shell:asomar", donde = "~/.config/hypr/hyprland.lua"},
   {tecla = "ipc call launcher toggle", donde = "~/.config/hypr/hyprland.lua"},
@@ -105,12 +106,12 @@ atajos = [
 ]
 
 # Lo que no está en git. Las fijadas del portapapeles
-# (~/.local/share/shell/portapapeles) también, pero la carpeta recién existe
+# (~/.local/share/shell/clipboard) también, pero la carpeta recién existe
 # cuando se fija la primera: por eso no va acá.
 datos = [
-  "~/.config/shell/ajustes.json",
-  "~/.config/shell/entorno",        # ejemplos/entorno
-  "~/.config/shell/atajos.toml",    # ejemplos/atajos.toml
+  "~/.config/shell/settings.json",
+  "~/.config/shell/entorno",      # nombre legacy de env (examples/env)
+  "~/.config/shell/atajos.toml",  # nombre legacy de shortcuts.toml (examples/shortcuts.toml)
   "~/.config/fondo",
 ]
 
