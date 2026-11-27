@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-# i18n: no  (pending: the sheet names and descriptions are still Spanish and key
-# the user overrides of shortcuts.toml; translating them is its own task)
 """Keyboard shortcuts, read from hyprland.lua, for the shell's shortcut
 sheet (shortcuts/, `ipc call shortcuts toggle`).
 
@@ -19,6 +17,12 @@ XF86 multimedia keys), each one with:
     short   the name for the sheet's card, if the label is long
     icon    symbol (Material Symbols) that represents the action
     app     app icon name (freedesktop theme), if it's an app
+    args    values of the label's {placeholders} (only "Open {program}")
+
+The built-in texts (names, descriptions, short names, key names) come out in
+English: shortcuts/Texts.qml lists them and the view translates them to the
+interface language. What comes from hyprland.lua comments or from the user's
+config is shown as written.
 
 The ones that come from a `for` (workspaces, arrows, Super+Alt+N) are
 summarized in one line each. What can't be named doesn't appear. It runs in
@@ -78,6 +82,80 @@ def normalize_cat(cat: str) -> str:
     return CAT_ALIASES.get(cat, cat) if cat else ""
 
 
+# The English name of a built-in shortcut is its id: what [short_names], [icons],
+# [override] and [[app]] refer to. The names and keys from before the sheet was
+# translated are still accepted, from the config and from hyprland.lua comments.
+# lang-check: legacy-start
+NAME_ALIASES = {
+    "Buscar apps": "Search apps",
+    "Portapapeles": "Clipboard",
+    "Bloquear la pantalla": "Lock the screen",
+    "Leer el texto de la pantalla": "Read text on screen",
+    "Captura de pantalla": "Screenshot",
+    "Configuración": "Settings",
+    "Fondos de pantalla": "Wallpapers",
+    "Selector de color": "Color picker",
+    "Grabar una región": "Record a region",
+    "Grabar la pantalla": "Record the screen",
+    "Menú de apagado": "Power menu",
+    "Notificaciones": "Notifications",
+    "Atajos de teclado": "Keyboard shortcuts",
+    "Reiniciar el shell": "Restart the shell",
+    "Captura de una región a un archivo": "Capture a region to a file",
+    "Cerrar la ventana": "Close the window",
+    "Forzar el cierre": "Force close",
+    "Finalizar tarea": "End task",
+    "Pantalla completa": "Fullscreen",
+    "Maximizar": "Maximize",
+    "Ventana flotante": "Floating window",
+    "Fijar en todos los workspaces": "Pin to all workspaces",
+    "Centrar la flotante": "Center the floating window",
+    "Mover la ventana": "Move the window",
+    "Cambiar el tamaño": "Resize",
+    "Partir al revés": "Flip the split",
+    "Modo tamaño": "Resize mode",
+    "Ventana siguiente": "Next window",
+    "Ventana anterior": "Previous window",
+    "Foco al monitor de la izquierda": "Focus the left monitor",
+    "Foco al monitor de la derecha": "Focus the right monitor",
+    "Mandar la ventana al monitor de la izquierda": "Send the window to the left monitor",
+    "Mandar la ventana al monitor de la derecha": "Send the window to the right monitor",
+    "Workspace siguiente": "Next workspace",
+    "Workspace anterior": "Previous workspace",
+    "Terminal flotante": "Floating terminal",
+    "Navegador": "Browser",
+    "Archivos": "Files",
+    "Volumen y dispositivos": "Volume and devices",
+    "Asomar la barra": "Peek the bar",
+    "Ir al workspace": "Go to workspace",
+    "Mover la ventana al workspace": "Move the window to a workspace",
+    "Ir al workspace del monitor": "Go to the monitor's workspace",
+    "Mover la ventana al workspace del monitor": "Move the window to the monitor's workspace",
+    "Mover el foco": "Move focus",
+}
+KEY_ALIASES = {
+    "Espacio": "Space",
+    "Impr Pant": "Print Screen",
+    "rueda ↑": "wheel ↑",
+    "rueda ↓": "wheel ↓",
+    "arrastrar": "drag",
+    "arrastrar (der.)": "drag (right)",
+    "flechas": "arrows",
+    "Super (toque corto)": "Super (tap)",
+    "Super (mantener)": "Super (hold)",
+}
+OPEN_PREFIXES = ("Open ", "Abrir ")
+# lang-check: legacy-end
+
+
+def canon(name: str) -> str:
+    return NAME_ALIASES.get(name, name)
+
+
+def canon_keys(keys: str) -> str:
+    return " + ".join(KEY_ALIASES.get(p, p) for p in keys.split(" + "))
+
+
 HOST = os.environ.get(_host_var) or socket.gethostname()
 IS_PC = HOST in _pc_hosts
 
@@ -85,52 +163,52 @@ IS_PC = HOST in _pc_hosts
 # comment, category). The first match wins; without a category it's inferred.
 ACTIONS = [
     # The shell: `qs ... ipc call <target> <function>`
-    (r"ipc call launcher", "Buscar apps", "Abre el buscador de apps que sale de la pastilla", "shell"),
-    (r"ipc call (?:clipboard|portapapeles)", "Portapapeles", "Historial de lo que copiaste", "shell"),  # lang-check: no
-    (r"ipc call (?:lock lock|bloqueo bloquear)", "Bloquear la pantalla", "Pantalla de bloqueo del shell, sin suspender", "shell"),  # lang-check: no
-    (r"ipc call (?:capture text|captura texto)", "Leer el texto de la pantalla", "Elegís un área y copia el texto que lee", "shell"),  # lang-check: no
-    (r"ipc call (?:capture|captura)", "Captura de pantalla", "Selector de área o ventana", "shell"),  # lang-check: no
-    (r"ipc call (?:settings|configuracion)", "Configuración", "Ajustes del shell", "shell"),  # lang-check: no
-    (r"ipc call (?:wallpapers|fondos)", "Fondos de pantalla", "Selector de fondos", "shell"),  # lang-check: no
-    (r"ipc call colorpicker", "Selector de color", "Copia el hex del píxel que elijas", "shell"),
-    (r"ipc call (?:recording|grabacion) region", "Grabar una región", "Elegís el área y graba", "shell"),  # lang-check: no
-    (r"ipc call (?:recording|grabacion)", "Grabar la pantalla", "Graba el monitor enfocado; otra vez para parar", "shell"),  # lang-check: no
-    (r"ipc call power", "Menú de apagado", "Apagar o reiniciar; pregunta antes", "shell"),
-    (r"ipc call notifs", "Notificaciones", "Panel de notificaciones", "shell"),
-    (r"ipc call (?:shortcuts|atajos)", "Atajos de teclado", "Esta hoja", "shell"),  # lang-check: no
-    (r"restart shell\.service", "Reiniciar el shell", "Por si se cayó o se colgó", "shell"),
+    (r"ipc call launcher", "Search apps", "Opens the app search that comes out of the pill", "shell"),
+    (r"ipc call (?:clipboard|portapapeles)", "Clipboard", "History of what you copied", "shell"),  # lang-check: no
+    (r"ipc call (?:lock lock|bloqueo bloquear)", "Lock the screen", "The shell's lock screen, without suspending", "shell"),  # lang-check: no
+    (r"ipc call (?:capture text|captura texto)", "Read text on screen", "Pick an area and it copies the text it reads", "shell"),  # lang-check: no
+    (r"ipc call (?:capture|captura)", "Screenshot", "Area or window selector", "shell"),  # lang-check: no
+    (r"ipc call (?:settings|configuracion)", "Settings", "Shell settings", "shell"),  # lang-check: no
+    (r"ipc call (?:wallpapers|fondos)", "Wallpapers", "Wallpaper selector", "shell"),  # lang-check: no
+    (r"ipc call colorpicker", "Color picker", "Copies the hex of the pixel you pick", "shell"),
+    (r"ipc call (?:recording|grabacion) region", "Record a region", "Pick the area and it records", "shell"),  # lang-check: no
+    (r"ipc call (?:recording|grabacion)", "Record the screen", "Records the focused monitor; again to stop", "shell"),  # lang-check: no
+    (r"ipc call power", "Power menu", "Shut down or restart; asks first", "shell"),
+    (r"ipc call notifs", "Notifications", "Notification panel", "shell"),
+    (r"ipc call (?:shortcuts|atajos)", "Keyboard shortcuts", "This sheet", "shell"),  # lang-check: no
+    (r"restart shell\.service", "Restart the shell", "In case it crashed or froze", "shell"),
     # Windows and workspaces
-    (r"grim -g", "Captura de una región a un archivo", "Guarda en Imágenes/Screenshots y copia la imagen", "utilities"),
-    (r"window\.close\(", "Cerrar la ventana", "", "windows"),
-    (r"window\.kill\(", "Forzar el cierre", "", "windows"),
-    (r"kill -TERM", "Finalizar tarea", "Para la app colgada: pide cerrar y, a los 2 s, la mata", "windows"),
-    (r'fullscreen\(\{\s*mode\s*=\s*"fullscreen"', "Pantalla completa", "", "windows"),
-    (r'fullscreen\(\{\s*mode\s*=\s*"maximized"', "Maximizar", "", "windows"),
-    (r"window\.float\(", "Ventana flotante", "Pasa la ventana a flotante y de vuelta", "windows"),
-    (r"window\.pin\(", "Fijar en todos los workspaces", "", "windows"),
-    (r"window\.center\(", "Centrar la flotante", "", "windows"),
-    (r"window\.drag\(", "Mover la ventana", "Mantené el atajo y arrastrá", "windows"),
-    (r"window\.resize\(\)", "Cambiar el tamaño", "Mantené el atajo y arrastrá", "windows"),
-    (r'layout\("togglesplit"\)', "Partir al revés", "Cambia el corte entre horizontal y vertical", "windows"),
-    (r'submap\("resize"\)', "Modo tamaño", "Flechas para agrandar o achicar; Enter o Esc salen", "windows"),
-    (r"ciclar\(true\)", "Ventana siguiente", "La trae al frente", "windows"),
-    (r"ciclar\(false\)", "Ventana anterior", "La trae al frente", "windows"),
-    (r'focus\(\{\s*monitor\s*=\s*"l"', "Foco al monitor de la izquierda", "", "windows"),
-    (r'focus\(\{\s*monitor\s*=\s*"r"', "Foco al monitor de la derecha", "", "windows"),
-    (r'move\(\{\s*monitor\s*=\s*"l"', "Mandar la ventana al monitor de la izquierda", "", "windows"),
-    (r'move\(\{\s*monitor\s*=\s*"r"', "Mandar la ventana al monitor de la derecha", "", "windows"),
-    (r"ws_scroll\(-1\)", "Workspace siguiente", "Sin salir del bloque del monitor", "windows"),
-    (r"ws_scroll\(1\)", "Workspace anterior", "Sin salir del bloque del monitor", "windows"),
-    (r"toggle_special", "Terminal flotante", "Muestra o esconde la terminal flotante", "windows"),
+    (r"grim -g", "Capture a region to a file", "Saves to Pictures/Screenshots and copies the image", "utilities"),
+    (r"window\.close\(", "Close the window", "", "windows"),
+    (r"window\.kill\(", "Force close", "", "windows"),
+    (r"kill -TERM", "End task", "For a frozen app: asks it to close and kills it after 2 s", "windows"),
+    (r'fullscreen\(\{\s*mode\s*=\s*"fullscreen"', "Fullscreen", "", "windows"),
+    (r'fullscreen\(\{\s*mode\s*=\s*"maximized"', "Maximize", "", "windows"),
+    (r"window\.float\(", "Floating window", "Toggles the window between floating and tiled", "windows"),
+    (r"window\.pin\(", "Pin to all workspaces", "", "windows"),
+    (r"window\.center\(", "Center the floating window", "", "windows"),
+    (r"window\.drag\(", "Move the window", "Hold the shortcut and drag", "windows"),
+    (r"window\.resize\(\)", "Resize", "Hold the shortcut and drag", "windows"),
+    (r'layout\("togglesplit"\)', "Flip the split", "Switches the split between horizontal and vertical", "windows"),
+    (r'submap\("resize"\)', "Resize mode", "Arrows grow or shrink; Enter or Esc leave", "windows"),
+    (r"ciclar\(true\)", "Next window", "Brings it to the front", "windows"),
+    (r"ciclar\(false\)", "Previous window", "Brings it to the front", "windows"),
+    (r'focus\(\{\s*monitor\s*=\s*"l"', "Focus the left monitor", "", "windows"),
+    (r'focus\(\{\s*monitor\s*=\s*"r"', "Focus the right monitor", "", "windows"),
+    (r'move\(\{\s*monitor\s*=\s*"l"', "Send the window to the left monitor", "", "windows"),
+    (r'move\(\{\s*monitor\s*=\s*"r"', "Send the window to the right monitor", "", "windows"),
+    (r"ws_scroll\(-1\)", "Next workspace", "Stays within the monitor's block", "windows"),
+    (r"ws_scroll\(1\)", "Previous workspace", "Stays within the monitor's block", "windows"),
+    (r"toggle_special", "Floating terminal", "Shows or hides the floating terminal", "windows"),
 ]
 
 # Apps: `app("command ...")` or the first word of a known exec_cmd.
 APPS = [
-    (r"kitty", "Terminal", "Abre kitty"),
-    (r"google-chrome", "Navegador", "Abre Chrome"),
-    (r"firefox", "Navegador", "Abre Firefox"),
-    (r"dolphin", "Archivos", "Abre Dolphin"),
-    (r"pavucontrol", "Volumen y dispositivos", "Abre pavucontrol"),
+    (r"kitty", "Terminal", "Opens kitty"),
+    (r"google-chrome", "Browser", "Opens Chrome"),
+    (r"firefox", "Browser", "Opens Firefox"),
+    (r"dolphin", "Files", "Opens Dolphin"),
+    (r"pavucontrol", "Volume and devices", "Opens pavucontrol"),
 ]
 
 # What the line's comment gets wrong for a shortcut sheet
@@ -140,68 +218,68 @@ OVERRIDES = {}
 # Short name for the card when the label is long (the whole label
 # is still what gets searched and what the tooltip shows).
 SHORT_NAMES = {
-    "Captura de una región a un archivo": "Región a archivo",
-    "Foco al monitor de la izquierda": "Foco al monitor ←",
-    "Foco al monitor de la derecha": "Foco al monitor →",
-    "Mandar la ventana al monitor de la izquierda": "Ventana al monitor ←",
-    "Mandar la ventana al monitor de la derecha": "Ventana al monitor →",
-    "Mover la ventana al workspace del monitor": "Ventana al ws. del monitor",
-    "Mover la ventana al workspace": "Ventana al workspace",
-    "Fijar en todos los workspaces": "Fijar en todos",
-    "Leer el texto de la pantalla": "Leer texto",
-    "Volumen y dispositivos": "Volumen",
-    "Ir al workspace del monitor": "Workspace del monitor",
-    "Bloquear la pantalla": "Bloquear pantalla",
+    "Capture a region to a file": "Region to file",
+    "Focus the left monitor": "Focus monitor ←",
+    "Focus the right monitor": "Focus monitor →",
+    "Send the window to the left monitor": "Window to monitor ←",
+    "Send the window to the right monitor": "Window to monitor →",
+    "Move the window to the monitor's workspace": "Window to monitor ws.",
+    "Move the window to a workspace": "Window to workspace",
+    "Pin to all workspaces": "Pin to all",
+    "Read text on screen": "Read text",
+    "Volume and devices": "Volume",
+    "Go to the monitor's workspace": "Monitor workspace",
+    "Lock the screen": "Lock screen",
 }
 
 # Symbol (Material Symbols Rounded) by shortcut name.
 ICONS = {
-    "Terminal": "terminal", "Navegador": "public", "Archivos": "folder",
-    "Volumen y dispositivos": "volume_up", "Captura de pantalla": "screenshot_region",
-    "Atajos de teclado": "keyboard", "Portapapeles": "content_paste",
-    "Bloquear la pantalla": "lock", "Fondos de pantalla": "wallpaper",
-    "Selector de color": "colorize", "Grabar la pantalla": "videocam",
-    "Grabar una región": "crop_free", "Reiniciar el shell": "restart_alt",
-    "Cerrar la ventana": "close", "Forzar el cierre": "cancel", "Finalizar tarea": "block",
-    "Pantalla completa": "fullscreen", "Maximizar": "crop_square",
-    "Ventana flotante": "picture_in_picture", "Fijar en todos los workspaces": "push_pin",
-    "Centrar la flotante": "center_focus_strong", "Partir al revés": "vertical_split",
-    "Ventana siguiente": "flip_to_front", "Ventana anterior": "flip_to_back",
-    "Modo tamaño": "tune", "Cambiar el tamaño": "aspect_ratio", "Mover la ventana": "drag_pan",
-    "Foco al monitor de la izquierda": "west", "Foco al monitor de la derecha": "east",
-    "Mandar la ventana al monitor de la izquierda": "arrow_left_alt",
-    "Mandar la ventana al monitor de la derecha": "arrow_right_alt",
-    "Workspace siguiente": "navigate_next", "Workspace anterior": "navigate_before",
-    "Terminal flotante": "call_to_action", "Menú de apagado": "power_settings_new",
-    "Notificaciones": "notifications", "Configuración": "settings",
-    "Buscar apps": "search", "Asomar la barra": "visibility",
-    "Captura de una región a un archivo": "photo_camera",
-    "Leer el texto de la pantalla": "document_scanner",
-    "Ir al workspace": "dashboard", "Mover la ventana al workspace": "input",
-    "Ir al workspace del monitor": "dashboard",
-    "Mover la ventana al workspace del monitor": "input",
-    "Mover el foco": "open_with",
+    "Terminal": "terminal", "Browser": "public", "Files": "folder",
+    "Volume and devices": "volume_up", "Screenshot": "screenshot_region",
+    "Keyboard shortcuts": "keyboard", "Clipboard": "content_paste",
+    "Lock the screen": "lock", "Wallpapers": "wallpaper",
+    "Color picker": "colorize", "Record the screen": "videocam",
+    "Record a region": "crop_free", "Restart the shell": "restart_alt",
+    "Close the window": "close", "Force close": "cancel", "End task": "block",
+    "Fullscreen": "fullscreen", "Maximize": "crop_square",
+    "Floating window": "picture_in_picture", "Pin to all workspaces": "push_pin",
+    "Center the floating window": "center_focus_strong", "Flip the split": "vertical_split",
+    "Next window": "flip_to_front", "Previous window": "flip_to_back",
+    "Resize mode": "tune", "Resize": "aspect_ratio", "Move the window": "drag_pan",
+    "Focus the left monitor": "west", "Focus the right monitor": "east",
+    "Send the window to the left monitor": "arrow_left_alt",
+    "Send the window to the right monitor": "arrow_right_alt",
+    "Next workspace": "navigate_next", "Previous workspace": "navigate_before",
+    "Floating terminal": "call_to_action", "Power menu": "power_settings_new",
+    "Notifications": "notifications", "Settings": "settings",
+    "Search apps": "search", "Peek the bar": "visibility",
+    "Capture a region to a file": "photo_camera",
+    "Read text on screen": "document_scanner",
+    "Go to workspace": "dashboard", "Move the window to a workspace": "input",
+    "Go to the monitor's workspace": "dashboard",
+    "Move the window to the monitor's workspace": "input",
+    "Move focus": "open_with",
 }
 APP_ICONS = {
-    "Terminal": "kitty", "Archivos": "org.kde.dolphin", "Volumen y dispositivos": "pavucontrol",
-    "Navegador": "firefox",
+    "Terminal": "kitty", "Files": "org.kde.dolphin", "Volume and devices": "pavucontrol",
+    "Browser": "firefox",
 }
 
 # Special keys that come out without `mod`.
 SPECIAL_KEYS = {
-    "F19": ("Super (toque corto)", "Buscar apps", "Abre el buscador de apps que sale de la pastilla", "shell"),
-    "Super_L": ("Super (mantener)", "Asomar la barra", "Con Super apretada la pastilla se muestra; a los 0,5 s, la vista de workspaces", "shell"),
+    "F19": ("Super (tap)", "Search apps", "Opens the app search that comes out of the pill", "shell"),
+    "Super_L": ("Super (hold)", "Peek the bar", "Holding Super shows the pill; after 0.5 s, the workspace overview", "shell"),
 }
 
 KEY_NAMES = {
     "Return": "Enter",
-    "Space": "Espacio",
+    "Space": "Space",
     "grave": "`",
-    "Print": "Impr Pant",
-    "mouse_up": "rueda ↑",
-    "mouse_down": "rueda ↓",
-    "mouse:272": "arrastrar",
-    "mouse:273": "arrastrar (der.)",
+    "Print": "Print Screen",
+    "mouse_up": "wheel ↑",
+    "mouse_down": "wheel ↓",
+    "mouse:272": "drag",
+    "mouse:273": "drag (right)",
     "SHIFT": "Shift",
     "CTRL": "Ctrl",
     "ALT": "Alt",
@@ -213,22 +291,22 @@ try:
     # lang-check: legacy-start
     _user_actions = [*CONFIG.get("action", []), *CONFIG.get("accion", [])]
     ACTIONS[:0] = [
-        (a["regex"], a["name"] if "name" in a else a["nombre"], a.get("desc", ""), normalize_cat(a.get("cat", "")))
+        (a["regex"], canon(a["name"] if "name" in a else a["nombre"]), a.get("desc", ""), normalize_cat(a.get("cat", "")))
         for a in _user_actions
     ]
     APPS[:0] = [
-        (a["regex"], a["name"] if "name" in a else a["nombre"], a.get("desc", ""))
+        (a["regex"], canon(a["name"] if "name" in a else a["nombre"]), a.get("desc", ""))
         for a in CONFIG.get("app", [])
     ]
     # lang-check: legacy-end
     for p in [a[0] for a in ACTIONS] + [a[0] for a in APPS]:
         re.compile(p)
-    OVERRIDES.update({k: (v[0], v[1]) for k, v in CONFIG.get("override", {}).items()})
+    OVERRIDES.update({canon_keys(k): (canon(v[0]), v[1]) for k, v in CONFIG.get("override", {}).items()})
     # lang-check: legacy-start
-    SHORT_NAMES.update(CONFIG.get("cortos", {}))
-    SHORT_NAMES.update(CONFIG.get("short_names", {}))
-    ICONS.update(CONFIG.get("iconos", {}))
-    ICONS.update(CONFIG.get("icons", {}))
+    for table in ("cortos", "short_names"):
+        SHORT_NAMES.update({canon(k): v for k, v in CONFIG.get(table, {}).items()})
+    for table in ("iconos", "icons"):
+        ICONS.update({canon(k): v for k, v in CONFIG.get(table, {}).items()})
     # lang-check: legacy-end
 except (KeyError, IndexError, TypeError, re.error) as e:
     sys.exit(f"shortcuts.py: {config_path}: bad entry ({e!r})")
@@ -243,7 +321,7 @@ def clean_label(c: str) -> str:
     c = re.split(r"\s[(;:]|;|\(|\s—\s|, |: ", c.strip(), maxsplit=1)[0].strip()
     c = re.sub(r"\s+del shell$", "", c)
     if c.lower().startswith("dwindle"):
-        c = "Partir al revés"
+        c = "Flip the split"
     return c[:1].upper() + c[1:] if c else ""
 
 
@@ -286,16 +364,22 @@ except OSError as e:
     lines = []
 
 
-def add(keys: str, label: str, desc: str, cat: str) -> None:
+def add(keys: str, label: str, desc: str, cat: str, program: str = "") -> None:
+    """`program` fills the label's {program}; the view translates the template."""
     if not label or keys in seen:
         return
     seen.add(keys)
-    out.append({
+    # An unnamed program is customized by its whole name ("Open foo").
+    ids = [p + program for p in OPEN_PREFIXES] if program else [label]
+    entry = {
         "keys": keys, "label": label, "desc": desc, "cat": cat,
-        "short": SHORT_NAMES.get(label, ""),
-        "icon": ICONS.get(label, "keyboard"),
+        "short": next((SHORT_NAMES[i] for i in ids if i in SHORT_NAMES), ""),
+        "icon": next((ICONS[i] for i in ids if i in ICONS), "keyboard"),
         "app": APP_ICONS.get(label, ""),
-    })
+    }
+    if program:
+        entry["args"] = {"program": program}
+    out.append(entry)
 
 
 # The top-level `if es_pc then` / `if not es_pc then` blocks, up to their `end`.
@@ -337,7 +421,7 @@ for line in lines:
     spec = re.sub(r"\s+", " ", spec).strip()
     keys = format_keys(spec)
 
-    label = desc = cat = ""
+    label = desc = cat = program_name = ""
     app_desc = {}
     for p, n, d, c in ACTIONS:
         if re.search(p, code):
@@ -355,37 +439,39 @@ for line in lines:
                 if re.search(p, program):
                     label, desc = n, d
                     app_desc[n] = d
-                    if n == "Navegador":
+                    if n == "Browser":
                         APP_ICONS[n] = "google-chrome" if "chrome" in program else "firefox"
                     break
             if not label and not comment:
-                label = f"Abrir {a.group(1).split('/')[-1]}"
+                label = "Open {program}"
+                program_name = a.group(1).split("/")[-1]
     if not label:
-        label = clean_label(comment)
+        label = canon(clean_label(comment))
     if comment:
         d = description(comment)
         # A comment that only repeats the name adds nothing.
-        if d.lower() != label.lower():
+        if canon(d).lower() != label.replace("{program}", program_name).lower():
             desc = d
     if keys in OVERRIDES:
         label, desc = OVERRIDES[keys]
+        program_name = ""
     # The laptop's or the PC's, according to `es_pc`: the comment can be a
     # note in the file and not of the shortcut; the apps already bring their description.
-    if label in ("Navegador", "Terminal", "Archivos", "Volumen y dispositivos"):
+    if label in ("Browser", "Terminal", "Files", "Volume and devices"):
         desc = app_desc.get(label) or next(d for p, n, d in APPS if n == label)
     cat = cat or category(code)
-    add(keys, label, desc, cat)
+    add(keys, label, desc, cat, program_name)
 
 text = "\n".join(lines)
 if re.search(r"for i = 1, 10 do", text):
-    add("Super + 1…0", "Ir al workspace", "Del 1 al 10", "windows")
-    add("Super + Shift + 1…0", "Mover la ventana al workspace", "Del 1 al 10", "windows")
+    add("Super + 1…0", "Go to workspace", "From 1 to 10", "windows")
+    add("Super + Shift + 1…0", "Move the window to a workspace", "From 1 to 10", "windows")
     if re.search(r'mod \.\. " \+ ALT \+ " \.\. key', text):
-        add("Super + Alt + 1…0", "Ir al workspace del monitor", "El N-ésimo del bloque del monitor enfocado", "windows")
-        add("Super + Alt + Shift + 1…0", "Mover la ventana al workspace del monitor", "El N-ésimo del bloque del monitor enfocado", "windows")
+        add("Super + Alt + 1…0", "Go to the monitor's workspace", "The Nth one in the focused monitor's block", "windows")
+        add("Super + Alt + Shift + 1…0", "Move the window to the monitor's workspace", "The Nth one in the focused monitor's block", "windows")
 if re.search(r'for _, dir in ipairs\(\{ "left"', text):
-    add("Super + flechas", "Mover el foco", "Entre ventanas, en la dirección de la flecha", "windows")
-    add("Super + Shift + flechas", "Mover la ventana", "En la dirección de la flecha", "windows")
+    add("Super + arrows", "Move focus", "Between windows, in the arrow's direction", "windows")
+    add("Super + Shift + arrows", "Move the window", "In the arrow's direction", "windows")
 
 # lang-check: legacy-start
 _cat_names = {}
