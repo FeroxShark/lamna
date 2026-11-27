@@ -20,7 +20,7 @@ PR_SET_PDEATHSIG = 1
 parent = os.getppid()
 libc = ctypes.CDLL(None, use_errno=True)
 if libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0) != 0:
-    sys.stderr.write("pactl_subscribe: prctl falló, sigo sin PDEATHSIG\n")
+    sys.stderr.write("pactl_subscribe: prctl failed, continuing without PDEATHSIG\n")
 # Si el padre murió entre el fork y el prctl, ya no lo podemos ver: salir.
 if os.getppid() != parent:
     sys.exit(0)

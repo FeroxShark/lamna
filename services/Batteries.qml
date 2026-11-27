@@ -283,10 +283,10 @@ Singleton {
     }
     function _notify(d: var, crit: bool) {
         const pct = Math.round(d.level * 100);
-        Quickshell.execDetached(["notify-send", "-a", "Batería", "-i", "battery-caution", "-u", crit ? "critical" : "normal", `${d.name}: ${pct} %`, crit ? I18n.tr("Charge it now: it's about to shut down.") : I18n.tr("Battery is running low.")]);
+        Quickshell.execDetached(["notify-send", "-a", I18n.tr("Battery"), "-i", "battery-caution", "-u", crit ? "critical" : "normal", `${d.name}: ${pct} %`, crit ? I18n.tr("Charge it now: it's about to shut down.") : I18n.tr("Battery is running low.")]);
     }
 
     function describe(): string {
-        return devices.map(d => `${d.name} ${Math.round(d.level * 100)} %${d.off ? " apagado" : ""}${d.charging ? " cargando" : ""} horas=${d.hours >= 0 ? d.hours.toFixed(1) : "-"} aviso=${warned[d.key] || "-"}`).join(" | ") || "sin periféricos con batería";  // i18n: no
+        return devices.map(d => `${d.name} ${Math.round(d.level * 100)} %${d.off ? " off" : ""}${d.charging ? " charging" : ""} hours=${d.hours >= 0 ? d.hours.toFixed(1) : "-"} warning=${warned[d.key] || "-"}`).join(" | ") || "no peripherals with a battery";  // i18n: no
     }
 }

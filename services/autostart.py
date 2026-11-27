@@ -17,7 +17,7 @@ Tres listas:
   lectura.
 
 Cada entrada sale además con su grupo, su ícono ya resuelto en disco
-("icon", ruta o "") y un Material Symbol de respaldo ("simbolo"). El ícono se busca acá, en otro
+("icon", ruta o "") y un Material Symbol de respaldo ("symbol"). El ícono se busca acá, en otro
 proceso: en el hilo de UI cada búsqueda en el tema cuesta milisegundos.
 
 El grupo ("apps" o "system"), con esta regla y en este orden:
@@ -34,7 +34,7 @@ El grupo ("apps" o "system"), con esta regla y en este orden:
 4. El resto es "system": el shell, widgets, audio, daemons.
 
 Si una app tiene unit y además arranca desde hyprland.lua o XDG (la mudanza
-a medias), sale una sola vez, la unit, con "tambien" diciendo de dónde más
+a medias), sale una sola vez, la unit, con "also" diciendo de dónde más
 arranca: apagar la unit no la saca de ahí.
 
 Una unit sin archivo (un symlink de .wants roto) no sale: no hay qué
@@ -277,11 +277,11 @@ def decorate(entry: dict, app: dict | None, text: str, forced: bool = False):
     """Grupo, ícono (nombre, se resuelve a ruta al final) y símbolo.
     `forced`: es app aunque el .desktop no esté o no se vea (reglas 1 y 2)."""
     is_app = forced or bool(app and app["visible"])
-    entry["grupo"] = "apps" if is_app else "system"
+    entry["group"] = "apps" if is_app else "system"
     entry["icon"] = (app or {}).get("icon", "") or entry.get("icon", "")
     if is_app and app and app["name"]:
         entry["app"] = app["name"]
-    entry["simbolo"] = symbol_for(text, is_app)
+    entry["symbol"] = symbol_for(text, is_app)
     entry["_app"] = app if is_app else None
 
 
@@ -553,8 +553,8 @@ def main() -> dict:
             u = by_app.get(id(e["_app"])) if e["_app"] else None
             if u is None:
                 kept.append(e)
-            elif where(e) not in u.setdefault("tambien", []):
-                u["tambien"].append(where(e))
+            elif where(e) not in u.setdefault("also", []):
+                u["also"].append(where(e))
         return kept
     hs = dedupe(hs, lambda e: "hyprland.lua")
     xs = dedupe(xs, lambda e: f"autostart · {e['file']}")

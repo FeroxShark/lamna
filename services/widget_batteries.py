@@ -34,9 +34,9 @@ def main():
         spec = importlib.util.spec_from_file_location("widget_info", WIDGET / "widget-info.py")
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
-        m._cargar_hist()
+        m._cargar_hist()  # lang-check: no
         for key in KINDS:
-            r = m.horas_restantes(key)
+            r = m.horas_restantes(key)  # lang-check: no
             if r:
                 hours[key] = r[1]
     except Exception:

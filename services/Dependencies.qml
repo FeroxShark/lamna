@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.i18n
 import Quickshell.Io
 
 // Los programas de afuera que faltan en esta máquina (Ferox 2026-11-15: en la
@@ -22,16 +23,16 @@ Singleton {
     property var missing: []
     property bool checked: false
 
-    function packageOf(programa: string): string {
-        return missing.find(f => f.programa === programa)?.paquete ?? "";
+    function packageOf(program: string): string {
+        return missing.find(f => f.program === program)?.pkg ?? "";
     }
 
-    function revisar() {
+    function check() {
         if (!proc.running)
             proc.running = true;
     }
 
-    property bool _avisar: true
+    property bool _notify: true
     Process {
         id: proc
         command: [Quickshell.shellPath("dependencies.sh")]
@@ -39,44 +40,44 @@ Singleton {
             id: out
         }
         onExited: code => {
-            const lista = [];
-            for (const linea of out.text.split("\n")) {
-                const c = linea.split("\t");
+            const found = [];
+            for (const line of out.text.split("\n")) {
+                const c = line.split("\t");
                 if (c.length >= 3)
-                    lista.push({ programa: c[0], paquete: c[1], para: c[2] });
+                    found.push({ program: c[0], pkg: c[1], purpose: c[2] });
             }
-            const antes = root.missing.map(f => f.programa);
-            const ahora = lista.map(f => f.programa);
+            const before = root.missing.map(f => f.program);
+            const current = found.map(f => f.program);
             // Asignar solo si cambió: cada minuto se revisa de nuevo y
             // faltanChanged es lo que hace reintentar a FondoVideo.
-            if (antes.join(" ") !== ahora.join(" "))
-                root.missing = lista;
+            if (before.join(" ") !== current.join(" "))
+                root.missing = found;
             root.checked = true;
-            if (code !== 0 && lista.length === 0)
-                console.warn(`Dependencias: dependencies.sh salió con ${code}`);
-            for (const f of lista)
-                if (antes.indexOf(f.programa) < 0)
-                    console.warn(`Dependencias: falta ${f.programa} (paquete ${f.paquete}): ${f.para}`);
-            for (const a of antes)
-                if (ahora.indexOf(a) < 0)
-                    console.info(`Dependencias: ${a} ya está`);
-            if (lista.length > 0 && root._avisar)
-                root._notificar(lista);
-            root._avisar = false;
+            if (code !== 0 && found.length === 0)
+                console.warn(`Dependencies: dependencies.sh exited with ${code}`);
+            for (const f of found)
+                if (before.indexOf(f.program) < 0)
+                    console.warn(`Dependencies: ${f.program} missing (package ${f.pkg}): ${f.purpose}`);
+            for (const a of before)
+                if (current.indexOf(a) < 0)
+                    console.info(`Dependencies: ${a} is installed now`);
+            if (found.length > 0 && root._notify)
+                root._sendNotice(found);
+            root._notify = false;
         }
     }
 
-    function _notificar(lista: var) {
-        const paqs = [...new Set(lista.map(f => f.paquete))].join(" ");
-        const cuerpo = lista.map(f => `${f.programa}: ${f.para}`).join("\n") + `\n\nsudo pacman -S --needed ${paqs}`; // i18n: no
-        Quickshell.execDetached(["notify-send", "-a", "Shell", "-u", "critical", "-i", "dialog-warning", lista.length === 1 ? "Falta un programa del shell" : `Faltan ${lista.length} programas del shell`, cuerpo]);
+    function _sendNotice(found: var) {
+        const pkgs = [...new Set(found.map(f => f.pkg))].join(" ");
+        const body = found.map(f => `${f.program}: ${f.purpose}`).join("\n") + `\n\nsudo pacman -S --needed ${pkgs}`; // i18n: no
+        Quickshell.execDetached(["notify-send", "-a", "Shell", "-u", "critical", "-i", "dialog-warning", I18n.trn("A program the shell needs is missing", "{n} programs the shell needs are missing", found.length), body]);
     }
 
     // Un rato después de arrancar, como Clima: que no compita con el inicio.
     Timer {
         interval: 8000
         running: true
-        onTriggered: root.revisar()
+        onTriggered: root.check()
     }
 
     // Mientras falte algo se revisa de nuevo cada tanto, callado: lo que se
@@ -86,7 +87,7 @@ Singleton {
         interval: 60000
         repeat: true
         running: root.missing.length > 0
-        onTriggered: root.revisar()
+        onTriggered: root.check()
     }
 
     IpcHandler {
@@ -98,8 +99,8 @@ Singleton {
         }
         // Revisa de nuevo ahora (sin notificación; el resultado, en status).
         function check(): string {
-            root._avisar = false;
-            root.revisar();
+            root._notify = false;
+            root.check();
             return "checking"; // i18n: no
         }
     }
@@ -115,6 +116,6 @@ Singleton {
     function describe(): string {
         if (!checked)
             return "dependencies=not checked"; // i18n: no
-        return missing.length === 0 ? "dependencies=ok" : `dependencies=missing ${missing.map(f => `${f.programa}(${f.paquete})`).join(" ")}`; // i18n: no
+        return missing.length === 0 ? "dependencies=ok" : `dependencies=missing ${missing.map(f => `${f.program}(${f.pkg})`).join(" ")}`; // i18n: no
     }
 }

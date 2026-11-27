@@ -40,7 +40,7 @@ Singleton {
     function run(action: string): bool {
         const cmd = commandFor(action);
         if (!cmd) {
-            console.warn(`Power: acción desconocida "${action}"`);
+            console.warn(`Power: unknown action "${action}"`);
             return false;
         }
         lastCommand = cmd.join(" ");

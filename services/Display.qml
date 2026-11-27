@@ -78,7 +78,7 @@ Singleton {
     onGrayChanged: _send()
 
     function describe(): string {
-        return `noche=${nightOn ? Math.round(nightTarget * 100) + " %" : "off"} grises=${grayOn ? Math.round(grayTarget * 100) + " %" : "off"} ahora=${night.toFixed(2)}/${gray.toFixed(2)} ${Math.round(kelvin)} K ctm=${ctm.running ? "corriendo" : "parado"} error=${lastError || "-"}`;
+        return `night=${nightOn ? Math.round(nightTarget * 100) + " %" : "off"} gray=${grayOn ? Math.round(grayTarget * 100) + " %" : "off"} now=${night.toFixed(2)}/${gray.toFixed(2)} ${Math.round(kelvin)} K ctm=${ctm.running ? "running" : "stopped"} error=${lastError || "-"}`;
     }
 
     Process {

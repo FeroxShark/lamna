@@ -81,13 +81,13 @@ Flickable {
         width: column.width
         name: entry?.name ?? ""
         icon: entry?.icon ?? ""
-        symbol: entry?.simbolo ?? "" // lang-check: no
+        symbol: entry?.symbol ?? ""
         running: entry?.active ?? false
         detail: {
             // An app with a unit that also starts from hyprland.lua or XDG (autostart.py,
             // its list of extra sources): turning off the unit doesn't remove it from there.
             if (kind === "unit")
-                return [entry?.detail ?? "", unit, ...(entry?.tambien ?? []).map(w => I18n.tr("also in {where}", { where: w }))].filter(t => t !== "").join(" · ");
+                return [entry?.detail ?? "", unit, ...(entry?.also ?? []).map(w => I18n.tr("also in {where}", { where: w }))].filter(t => t !== "").join(" · ");
             if (kind === "hyprland")
                 return `hyprland.lua · ${entry?.command ?? ""}`; // i18n: no
             return [entry?.detail ?? "", `autostart · ${entry?.file ?? ""}`].filter(t => t !== "").join(" · "); // i18n: no

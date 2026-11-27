@@ -31,7 +31,7 @@ DATA_DIRS = [DATA_HOME] + [
 BASES = [os.path.join(HOME, ".icons")] + [os.path.join(d, "icons") for d in DATA_DIRS]
 
 
-def tema_gtk() -> str:
+def gtk_theme() -> str:
     config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
     try:
         with open(os.path.join(config, "gtk-3.0/settings.ini"), encoding="utf-8", errors="replace") as f:
@@ -44,11 +44,11 @@ def tema_gtk() -> str:
     return ""
 
 
-def hereda(tema: str) -> list[str]:
+def inherits(theme: str) -> list[str]:
     """Los temas de `Inherits=` del index.theme de `tema`."""
     for base in BASES:
         try:
-            with open(os.path.join(base, tema, "index.theme"), encoding="utf-8", errors="replace") as f:
+            with open(os.path.join(base, theme, "index.theme"), encoding="utf-8", errors="replace") as f:
                 for line in f:
                     k, _, v = line.strip().partition("=")
                     if k.strip() == "Inherits":
@@ -59,47 +59,47 @@ def hereda(tema: str) -> list[str]:
     return []
 
 
-def temas() -> list[str]:
+def themes() -> list[str]:
     """El tema, lo que hereda (en orden) y hicolor al final."""
-    orden: list[str] = []
-    cola = [os.environ.get("QS_ICON_THEME") or tema_gtk() or "hicolor"]
-    while cola:
-        t = cola.pop(0)
-        if t and t not in orden:
-            orden.append(t)
-            cola += hereda(t)
-    if "hicolor" in orden:
-        orden.remove("hicolor")
-    return orden + ["hicolor"]
+    order: list[str] = []
+    queue = [os.environ.get("QS_ICON_THEME") or gtk_theme() or "hicolor"]
+    while queue:
+        t = queue.pop(0)
+        if t and t not in order:
+            order.append(t)
+            queue += inherits(t)
+    if "hicolor" in order:
+        order.remove("hicolor")
+    return order + ["hicolor"]
 
 
-def buscar(nombres: set[str]) -> dict[str, str]:
+def find_icons(names: set[str]) -> dict[str, str]:
     """Nombre -> archivo: gana el tema que está antes; adentro de un tema,
     el svg o el png más grande."""
-    hallados: dict[str, tuple[int, str]] = {}
-    orden = temas()
-    for puesto, tema in enumerate(orden):
+    hits: dict[str, tuple[int, str]] = {}
+    order = themes()
+    for rank, theme in enumerate(order):
         for base in BASES:
-            raiz = os.path.join(base, tema)
-            for carpeta, _, archivos in os.walk(raiz):
-                for archivo in archivos:
-                    nombre, ext = os.path.splitext(archivo)
-                    if nombre not in nombres or ext not in EXTS:
+            root = os.path.join(base, theme)
+            for folder, _, files in os.walk(root):
+                for file_name in files:
+                    name, ext = os.path.splitext(file_name)
+                    if name not in names or ext not in EXTS:
                         continue
-                    m = re.search(r"/(\d+)(?:x\d+)?(?:@\d+x?)?(?:/|$)", carpeta[len(raiz):] + "/")
-                    lado = 512 if ext == ".svg" else int(m.group(1)) if m else 32
-                    puntos = (len(orden) - puesto) * 10000 + min(lado, 512)
-                    if nombre not in hallados or hallados[nombre][0] < puntos:
-                        hallados[nombre] = (puntos, os.path.join(carpeta, archivo))
-    salida = {k: v[1] for k, v in hallados.items()}
-    for nombre in nombres - set(salida):
+                    m = re.search(r"/(\d+)(?:x\d+)?(?:@\d+x?)?(?:/|$)", folder[len(root):] + "/")
+                    side = 512 if ext == ".svg" else int(m.group(1)) if m else 32
+                    score = (len(order) - rank) * 10000 + min(side, 512)
+                    if name not in hits or hits[name][0] < score:
+                        hits[name] = (score, os.path.join(folder, file_name))
+    result = {k: v[1] for k, v in hits.items()}
+    for name in names - set(result):
         for d in DATA_DIRS:
             for ext in EXTS:
-                ruta = os.path.join(d, "pixmaps", nombre + ext)
-                if nombre not in salida and os.path.isfile(ruta):
-                    salida[nombre] = ruta
-    return salida
+                path = os.path.join(d, "pixmaps", name + ext)
+                if name not in result and os.path.isfile(path):
+                    result[name] = path
+    return result
 
 
 if __name__ == "__main__":
-    print(json.dumps(buscar({n for n in sys.argv[1:] if n and "/" not in n})))
+    print(json.dumps(find_icons({n for n in sys.argv[1:] if n and "/" not in n})))

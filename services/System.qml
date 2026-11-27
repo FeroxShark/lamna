@@ -56,9 +56,9 @@ Singleton {
 
     function describe(): string {
         if (!loaded)
-            return `sistema: sin leer leyendo=${loading} error=${lastError || "-"}`;
+            return `system: not read loading=${loading} error=${lastError || "-"}`;
         const i = info;
-        return `equipo=${i.host.name} cpu=${i.cpu.model} gpu=${(i.gpu[0] ?? {}).model ?? "-"} ram=${bytes(i.memory.used)}/${bytes(i.memory.total)} discos=${i.disks.length} monitores=${i.monitors.length} so=${i.software.os} lecturas=${reads} error=${lastError || "-"}`;
+        return `host=${i.host.name} cpu=${i.cpu.model} gpu=${(i.gpu[0] ?? {}).model ?? "-"} ram=${bytes(i.memory.used)}/${bytes(i.memory.total)} disks=${i.disks.length} monitors=${i.monitors.length} os=${i.software.os} reads=${reads} error=${lastError || "-"}`;
     }
 
     Process {

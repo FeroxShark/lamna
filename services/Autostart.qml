@@ -24,9 +24,9 @@ Singleton {
     id: root
 
     // Cada una: { unit, nombre, detalle, descripcion, target, estado,
-    // habilitada, activa, protegida, tambien (de dónde más arranca la
+    // habilitada, activa, protegida, also (de dónde más arranca la
     // misma app, si arranca de dos lados) }, y en las tres: grupo (apps o
-    // sistema), icono (ruta en disco o ""), simbolo (Material Symbols, el
+    // sistema), icono (ruta en disco o ""), symbol (Material Symbols, el
     // respaldo sin ícono).
     property var units: []
     property var hyprland: []
@@ -62,9 +62,9 @@ Singleton {
     // nombre.
     readonly property var apps: _group("apps")
     readonly property var system: _group("system")
-    function _group(grupo: string): var {
+    function _group(group: string): var {
         const byName = (a, b) => a.name.localeCompare(b.name, "es");
-        const tag = (list, kind) => list.filter(e => e.grupo === grupo).map(e => Object.assign({ kind: kind }, e));
+        const tag = (list, kind) => list.filter(e => e.group === group).map(e => Object.assign({ kind: kind }, e));
         return tag(units, "unit").sort(byName).concat(tag(hyprland, "hyprland").concat(tag(xdg, "xdg")).sort(byName));
     }
 
@@ -83,11 +83,11 @@ Singleton {
     function setEnabled(unit: string, on: bool): bool {
         const u = find(unit);
         if (!u) {
-            lastError = `no está en la lista: ${unit}`; // i18n: no
+            lastError = `not in the list: ${unit}`; // i18n: no
             return false;
         }
         if (u.protected) {
-            lastError = `${unit} no se puede apagar desde el shell`; // i18n: no
+            lastError = `${unit} cannot be turned off from the shell`; // i18n: no
             return false;
         }
         if (enabled(unit) === on)
@@ -123,7 +123,7 @@ Singleton {
 
     function describe(): string {
         const on = units.filter(u => enabled(u.unit)).length;
-        return `units=${units.length} habilitadas=${on} apps=${apps.length} sistema=${system.length} hyprland=${hyprland.length} xdg=${xdg.length} leyendo=${loading} lecturas=${reads} cambios=${toggles} pendientes=${Object.keys(pending).length} error=${lastError || "-"}`;
+        return `units=${units.length} enabled=${on} apps=${apps.length} system=${system.length} hyprland=${hyprland.length} xdg=${xdg.length} loading=${loading} reads=${reads} changes=${toggles} pending=${Object.keys(pending).length} error=${lastError || "-"}`;
     }
     function list(): string {
         const lines = [];

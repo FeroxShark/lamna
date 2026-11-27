@@ -185,7 +185,7 @@ Singleton {
             }
         }
         onExited: {
-            console.warn("Audio: pactl subscribe terminó, se reintenta en 5 s");
+            console.warn("Audio: pactl subscribe exited, retrying in 5 s");
             resubscribe.restart();
         }
     }
@@ -232,7 +232,7 @@ Singleton {
         property string target: ""
         onExited: code => {
             if (code !== 0) {
-                console.warn(`Audio: set-default-sink ${target} falló (${code})`);
+                console.warn(`Audio: set-default-sink ${target} failed (${code})`);
                 root.forced = "";
                 return;
             }
@@ -265,7 +265,7 @@ Singleton {
     property var moveFrom: []
     property var moveFromIndex: []
     function moving(): bool {
-        return setter.running || sinksReader.running || inputsReader.running || mover.running || moveQueue.length > 0;
+        return setter.running || sinksReader.running || inputsReader.running || moveProc.running || moveQueue.length > 0;
     }
 
     Process {
@@ -317,17 +317,17 @@ Singleton {
     // Los move-sink-input van de a uno, cada uno en su proceso.
     property var moveQueue: []
     function moveNext() {
-        if (mover.running || moveQueue.length === 0)
+        if (moveProc.running || moveQueue.length === 0)
             return;
         const index = moveQueue.shift();
-        mover.command = ["pactl", "move-sink-input", String(index), setter.target];
-        mover.running = true;
+        moveProc.command = ["pactl", "move-sink-input", String(index), setter.target];
+        moveProc.running = true;
     }
     Process {
-        id: mover
+        id: moveProc
         onExited: code => {
             if (code !== 0)
-                console.warn(`Audio: ${command.join(" ")} falló (${code})`);
+                console.warn(`Audio: ${command.join(" ")} failed (${code})`);
             root.moveNext();
         }
     }
@@ -745,7 +745,7 @@ Singleton {
         id: sourceSetter
         onExited: code => {
             if (code !== 0) {
-                console.warn(`Audio: ${command.join(" ")} falló (${code})`);
+                console.warn(`Audio: ${command.join(" ")} failed (${code})`);
                 root.forcedSource = "";
                 return;
             }
@@ -835,11 +835,11 @@ Singleton {
     function describeMixer(): string {
         const a = apps.map(n => `${appLabel(n)}:${Math.round(volumeOf(n) * 100)}${n.audio.muted ? "m" : ""}`).join(" ");
         const m = mics.map(n => `${n.name === defaultSourceName ? "*" : ""}${labelOf(n)}:${Math.round(volumeOf(n) * 100)}${n.audio.muted ? "m" : ""}`).join(" ");
-        return `apps=${apps.length} mics=${mics.length} mic=${defaultSourceName || "-"} pactlMic=${pactlSource || "-"} forzadoMic=${forcedSource || "-"} cambiosMic=${sourceSets} listaApps=[${a}] listaMics=[${m}]`;
+        return `apps=${apps.length} mics=${mics.length} mic=${defaultSourceName || "-"} pactlMic=${pactlSource || "-"} forcedMic=${forcedSource || "-"} micChanges=${sourceSets} appList=[${a}] micList=[${m}]`;
     }
 
     function describe(): string {
         const list = sinks.map(s => `${s.name === defaultName ? "*" : ""}${s.name}(${labelOf(s)})`).join(" ");
-        return `salidas=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forzado=${forced || "-"} volumen=${volume.toFixed(2)} nivel=${level.toFixed(2)} mute=${muted} mutes=${mutes} ajustes=${adjustments}${testSink ? " prueba=" + testSink : ""} micMute=${micMuted} ajustesMic=${micAdjustments}${testSource ? " pruebaMic=" + testSource + (micAudio ? "" : "(sin nodo)") : ""} fijadas=${pinned.length} ocultas=${hidden.length} config=${configured} guardadas=${saves} cambios=${sets} ultimo=${lastCommand || "-"} lista=[${list}]`; // i18n: no
+        return `outputs=${sinks.length} default=${defaultName || "-"} pactl=${pactlDefault || "-"} forced=${forced || "-"} volume=${volume.toFixed(2)} level=${level.toFixed(2)} mute=${muted} mutes=${mutes} adjustments=${adjustments}${testSink ? " test=" + testSink : ""} micMute=${micMuted} micAdjustments=${micAdjustments}${testSource ? " testMic=" + testSource + (micAudio ? "" : "(no node)") : ""} pinned=${pinned.length} hidden=${hidden.length} config=${configured} saves=${saves} changes=${sets} last=${lastCommand || "-"} list=[${list}]`; // i18n: no
     }
 }

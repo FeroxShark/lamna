@@ -296,9 +296,9 @@ Singleton {
             lastError = `no hay pieza ${name} (${pillNames.join(", ")})`; // i18n: no
             return false;
         }
-        const piezas = Object.assign({}, bars[profile]?.pieces ?? {});
-        piezas[name] = on;
-        return _setBar(profile, "pieces", piezas);
+        const pieces = Object.assign({}, bars[profile]?.pieces ?? {});
+        pieces[name] = on;
+        return _setBar(profile, "pieces", pieces);
     }
     // Mueve una pieza `delta` lugares (-1 a la izquierda, 1 a la derecha);
     // la hora no se mueve, se salta: pasar por ella es cambiar de lado.
@@ -349,13 +349,13 @@ Singleton {
             return false;
         }
         lastError = "";
-        const piezas = {};
+        const pieces = {};
         for (const n of pillNames)
-            piezas[n] = barPiece(from, n);
+            pieces[n] = barPiece(from, n);
         const next = Object.assign({}, bars);
         next[to] = Object.assign({}, next[to] ?? {}, {
             order: barOrder(from),
-            pieces: piezas
+            pieces: pieces
         });
         bars = next;
         save();
@@ -437,7 +437,7 @@ Singleton {
         return true;
     }
     function describeBars(): string {
-        return barProfiles.map(p => `${p}=[${barOrder(p).map(n => barPiece(p, n) ? n : `-${n}`).join(" ")}] modo=${barMode(p)} repliegue=${barCollapse(p)}`).join(" ") + ` principal=${mainOutput || "-"} enUso=${mainScreenName} laterales=${lateralScreenNames.join(",") || "-"}`;
+        return barProfiles.map(p => `${p}=[${barOrder(p).map(n => barPiece(p, n) ? n : `-${n}`).join(" ")}] mode=${barMode(p)} collapse=${barCollapse(p)}`).join(" ") + ` main=${mainOutput || "-"} inUse=${mainScreenName} side=${lateralScreenNames.join(",") || "-"}`;
     }
 
     // La sección "Comportamiento" (Ferox 2026-10-09): cómo se porta el
@@ -689,7 +689,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `idioma=${language} acento=${accent || "por defecto"} modo=${accentMode} fondo=${wallAccent || "-"} tema=${String(Theme.accent)} pastillas=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} comportamiento=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize}/${cursorDuration} barras=${describeBars()} archivo=${path} guardados=${saves} error=${lastError || "-"}`; // i18n: no
+        return `language=${language} accent=${accent || "default"} accentMode=${accentMode} wallpaper=${wallAccent || "-"} theme=${String(Theme.accent)} pills=${pillNames.map(n => `${n}:${pill(n) ? "on" : "off"}`).join(",")} behavior=${behaviorNames.map(n => `${n}:${behavior(n) ? "on" : "off"}`).join(",")} general=${generalNames.map(n => `${n}:${setting(n)}`).join(",")} cursor=${cursorMode}/${cursorColor}/${cursorIntensity}/${cursorSize}/${cursorDuration} bars=${describeBars()} file=${path} saves=${saves} error=${lastError || "-"}`; // i18n: no
     }
 
     // El acento cambia con un fundido de color (Motion.standard), no de

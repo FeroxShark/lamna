@@ -78,7 +78,7 @@ Singleton {
     readonly property real solid: Math.max(0, Math.min(1, solidFade.value))
     Spring {
         id: solidFade
-        objectName: "gamer.solido"
+        objectName: "gamer.solid"
         token: root.active ? Motion.smooth : Motion.smoothExit
         to: root.active ? 1 : 0
         fade: true
@@ -148,7 +148,7 @@ Singleton {
             _askBlur();
     }
     function describe(): string {
-        return `activo=${active} modo=${mode} archivo=${stateOn} blurApagado=${blurOff} mirando=${viewers} leyendo=${sampling} fps=${fps < 0 ? "ninguno" : fps} gpu=${gpuTemp}C/${gpuUse}% cpu=${cpuTemp}C/${cpuUse}% ram=${ramUsed < 0 ? -1 : ramUsed.toFixed(1)}GiB/${ramPct}% ping=${ping < 0 ? -1 : Math.round(ping)}ms host=${pingHost} sensorCpu=${_cpuPath || "ninguno"}`;
+        return `active=${active} mode=${mode} file=${stateOn} blurOff=${blurOff} viewers=${viewers} sampling=${sampling} fps=${fps < 0 ? "none" : fps} gpu=${gpuTemp}C/${gpuUse}% cpu=${cpuTemp}C/${cpuUse}% ram=${ramUsed < 0 ? -1 : ramUsed.toFixed(1)}GiB/${ramPct}% ping=${ping < 0 ? -1 : Math.round(ping)}ms host=${pingHost} cpuSensor=${_cpuPath || "none"}`;
     }
 
     onViewersChanged: {

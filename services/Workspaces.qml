@@ -225,7 +225,7 @@ Singleton {
         }
         onExited: code => {
             if (code !== 0)
-                console.warn(`hyprctl workspacerules terminó con código ${code}`);
+                console.warn(`hyprctl workspacerules exited with code ${code}`);
             if (stale) {
                 stale = false;
                 running = true;

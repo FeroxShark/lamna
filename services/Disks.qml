@@ -112,10 +112,10 @@ Singleton {
         return "[" + list.map(d => `${d.id}:${d.name || "?"}:${d.removable ? "ext" : "int"}:${d.state}:${d.partitions.length}`).join(", ") + "]";
     }
     function describe(): string {
-        return `locales=${local.length} extraibles=${usb(local)} lecturas=${localReads} errorLocal=${localError || "-"} vigia=${watcher.running}`
-            + ` servidor=${host || "-"} discosServidor=${remote.length} leyendo=${remoteReader.running} lecturasServidor=${remoteReads} errorServidor=${remoteError || "-"}`
-            + ` mirando=${watching} ciclo=${cycle.running} leido=${remoteAt > 0 ? Qt.formatTime(new Date(remoteAt), "HH:mm:ss") : "-"}`
-            + ` local=${brief(local)} remoto=${brief(remote)}`;
+        return `local=${local.length} removable=${usb(local)} reads=${localReads} localError=${localError || "-"} watcher=${watcher.running}`
+            + ` server=${host || "-"} serverDisks=${remote.length} loading=${remoteReader.running} serverReads=${remoteReads} serverError=${remoteError || "-"}`
+            + ` watching=${watching} cycle=${cycle.running} readAt=${remoteAt > 0 ? Qt.formatTime(new Date(remoteAt), "HH:mm:ss") : "-"}`
+            + ` localList=${brief(local)} remoteList=${brief(remote)}`;
     }
 
     Process {
@@ -149,7 +149,7 @@ Singleton {
             onRead: line => console.warn("discos.py:", line)
         }
         onExited: {
-            console.warn("Discos: discos.py terminó, se reintenta en 5 s");
+            console.warn("Disks: disks.py exited, retrying in 5 s");
             watcher.last = "";
             rewatch.restart();
         }

@@ -27,26 +27,26 @@ Singleton {
 
     readonly property string _weatherEnv: Quickshell.env("SHELL_WEATHER") || Quickshell.env("SHELL_CLIMA") || "" // lang-check: no
     readonly property string place: _weatherEnv
-    readonly property int cadaMin: 30
-    readonly property int reintentoMin: 5
-    readonly property int vigenciaMin: 180
+    readonly property int everyMin: 30
+    readonly property int retryMin: 5
+    readonly property int validMin: 180
 
-    property bool _hay: false
-    property real _cuando: 0
+    property bool _has: false
+    property real _at: 0
     property int degrees: 0
-    property int codigo: -1
-    property bool dia: true
+    property int weatherCode: -1
+    property bool isDay: true
     property string error: ""
-    readonly property int horasN: 6
+    readonly property int hourCount: 6
     property var hours: []
     // Se reevalúa con cada pedido (y con el reloj de afuera, si hace falta).
-    property real _ahora: Date.now()
-    readonly property bool ready: _hay && _ahora - _cuando < vigenciaMin * 60000
+    property real _now: Date.now()
+    readonly property bool ready: _has && _now - _at < validMin * 60000
 
-    readonly property string text: _texto(codigo)
-    readonly property string symbol: _simbolo(codigo, dia)
+    readonly property string text: _text(weatherCode)
+    readonly property string symbol: _symbol(weatherCode, isDay)
 
-    function _texto(c: int): string {
+    function _text(c: int): string {
         if (c === 0)
             return I18n.tr("Clear");
         if (c === 1)
@@ -75,7 +75,7 @@ Singleton {
             return I18n.tr("Thunderstorm with hail");
         return "";
     }
-    function _simbolo(c: int, d: bool): string {
+    function _symbol(c: int, d: bool): string {
         if (c === 0 || c === 1)
             return d ? "sunny" : "clear_night";
         if (c === 2)
@@ -93,28 +93,28 @@ Singleton {
 
     // Las horas que vienen: la primera es la de ahora (se saltea), con la hora
     // en "HH:00" tal como la manda Open-Meteo (ya en la zona del lugar).
-    function _horas(h): var {
+    function _hours(h): var {
         const t = h?.time;
         if (!Array.isArray(t))
             return [];
         const r = [];
-        for (let i = 1; i < t.length && r.length < horasN; i++) {
+        for (let i = 1; i < t.length && r.length < hourCount; i++) {
             const cod = h.weather_code?.[i] ?? -1;
             r.push({
                 hour: String(t[i]).slice(11, 16),
                 degrees: Math.round(h.temperature_2m?.[i] ?? 0),
-                symbol: _simbolo(cod, (h.is_day?.[i] ?? 1) !== 0),
+                symbol: _symbol(cod, (h.is_day?.[i] ?? 1) !== 0),
                 rain: Math.round(h.precipitation_probability?.[i] ?? 0)
             });
         }
         return r;
     }
 
-    function pedir() {
+    function refresh() {
         if (proc.running || place === "")
             return;
         const ll = place.split(",");
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(ll[0])}&longitude=${encodeURIComponent(ll[1] ?? "")}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=${horasN + 1}&timezone=auto`;
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(ll[0])}&longitude=${encodeURIComponent(ll[1] ?? "")}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day,precipitation_probability&forecast_hours=${hourCount + 1}&timezone=auto`;
         proc.exec(["curl", "-sf", "--max-time", "15", url]);
     }
 
@@ -125,7 +125,7 @@ Singleton {
             id: out
         }
         onExited: code => {
-            root._ahora = Date.now();
+            root._now = Date.now();
             let d = null;
             try {
                 d = code === 0 ? JSON.parse(out.text) : null;
@@ -135,31 +135,31 @@ Singleton {
             const c = d?.current;
             if (!c || typeof c.temperature_2m !== "number") {
                 root.error = code === 0 ? "unexpected response" : `curl exited with ${code}`;  // i18n: no
-                cada.interval = root.reintentoMin * 60000;
-                cada.restart();
+                nextFetch.interval = root.retryMin * 60000;
+                nextFetch.restart();
                 return;
             }
             root.error = "";
             root.degrees = Math.round(c.temperature_2m);
-            root.codigo = typeof c.weather_code === "number" ? c.weather_code : -1;
-            root.dia = c.is_day !== 0;
-            root.hours = root._horas(d.hourly);
-            root._cuando = root._ahora;
-            root._hay = true;
-            cada.interval = root.cadaMin * 60000;
-            cada.restart();
+            root.weatherCode = typeof c.weather_code === "number" ? c.weather_code : -1;
+            root.isDay = c.is_day !== 0;
+            root.hours = root._hours(d.hourly);
+            root._at = root._now;
+            root._has = true;
+            nextFetch.interval = root.everyMin * 60000;
+            nextFetch.restart();
         }
     }
     Timer {
-        id: cada
-        interval: root.cadaMin * 60000
-        onTriggered: root.pedir()
+        id: nextFetch
+        interval: root.everyMin * 60000
+        onTriggered: root.refresh()
     }
     // Al arrancar, un rato después: que no compita con el inicio del shell.
     Timer {
         interval: 5000
         running: true
-        onTriggered: root.pedir()
+        onTriggered: root.refresh()
     }
 
     IpcHandler {
@@ -171,7 +171,7 @@ Singleton {
         }
         // Lo pide de nuevo ahora (la respuesta llega en unos segundos).
         function now(): string {
-            root.pedir();
+            root.refresh();
             return root.describe();
         }
     }
@@ -185,7 +185,7 @@ Singleton {
     // lang-check: legacy-end
 
     function describe(): string {
-        const edad = _hay ? Math.round((Date.now() - _cuando) / 60000) : -1;
-        return `weather=${_hay ? `${degrees}° ${text} (${symbol}, ${edad} min ago)` : "no data"} place=${place || "not configured"}${error ? " error=" + error : ""} hours=${hours.length}`;  // i18n: no
+        const age = _has ? Math.round((Date.now() - _at) / 60000) : -1;
+        return `weather=${_has ? `${degrees}° ${text} (${symbol}, ${age} min ago)` : "no data"} place=${place || "not configured"}${error ? " error=" + error : ""} hours=${hours.length}`;  // i18n: no
     }
 }

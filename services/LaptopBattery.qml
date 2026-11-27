@@ -89,7 +89,7 @@ Singleton {
     readonly property bool present: sim !== null || bat !== null
     readonly property real level: {
         if (sim)
-            return Math.max(0, Math.min(1, sim.porcentaje / 100));
+            return Math.max(0, Math.min(1, sim.percentage / 100));
         if (!dev)
             return 0;
         // Quickshell da 0..1; por las dudas, como en Bateria.qml.
@@ -97,17 +97,17 @@ Singleton {
         return Math.max(0, Math.min(1, p));
     }
     readonly property int percent: Math.round(level * 100)
-    readonly property int estado: dev ? dev.state : UPowerDeviceState.Unknown
-    readonly property bool charging: sim ? sim.estado === "charging" : estado === UPowerDeviceState.Charging
-    readonly property bool plugged: sim ? sim.estado !== "discharging" : present && (!UPower.onBattery || charging || estado === UPowerDeviceState.FullyCharged || estado === UPowerDeviceState.PendingCharge)
+    readonly property int deviceState: dev ? dev.state : UPowerDeviceState.Unknown
+    readonly property bool charging: sim ? sim.state === "charging" : deviceState === UPowerDeviceState.Charging
+    readonly property bool plugged: sim ? sim.state !== "discharging" : present && (!UPower.onBattery || charging || deviceState === UPowerDeviceState.FullyCharged || deviceState === UPowerDeviceState.PendingCharge)
     readonly property int minutesLeft: {
         if (sim) {
             // Una estimación inventada pero creíble: ~3 h la carga entera
             // descargando, ~1,5 h para llenarse.
-            if (sim.estado === "discharging")
-                return Math.round(sim.porcentaje * 1.8);
-            if (sim.estado === "charging")
-                return Math.round((100 - sim.porcentaje) * 0.9);
+            if (sim.state === "discharging")
+                return Math.round(sim.percentage * 1.8);
+            if (sim.state === "charging")
+                return Math.round((100 - sim.percentage) * 0.9);
             return -1;
         }
         if (!dev)
@@ -130,21 +130,21 @@ Singleton {
     // ---- Perfil de energía ----
     // Sin batería propia no se toca PowerProfiles (en la PC no hay daemon).
     // Simulada, el perfil también es de mentira (`perfilSim`).
-    readonly property bool _perfilReal: bat !== null && sim === null
-    property int perfilSim: PowerProfile.Balanced
-    readonly property int perfilDaemon: _perfilReal ? PowerProfiles.profile : perfilSim
-    readonly property bool hayRendimiento: _perfilReal ? PowerProfiles.hasPerformanceProfile : true
+    readonly property bool _realProfile: bat !== null && sim === null
+    property int simProfile: PowerProfile.Balanced
+    readonly property int daemonProfile: _realProfile ? PowerProfiles.profile : simProfile
+    readonly property bool hasPerformance: _realProfile ? PowerProfiles.hasPerformanceProfile : true
     // El pedido mientras el daemon no contesta; -1 = ninguno.
-    property int _pedido: -1
-    readonly property int profile: _pedido >= 0 ? _pedido : perfilDaemon
-    readonly property string perfilNombre: nameOf(profile)
+    property int _requested: -1
+    readonly property int profile: _requested >= 0 ? _requested : daemonProfile
+    readonly property string profileName: nameOf(profile)
     property string profileFailed: ""
-    readonly property int perfilEsperaMs: 2000
+    readonly property int profileTimeoutMs: 2000
 
     function nameOf(p: int): string {
         return p === PowerProfile.PowerSaver ? I18n.tr("Power saver") : p === PowerProfile.Performance ? I18n.tr("Performance") : I18n.tr("Balanced");
     }
-    readonly property var profiles: hayRendimiento ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced]
+    readonly property var profiles: hasPerformance ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced]
     function cycleProfile() {
         if (!present)
             return;
@@ -156,35 +156,35 @@ Singleton {
         if (!present || profiles.indexOf(sig) < 0 || sig === profile)
             return;
         profileFailed = "";
-        _pedido = sig;
-        if (_perfilReal) {
+        _requested = sig;
+        if (_realProfile) {
             PowerProfiles.profile = sig;
-            _espera.restart();
+            _wait.restart();
         } else {
-            perfilSim = sig;
+            simProfile = sig;
         }
     }
-    onPerfilDaemonChanged: {
-        if (perfilDaemon === _pedido) {
-            _pedido = -1;
-            _espera.stop();
+    onDaemonProfileChanged: {
+        if (daemonProfile === _requested) {
+            _requested = -1;
+            _wait.stop();
         }
     }
     Timer {
-        id: _espera
-        interval: root.perfilEsperaMs
+        id: _wait
+        interval: root.profileTimeoutMs
         onTriggered: {
-            if (root._pedido < 0 || root.perfilDaemon === root._pedido)
+            if (root._requested < 0 || root.daemonProfile === root._requested)
                 return;
-            root.profileFailed = I18n.tr("Couldn't switch to {profile}", { profile: root.nameOf(root._pedido) });
-            root._pedido = -1;
-            _falloVisto.restart();
+            root.profileFailed = I18n.tr("Couldn't switch to {profile}", { profile: root.nameOf(root._requested) });
+            root._requested = -1;
+            _failureShown.restart();
         }
     }
     // El fallo se lee un rato y la leyenda vuelve a lo de siempre.
     Timer {
-        id: _falloVisto
-        interval: root.perfilEsperaMs * 2
+        id: _failureShown
+        interval: root.profileTimeoutMs * 2
         onTriggered: root.profileFailed = ""
     }
 
@@ -196,8 +196,8 @@ Singleton {
         if (profileFailed)
             return profileFailed;
         const t = formatDuration(minutesLeft);
-        const est = charging ? (t ? I18n.tr("Full in {t}", { t: t }) : I18n.tr("Charging")) : plugged ? (percent >= 100 ? I18n.tr("Full") : I18n.tr("Plugged in")) : (t ? I18n.tr("{t} left", { t: t }) : "");
-        return est ? `${est} · ${perfilNombre}` : perfilNombre;
+        const status = charging ? (t ? I18n.tr("Full in {t}", { t: t }) : I18n.tr("Charging")) : plugged ? (percent >= 100 ? I18n.tr("Full") : I18n.tr("Plugged in")) : (t ? I18n.tr("{t} left", { t: t }) : "");
+        return status ? `${status} · ${profileName}` : profileName;
     }
 
     // ---- Avisos ----
@@ -205,46 +205,46 @@ Singleton {
     // sus propiedades (hasta entonces el porcentaje es 0 y saldría un aviso
     // crítico falso al arrancar).
     readonly property bool ready: sim !== null || (dev !== null && dev.ready)
-    property string aviso: ""
+    property string warned: ""
     // Al terminar el evento: varias propiedades cambian juntas (porcentaje,
     // estado, minutos) y el aviso tiene que leerlas ya asentadas.
-    function _pedirRevision() {
-        Qt.callLater(_revisar);
+    function _scheduleReview() {
+        Qt.callLater(_review);
     }
-    function _revisar() {
+    function _review() {
         if (!ready)
             return;
         if (!present || plugged) {
-            aviso = "";
+            warned = "";
             return;
         }
-        if (percent <= criticalAt && aviso !== "critico") {
-            aviso = "critico";
-            _notificar(true);
-        } else if (percent <= lowAt && aviso === "") {
-            aviso = "bajo";
-            _notificar(false);
+        if (percent <= criticalAt && warned !== "critical") {
+            warned = "critical";
+            _sendNotice(true);
+        } else if (percent <= lowAt && warned === "") {
+            warned = "low";
+            _sendNotice(false);
         }
     }
-    onPercentChanged: _pedirRevision()
-    onPluggedChanged: _pedirRevision()
-    onReadyChanged: _pedirRevision()
-    Component.onCompleted: _pedirRevision()
+    onPercentChanged: _scheduleReview()
+    onPluggedChanged: _scheduleReview()
+    onReadyChanged: _scheduleReview()
+    Component.onCompleted: _scheduleReview()
 
-    function _notificar(crit: bool) {
-        const queda = formatDuration(minutesLeft);
-        const titulo = I18n.tr("Battery at {percent} %", { percent: percent });
-        const cuerpo = crit ? (queda ? I18n.tr("Shutting down in ~{time}: plug it in now.", { time: queda }) : I18n.tr("About to shut down: plug it in now.")) : (queda ? I18n.tr("{time} left. Plug it in when you can.", { time: queda }) : I18n.tr("Plug it in when you can."));
-        Quickshell.execDetached(["notify-send", "-a", "Batería", "-i", crit ? "battery-empty" : "battery-caution", "-u", crit ? "critical" : "normal", titulo, cuerpo]);
+    function _sendNotice(crit: bool) {
+        const left = formatDuration(minutesLeft);
+        const title = I18n.tr("Battery at {percent} %", { percent: percent });
+        const body = crit ? (left ? I18n.tr("Shutting down in ~{time}: plug it in now.", { time: left }) : I18n.tr("About to shut down: plug it in now.")) : (left ? I18n.tr("{time} left. Plug it in when you can.", { time: left }) : I18n.tr("Plug it in when you can."));
+        Quickshell.execDetached(["notify-send", "-a", I18n.tr("Battery"), "-i", crit ? "battery-empty" : "battery-caution", "-u", crit ? "critical" : "normal", title, body]);
     }
 
     function describe(): string {
         if (!present)
             return "no laptop battery";  // i18n: no
-        const est = charging ? "charging" : plugged ? "plugged" : "discharging";
+        const state = charging ? "charging" : plugged ? "plugged" : "discharging";
         const left = minutesLeft >= 0 ? ` left=${formatDuration(minutesLeft)}` : "";
-        const warn = aviso === "bajo" ? "low" : aviso === "critico" ? "critical" : "-"; // lang-check: no
-        return `${percent} % ${est}${left} warning=${warn} profile=${perfilNombre}${_pedido >= 0 ? "(requested)" : ""}${profileFailed ? " failed=" + profileFailed : ""}${sim ? " (simulated)" : ""}`; // i18n: no
+        const warn = warned || "-";
+        return `${percent} % ${state}${left} warning=${warn} profile=${profileName}${_requested >= 0 ? "(requested)" : ""}${profileFailed ? " failed=" + profileFailed : ""}${sim ? " (simulated)" : ""}`; // i18n: no
     }
 
     IpcHandler {
@@ -261,8 +261,8 @@ Singleton {
             if (["discharging", "charging", "plugged", "full"].indexOf(e) < 0)
                 return "usage: simulate <0..100> discharging|charging|plugged|full"; // i18n: no
             root.sim = {
-                porcentaje: Math.max(0, Math.min(100, percentage)),
-                estado: e
+                percentage: Math.max(0, Math.min(100, percentage)),
+                state: e
             };
             return root.describe();
         }

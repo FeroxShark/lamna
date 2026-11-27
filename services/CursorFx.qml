@@ -155,7 +155,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `activo=${enabled} modo=${Settings.cursorMode} color=${Settings.cursorColor} intensidad=${Settings.cursorIntensity} tamano=${Settings.cursorSize} duracion=${Settings.cursorDuration} cruces=${crossings} ultimo=${lastEvent}`;
+        return `active=${enabled} mode=${Settings.cursorMode} color=${Settings.cursorColor} intensity=${Settings.cursorIntensity} size=${Settings.cursorSize} duration=${Settings.cursorDuration} crossings=${crossings} last=${lastEvent}`;
     }
 
     Connections {

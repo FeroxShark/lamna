@@ -63,6 +63,6 @@ Singleton {
     }
 
     function describe(output: string): string {
-        return of(output).map(c => `${c.x},${c.y} ${c.w}x${c.h}${c.floating ? " flot" : ""}${c.fullscreen ? " fs=" + c.fullscreen : ""}`).join(" | ") || "-";
+        return of(output).map(c => `${c.x},${c.y} ${c.w}x${c.h}${c.floating ? " float" : ""}${c.fullscreen ? " fs=" + c.fullscreen : ""}`).join(" | ") || "-";
     }
 }

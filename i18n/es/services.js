@@ -52,5 +52,9 @@ var strings = {
     "Thunderstorm": "Tormenta",
     "Thunderstorm with hail": "Tormenta con granizo",
 
-    "date format\u0004dddd, MMMM d": "dddd d 'de' MMMM"
+    "date format\u0004dddd, MMMM d": "dddd d 'de' MMMM",
+
+    "Timer": "Temporizador",
+    "{time} elapsed.": "Pasaron {time}.",
+    "A program the shell needs is missing": ["Falta un programa del shell", "Faltan {n} programas del shell"]
 };

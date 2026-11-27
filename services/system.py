@@ -33,7 +33,7 @@ def read(path: str) -> str:
         return ""
 
 
-def equipo() -> dict:
+def host_info() -> dict:
     vendor = read("/sys/class/dmi/id/board_vendor") or read("/sys/class/dmi/id/sys_vendor")
     board = read("/sys/class/dmi/id/board_name") or read("/sys/class/dmi/id/product_name")
     return {
@@ -76,7 +76,7 @@ def gpu() -> list[dict]:
     return out
 
 
-def memoria() -> dict:
+def memory_info() -> dict:
     mem = {}
     for line in read("/proc/meminfo").splitlines():
         k, _, v = line.partition(":")
@@ -87,7 +87,7 @@ def memoria() -> dict:
     return {"total": total, "used": total - mem.get("MemAvailable", total)}
 
 
-def discos() -> list[dict]:
+def disk_list() -> list[dict]:
     # Modelo y tipo del disco de cada partición.
     models = {}
     try:
@@ -134,7 +134,7 @@ def make_name(make: str) -> str:
     return MAKES.get(first.upper(), first)
 
 
-def monitores() -> list[dict]:
+def monitor_list() -> list[dict]:
     try:
         mons = json.loads(run(["hyprctl", "monitors", "-j"]) or "[]")
     except ValueError:
@@ -180,12 +180,12 @@ def software() -> dict:
 
 if __name__ == "__main__":
     data = {
-        "host": equipo(),
+        "host": host_info(),
         "cpu": cpu(),
         "gpu": gpu(),
-        "memory": memoria(),
-        "disks": discos(),
-        "monitors": monitores(),
+        "memory": memory_info(),
+        "disks": disk_list(),
+        "monitors": monitor_list(),
         "software": software(),
     }
     json.dump(data, sys.stdout, ensure_ascii=False)

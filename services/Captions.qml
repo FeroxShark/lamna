@@ -55,7 +55,7 @@ Singleton {
         probe.running = true;
     }
     function describe(): string {
-        return `presente=${present} activo=${on} script=${script} unit=${unit}`;
+        return `present=${present} active=${on} script=${script} unit=${unit}`;
     }
 
     Component.onCompleted: refresh(true)

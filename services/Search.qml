@@ -166,21 +166,21 @@ Singleton {
     // Cada unidad: su magnitud y el factor a la base (m, g, l, B, s, m/s).
     // La temperatura va aparte (no es un factor).
     readonly property var units: ({
-            mm: ["largo", 0.001, "mm"], cm: ["largo", 0.01, "cm"], m: ["largo", 1, "m"], km: ["largo", 1000, "km"],
-            in: ["largo", 0.0254, "in"], pulgada: ["largo", 0.0254, "in"], pulgadas: ["largo", 0.0254, "in"],
-            ft: ["largo", 0.3048, "ft"], pie: ["largo", 0.3048, "ft"], pies: ["largo", 0.3048, "ft"],
-            yd: ["largo", 0.9144, "yd"], yarda: ["largo", 0.9144, "yd"], yardas: ["largo", 0.9144, "yd"],
-            mi: ["largo", 1609.344, "mi"], milla: ["largo", 1609.344, "mi"], millas: ["largo", 1609.344, "mi"],
-            mg: ["peso", 0.001, "mg"], g: ["peso", 1, "g"], kg: ["peso", 1000, "kg"], t: ["peso", 1e6, "t"],
-            lb: ["peso", 453.59237, "lb"], libra: ["peso", 453.59237, "lb"], libras: ["peso", 453.59237, "lb"],
-            oz: ["peso", 28.349523125, "oz"], onza: ["peso", 28.349523125, "oz"], onzas: ["peso", 28.349523125, "oz"],
-            ml: ["volume", 0.001, "ml"], l: ["volume", 1, "l"], litro: ["volume", 1, "l"], litros: ["volume", 1, "l"],
-            gal: ["volume", 3.785411784, "gal"], galon: ["volume", 3.785411784, "gal"], galones: ["volume", 3.785411784, "gal"],
-            b: ["datos", 1, "B"], kb: ["datos", 1e3, "kB"], mb: ["datos", 1e6, "MB"], gb: ["datos", 1e9, "GB"], tb: ["datos", 1e12, "TB"],
-            kib: ["datos", 1024, "KiB"], mib: ["datos", 1048576, "MiB"], gib: ["datos", 1073741824, "GiB"], tib: ["datos", 1099511627776, "TiB"],
-            s: ["tiempo", 1, "s"], seg: ["tiempo", 1, "s"], segundos: ["tiempo", 1, "s"], min: ["tiempo", 60, "min"], minutos: ["tiempo", 60, "min"],
-            h: ["tiempo", 3600, "h"], hora: ["tiempo", 3600, "h"], horas: ["tiempo", 3600, "h"], dia: ["tiempo", 86400, "d"], dias: ["tiempo", 86400, "d"], d: ["tiempo", 86400, "d"],
-            "km/h": ["velocidad", 1 / 3.6, "km/h"], kmh: ["velocidad", 1 / 3.6, "km/h"], mph: ["velocidad", 0.44704, "mph"], "m/s": ["velocidad", 1, "m/s"], nudos: ["velocidad", 0.514444, "kn"], kn: ["velocidad", 0.514444, "kn"],
+            mm: ["length", 0.001, "mm"], cm: ["length", 0.01, "cm"], m: ["length", 1, "m"], km: ["length", 1000, "km"],
+            in: ["length", 0.0254, "in"], pulgada: ["length", 0.0254, "in"], pulgadas: ["length", 0.0254, "in"], // lang-check: no
+            ft: ["length", 0.3048, "ft"], pie: ["length", 0.3048, "ft"], pies: ["length", 0.3048, "ft"],
+            yd: ["length", 0.9144, "yd"], yarda: ["length", 0.9144, "yd"], yardas: ["length", 0.9144, "yd"],
+            mi: ["length", 1609.344, "mi"], milla: ["length", 1609.344, "mi"], millas: ["length", 1609.344, "mi"],
+            mg: ["weight", 0.001, "mg"], g: ["weight", 1, "g"], kg: ["weight", 1000, "kg"], t: ["weight", 1e6, "t"],
+            lb: ["weight", 453.59237, "lb"], libra: ["weight", 453.59237, "lb"], libras: ["weight", 453.59237, "lb"], // lang-check: no
+            oz: ["weight", 28.349523125, "oz"], onza: ["weight", 28.349523125, "oz"], onzas: ["weight", 28.349523125, "oz"], // lang-check: no
+            ml: ["volume", 0.001, "ml"], l: ["volume", 1, "l"], litro: ["volume", 1, "l"], litros: ["volume", 1, "l"], // lang-check: no
+            gal: ["volume", 3.785411784, "gal"], galon: ["volume", 3.785411784, "gal"], galones: ["volume", 3.785411784, "gal"], // lang-check: no
+            b: ["data", 1, "B"], kb: ["data", 1e3, "kB"], mb: ["data", 1e6, "MB"], gb: ["data", 1e9, "GB"], tb: ["data", 1e12, "TB"],
+            kib: ["data", 1024, "KiB"], mib: ["data", 1048576, "MiB"], gib: ["data", 1073741824, "GiB"], tib: ["data", 1099511627776, "TiB"],
+            s: ["time", 1, "s"], seg: ["time", 1, "s"], segundos: ["time", 1, "s"], min: ["time", 60, "min"], minutos: ["time", 60, "min"], // lang-check: no
+            h: ["time", 3600, "h"], hora: ["time", 3600, "h"], horas: ["time", 3600, "h"], dia: ["time", 86400, "d"], dias: ["time", 86400, "d"], d: ["time", 86400, "d"], // lang-check: no
+            "km/h": ["speed", 1 / 3.6, "km/h"], kmh: ["speed", 1 / 3.6, "km/h"], mph: ["speed", 0.44704, "mph"], "m/s": ["speed", 1, "m/s"], nudos: ["speed", 0.514444, "kn"], kn: ["speed", 0.514444, "kn"], // lang-check: no
             c: ["temp", 0, "°C"], "°c": ["temp", 0, "°C"], celsius: ["temp", 0, "°C"], f: ["temp", 0, "°F"], "°f": ["temp", 0, "°F"], fahrenheit: ["temp", 0, "°F"], k: ["temp", 0, "K"], kelvin: ["temp", 0, "K"]
         })
     function _unit(name: string): var {
@@ -258,7 +258,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `emojis=${emojis.length} recientes=${files.length} error=${lastError || "-"}`;
+        return `emojis=${emojis.length} recent=${files.length} error=${lastError || "-"}`;
     }
 
     FileView {

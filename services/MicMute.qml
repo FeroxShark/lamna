@@ -62,6 +62,6 @@ Singleton {
     }
 
     function describe(): string {
-        return `micmute: ${muted ? "muteado" : "abierto"} (sistema=${systemMuted} discord=${discordMuted})`;
+        return `micmute: ${muted ? "muted" : "open"} (system=${systemMuted} discord=${discordMuted})`;
     }
 }

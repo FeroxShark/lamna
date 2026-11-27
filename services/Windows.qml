@@ -154,7 +154,7 @@ Singleton {
     }
 
     function describe(): string {
-        return `enCurso=${JSON.stringify(running)} enEspera=${JSON.stringify(queued)} pedidas=${requests} ultimo=${lastResult || "-"}`;
+        return `running=${JSON.stringify(running)} queued=${JSON.stringify(queued)} requests=${requests} last=${lastResult || "-"}`;
     }
 
     Instantiator {
@@ -173,7 +173,7 @@ Singleton {
             }
             onExited: code => {
                 const address = proc.address;
-                const line = proc.line || `error: finalizar.py terminó con código ${code}`; // i18n: no
+                const line = proc.line || `error: end_task.py exited with code ${code}`; // i18n: no
                 proc.line = "";
                 root.running = root.running.filter(a => a !== address);
                 root.lastResult = `${address} ${line}`;

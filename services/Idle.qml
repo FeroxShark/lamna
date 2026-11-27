@@ -35,64 +35,64 @@ Singleton {
 
     readonly property string _idleEnv: Quickshell.env("SHELL_IDLE") || Quickshell.env("SHELL_REPOSO") || "" // lang-check: no
     // lang-check: legacy-start
-    readonly property string forzado: ({ own: "propio", away: "ausente" })[_idleEnv] ?? _idleEnv
+    readonly property string forced: ({ propio: "own", ausente: "away" })[_idleEnv] ?? _idleEnv
     // lang-check: legacy-end
     readonly property string _dryEnv: Quickshell.env("SHELL_IDLE_DRY") || Quickshell.env("SHELL_REPOSO_DRY") || "" // lang-check: no
     readonly property bool dry: _dryEnv === "1"
-    readonly property bool own: forzado === "propio" || (forzado !== "ausente" && Presence.loaded && !Presence.exists)
+    readonly property bool own: forced === "own" || (forced !== "away" && Presence.loaded && !Presence.exists)
 
     readonly property string _secEnv: Quickshell.env("SHELL_IDLE_SEC") || Quickshell.env("SHELL_REPOSO_SEG") || "" // lang-check: no
-    readonly property int segundos: {
-        const seg = parseInt(_secEnv || "0") || 0;
-        return seg > 0 ? seg : Settings.setting("screenOffMinutes") * 60;
+    readonly property int seconds: {
+        const sec = parseInt(_secEnv || "0") || 0;
+        return sec > 0 ? sec : Settings.setting("screenOffMinutes") * 60;
     }
-    readonly property bool atenuarOn: Settings.setting("screenDim") === true
+    readonly property bool dimOn: Settings.setting("screenDim") === true
     // Cuánto antes de apagar se oscurece: un minuto, o la mitad del plazo.
-    readonly property int antes: Math.min(60, Math.floor(segundos / 2))
+    readonly property int lead: Math.min(60, Math.floor(seconds / 2))
     // Con el modo cafeína prendido (Services.Cafeina) no cuenta.
-    readonly property bool active: own && segundos > 0 && !Caffeine.active
+    readonly property bool active: own && seconds > 0 && !Caffeine.active
 
-    readonly property bool dimmed: active && atenuarOn && aviso.isIdle && !apagada
-    property bool apagada: false
-    property int apagados: 0
-    property int atenuados: 0
+    readonly property bool dimmed: active && dimOn && dimMonitor.isIdle && !screenOff
+    property bool screenOff: false
+    property int offCount: 0
+    property int dimCount: 0
 
     IdleMonitor {
-        id: aviso
-        enabled: root.active && root.atenuarOn && root.antes > 0
-        timeout: Math.max(1, root.segundos - root.antes)
+        id: dimMonitor
+        enabled: root.active && root.dimOn && root.lead > 0
+        timeout: Math.max(1, root.seconds - root.lead)
         respectInhibitors: true
-        onIsIdleChanged: if (isIdle && enabled) root.atenuados += 1
+        onIsIdleChanged: if (isIdle && enabled) root.dimCount += 1
     }
     IdleMonitor {
-        id: apagar
+        id: offMonitor
         enabled: root.active
-        timeout: Math.max(1, root.segundos)
+        timeout: Math.max(1, root.seconds)
         respectInhibitors: true
         onIsIdleChanged: {
             if (isIdle && enabled)
                 root._dpms(false);
-            else if (!isIdle && root.apagada)
+            else if (!isIdle && root.screenOff)
                 root._dpms(true);
         }
         // Si se apaga el ajuste con la pantalla apagada, que vuelva.
-        onEnabledChanged: if (!enabled && root.apagada) root._dpms(true)
+        onEnabledChanged: if (!enabled && root.screenOff) root._dpms(true)
     }
 
     function _dpms(on: bool) {
-        apagada = !on;
+        screenOff = !on;
         if (!on)
-            apagados += 1;
+            offCount += 1;
         // Con hyprland.lua, `hyprctl dispatch` evalúa Lua: `dispatch dpms
         // off` (la sintaxis vieja) falla.
         const arg = `hl.dsp.dpms({ action = "${on ? "on" : "off"}" })`; // i18n: no
-        console.log(`reposo: ${on ? "prende" : "apaga"} las pantallas${dry ? " (SHELL_IDLE_DRY, no se corre)" : ""}`);
+        console.log(`idle: turning screens ${on ? "on" : "off"}${dry ? " (SHELL_IDLE_DRY, not run)" : ""}`);
         if (!dry)
             Quickshell.execDetached(["hyprctl", "dispatch", arg]);
     }
 
     function describe(): string {
-        const modo = own ? "propio" : Presence.exists ? `ausente (presencia, ${Presence.awayMin} min)` : "sin decidir"; // i18n: no
-        return `modo=${modo}${forzado ? " (forzado)" : ""} espera=${segundos} s atenuar=${atenuarOn ? `${antes} s antes` : "no"} inactivo=${apagar.isIdle} atenuado=${dimmed} apagada=${apagada} apagados=${apagados} atenuados=${atenuados}${dry ? " dry" : ""}`; // i18n: no
+        const mode = own ? "own" : Presence.exists ? `away (presence, ${Presence.awayMin} min)` : "undecided"; // i18n: no
+        return `mode=${mode}${forced ? " (forced)" : ""} timeout=${seconds} s dim=${dimOn ? `${lead} s before` : "no"} idle=${offMonitor.isIdle} dimmed=${dimmed} screenOff=${screenOff} offCount=${offCount} dimCount=${dimCount}${dry ? " dry" : ""}`; // i18n: no
     }
 }

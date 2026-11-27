@@ -33,31 +33,31 @@ Singleton {
 
     property bool active: false
     // Cuándo vence (ms de Date.now()); 0 = hasta apagarlo.
-    property double hasta: 0
-    property double ahora: Date.now()
-    readonly property int remaining: !active ? 0 : hasta <= 0 ? -1 : Math.max(0, Math.ceil((hasta - ahora) / 1000))
+    property double until: 0
+    property double now: Date.now()
+    readonly property int remaining: !active ? 0 : until <= 0 ? -1 : Math.max(0, Math.ceil((until - now) / 1000))
 
-    property int activaciones: 0
-    property int vencidas: 0
+    property int activations: 0
+    property int expirations: 0
 
     function start(min: int): bool {
         if (!Number.isFinite(min) || min < 0 || min > 24 * 60)
             return false;
         duration = min;
-        ahora = Date.now();
-        hasta = min > 0 ? ahora + min * 60000 : 0;
+        now = Date.now();
+        until = min > 0 ? now + min * 60000 : 0;
         if (!active)
-            activaciones += 1;
+            activations += 1;
         active = true;
-        console.log(`cafeina: prendida ${min > 0 ? `por ${min} min` : "hasta apagarla"}`);
+        console.log(`caffeine: on ${min > 0 ? `for ${min} min` : "until turned off"}`);
         return true;
     }
     function stop() {
         if (!active)
             return;
         active = false;
-        hasta = 0;
-        console.log("cafeina: apagada");
+        until = 0;
+        console.log("caffeine: off");
     }
     function toggle() {
         if (active)
@@ -76,7 +76,7 @@ Singleton {
         start(steps[(i + 1) % steps.length]);
     }
     // "30 min", "1 h", "2 h" o "hasta apagarlo".
-    function duracionTexto(): string {
+    function durationText(): string {
         if (duration <= 0)
             return I18n.tr("until turned off");
         return duration % 60 === 0 ? `${duration / 60} h` : `${duration} min`;
@@ -86,7 +86,7 @@ Singleton {
         if (!active)
             return duration <= 0
             ? I18n.tr("Caffeine mode: click to turn it on until you turn it off · right click changes the duration")
-            : I18n.tr("Caffeine mode: click to turn it on for {time} · right click changes the duration", { time: duracionTexto() });
+            : I18n.tr("Caffeine mode: click to turn it on for {time} · right click changes the duration", { time: durationText() });
         return remaining < 0
             ? I18n.tr("Caffeine on until you turn it off · click to turn it off · right click changes the duration")
             : I18n.tr("Caffeine · {time} left · click to turn it off · right click changes the duration", { time: label() });
@@ -118,18 +118,18 @@ Singleton {
     }
 
     function describe(): string {
-        return `cafeina=${active ? "on" : "off"} restante=${remaining} duracion=${duration} activaciones=${activaciones} vencidas=${vencidas} reposo=${Idle.active ? "cuenta" : "frenado"}`;
+        return `caffeine=${active ? "on" : "off"} remaining=${remaining} duration=${duration} activations=${activations} expirations=${expirations} idle=${Idle.active ? "counting" : "held"}`;
     }
 
     Timer {
         interval: 1000
         repeat: true
-        running: root.active && root.hasta > 0
+        running: root.active && root.until > 0
         onTriggered: {
-            root.ahora = Date.now();
-            if (root.ahora >= root.hasta) {
-                root.vencidas += 1;
-                console.log("cafeina: venció");
+            root.now = Date.now();
+            if (root.now >= root.until) {
+                root.expirations += 1;
+                console.log("caffeine: expired");
                 root.stop();
             }
         }

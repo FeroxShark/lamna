@@ -25,48 +25,48 @@ import signal
 import subprocess
 import sys
 
-GRACIA = 2.0
+GRACE = 2.0
 
 
-def pid_de(address: str) -> int | None:
+def pid_of(address: str) -> int | None:
     """El pid de la ventana `address` según Hyprland, o None si no está."""
-    salida = subprocess.run(
+    output = subprocess.run(
         ["hyprctl", "-j", "clients"], capture_output=True, text=True, timeout=5, check=True
     ).stdout
-    for cliente in json.loads(salida):
-        if cliente.get("address") == address:
-            pid = cliente.get("pid")
+    for client in json.loads(output):
+        if client.get("address") == address:
+            pid = client.get("pid")
             return pid if isinstance(pid, int) and not isinstance(pid, bool) else None
     return None
 
 
-def prohibido(pid: int, shell: int) -> str | None:
+def forbidden(pid: int, shell: int) -> str | None:
     if pid <= 1:
-        return f"pid {pid} no se mata"
+        return f"pid {pid} is never killed"
     if pid == shell or pid == os.getppid():
-        return f"pid {pid} es el shell"
+        return f"pid {pid} is the shell"
     if pid == os.getpid():
-        return f"pid {pid} es este script"
+        return f"pid {pid} is this script"
     return None
 
 
-def terminado(pidfd: int, espera: float) -> bool:
+def terminated(pidfd: int, wait: float) -> bool:
     """El proceso del pidfd terminó dentro de `espera` segundos."""
     poll = select.poll()
     poll.register(pidfd, select.POLLIN)
-    return bool(poll.poll(int(espera * 1000)))
+    return bool(poll.poll(int(wait * 1000)))
 
 
-def finalizar(address: str, shell: int, gracia: float) -> tuple[bool, str]:
+def end_task(address: str, shell: int, grace: float) -> tuple[bool, str]:
     try:
-        pid = pid_de(address)
+        pid = pid_of(address)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         return False, f"error: hyprctl: {error}"
     if pid is None:
-        return False, f"error: sin ventana {address}"
-    motivo = prohibido(pid, shell)
-    if motivo:
-        return False, f"error: {motivo}"
+        return False, f"error: no window {address}"
+    reason = forbidden(pid, shell)
+    if reason:
+        return False, f"error: {reason}"
 
     try:
         pidfd = os.pidfd_open(pid)
@@ -78,21 +78,21 @@ def finalizar(address: str, shell: int, gracia: float) -> tuple[bool, str]:
         # El pidfd ya fija al proceso: si la ventana sigue siendo de ese pid,
         # es el mismo que informó Hyprland.
         try:
-            otra_vez = pid_de(address)
+            pid_again = pid_of(address)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             return False, f"error: hyprctl: {error}"
-        if otra_vez is None:
+        if pid_again is None:
             return True, f"ok term pid={pid}"
-        if otra_vez != pid:
-            return False, f"error: la ventana {address} cambió de pid ({pid} -> {otra_vez})"
+        if pid_again != pid:
+            return False, f"error: window {address} changed pid ({pid} -> {pid_again})"
 
         try:
             signal.pidfd_send_signal(pidfd, signal.SIGTERM)
         except ProcessLookupError:
             return True, f"ok term pid={pid}"
         except OSError as error:
-            return False, f"error: SIGTERM a {pid}: {error.strerror}"
-        if terminado(pidfd, gracia):
+            return False, f"error: SIGTERM to {pid}: {error.strerror}"
+        if terminated(pidfd, grace):
             return True, f"ok term pid={pid}"
 
         try:
@@ -100,26 +100,26 @@ def finalizar(address: str, shell: int, gracia: float) -> tuple[bool, str]:
         except ProcessLookupError:
             return True, f"ok term pid={pid}"
         except OSError as error:
-            return False, f"error: SIGKILL a {pid}: {error.strerror}"
-        if terminado(pidfd, gracia):
+            return False, f"error: SIGKILL to {pid}: {error.strerror}"
+        if terminated(pidfd, grace):
             return True, f"ok kill pid={pid}"
-        return False, f"error: pid {pid} sigue vivo después de SIGKILL"
+        return False, f"error: pid {pid} still alive after SIGKILL"
     finally:
         os.close(pidfd)
 
 
 def main() -> int:
     if len(sys.argv) not in (3, 4):
-        print("error: uso: finalizar.py <address> <pid del shell> [gracia]")
+        print("error: usage: end_task.py <address> <shell pid> [grace]")
         return 1
     try:
         shell = int(sys.argv[2])
-        gracia = float(sys.argv[3]) if len(sys.argv) == 4 else GRACIA
+        grace = float(sys.argv[3]) if len(sys.argv) == 4 else GRACE
     except ValueError:
-        print("error: el pid del shell y la gracia son números")
+        print("error: shell pid and grace must be numbers")
         return 1
-    ok, linea = finalizar(sys.argv[1], shell, gracia)
-    print(linea)
+    ok, line = end_task(sys.argv[1], shell, grace)
+    print(line)
     return 0 if ok else 1
 
 
