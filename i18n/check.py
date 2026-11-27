@@ -15,14 +15,23 @@ Lists, per folder:
   - bad: translations with other {placeholders} than the original, a trn
     without both forms, or a language file that I18n.qml does not import.
   - extra: entries of a language that no QML uses (in its folder).
+  - script: Spanish literals in the .py/.sh the shell runs (what they print or
+    notify ends up on screen: it has to be English, translated by the QML),
+    and a "yes" purpose of dependencies.sh that services/Dependencies.qml does
+    not mark. Spanish is detected like rename_check.py does (accents, ¿¡ or two
+    Spanish stopwords): a short line without either ("no contesta") slips
+    through. Docstrings and comments are not looked at.
 
 What is not interface (proper names, commands, IPC replies, logs) is silenced
 with `// i18n: no` at the end of the line, a block between `// i18n: off` and
-`// i18n: on`, or the whole file with `// i18n: no` in its first 5 lines. The
+`// i18n: on`, or the whole file with `// i18n: no` in its first 5 lines (in
+.py/.sh, `# i18n: no` on the line or in the first 5, and the lang-check legacy
+blocks of rename_check.py). The
 *Ipc.qml files are not looked at (they answer the terminal). Exits with 1 if
 anything is not 0.
 """
 
+import ast
 import json
 import os
 import re
@@ -177,6 +186,86 @@ def in_command(src, pos):
     return rest.count("[") >= rest.count("]")
 
 
+# --- scripts (.py / .sh) -------------------------------------------------------
+
+def script_kind(path):
+    """"py", "sh" or None, by extension or shebang."""
+    ext = os.path.splitext(path)[1]
+    if ext in (".py", ".sh"):
+        return ext[1:]
+    if ext:
+        return None
+    with open(path, "rb") as f:
+        first = f.readline(80)
+    if not first.startswith(b"#!"):
+        return None
+    return "py" if b"python" in first else "sh" if b"sh" in first else None
+
+
+def script_strings(src, kind, rn):
+    """[(line, text)] of the string literals, without Python docstrings."""
+    if kind == "sh":
+        return [(ln, text) for ln, text, _ in rn.lex_shell(src)[1]]
+    tree = ast.parse(src)
+    docs = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+            docs.add(id(node.value))
+    return [(n.lineno, n.value) for n in ast.walk(tree)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs]
+
+
+def scan_scripts():
+    sys.path.insert(0, I18N)
+    import rename_check as rn  # the Spanish detector and the shell lexer
+
+    found = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        rel_dir = os.path.relpath(dirpath, ROOT)
+        top = rel_dir.split(os.sep)[0]
+        # sddm/ is the greeter and its installer: Spanish lives in its Strings.js.
+        if top in SKIP_DIRS or (rel_dir != "." and any(p.startswith(".") for p in rel_dir.split(os.sep))):
+            dirnames[:] = []
+            continue
+        dirnames.sort()
+        for f in sorted(filenames):
+            path = os.path.join(dirpath, f)
+            if not os.path.isfile(path):
+                continue
+            kind = script_kind(path)
+            if not kind:
+                continue
+            rel = os.path.relpath(path, ROOT)
+            src = open(path, encoding="utf-8", errors="replace").read()
+            lines = src.splitlines()
+            if MARK_OFF in "\n".join(lines[:5]):
+                continue
+            ignored = rn.compute_ignored_lines(lines)
+            for ln, text in script_strings(src, kind, rn):
+                line = lines[ln - 1] if ln - 1 < len(lines) else ""
+                if ln in ignored or MARK_OFF in line:
+                    continue
+                if rn.is_spanish_prose(text, []):
+                    found.append((folder_of(rel), rel, ln, text.replace("\n", "\\n")[:80]))
+    return found
+
+
+def unmarked_purposes():
+    """The "yes" purposes of dependencies.sh that the notice cannot translate."""
+    try:
+        sh = open(os.path.join(ROOT, "dependencies.sh"), encoding="utf-8").read()
+        qml = open(os.path.join(ROOT, "services", "Dependencies.qml"), encoding="utf-8").read()
+    except OSError:
+        return []
+    marked = {json.loads('"' + m + '"') for m in re.findall(r'I18n\.mark\("((?:[^"\\]|\\.)*)"\)', qml)}
+    found = []
+    for ln, line in enumerate(sh.splitlines(), 1):
+        c = line.split("|")
+        if len(c) == 4 and c[2] == "yes" and c[3] not in marked:
+            found.append(("(root)", "dependencies.sh", ln, f"not marked in Dependencies.qml: {c[3]}"))
+    return found
+
+
 # --- dictionaries -------------------------------------------------------------
 
 def load_tables():
@@ -302,6 +391,8 @@ def main(argv):
     problems = []  # (kind, folder, file, line, text)
     for folder, rel, ln, text in found:
         problems.append(("text", folder, rel, ln, text))
+    for folder, rel, ln, text in scan_scripts() + unmarked_purposes():
+        problems.append(("script", folder, rel, ln, text))
     for rel, ln, msg in fmt_errors:
         folder = rel.split("/")[-1][:-3]
         problems.append(("bad", folder, rel, ln, msg))
@@ -347,17 +438,17 @@ def main(argv):
             print()
     counts = {}
     for kind, folder, *_ in problems:
-        c = counts.setdefault(folder, {"text": 0, "missing": 0, "bad": 0, "extra": 0})
+        c = counts.setdefault(folder, {"text": 0, "missing": 0, "bad": 0, "extra": 0, "script": 0})
         c[kind] += 1
     for folder in only:
-        counts.setdefault(folder, {"text": 0, "missing": 0, "bad": 0, "extra": 0})
-    print(f"{'folder':<16}{'text':>7}{'missing':>9}{'bad':>6}{'extra':>7}")
+        counts.setdefault(folder, {"text": 0, "missing": 0, "bad": 0, "extra": 0, "script": 0})
+    print(f"{'folder':<16}{'text':>7}{'missing':>9}{'bad':>6}{'extra':>7}{'script':>8}")
     total = 0
     for folder in sorted(counts):
         c = counts[folder]
         n = sum(c.values())
         total += n
-        print(f"{folder:<16}{c['text']:>7}{c['missing']:>9}{c['bad']:>6}{c['extra']:>7}")
+        print(f"{folder:<16}{c['text']:>7}{c['missing']:>9}{c['bad']:>6}{c['extra']:>7}{c['script']:>8}")
     print(f"{'total':<16}{total:>7}")
     return 1 if total else 0
 

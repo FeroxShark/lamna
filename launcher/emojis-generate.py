@@ -73,4 +73,4 @@ for e, v, has in entries:
     words = [w for w in a.get("default", []) if w != name]
     rows.append(f"{e}\t{name}\t{' · '.join(words)}")
 open(out, "w", encoding="utf-8").write("\n".join(rows) + "\n")
-print(f"{len(rows)} emojis, hasta la versión {ok}")
+print(f"{len(rows)} emojis, up to version {ok}")

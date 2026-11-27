@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# i18n: no  (pending: the sheet names and descriptions are still Spanish and key
+# the user overrides of shortcuts.toml; translating them is its own task)
 """Keyboard shortcuts, read from hyprland.lua, for the shell's shortcut
 sheet (shortcuts/, `ipc call shortcuts toggle`).
 
